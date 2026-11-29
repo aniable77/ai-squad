@@ -399,6 +399,10 @@ function renderWelcome(){
  wrap.append(mark,h,p,suggestions);messagesEl.appendChild(wrap);
 }
 function addTurn(m){
+ if(m.role==="assistant"&&m.agent==="squad"&&Array.isArray(m.contributions)&&m.contributions.length>1){
+  m.contributions.forEach(item=>addTurn({role:"assistant",agent:item.agent,content:item.reply||"No response"}));
+  return;
+ }
  const row=document.createElement("article");row.className="turn "+(m.role==="user"?"user-turn":"assistant-turn");
  const av=document.createElement("div");av.className="turn-avatar";av.textContent=m.role==="user"?"●":"✦";
  const body=document.createElement("div");body.className="turn-body";
