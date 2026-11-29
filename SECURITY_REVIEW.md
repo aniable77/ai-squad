@@ -135,3 +135,11 @@ The project owner explicitly authorized live changes. Two Workers were updated t
 - The frontend changes were committed directly to `main` after the user authorized live changes. Static GitHub read-back verified the request headers and planner prompt. A live browser-to-Worker smoke test remains outstanding because direct HTTP requests from the execution environment are blocked.
 
 - Follow-up refinement: Maker routing context is now sent in the router's dedicated `context` field (which the router bounds) rather than concatenated into the planner's `message` field, avoiding accidental 6,000-character message-limit failures. The unused `MAKER_API_URL` frontend constant was removed so the UI no longer advertises the separate, unbudgeted Worker as its active Maker endpoint.
+
+
+### Gemma 4 empty-response mitigation (2026-11-29)
+
+- Reproduced the relevant code path by inspection: the Agent Router invokes `@cf/google/gemma-4-26b-a4b-it` for normal chat with a 512-token output cap but did not explicitly disable Gemma 4's thinking mode.
+- Cloudflare's current Workers AI example for Gemma 4 sets `chat_template_kwargs.enable_thinking=false` for ordinary chat generation. This is now passed on the Router's inference call to avoid spending the small output budget on hidden reasoning instead of a user-visible answer.
+- Deployed Router version tag `c55b397bbdcf4ca9bd7908bc3e1b7c32`, deployment `f192aa1510eb47528d54fbe4c86fbc5c`. Read-back verified the option is present and AI, CHAT_LIMITER, IMAGE_LIMITER, and USAGE_DB bindings remain.
+- This is a reasoned mitigation, not yet a confirmed resolution: a real browser-to-Worker chat smoke test is still required. If empty responses persist, inspect the raw Workers AI result metadata/finish reason and verify actual inference behavior before changing model or limits.
