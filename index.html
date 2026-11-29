@@ -516,6 +516,24 @@ async function sendMessage(raw){
   }));
   contributions=results.filter(x=>x.status==="fulfilled").map(x=>x.value);
   if(!contributions.length)throw new Error("All selected agents failed: "+results.map((x,i)=>x.status==="rejected"?squad[i]+": "+x.reason.message:"").filter(Boolean).join(" | "));
+  // Real squad collaboration: every specialist reviews the other specialists' first-round work.
+  if(contributions.length>1){
+   statusText.textContent="The specialists are reviewing and improving each other's ideas…";
+   const sharedDrafts=contributions.map(x=>x.agent.toUpperCase()+"'S FIRST DRAFT:\n"+x.reply).join("\n\n");
+   const reviews=await Promise.allSettled(contributions.map(async item=>{
+    const peerWork=contributions.filter(x=>x.agent!==item.agent).map(x=>x.agent.toUpperCase()+" wrote:\n"+x.reply).join("\n\n");
+    const discussionPrompt="You are participating in a real Combinze specialist team discussion. The user's original request is below. You have already submitted an initial response. Now read the other specialists' work, identify useful points, correct or challenge weak assumptions respectfully, and improve your own answer. Do not merely praise or repeat them. Keep your specialist role and return only your revised final contribution to the user. Be concise and concrete.\n\nORIGINAL USER REQUEST:\n"+value+"\n\nYOUR FIRST DRAFT:\n"+item.reply+"\n\nOTHER SPECIALISTS' CONTRIBUTIONS (read these before revising):\n"+peerWork;
+    const response=await fetch(AGENT_API_URL,{method:"POST",headers:{"Content-Type":"application/json",...(await authHeaders())},body:JSON.stringify({agent:item.agent,message:discussionPrompt,context:"Combinze team discussion. You can see the other specialists' first-round contributions in the message. Review their reasoning and revise your own work; do not claim to have spoken to them outside this shared discussion.",thinking:thinkHarder})});
+    let data;try{data=await response.json()}catch(e){throw new Error(item.agent+" review returned unreadable data")}
+    if(!response.ok||typeof data.reply!=="string"||!data.reply.trim())throw new Error(data.error||item.agent+" review failed");
+    return {agent:item.agent,reply:data.reply.trim()};
+   }));
+   const revised=reviews.filter(x=>x.status==="fulfilled").map(x=>x.value);
+   const revisedByAgent=new Map(revised.map(x=>[x.agent,x.reply]));
+   contributions=contributions.map(x=>({...x,reply:revisedByAgent.get(x.agent)||x.reply}));
+   const failedReviews=reviews.filter(x=>x.status==="rejected").length;
+   if(failedReviews)console.warn(failedReviews+" specialist peer review(s) failed; keeping those first drafts.");
+  }
   if(makerMode){
    statusText.textContent="The Maker is combining the specialists' work…";
    const synthesisPrompt="Synthesize the selected specialists' contributions into one polished, unified answer. Do not introduce yourself or list the specialists unless useful. Remove repetition, resolve overlaps, preserve concrete details, and clearly state uncertainty or missing information. Answer the original request directly.\n\nOriginal user request: "+value+"\n\n"+contributions.map(x=>x.agent.toUpperCase()+" contribution:\n"+x.reply).join("\n\n");
