@@ -519,7 +519,6 @@ async function sendMessage(raw){
   // Real squad collaboration: every specialist reviews the other specialists' first-round work.
   if(contributions.length>1){
    statusText.textContent="The specialists are reviewing and improving each other's ideas…";
-   const sharedDrafts=contributions.map(x=>x.agent.toUpperCase()+"'S FIRST DRAFT:\n"+x.reply).join("\n\n");
    const reviews=await Promise.allSettled(contributions.map(async item=>{
     const peerWork=contributions.filter(x=>x.agent!==item.agent).map(x=>x.agent.toUpperCase()+" wrote:\n"+x.reply).join("\n\n");
     const discussionPrompt="You are participating in a real Combinze specialist team discussion. The user's original request is below. You have already submitted an initial response. Now read the other specialists' work, identify useful points, correct or challenge weak assumptions respectfully, and improve your own answer. Do not merely praise or repeat them. Keep your specialist role and return only your revised final contribution to the user. Be concise and concrete.\n\nORIGINAL USER REQUEST:\n"+value+"\n\nYOUR FIRST DRAFT:\n"+item.reply+"\n\nOTHER SPECIALISTS' CONTRIBUTIONS (read these before revising):\n"+peerWork;
