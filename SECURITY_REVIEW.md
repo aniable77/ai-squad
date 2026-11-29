@@ -123,3 +123,13 @@ The project owner explicitly authorized live changes. Two Workers were updated t
 - Cloudflare confirmed all three deployments and subsequent read-back confirmed the intended source and bindings.
 - The execution environment blocked direct HTTP smoke tests to the Worker hostnames, so runtime behavior has not yet been independently exercised from an external client.
 - Next: arrange controlled, low-volume endpoint tests from an allowed client; confirm the legacy endpoint returns 410 and the current frontend still works through the router; monitor Worker telemetry and actual Cloudflare billing.
+
+
+### Frontend/router contract and Maker architecture check (2026-11-29)
+
+- The production frontend's four Agent Router chat calls were sending JSON bodies with `Content-Type: text/plain;charset=UTF-8`, while the live router correctly requires `application/json`. This contract mismatch caused the router to reject those requests with HTTP 415.
+- Updated all four affected calls on `main` to send `application/json`. GitHub read-back confirmed the four calls now match the router's content-type requirement.
+- The Maker planner now includes recent conversation context when choosing specialists. The selected specialist calls and final synthesis still go through the Agent Router, so their estimated usage is accounted for by the existing D1 ledger.
+- The frontend does not call `MAKER_API_URL`; its Maker mode is currently implemented client-side using the Agent Router. The separate `combinze-maker` Worker fans out directly to specialist Workers and performs its own synthesis without the shared D1 usage ledger. Its per-IP rate limiter is not a substitute for the daily budget.
+- Do not switch the frontend to the separate Maker Worker until shared usage accounting or an equivalent enforced budget is implemented and verified. The unused Worker remains a cost-control follow-up; avoid describing Maker's full backend path as unified until that is resolved.
+- The frontend changes were committed directly to `main` after the user authorized live changes. Static GitHub read-back verified the request headers and planner prompt. A live browser-to-Worker smoke test remains outstanding because direct HTTP requests from the execution environment are blocked.
