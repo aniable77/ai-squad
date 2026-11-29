@@ -372,7 +372,7 @@ function showStorageNotice(){const n=document.getElementById("storageNotice");if
 function activeChat(){return chats.find(c=>c.id===activeId)||null}
 function makeChat(){const c={id:id(),title:"New chat",agent:makerMode?"maker":selectedAgents().length===1?selectedAgents()[0]:"squad",agents:selectedAgents(),makerMode,createdAt:Date.now(),updatedAt:Date.now(),messages:[]};chats.unshift(c);activeId=c.id;persist();renderAll();input.focus();closeMenu()}
 function titleFrom(text){const clean=String(text||"").replace(/\s+/g," ").trim();if(!clean)return "New conversation";return clean.length>42?clean.slice(0,39).trimEnd()+"…":clean}
-async function generateChatTitle(message){try{const response=await fetch(AGENT_API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8",...(await authHeaders())},body:JSON.stringify({agent:"thinker",message:"Create a short, clear title for this conversation based on the user's message. Capture the actual topic, not just the first words. Use 2–6 words, title case, no quotes, no explanation.\n\nUser message: "+message,context:""})});if(!response.ok)return null;const data=await response.json();const title=String(data.reply||"").trim().replace(/^["'“”]+|["'“”]+$/g,"").replace(/\s+/g," ");if(!title||title.length>55||title.includes("\n"))return null;return title;}catch(e){return null}}
+async function generateChatTitle(message){try{const response=await fetch(AGENT_API_URL,{method:"POST",headers:{"Content-Type":"application/json",...(await authHeaders())},body:JSON.stringify({agent:"thinker",message:"Create a short, clear title for this conversation based on the user's message. Capture the actual topic, not just the first words. Use 2–6 words, title case, no quotes, no explanation.\n\nUser message: "+message,context:""})});if(!response.ok)return null;const data=await response.json();const title=String(data.reply||"").trim().replace(/^["'“”]+|["'“”]+$/g,"").replace(/\s+/g," ");if(!title||title.length>55||title.includes("\n"))return null;return title;}catch(e){return null}}
 function renderList(){
  chatList.innerHTML="";document.getElementById("chatCount").textContent=String(chats.length);
  const term=(document.getElementById("chatSearch")?.value||"").trim().toLowerCase();
@@ -471,7 +471,7 @@ function buildContext(c){return c.messages.slice(-12).map(m=>(m.role==="user"?"U
 async function planMakerAgents(message,context){
  const prompt='Choose the smallest useful set of Combinze specialists for this request. Available specialists: thinker (reasoning and evaluation), creator (creative concepts and writing), researcher (factual research and uncertainty), builder (coding and implementation). Select only specialists that add real value; use multiple for genuinely multi-disciplinary requests. Return ONLY valid JSON in this exact shape: {"agents":["thinker","builder"]}. No prose or markdown. User request: '+message;
  try{
-  const response=await fetch(AGENT_API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8",...(await authHeaders())},body:JSON.stringify({agent:"thinker",message:prompt,context:"",thinking:false})});
+  const response=await fetch(AGENT_API_URL,{method:"POST",headers:{"Content-Type":"application/json",...(await authHeaders())},body:JSON.stringify({agent:"thinker",message:prompt,context:"",thinking:false})});
   const data=await response.json();if(!response.ok||typeof data.reply!=="string")throw new Error("Planner unavailable");
   const first=data.reply.indexOf("{"),last=data.reply.lastIndexOf("}");if(first<0||last<first)throw new Error("Planner returned invalid JSON");
   const parsed=JSON.parse(data.reply.slice(first,last+1)),allowed=["thinker","creator","researcher","builder"];
@@ -503,7 +503,7 @@ async function sendMessage(raw){
   let completed=0;
   if(makerMode)statusText.textContent="Maker selected "+squad.length+" specialist"+(squad.length===1?"":"s")+"…";
   const results=await Promise.allSettled(squad.map(async key=>{
-   const response=await fetch(AGENT_API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8",...(await authHeaders())},body:JSON.stringify({agent:key,message:value,context,thinking:thinkHarder})});
+   const response=await fetch(AGENT_API_URL,{method:"POST",headers:{"Content-Type":"application/json",...(await authHeaders())},body:JSON.stringify({agent:key,message:value,context,thinking:thinkHarder})});
    let data;try{data=await response.json()}catch(e){throw new Error(key+" returned unreadable data")}
    if(!response.ok)throw new Error(data.error||key+" HTTP "+response.status);
    if(typeof data.reply!=="string"||!data.reply.trim())throw new Error(key+" returned an empty reply");
@@ -516,7 +516,7 @@ async function sendMessage(raw){
   if(makerMode){
    statusText.textContent="The Maker is combining the specialists' work…";
    const synthesisPrompt="Synthesize the selected specialists' contributions into one polished, unified answer. Do not introduce yourself or list the specialists unless useful. Remove repetition, resolve overlaps, preserve concrete details, and clearly state uncertainty or missing information. Answer the original request directly.\n\nOriginal user request: "+value+"\n\n"+contributions.map(x=>x.agent.toUpperCase()+" contribution:\n"+x.reply).join("\n\n");
-   const finalResponse=await fetch(AGENT_API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8",...(await authHeaders())},body:JSON.stringify({agent:"thinker",message:synthesisPrompt,context:"You are the Thinker specialist preparing a unified synthesis of other specialist contributions for Combinze Maker mode. Maintain your Thinker identity; do not claim to be another agent. Do not invent facts or claim actions were completed.",thinking:thinkHarder})});
+   const finalResponse=await fetch(AGENT_API_URL,{method:"POST",headers:{"Content-Type":"application/json",...(await authHeaders())},body:JSON.stringify({agent:"thinker",message:synthesisPrompt,context:"You are the Thinker specialist preparing a unified synthesis of other specialist contributions for Combinze Maker mode. Maintain your Thinker identity; do not claim to be another agent. Do not invent facts or claim actions were completed.",thinking:thinkHarder})});
    const finalData=await finalResponse.json();
    if(!finalResponse.ok||typeof finalData.reply!=="string"||!finalData.reply.trim())throw new Error("The Maker couldn't combine the specialist responses");
    reply=finalData.reply.trim();
