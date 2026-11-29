@@ -76,3 +76,10 @@ Items to validate or improve before changing production:
 - The daily budget is an estimated usage guard, not a Cloudflare billing hard cap; continue reconciling it against actual Cloudflare billing/alerts.
 
 These are review findings only. No deployed Worker, secret, binding, database, or production setting was changed.
+
+
+## Confirmed live caller evidence (Cloudflare telemetry)
+
+A read-only Workers Observability event query for the trailing 7 days (ending 2026-11-29 UTC) returned events for `ai-squad-backend` whose request origin and referer were `https://aniable77.github.io/`, with requests to `POST /chat` and matching CORS preflights to `OPTIONS /chat`. A grouped query returned 27 OPTIONS events, 20 POST events with outcome `ok`, and 7 POST events with outcome `canceled` for that origin/path grouping. Individual sampled events showed mobile Safari requests. This is strong evidence that a browser session on the current GitHub Pages origin is still reaching the legacy endpoint, despite the currently fetched `main/index.html` pointing at the newer router.
+
+Likely explanations to investigate include an older cached frontend/service-worker client or another still-served frontend asset/version. The telemetry does not identify the exact page/script responsible, and must not be used to infer a particular person's identity. Do not disable the legacy Worker. Next investigation: inspect deployed/current page assets and service-worker cache/version behavior, reproduce safely with browser network diagnostics if available, and map the old endpoint call to its exact client before planning a migration. Treat the legacy Worker as actively depended upon until that is resolved.
