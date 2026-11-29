@@ -57,3 +57,22 @@ This is a source/configuration review, not a penetration test. No live endpoint 
 The current default-branch `index.html` was fetched and searched for both `ai-squad-backend` and `ai-squad-backend.reedyjhaddon.workers.dev`; neither string appears. The frontend does reference `combinze-agent-router` for chat/image API traffic. The current `sw.js` only caches same-origin static shell assets and does not reference the legacy Worker.
 
 This is evidence that the current checked-in frontend does not call the legacy Worker directly. It is not proof that no external client, old deployment, bookmark, or third-party integration uses its public URL. Therefore the Worker should remain untouched until its usage is checked in Cloudflare analytics/logs and any external consumers are ruled out.
+
+
+## Follow-up: Cloudflare usage confirms legacy Worker activity
+
+Cloudflare Workers Observability usage was checked read-only for the trailing 30-day window ending 2026-11-29 (UTC). The `cloudflare-workers` dataset reported **100 events** for service `ai-squad-backend`, all bucketed on 2026-11-26 (event size reported as 397,600 bytes). This confirms the legacy Worker has recent observed activity; it must **not** be treated as unused or disabled based only on the current repository frontend not referencing it. Next step is to identify the request sources/routes using telemetry or logs, then plan hardening without interrupting legitimate clients.
+
+## Router code-review notes (read-only inspection)
+
+The deployed `combinze-agent-router` source was re-read. Positive controls include an explicit allowed browser origin, per-IP and (when signed in) per-user rate limiting, a D1-backed estimated daily budget, an emergency-shutdown check, Supabase token verification when an Authorization header is supplied, and admin membership checks for admin routes.
+
+Items to validate or improve before changing production:
+
+- The public `/chat` and `/image` routes accept requests without a Supabase bearer token; this may be intentional for guest access, but IP limits alone are not a strong identity or abuse control.
+- JSON bodies are parsed before a request-size cap is enforced; message/prompt fields are length-checked afterward. Add a streaming/content-length guard before parsing to reduce oversized-body resource risk.
+- Admin routes parse JSON without an explicit body-size cap; add the same bounded parsing.
+- CORS allowlisting is a browser control, not authentication. Requests without an Origin header are not rejected by the origin check; rely on actual auth/authorization for protected actions.
+- The daily budget is an estimated usage guard, not a Cloudflare billing hard cap; continue reconciling it against actual Cloudflare billing/alerts.
+
+These are review findings only. No deployed Worker, secret, binding, database, or production setting was changed.
