@@ -51,3 +51,9 @@ Before implementation, decide monthly and annual price points and paid feature e
 ## Limitations
 
 This is a source/configuration review, not a penetration test. No live endpoint load tests, secret rotation, production writes, or payment transactions were performed.
+
+## Follow-up: legacy backend dependency check
+
+The current default-branch `index.html` was fetched and searched for both `ai-squad-backend` and `ai-squad-backend.reedyjhaddon.workers.dev`; neither string appears. The frontend does reference `combinze-agent-router` for chat/image API traffic. The current `sw.js` only caches same-origin static shell assets and does not reference the legacy Worker.
+
+This is evidence that the current checked-in frontend does not call the legacy Worker directly. It is not proof that no external client, old deployment, bookmark, or third-party integration uses its public URL. Therefore the Worker should remain untouched until its usage is checked in Cloudflare analytics/logs and any external consumers are ruled out.
