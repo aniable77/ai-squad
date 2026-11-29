@@ -90,3 +90,36 @@ Likely explanations to investigate include an older cached frontend/service-work
 The observed legacy Worker request events were timestamped 2026-11-26. The current default-branch `index.html` was fetched and confirmed to use `combinze-agent-router` for chat and image calls, with no legacy backend URL. GitHub commit history shows subsequent frontend changes on 2026-11-28 (including commits `75593bb`, `5466bfc`, and `9514601`), after the observed legacy traffic. This makes an older deployed/cached page or a previously open client a plausible explanation for the historical events; it does not establish the exact cause. The observed traffic should therefore be treated as historical activity, not proof that the current frontend still calls the legacy Worker. Re-check telemetry after the 2026-11-28 updates to determine whether any new legacy requests occur. Do not disable the legacy Worker until that check and dependency verification are complete.
 
 The current service worker uses a network-first strategy for navigations and caches the latest successful `index.html`; its cache name is `combinze-shell-v4`. This is not, by itself, evidence that the service worker caused the 2026-11-26 requests.
+
+
+## Production changes after owner authorization (2026-11-29)
+
+The project owner explicitly authorized live changes. Two Workers were updated through the Cloudflare API and the deployed scripts/settings were fetched afterward to verify the uploaded versions.
+
+### Legacy `ai-squad-backend` retired
+
+- A read-only telemetry query covering the period after the latest 2026-11-28 frontend commits returned no recorded events for this Worker in that observed window.
+- The Worker was changed to a retirement response: `POST /chat` returns HTTP 410, the root health response identifies the endpoint as retired, and the old wildcard CORS policy was narrowed to the GitHub Pages origin.
+- The Worker no longer invokes Workers AI.
+- This was a deliberate live change after the user authorized live modifications. Historical 2026-11-26 traffic remains documented above; the telemetry check does not prove that no external client could ever call the endpoint.
+
+### Active router request-size protection
+
+- `combinze-agent-router` now enforces a 24 KiB streaming request-body cap before JSON parsing for `/chat`, `/image`, and `/admin/budget`.
+- These routes now require `application/json`.
+- Existing AI, D1, and chat/image rate-limit bindings were preserved.
+- Cloudflare accepted the deployment and a subsequent script/settings read confirmed the guard and bindings. A live HTTP smoke test could not be completed from the execution environment because outbound requests to the Worker hostname were blocked.
+
+### Maker request validation and shared rate limiting
+
+- `combinze-maker` now enforces a 24 KiB request-body limit using UTF-8 byte length, requires `application/json`, and no longer returns internal exception details to callers.
+- The previous isolate-local JavaScript `Map` limiter was replaced with a Cloudflare Workers Rate Limiting binding named `MAKER_LIMITER` (8 requests per 60 seconds per IP key, namespace ID `741003`).
+- The limiter fails closed with HTTP 503 if its binding is unavailable.
+- The Maker's AI and existing `INTERNAL_TOKEN` bindings were preserved and verified after deployment.
+- Cloudflare rate limiting is distributed/approximate and should not be described as a globally exact counter. It is still preferable to the previous isolate-local map for shared edge enforcement.
+
+### Verification limitations and follow-up
+
+- Cloudflare confirmed all three deployments and subsequent read-back confirmed the intended source and bindings.
+- The execution environment blocked direct HTTP smoke tests to the Worker hostnames, so runtime behavior has not yet been independently exercised from an external client.
+- Next: arrange controlled, low-volume endpoint tests from an allowed client; confirm the legacy endpoint returns 410 and the current frontend still works through the router; monitor Worker telemetry and actual Cloudflare billing.
