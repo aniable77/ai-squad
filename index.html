@@ -215,7 +215,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .squad-wallpaper{inset:calc(66px + env(safe-area-inset-top)) 0 0}
 @media(max-width:760px){.squad-wallpaper{inset:calc(56px + env(safe-area-inset-top)) 0 0}}
 
-</style>
+.library-chat-row{gap:10px}.library-chat-row>span{min-width:0;overflow-wrap:anywhere}.library-chat-actions{display:flex;gap:6px;flex-shrink:0}.library-chat-actions button{padding:8px 10px}.library-delete{color:#ff9da8!important;border-color:rgba(255,120,140,.35)!important}.attachment-preview{display:flex;flex-wrap:wrap;gap:8px;padding:8px 2px}.attachment-chip{display:flex;align-items:center;gap:7px;border:1px solid var(--line);background:#171d2b;border-radius:12px;padding:7px 9px;font-size:12px;max-width:100%}.attachment-chip img{width:36px;height:36px;object-fit:cover;border-radius:7px}.attachment-chip span{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.attachment-chip button{border:0;background:transparent;color:#cbd5e1;font-size:18px;padding:0 3px}.turn-attachments{display:flex;flex-wrap:wrap;gap:8px;margin:9px 0}.turn-attachment-file{font-size:12px;color:#b9c4d8;border:1px solid var(--line);border-radius:9px;padding:6px 9px}</style>
 </head>
 <body>
 <section class="auth-screen" id="authScreen"><div class="auth-card"><div class="auth-brand"><div class="auth-mark">✦</div><strong>COMBINZE</strong></div><h1 id="authHeading">Where should we begin?</h1><p class="auth-sub" id="authSub">One workspace. Many minds. Try the squad first, or sign in to your account.</p><button class="auth-action guest" id="guestMode">Try Combinze without an account</button><button class="auth-action primary" id="googleAuth">Continue with Google</button><div class="auth-divider">OR</div><form id="authForm"><input class="auth-field" id="authEmail" type="email" autocomplete="email" placeholder="Email address" required><input class="auth-field" id="authPassword" type="password" autocomplete="current-password" placeholder="Password (at least 6 characters)" minlength="6" required><button class="auth-action primary" id="authSubmit" type="submit">Continue</button></form><div class="auth-error" id="authError" role="status"></div><div class="auth-switch"><span id="authSwitchText">New to Combinze?</span><button id="authSwitch" type="button">Create account</button></div><p class="auth-note">Guest chats stay in this browser and are not attached to an account.</p></div></section>
@@ -263,13 +263,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
    <div class="messages" id="messages" aria-live="polite"></div>
    <div class="composer-wrap">
     <div class="agent-picker"><span class="agent-picker-label">Talk to</span><div class="agent-options" id="agentOptions"><label><input type="checkbox" value="thinker" checked> 🧠 Thinker</label><label><input type="checkbox" value="creator"> 🎨 Creator</label><label><input type="checkbox" value="researcher"> 🔎 Researcher</label><label><input type="checkbox" value="builder"> 🛠️ Builder</label><button type="button" class="agent-all" id="selectAllAgents">All Four</button><button type="button" class="agent-all maker-mode" id="makerModeBtn" aria-pressed="false">✦ Maker Pro</button></div><span class="agent-hint" id="agentHint">One specialist selected</span></div>
-    <div class="tools-row"><button type="button" class="tools-trigger" id="toolsTrigger">＋ Tools</button><div class="tools-menu" id="toolsMenu" hidden><button type="button" id="createImageTool">🎨 Create an image</button><button type="button" id="thinkHarderTool" aria-pressed="false">🧠 Think harder <span id="thinkState">Off</span></button><div class="tools-coming">Camera, Photos, Files and Plugins are next</div></div></div>
+    <div class="tools-row"><button type="button" class="tools-trigger" id="attachFilesBtn">＋ Attach</button><button type="button" class="tools-trigger" id="toolsTrigger">＋ Tools</button><div class="tools-menu" id="toolsMenu" hidden><button type="button" id="createImageTool">🎨 Create an image</button><button type="button" id="thinkHarderTool" aria-pressed="false">🧠 Think harder <span id="thinkState">Off</span></button><div class="tools-coming">Camera, Photos, Files and Plugins are next</div></div></div>
     <div class="image-modal" id="imageModal" hidden><div class="image-modal-card"><button type="button" class="image-modal-close" id="closeImageModal" aria-label="Close">×</button><h2>Create an image</h2><p>Describe the picture you want Combinze to make.</p><textarea id="imagePrompt" maxlength="1800" placeholder="A cozy floating library above the clouds, soft golden light…"></textarea><button type="button" class="auth-action primary" id="generateImageBtn">Generate image</button><div class="image-status" id="imageStatus" role="status"></div></div></div>
-    <form class="composer" id="chatForm">
+    <form class="composer" id="chatForm"><input id="attachmentInput" type="file" accept="image/*,.pdf,.txt,.md,.csv,.json,.js,.ts,.py,.html,.css,.xml,.yaml,.yml" multiple hidden>
      <textarea id="userInput" rows="1" maxlength="6000" placeholder="Message your squad..." aria-label="Message The Maker"></textarea>
      <button class="send-btn" id="sendBtn" type="submit" aria-label="Send message">➤</button>
     </form>
-    <div class="composer-note">Choose one specialist, All Four for four separate replies, or Maker Pro for a coordinated, peer-reviewed answer.</div>
+    <div id="attachmentPreview" class="attachment-preview" hidden></div><div class="composer-note">Attach photos or documents to give your squad more context.</div>
    </div>
   </section>
  </main>
@@ -323,6 +323,14 @@ function selectedAgents(){return [...agentOptions.querySelectorAll("input:checke
 function setSelectedAgents(keys){agentOptions.querySelectorAll("input").forEach(x=>x.checked=keys.includes(x.value));updateAgentHint();updateSquadWallpaper()}
 function updateAgentHint(){const keys=selectedAgents(),n=keys.length;document.getElementById("agentHint").textContent=makerMode?"Maker Pro · coordinated team + peer review":n===4?"All Four · four separate replies":n===1?(AGENTS[keys[0]]?.name||"One specialist")+" selected":n>1?n+" specialists selected · separate replies":"Choose at least one specialist";const b=document.getElementById("makerModeBtn");if(b)b.setAttribute("aria-pressed",String(makerMode));agentOptions.querySelectorAll("input").forEach(x=>x.disabled=makerMode);const note=document.querySelector(".composer-note");if(note)note.textContent=makerMode?"Maker Pro plans the team, reviews specialist contributions, and combines the improved work.":n===4?"All Four gives you four separate replies.":n>1?"Your selected specialists will each give a separate reply.":"Choose one or more specialists, All Four, or The Maker."}
 function updateSquadWallpaper(){const el=document.getElementById("squadWallpaper");if(!el)return;const keys=selectedAgents();const colors={thinker:"rgba(157,119,255,.34)",creator:"rgba(255,119,190,.27)",researcher:"rgba(70,220,190,.24)",builder:"rgba(78,153,255,.3)"};const active=makerMode?["thinker","creator","researcher","builder"]:keys;const chosen=active.map(k=>colors[k]).filter(Boolean);const a=chosen[0]||"rgba(143,112,255,.12)",b=chosen[1]||"rgba(89,174,255,.1)",c=chosen[2]||chosen[0]||"rgba(75,220,190,.08)";el.style.setProperty("--mix-a",a);el.style.setProperty("--mix-b",b);el.style.setProperty("--mix-c",c);el.querySelectorAll(".wallpaper-agent").forEach(node=>node.classList.toggle("active",active.includes(node.dataset.agent)));el.classList.toggle("maker-active",makerMode)}
+let selectedAttachments=[];
+const attachmentInput=document.getElementById("attachmentInput"),attachmentPreview=document.getElementById("attachmentPreview");
+function clearSelectedAttachments(){selectedAttachments=[];attachmentInput.value="";renderAttachmentPreview()}
+function renderAttachmentPreview(){attachmentPreview.replaceChildren();attachmentPreview.hidden=!selectedAttachments.length;selectedAttachments.forEach((file,index)=>{const chip=document.createElement("div");chip.className="attachment-chip";if(file.kind==="image"){const img=document.createElement("img");img.src=file.data;img.alt="";chip.appendChild(img)}else{const icon=document.createElement("b");icon.textContent="📄";chip.appendChild(icon)}const name=document.createElement("span");name.textContent=file.name;const remove=document.createElement("button");remove.type="button";remove.textContent="×";remove.addEventListener("click",()=>{selectedAttachments.splice(index,1);renderAttachmentPreview()});chip.append(name,remove);attachmentPreview.appendChild(chip)})}
+function readFile(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error("Could not read "+file.name));reader.readAsDataURL(file)})}
+async function prepareAttachment(file){const isImage=["image/jpeg","image/png","image/webp","image/gif"].includes(file.type);const isPdf=file.type==="application/pdf";const isText=/\.(txt|md|csv|json|js|ts|py|html|css|xml|ya?ml)$/i.test(file.name)||["text/plain","text/markdown","text/csv","application/json","text/javascript","application/javascript","text/html","text/css","application/xml","text/xml"].includes(file.type);if(!isImage&&!isPdf&&!isText)throw new Error(file.name+": use an image, PDF, or text/code document.");if(file.size>2*1024*1024)throw new Error(file.name+": files must be 2 MB or smaller.");if(isText){const content=await file.text();if(content.length>100000)throw new Error(file.name+": text files must be 100 KB or smaller.");return {name:file.name,type:file.type||"text/plain",size:file.size,data:content,kind:"text"}}const data=await readFile(file);if(isPdf)return {name:file.name,type:file.type,size:file.size,data,kind:"file"};let finalData=data;if(file.type!=="image/gif"){const img=new Image();img.src=data;await new Promise((ok,no)=>{img.onload=ok;img.onerror=no});const scale=Math.min(1,1400/Math.max(img.width,img.height));const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);finalData=canvas.toDataURL("image/jpeg",.76)}return {name:file.name,type:finalData.slice(5,finalData.indexOf(";")),size:file.size,data:finalData,kind:"image"}}
+document.getElementById("attachFilesBtn").addEventListener("click",()=>attachmentInput.click());
+attachmentInput.addEventListener("change",async()=>{const incoming=[...attachmentInput.files];if(selectedAttachments.length+incoming.length>4){alert("Attach up to 4 files per message.");attachmentInput.value="";return}try{for(const file of incoming)selectedAttachments.push(await prepareAttachment(file));if(selectedAttachments.reduce((n,x)=>n+(x.kind==="text"?0:x.data.length),0)>5*1024*1024)throw new Error("Combined attachment size is too large. Try fewer or smaller files.");renderAttachmentPreview()}catch(e){alert(e.message);selectedAttachments=[];renderAttachmentPreview()}attachmentInput.value=""});
 const AGENTS={maker:{name:"The Maker",emoji:"✦",prompt:"You are The Maker, coordinating the full AI Squad."},squad:{name:"The Squad",emoji:"✦",prompt:"The four specialists are collaborating."},thinker:{name:"Thinker",emoji:"🧠",prompt:"Take the lead as Thinker. Focus on careful reasoning, logic, and clear explanations. Give the user a direct answer in Thinker’s voice."},creator:{name:"Creator",emoji:"🎨",prompt:"Take the lead as Creator. Focus on imagination, writing, concepts, and original creative ideas. Give the user a direct answer in Creator’s voice."},researcher:{name:"Researcher",emoji:"🔎",prompt:"Take the lead as Researcher. Focus on evidence, accuracy, structured investigation, and clearly noting uncertainty. Give the user a direct answer in Researcher’s voice."},builder:{name:"Builder",emoji:"🛠️",prompt:"Take the lead as Builder. Focus on practical implementation, coding, debugging, and step-by-step project work. Give the user a direct answer in Builder’s voice."}};
 function id(){return "c_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8)}
 function activateAccountScope(userId){const next=String(userId||"guest");if(next===accountStorageId)return;accountStorageId=next;chats=loadChats();projects=loadProjects();activeId=null;makerMode=false;setSelectedAgents(["thinker"]);renderAll();setCloudSyncLabel(next==="guest"?"Browser only":"Loading private account data…");}
@@ -354,7 +362,7 @@ async function saveProject(name){
 function setCloudSyncLabel(value){cloudSyncLabel=value;const n=document.getElementById("cloudSyncStatus");if(n)n.textContent=value}
 async function signedInUser(){const {data,error}=await authClient.auth.getUser();if(error)throw error;return data.user||null}
 function cloudHeaders(token){return {apikey:SUPABASE_KEY,Authorization:"Bearer "+token,"Content-Type":"application/json"}}
-function cloudSafeChat(c){const copy={...c,messages:(c.messages||[]).map(m=>{const x={...m};delete x.image;return x;})};return copy}
+function cloudSafeChat(c){const copy={...c,messages:(c.messages||[]).map(m=>{const x={...m};delete x.image;delete x.attachmentData;return x;})};return copy}
 function persist(){try{localStorage.setItem(chatStorageKey(),JSON.stringify(chats.slice(0,100)))}catch(e){showStorageNotice()}queueCloudSync()}
 function queueCloudSync(){if(localStorage.getItem("combinze_guest_mode")==="1")return;if(cloudSyncTimer)clearTimeout(cloudSyncTimer);cloudSyncTimer=setTimeout(()=>syncCloudLibrary(),1400)}
 async function syncCloudLibrary(){
@@ -420,7 +428,7 @@ function addTurn(m){
  const av=document.createElement("div");av.className="turn-avatar";av.textContent=m.role==="user"?"●":"✦";
  const body=document.createElement("div");body.className="turn-body";
  const name=document.createElement("div");name.className="turn-name";name.textContent=m.role==="user"?"YOU":((AGENTS[m.agent]||AGENTS.maker).emoji+" "+(AGENTS[m.agent]||AGENTS.maker).name).toUpperCase();
- const text=document.createElement("div");text.className="turn-text";renderRichText(text,m.content||"");
+ const text=document.createElement("div");text.className="turn-text";renderRichText(text,m.content||"");if(m.attachments?.length){const files=document.createElement("div");files.className="turn-attachments";m.attachments.forEach(a=>{const chip=document.createElement("span");chip.className="turn-attachment-file";chip.textContent=(a.type&&a.type.startsWith("image/")?"🖼️ ":"📄 ")+a.name;files.appendChild(chip)});body.appendChild(files)}if(m.attachments?.length){const files=document.createElement("div");files.className="turn-attachments";m.attachments.forEach(a=>{const chip=document.createElement("span");chip.className="turn-attachment-file";chip.textContent=(a.type&&a.type.startsWith("image/")?"🖼️ ":"📄 ")+a.name;files.appendChild(chip)});body.appendChild(files)}
  body.append(name,text);if(m.image){const pic=document.createElement("img");pic.className="generated-image";pic.src=m.image;pic.alt="AI-generated image";body.appendChild(pic);}
  if(m.role==="assistant"&&m.contributions&&m.contributions.length){
   const details=document.createElement("details");details.className="turn-tools";const summary=document.createElement("summary");summary.className="tiny-btn";summary.textContent="See specialist contributions";details.appendChild(summary);
@@ -480,7 +488,7 @@ function exportChat(){const c=activeChat();if(!c)return;const payload={app:"Comb
 function renameChat(){const c=activeChat();if(!c)return;const next=prompt("Name this conversation:",c.title);if(next===null)return;const title=next.trim().slice(0,60);if(!title)return;c.title=title;c.updatedAt=Date.now();persist();renderAll();closeActionMenu()}
 function clearChat(){const c=activeChat();if(!c||!confirm("Clear all messages in this conversation?"))return;c.messages=[];c.title="New chat";c.updatedAt=Date.now();persist();renderAll();closeActionMenu()}
 function scrollBottom(){messagesEl.scrollTop=messagesEl.scrollHeight}
-function deleteChat(chatId){const c=chats.find(x=>x.id===chatId);if(!c)return;if(!confirm("Delete this conversation? This cannot be undone."))return;chats=chats.filter(x=>x.id!==chatId);deleteCloudChat(chatId);if(activeId===chatId)activeId=chats[0]?.id||null;persist();renderAll()}
+async function deleteChat(chatId){const c=chats.find(x=>x.id===chatId);if(!c)return;if(!confirm("Delete this conversation? This cannot be undone."))return;await deleteCloudChat(chatId);chats=chats.filter(x=>x.id!==chatId);if(activeId===chatId)activeId=chats[0]?.id||null;persist();renderAll()}
 function closeMenu(){app.classList.remove("menu-open")}
 function openMenu(){app.classList.add("menu-open")}
 function resizeInput(){input.style.height="auto";input.style.height=Math.min(input.scrollHeight,180)+"px"}
@@ -531,15 +539,15 @@ async function planMakerAgents(message,context){
   return chosen;
  }catch(e){console.warn("Maker planning fallback:",e);return ["thinker"]}
 }
-async function sendMessage(raw){
- const value=raw.trim();if(!value||busy)return;
+async function sendMessage(raw,files=selectedAttachments){
+ const value=raw.trim();if((!value&&!files.length)||busy)return;
  if(!activeChat())makeChat();
  const c=activeChat();if(!c)return;
  const chosen=selectedAgents();if(!chosen.length&&!makerMode){statusAgentHint();return;}c.agents=chosen;c.makerMode=makerMode;c.agent=makerMode?"maker":chosen.length===1?chosen[0]:"squad";const agent=makerMode?AGENTS.maker:chosen.length===1?AGENTS[chosen[0]]:AGENTS.squad;
- c.messages.push({role:"user",content:value,at:Date.now()});
+ c.messages.push({role:"user",content:value||"Please review the attached files.",attachments:files.map(x=>({name:x.name,type:x.type,size:x.size})),at:Date.now()});
  if(c.messages.length===1&&c.title==="New chat")c.title=titleFrom(value);
  c.updatedAt=Date.now();chats.sort((a,b)=>b.updatedAt-a.updatedAt);persist();renderAll();
- input.value="";resizeInput();setBusy(true);
+ input.value="";resizeInput();clearSelectedAttachments();setBusy(true);
  const pending=document.createElement("article");pending.className="turn assistant-turn";
  const avatar=document.createElement("div");avatar.className="turn-avatar";avatar.textContent="✦";
  const body=document.createElement("div");body.className="turn-body";
@@ -556,7 +564,7 @@ async function sendMessage(raw){
   let completed=0;
   if(makerMode){statusText.textContent="Maker Pro selected "+squad.length+" specialist"+(squad.length===1?"":"s")+"…";setWorkStage("Planning the team","Choosing specialists for this request",0);}else setWorkStage("Generating responses","Your selected specialists are working",1);
   const results=await Promise.allSettled(squad.map(async key=>{
-   const response=await fetchWithRetry(AGENT_API_URL,{method:"POST",headers:{"Content-Type":"application/json",...(await authHeaders())},body:JSON.stringify({agent:key,message:value,context,thinking:thinkHarder})});
+   const response=await fetchWithRetry(AGENT_API_URL,{method:"POST",headers:{"Content-Type":"application/json",...(await authHeaders())},body:JSON.stringify({agent:key,message:value||"Please review the attached files.",context,attachments:files.map(x=>({name:x.name,type:x.type,data:x.data,kind:x.kind})),thinking:thinkHarder})});
    let data;try{data=await response.json()}catch(e){throw new Error(key+" returned unreadable data")}
    if(!response.ok)throw new Error(data.error||key+" HTTP "+response.status);
    if(typeof data.reply!=="string"||!data.reply.trim())throw new Error(key+" returned an empty reply");
@@ -607,7 +615,7 @@ async function sendMessage(raw){
  }catch(err){
   status.classList.add("error");status.textContent=friendlyApiError(err&&err.message?err.message:"Unknown error");
   dots.remove();input.value=value;resizeInput();
-  const retry=document.createElement("button");retry.className="tiny-btn";retry.textContent="Try again";retry.addEventListener("click",()=>{pending.remove();const last=c.messages[c.messages.length-1];if(last&&last.role==="user"&&last.content===value)c.messages.pop();persist();sendMessage(value)});body.appendChild(retry);
+  const retry=document.createElement("button");retry.className="tiny-btn";retry.textContent="Try again";retry.addEventListener("click",()=>{pending.remove();const last=c.messages[c.messages.length-1];if(last&&last.role==="user"&&last.content===value)c.messages.pop();persist();sendMessage(value,files)});body.appendChild(retry);
  }finally{setBusy(false);input.focus();scrollBottom()}
 }
 form.addEventListener("submit",e=>{e.preventDefault();sendMessage(input.value)});
@@ -643,7 +651,7 @@ function openFeature(view){
   p("Your conversations are stored in this browser. Open one to continue.");
   const list=document.createElement("div");list.className="feature-list";
   if(!chats.length)p("No conversations yet.");
-  chats.forEach(c=>{const el=document.createElement("div");el.className="feature-row";const label=document.createElement("span");label.textContent=c.title||"New chat";const btn=document.createElement("button");btn.textContent="Open";btn.addEventListener("click",()=>{activeId=c.id;renderAll();featureModal.hidden=true;});el.append(label,btn);list.appendChild(el)});featureContent.appendChild(list);
+  chats.forEach(c=>{const el=document.createElement("div");el.className="feature-row library-chat-row";const label=document.createElement("span");label.textContent=c.title||"New chat";const actions=document.createElement("div");actions.className="library-chat-actions";const btn=document.createElement("button");btn.textContent="Open";btn.addEventListener("click",()=>{activeId=c.id;renderAll();featureModal.hidden=true;});const del=document.createElement("button");del.textContent="Delete";del.className="library-delete";del.addEventListener("click",()=>{deleteChat(c.id);if(!featureModal.hidden)openFeature("library")});actions.append(btn,del);el.append(label,actions);list.appendChild(el)});featureContent.appendChild(list);
   const cloud=document.createElement("div");cloud.className="feature-note";cloud.id="cloudSyncStatus";cloud.textContent=cloudSyncLabel;featureContent.appendChild(cloud);row("Cloud Library","Signed-in chats sync across devices","Sync now");featureContent.lastChild.querySelector("button").addEventListener("click",()=>syncCloudLibrary());note("Signed-in text chats sync securely. Guest chats stay on this device. Generated image files are kept locally and are not uploaded to the cloud Library.");
  }else if(view==="projects"){
   p("Create and organize projects. Signed-in projects sync to your Combinze account across devices.");
