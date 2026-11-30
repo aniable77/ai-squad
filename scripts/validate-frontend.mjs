@@ -23,7 +23,7 @@ scripts.forEach(([, attrs, body], index) => {
   }
 });
 
-const cacheAssets = [...sw.matchAll(/const CORE=\[([\s\S]*?)\]/)][0]?.[1] || "";
+const cacheAssets = sw.match(/const CORE=\[([\s\S]*?)\]/)?.[1] || "";
 const assets = [...cacheAssets.matchAll(/["'](\.\/[^"']+)["']/g)].map(match => match[1]);
 for (const asset of assets) {
   const path = asset.replace(/^\.\//, "");
