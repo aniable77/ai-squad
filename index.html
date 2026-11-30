@@ -488,7 +488,7 @@ function exportChat(){const c=activeChat();if(!c)return;const payload={app:"Comb
 function renameChat(){const c=activeChat();if(!c)return;const next=prompt("Name this conversation:",c.title);if(next===null)return;const title=next.trim().slice(0,60);if(!title)return;c.title=title;c.updatedAt=Date.now();persist();renderAll();closeActionMenu()}
 function clearChat(){const c=activeChat();if(!c||!confirm("Clear all messages in this conversation?"))return;c.messages=[];c.title="New chat";c.updatedAt=Date.now();persist();renderAll();closeActionMenu()}
 function scrollBottom(){messagesEl.scrollTop=messagesEl.scrollHeight}
-function deleteChat(chatId){const c=chats.find(x=>x.id===chatId);if(!c)return;if(!confirm("Delete this conversation? This cannot be undone."))return;chats=chats.filter(x=>x.id!==chatId);deleteCloudChat(chatId);if(activeId===chatId)activeId=chats[0]?.id||null;persist();renderAll()}
+async function deleteChat(chatId){const c=chats.find(x=>x.id===chatId);if(!c)return;if(!confirm("Delete this conversation? This cannot be undone."))return;await deleteCloudChat(chatId);chats=chats.filter(x=>x.id!==chatId);if(activeId===chatId)activeId=chats[0]?.id||null;persist();renderAll()}
 function closeMenu(){app.classList.remove("menu-open")}
 function openMenu(){app.classList.add("menu-open")}
 function resizeInput(){input.style.height="auto";input.style.height=Math.min(input.scrollHeight,180)+"px"}
