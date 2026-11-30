@@ -663,9 +663,9 @@ function openFeature(view){
     const cost=document.createElement("div");cost.style.cssText="font-size:25px;font-weight:800;margin:12px 0 8px";cost.textContent=price;card.appendChild(cost);
     features.forEach(t=>{const line=document.createElement("div");line.textContent="✓  "+t;line.style.cssText="font-size:12px;color:#b9c5d8;padding:4px 0";card.appendChild(line)});featureContent.appendChild(card);
    };
-   planCard("Combinze Free","$0","Available",["Chat with individual specialists","Use All Four","Basic Maker experience","Protected AI usage"],false);
-   planCard("Maker Pro","Price not set","Coming soon",["Advanced team planning","Specialist peer review","Expanded project context","Future research and coding tools"],true);
-   const status=document.createElement("div");status.className="feature-note";status.textContent="Payments and subscriptions are not connected. There is no checkout button, no charge, and no active Maker Pro purchase. Pricing and included limits will be decided before launch.";featureContent.appendChild(status);
+   planCard("Combinze Free","$0","Available",["Chat with individual specialists","Use All Four","Standard squad experience","Protected AI usage"],false);
+   planCard("Combinze Plus (Maker Pro)","Price not set","Coming soon",["Automatic team planning","Specialist collaboration and peer review","Synthesized final answers","Expanded project context"],true);
+   const status=document.createElement("div");status.className="feature-note";status.textContent="Combinze Plus is the paid tier powered by Maker Pro. Payments and subscriptions are not connected: there is no checkout, no card collection, and no active purchase. Pricing and included limits will be decided before launch.";featureContent.appendChild(status);
    note("Never enter card details here. This section is a transparent plan preview, not a payment processor.");
   }else if(view==="settings"){
    p("Manage your Combinze account and workspace.");
