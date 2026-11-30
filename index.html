@@ -428,7 +428,7 @@ function addTurn(m){
  const av=document.createElement("div");av.className="turn-avatar";av.textContent=m.role==="user"?"●":"✦";
  const body=document.createElement("div");body.className="turn-body";
  const name=document.createElement("div");name.className="turn-name";name.textContent=m.role==="user"?"YOU":((AGENTS[m.agent]||AGENTS.maker).emoji+" "+(AGENTS[m.agent]||AGENTS.maker).name).toUpperCase();
- const text=document.createElement("div");text.className="turn-text";renderRichText(text,m.content||"");if(m.attachments?.length){const files=document.createElement("div");files.className="turn-attachments";m.attachments.forEach(a=>{const chip=document.createElement("span");chip.className="turn-attachment-file";chip.textContent=(a.type&&a.type.startsWith("image/")?"🖼️ ":"📄 ")+a.name;files.appendChild(chip)});body.appendChild(files)}
+ const text=document.createElement("div");text.className="turn-text";renderRichText(text,m.content||"");if(m.attachments?.length){const files=document.createElement("div");files.className="turn-attachments";m.attachments.forEach(a=>{const chip=document.createElement("span");chip.className="turn-attachment-file";chip.textContent=(a.type&&a.type.startsWith("image/")?"🖼️ ":"📄 ")+a.name;files.appendChild(chip)});body.appendChild(files)}if(m.attachments?.length){const files=document.createElement("div");files.className="turn-attachments";m.attachments.forEach(a=>{const chip=document.createElement("span");chip.className="turn-attachment-file";chip.textContent=(a.type&&a.type.startsWith("image/")?"🖼️ ":"📄 ")+a.name;files.appendChild(chip)});body.appendChild(files)}
  body.append(name,text);if(m.image){const pic=document.createElement("img");pic.className="generated-image";pic.src=m.image;pic.alt="AI-generated image";body.appendChild(pic);}
  if(m.role==="assistant"&&m.contributions&&m.contributions.length){
   const details=document.createElement("details");details.className="turn-tools";const summary=document.createElement("summary");summary.className="tiny-btn";summary.textContent="See specialist contributions";details.appendChild(summary);
@@ -615,7 +615,7 @@ async function sendMessage(raw,files=selectedAttachments){
  }catch(err){
   status.classList.add("error");status.textContent=friendlyApiError(err&&err.message?err.message:"Unknown error");
   dots.remove();input.value=value;resizeInput();
-  const retry=document.createElement("button");retry.className="tiny-btn";retry.textContent="Try again";retry.addEventListener("click",()=>{pending.remove();const last=c.messages[c.messages.length-1];if(last&&last.role==="user"&&last.content===value)c.messages.pop();persist();sendMessage(value)});body.appendChild(retry);
+  const retry=document.createElement("button");retry.className="tiny-btn";retry.textContent="Try again";retry.addEventListener("click",()=>{pending.remove();const last=c.messages[c.messages.length-1];if(last&&last.role==="user"&&last.content===value)c.messages.pop();persist();sendMessage(value,files)});body.appendChild(retry);
  }finally{setBusy(false);input.focus();scrollBottom()}
 }
 form.addEventListener("submit",e=>{e.preventDefault();sendMessage(input.value)});
