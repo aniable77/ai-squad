@@ -505,7 +505,7 @@ function addAssistantActions(body,m){
  const memories=loadSquadMemory(),already=memories.some(x=>x.text===String(m.content||"").trim().slice(0,1200));
  action(already?"Saved to memory":"Remember this",()=>{const ok=saveSquadMemory(m.content,m.agent);if(ok){const b=bar.querySelectorAll("button")[2];b.textContent="Saved to memory";b.classList.add("saved")}},already?"saved":"");
  if(idx>=0&&idx===c.messages.length-1){
-  action("Regenerate",()=>{const lastUser=c.messages.map((x,i)=>x.role==="user"?i:-1).filter(i=>i>=0).pop();if(lastUser===undefined)return;const prompt=c.messages[lastUser].content;c.messages=c.messages.slice(0,lastUser+1);persist();renderAll();sendMessage(prompt)});
+  action("Regenerate",()=>{const lastUser=c.messages.map((x,i)=>x.role==="user"?i:-1).filter(i=>i>=0).pop();if(lastUser===undefined)return;const prompt=c.messages[lastUser].content;c.messages=c.messages.slice(0,lastUser);persist();renderAll();sendMessage(prompt)});
  }
  body.appendChild(bar);
 }
@@ -687,6 +687,8 @@ function openFeature(view){
   }else if(view==="dataControls"){
    p("Export the conversations currently available in this workspace before clearing local browser data.");
    const exportBtn=document.createElement("button");exportBtn.className="feature-primary";exportBtn.textContent="Export conversations";exportBtn.addEventListener("click",()=>{const payload={product:"Combinze",exportedAt:new Date().toISOString(),chats};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="combinze-chats-backup.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});featureContent.appendChild(exportBtn);
+   const memories=loadSquadMemory();const memoryInfo=document.createElement("div");memoryInfo.className="memory-note";memoryInfo.textContent="Squad memory: "+memories.length+" saved note"+(memories.length===1?"":"s")+". Notes you explicitly save from assistant replies are included in future squad context on this account or device.";featureContent.appendChild(memoryInfo);
+   const clearMemory=document.createElement("button");clearMemory.type="button";clearMemory.textContent="Clear saved squad memory";clearMemory.style.cssText="display:block;margin-top:10px;border:1px solid #4a456b;background:#211d39;color:#d9d0ff;border-radius:10px;padding:9px 12px";clearMemory.addEventListener("click",()=>{if(!confirm("Clear all saved squad memory notes for this account or device?"))return;localStorage.removeItem(squadMemoryKey());memoryInfo.textContent="Squad memory cleared.";});featureContent.appendChild(clearMemory);
    const clearBtn=document.createElement("button");clearBtn.type="button";clearBtn.textContent="Clear all local conversations";clearBtn.style.cssText="display:block;margin-top:12px;border:1px solid #9b5360;background:#3a2029;color:#fff;border-radius:10px;padding:10px 14px";clearBtn.addEventListener("click",()=>{if(!confirm("Delete all conversations saved in this browser? Export a backup first if you want to keep them."))return;chats=[];activeId=null;localStorage.removeItem(chatStorageKey());renderAll();featureModal.hidden=true;});featureContent.appendChild(clearBtn);
    note("Clearing removes this device’s local conversation copy only. Signed-in cloud copies remain in your Cloud Library.");
  }else if(view==="customize"){
