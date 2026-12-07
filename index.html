@@ -330,6 +330,41 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .sidebar .chat-list{flex:0 0 auto!important}
 .sidebar .side-bottom{margin-top:12px;flex:0 0 auto}
 
+
+
+/* Final scroll repair: independently scroll the navigation and chat canvas */
+.app{height:100vh;height:100dvh;min-height:0;min-width:0;overflow:hidden}
+.sidebar{
+ display:flex!important;flex-direction:column!important;
+ height:100vh!important;height:100dvh!important;
+ min-height:0!important;max-height:100vh;max-height:100dvh;
+ overflow-y:auto!important;overflow-x:hidden!important;
+ flex:0 0 280px;
+ overscroll-behavior:contain;
+ scrollbar-width:auto;
+}
+.sidebar>*{flex-shrink:0!important}
+.sidebar .workspace-nav{flex:0 0 auto!important}
+.sidebar .chat-list{flex:0 0 auto!important;min-height:48px!important}
+.sidebar .side-bottom{flex:0 0 auto!important}
+.main{min-height:0!important;min-width:0!important;overflow:hidden!important}
+.content{min-height:0!important;min-width:0!important;overflow:hidden!important}
+.messages{
+ display:block!important;
+ flex:1 1 0!important;
+ height:0!important;min-height:0!important;
+ overflow-y:auto!important;overflow-x:hidden!important;
+ overscroll-behavior-y:contain;
+ -webkit-overflow-scrolling:touch;
+}
+.welcome{
+ display:flex;flex-direction:column;
+ height:auto!important;min-height:max-content!important;
+ flex:0 0 auto!important;
+ justify-content:flex-start;
+ padding-top:34px;padding-bottom:64px;
+}
+
 </style>
 </head>
 <body>
