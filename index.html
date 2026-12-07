@@ -365,6 +365,43 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
  padding-top:34px;padding-bottom:64px;
 }
 
+
+
+/* Keep the decorative orbit beside the welcome copy, never on top of it */
+.main:has(.messages .welcome) .squad-wallpaper:before,
+.main:has(.messages .welcome) .squad-wallpaper:after{
+ left:86%!important;
+ top:42%!important;
+}
+.main:has(.messages .welcome) .squad-wallpaper .wallpaper-core{
+ left:86%!important;
+ top:42%!important;
+ width:clamp(120px,16vw,170px)!important;
+}
+.main:has(.messages .welcome) .wallpaper-core .core-symbol{font-size:48px}
+.main:has(.messages .welcome) .wallpaper-core strong{font-size:11px}
+.main:has(.messages .welcome) .wallpaper-core small{font-size:8px}
+.main:has(.messages .welcome) .wallpaper-agent{
+ left:86%!important;
+ top:42%!important;
+ width:44px;height:44px;margin:-22px;
+}
+.main:has(.messages .welcome) .wallpaper-agent[data-agent="thinker"]{--x:0px;--y:-145px}
+.main:has(.messages .welcome) .wallpaper-agent[data-agent="creator"]{--x:145px;--y:0px}
+.main:has(.messages .welcome) .wallpaper-agent[data-agent="researcher"]{--x:0px;--y:145px}
+.main:has(.messages .welcome) .wallpaper-agent[data-agent="builder"]{--x:-145px;--y:0px}
+@media(max-width:760px){
+ .main:has(.messages .welcome) .squad-wallpaper:before,
+ .main:has(.messages .welcome) .squad-wallpaper:after,
+ .main:has(.messages .welcome) .squad-wallpaper .wallpaper-core,
+ .main:has(.messages .welcome) .wallpaper-agent{left:88%!important;top:24%!important}
+ .main:has(.messages .welcome) .squad-wallpaper .wallpaper-core{width:112px!important}
+ .main:has(.messages .welcome) .wallpaper-agent[data-agent="thinker"]{--x:0px;--y:-105px}
+ .main:has(.messages .welcome) .wallpaper-agent[data-agent="creator"]{--x:105px;--y:0px}
+ .main:has(.messages .welcome) .wallpaper-agent[data-agent="researcher"]{--x:0px;--y:105px}
+ .main:has(.messages .welcome) .wallpaper-agent[data-agent="builder"]{--x:-105px;--y:0px}
+}
+
 </style>
 </head>
 <body>
