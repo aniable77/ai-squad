@@ -312,6 +312,24 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
  .squad-wallpaper:before,.squad-wallpaper:after,.squad-wallpaper .wallpaper-core,.wallpaper-agent{top:22%}
 }
 
+
+
+/* Make the entire left navigation column scroll as one continuous panel */
+.sidebar{
+ height:100vh;
+ height:100dvh;
+ min-height:0;
+ overflow-y:auto!important;
+ overflow-x:hidden!important;
+ overscroll-behavior-y:contain;
+ -webkit-overflow-scrolling:touch;
+ scrollbar-width:thin;
+ scrollbar-color:#39445a transparent;
+}
+.sidebar>*{flex-shrink:0!important}
+.sidebar .chat-list{flex:0 0 auto!important}
+.sidebar .side-bottom{margin-top:12px;flex:0 0 auto}
+
 </style>
 </head>
 <body>
