@@ -299,6 +299,19 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
   .intro-orb-position{width:58px;height:58px}
 }
 @media(prefers-reduced-motion:reduce){.intro-orbit-track,.intro-orb{animation:none!important;-webkit-animation:none!important}}
+
+
+/* Welcome screen readability and reliable vertical scrolling */
+.welcome{flex:0 0 auto;min-height:100%;padding-bottom:64px}
+.messages{min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;scrollbar-gutter:stable}
+.welcome h1 span{background:linear-gradient(95deg,#b49aff,#79c6ff);color:transparent;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+/* Keep the decorative squad orbit clear of the welcome copy */
+.squad-wallpaper:before,.squad-wallpaper:after,.squad-wallpaper .wallpaper-core,.wallpaper-agent{top:24%}
+@media(max-width:760px){
+ .welcome{min-height:max-content;padding-top:34px;padding-bottom:54px}
+ .squad-wallpaper:before,.squad-wallpaper:after,.squad-wallpaper .wallpaper-core,.wallpaper-agent{top:22%}
+}
+
 </style>
 </head>
 <body>
@@ -827,15 +840,3 @@ if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.se
 </script>
 </body>
 </html>
-
-/* Welcome screen readability and reliable vertical scrolling */
-.welcome{flex:0 0 auto;min-height:100%;padding-bottom:64px}
-.messages{min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;scrollbar-gutter:stable}
-.welcome h1 span{background:linear-gradient(95deg,#b49aff,#79c6ff);color:transparent;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;box-decoration-break:clone;-webkit-box-decoration-break:clone}
-/* Keep the decorative squad orbit clear of the welcome copy */
-.squad-wallpaper:before,.squad-wallpaper:after,.squad-wallpaper .wallpaper-core,.wallpaper-agent{top:24%}
-@media(max-width:760px){
- .welcome{min-height:max-content;padding-top:34px;padding-bottom:54px}
- .squad-wallpaper:before,.squad-wallpaper:after,.squad-wallpaper .wallpaper-core,.wallpaper-agent{top:22%}
-}
-
