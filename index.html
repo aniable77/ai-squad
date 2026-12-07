@@ -248,6 +248,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .intro-core{position:relative;z-index:4;isolation:isolate;padding:12px;text-align:center;gap:8px;overflow:hidden}.intro-core span{line-height:1;flex:none}.intro-core strong{display:block;white-space:nowrap;line-height:1.15;letter-spacing:.14em}.intro-core small{display:block;width:100%;max-width:92px;white-space:normal;text-align:center;line-height:1.3;letter-spacing:.1em;overflow-wrap:normal}.intro-orbit-track{z-index:2}
 @media(max-width:700px){.intro-stage{height:410px}.intro-orbit-track{width:min(96vw,360px);max-width:360px}.intro-orb{z-index:2}.intro-core{width:108px;height:108px;padding:9px;gap:7px}.intro-core span{font-size:27px}.intro-core strong{font-size:9px;letter-spacing:.12em}.intro-core small{font-size:6px;letter-spacing:.08em;max-width:82px}}
 @media(max-width:360px){.intro-stage{height:380px}.intro-orbit-track{width:320px}.intro-core{width:100px;height:100px}.intro-core strong{font-size:8px}.intro-core small{font-size:6px}}
+/* Give the orbiting cards extra clearance on narrow phone screens. */
+@media(max-width:700px){.intro-orb{width:72px;height:72px;border-radius:19px}.intro-orb b{font-size:7px;letter-spacing:.07em}}
+@media(max-width:360px){.intro-orb{width:66px;height:66px;border-radius:17px}.intro-orb b{font-size:6px}}
 </style>
 </head>
 <body>
