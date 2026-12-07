@@ -251,8 +251,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 /* Keep the full rotating squad inside the phone viewport with collision-free spacing. */
 @media(max-width:700px){.intro-stage{max-width:100%;overflow:visible}.intro-orbit-track{width:min(calc(100vw - 112px),300px);max-width:300px}.intro-orb{width:64px;height:64px;border-radius:17px}.intro-orb b{font-size:6px;letter-spacing:.06em}}
 @media(max-width:360px){.intro-orbit-track{width:min(calc(100vw - 96px),264px);max-width:264px}.intro-orb{width:58px;height:58px;border-radius:16px}}
-/* Orbit the four cards together while keeping each card's contents upright. */
+/* Separate each card's orbit position from its upright visual card. */
 .intro-orbit-track{
+  width:min(82%,350px)!important;
   animation:combinze-circle 18s linear infinite!important;
   animation-play-state:running!important;
   -webkit-animation:combinze-circle 18s linear infinite!important;
@@ -260,7 +261,20 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
   -webkit-transform-origin:50% 50%;
   will-change:transform;
 }
+.intro-orb-position{
+  position:absolute;
+  z-index:2;
+  width:clamp(82px,20vw,96px);
+  height:clamp(82px,20vw,96px);
+}
+.intro-orb-position.orb-thinker{top:0;left:50%;right:auto;bottom:auto;transform:translate(-50%,-50%)}
+.intro-orb-position.orb-creator{top:50%;right:0;left:auto;bottom:auto;transform:translate(50%,-50%)}
+.intro-orb-position.orb-researcher{bottom:0;left:50%;top:auto;right:auto;transform:translate(-50%,50%)}
+.intro-orb-position.orb-builder{top:50%;left:0;right:auto;bottom:auto;transform:translate(-50%,-50%)}
 .intro-orb{
+  position:relative!important;
+  top:auto!important;right:auto!important;bottom:auto!important;left:auto!important;
+  width:100%!important;height:100%!important;
   animation:combinze-counter 18s linear infinite!important;
   animation-play-state:running!important;
   -webkit-animation:combinze-counter 18s linear infinite!important;
@@ -272,8 +286,17 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
   to{transform:translate3d(-50%,-50%,0) rotate(360deg);-webkit-transform:translate3d(-50%,-50%,0) rotate(360deg)}
 }
 @keyframes combinze-counter{
-  from{rotate:0deg}
-  to{rotate:-360deg}
+  from{transform:rotate(0deg);-webkit-transform:rotate(0deg)}
+  to{transform:rotate(-360deg);-webkit-transform:rotate(-360deg)}
+}
+@media(max-width:700px){
+  .intro-orbit-track{width:min(calc(100vw - 88px),340px)!important;max-width:340px}
+  .intro-orb-position{width:64px;height:64px}
+  .intro-orb{border-radius:17px}
+}
+@media(max-width:360px){
+  .intro-orbit-track{width:min(calc(100vw - 88px),260px)!important;max-width:260px}
+  .intro-orb-position{width:58px;height:58px}
 }
 @media(prefers-reduced-motion:reduce){.intro-orbit-track,.intro-orb{animation:none!important;-webkit-animation:none!important}}
 </style>
@@ -282,7 +305,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 <section class="intro-screen" id="introScreen"><div class="intro-inner">
 <div class="intro-top"><div class="intro-brand"><div class="intro-brand-mark">✦</div><strong>COMBINZE</strong></div><div class="intro-top-note">YOUR AI SQUAD</div></div>
 <div class="intro-hero"><div class="intro-copy"><div class="intro-eyebrow">ONE CHAT. FOUR SPECIALISTS.</div><h1>Four minds. <span>One big idea.</span></h1><p class="intro-lead">Bring your ideas to a squad that thinks, creates, researches, and builds alongside you.</p></div>
-<div class="intro-stage" aria-label="Four AI specialists working together"><div class="intro-orbit orbit-one"></div><div class="intro-orbit orbit-two"></div><div class="intro-core"><span>✦</span><strong>YOUR SQUAD</strong><small>ONE PLACE. MANY MINDS.</small></div><div class="intro-orbit-track"><div class="intro-orb orb-thinker"><span>🧠</span><b>THINKER</b></div><div class="intro-orb orb-creator"><span>🎨</span><b>CREATOR</b></div><div class="intro-orb orb-researcher"><span>🔎</span><b>RESEARCHER</b></div><div class="intro-orb orb-builder"><span>🛠️</span><b>BUILDER</b></div></div></div></div>
+<div class="intro-stage" aria-label="Four AI specialists working together"><div class="intro-orbit orbit-one"></div><div class="intro-orbit orbit-two"></div><div class="intro-core"><span>✦</span><strong>YOUR SQUAD</strong><small>ONE PLACE. MANY MINDS.</small></div><div class="intro-orbit-track"><div class="intro-orb-position orb-thinker"><div class="intro-orb"><span>🧠</span><b>THINKER</b></div></div><div class="intro-orb-position orb-creator"><div class="intro-orb"><span>🎨</span><b>CREATOR</b></div></div><div class="intro-orb-position orb-researcher"><div class="intro-orb"><span>🔎</span><b>RESEARCHER</b></div></div><div class="intro-orb-position orb-builder"><div class="intro-orb"><span>🛠️</span><b>BUILDER</b></div></div></div></div></div>
 <div class="intro-capabilities"><div class="intro-feature"><span>🧠</span><div><strong>Think through an idea</strong><small>Explore options and make a clear plan.</small></div></div><div class="intro-feature"><span>🎨</span><div><strong>Create something original</strong><small>Shape concepts and bring your vision to life.</small></div></div><div class="intro-feature"><span>🔎</span><div><strong>Find the facts that matter</strong><small>Research questions and uncover useful insights.</small></div></div><div class="intro-feature"><span>🛠️</span><div><strong>Build your next big thing</strong><small>Turn a good idea into practical next steps.</small></div></div></div>
 <div class="intro-bottom"><div class="intro-actions"><button class="intro-button primary" id="introGetStarted" type="button">Get started <span aria-hidden="true">→</span></button><button class="intro-button" id="introSignIn" type="button">I already have an account</button></div><div class="intro-foot">Start free · No payment details required</div></div>
 </div></section>
