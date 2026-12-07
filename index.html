@@ -402,6 +402,25 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
  .main:has(.messages .welcome) .wallpaper-agent[data-agent="builder"]{--x:-105px;--y:0px}
 }
 
+
+
+/* Give Thinker a clear orbit position instead of letting the badge cover copy */
+.main:has(.messages .welcome) .wallpaper-agent[data-agent="thinker"]{
+ left:auto!important;
+ right:7%!important;
+ top:13%!important;
+ margin:0!important;
+ --x:0px!important;
+ --y:0px!important;
+ transform:none!important;
+ z-index:0;
+}
+@media(max-width:760px){
+ .main:has(.messages .welcome) .wallpaper-agent[data-agent="thinker"]{
+  right:5%!important;top:9%!important;
+ }
+}
+
 </style>
 </head>
 <body>
