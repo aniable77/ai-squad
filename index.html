@@ -251,7 +251,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 /* Keep the full rotating squad inside the phone viewport with collision-free spacing. */
 @media(max-width:700px){.intro-stage{max-width:100%;overflow:visible}.intro-orbit-track{width:min(calc(100vw - 112px),300px);max-width:300px}.intro-orb{width:64px;height:64px;border-radius:17px}.intro-orb b{font-size:6px;letter-spacing:.06em}}
 @media(max-width:360px){.intro-orbit-track{width:min(calc(100vw - 96px),264px);max-width:264px}.intro-orb{width:58px;height:58px;border-radius:16px}}
-/* Simple, reliable circular motion: rotate the whole four-card track. */
+/* Orbit the four cards together while keeping each card's contents upright. */
 .intro-orbit-track{
   animation:combinze-circle 18s linear infinite!important;
   animation-play-state:running!important;
@@ -260,12 +260,22 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
   -webkit-transform-origin:50% 50%;
   will-change:transform;
 }
-.intro-orb{animation:none!important;-webkit-animation:none!important;rotate:none!important}
+.intro-orb{
+  animation:combinze-counter 18s linear infinite!important;
+  animation-play-state:running!important;
+  -webkit-animation:combinze-counter 18s linear infinite!important;
+  transform-origin:50% 50%;
+  -webkit-transform-origin:50% 50%;
+}
 @keyframes combinze-circle{
   from{transform:translate3d(-50%,-50%,0) rotate(0deg);-webkit-transform:translate3d(-50%,-50%,0) rotate(0deg)}
   to{transform:translate3d(-50%,-50%,0) rotate(360deg);-webkit-transform:translate3d(-50%,-50%,0) rotate(360deg)}
 }
-@media(prefers-reduced-motion:reduce){.intro-orbit-track{animation:none!important;-webkit-animation:none!important}}
+@keyframes combinze-counter{
+  from{rotate:0deg}
+  to{rotate:-360deg}
+}
+@media(prefers-reduced-motion:reduce){.intro-orbit-track,.intro-orb{animation:none!important;-webkit-animation:none!important}}
 </style>
 </head>
 <body>
