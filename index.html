@@ -897,7 +897,7 @@ function openFeature(view){
   }else if(view==="settings"){
    p("Manage your Combinze account and workspace.");
    const accountState=document.createElement("div");accountState.className="feature-note";accountState.textContent="Loading account…";featureContent.appendChild(accountState);
-   (async()=>{try{const {data,error}=await authClient.auth.getUser();if(error)throw error;accountState.textContent=data.user?.email?"Currently signed in as "+data.user.email:"You're using guest preview. Sign in to sync chats and switch between accounts.";}catch(e){accountState.textContent="Account details are temporarily unavailable.";}})();
+   (async()=>{try{const {data,error}=await authClient.auth.getUser();if(error)throw error;const username=typeof data.user?.user_metadata?.username==="string"?data.user.user_metadata.username:"";const email=typeof data.user?.email==="string"&&!data.user.email.endsWith("@users.combinze.invalid")?data.user.email:"";accountState.textContent=username?"Signed in as @"+username:email?"Currently signed in as "+email:"You're using guest preview. Sign in to sync chats and switch between accounts.";}catch(e){accountState.textContent="Account details are temporarily unavailable.";}})();
    const leaveAccount=async()=>{const {error}=await authClient.auth.signOut();if(error){alert("Could not sign out: "+error.message);return;}localStorage.removeItem("combinze_guest_mode");document.getElementById("app").style.display="none";introScreen.hidden=true;authScreen.hidden=false;setAuthMode("login");featureModal.hidden=true;};
    row("Switch account","Sign out, then choose another existing account or create one",{label:"Switch",run:leaveAccount});
    row("Log out","End your current Combinze session",{label:"Log out",run:leaveAccount});
