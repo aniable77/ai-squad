@@ -457,33 +457,6 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 
 
 
-/* Laptop welcome composition: move the decorative squad orbit clear of the headline. */
-@media(min-width:761px){
- .main:has(.messages .welcome) .squad-wallpaper:before,
- .main:has(.messages .welcome) .squad-wallpaper:after,
- .main:has(.messages .welcome) .squad-wallpaper .wallpaper-core,
- .main:has(.messages .welcome) .wallpaper-agent{
-  left:100%!important;
-  top:40%!important;
- }
- .main:has(.messages .welcome) .squad-wallpaper:before{width:390px!important}
- .main:has(.messages .welcome) .squad-wallpaper:after{width:510px!important}
- .main:has(.messages .welcome) .squad-wallpaper .wallpaper-core{
-  width:148px!important;
-  opacity:.88;
- }
- .main:has(.messages .welcome) .wallpaper-agent{
-  width:48px!important;height:48px!important;margin:-24px!important;
- }
- .main:has(.messages .welcome) .wallpaper-agent[data-agent="thinker"]{
-  left:auto!important;right:3%!important;top:13%!important;
-  width:48px!important;height:48px!important;margin:0!important;
- }
- .main:has(.messages .welcome) .wallpaper-agent[data-agent="creator"]{--x:112px!important;--y:0px!important}
- .main:has(.messages .welcome) .wallpaper-agent[data-agent="researcher"]{--x:0px!important;--y:112px!important}
- .main:has(.messages .welcome) .wallpaper-agent[data-agent="builder"]{--x:-112px!important;--y:0px!important}
- .main:has(.messages .welcome) .welcome{position:relative;z-index:2}
-}
 </style>
 </head>
 <body>
