@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS account_daily_messages (
   usage_day TEXT NOT NULL,
   request_id TEXT NOT NULL,
   created_at INTEGER NOT NULL,
+  call_count INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (account_key, usage_day, request_id)
 );
 CREATE INDEX IF NOT EXISTS idx_account_daily_messages_day
