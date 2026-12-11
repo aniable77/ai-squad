@@ -128,6 +128,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .send-btn{width:39px;height:39px;flex:none;border:0;border-radius:12px;background:linear-gradient(135deg,#9674f4,#4c96e9);display:grid;place-items:center;cursor:pointer;font-size:17px;box-shadow:0 5px 18px #775be944}
 .send-btn:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
 .composer-note{text-align:center;color:#657087;font-size:10px;margin-top:10px}.usage-meter{text-align:center;color:#8290aa;font-size:11px;margin-top:7px;min-height:16px}.usage-meter.at-limit{color:#f0b56a;font-weight:600}
+
+.submission-boost{display:flex;justify-content:center;margin-top:9px}.boost-open{border:1px solid rgba(156,131,255,.35);background:rgba(156,131,255,.1);color:#cbbcff;border-radius:999px;padding:7px 12px;font-size:11px;font-weight:700;cursor:pointer}.boost-open:hover{background:rgba(156,131,255,.18);border-color:#a78bfa}.boost-modal{position:fixed;inset:0;z-index:120;background:#05070bdc;display:grid;place-items:center;padding:18px}.boost-modal[hidden]{display:none}.boost-card{position:relative;width:min(420px,100%);padding:25px;border:1px solid #39435a;border-radius:20px;background:#111827;box-shadow:0 20px 70px #000b}.boost-card h2{margin:0 30px 9px 0;font-size:21px}.boost-card p{color:#aab5ca;font-size:13px;line-height:1.6}.boost-card .boost-status{margin-top:15px;padding:11px 12px;border:1px solid rgba(156,131,255,.2);border-radius:11px;background:rgba(156,131,255,.08);color:#cbbcff;font-size:12px}.boost-close{position:absolute;right:13px;top:10px;border:0;background:transparent;color:#aeb8ca;font-size:25px;cursor:pointer}
 .mobile-backdrop{display:none}
 .empty-list{color:#68738a;font-size:12px;padding:12px 9px}
 @media(max-width:760px){
@@ -514,12 +516,12 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
      <textarea id="userInput" rows="1" maxlength="6000" placeholder="Message your squad..." aria-label="Message The Maker"></textarea>
      <button class="send-btn" id="sendBtn" type="submit" aria-label="Send message">➤</button>
     </form>
-    <div id="attachmentPreview" class="attachment-preview" hidden></div><div class="composer-note">Attach photos or documents to give your squad more context.</div><div id="usageMeter" class="usage-meter" role="status" aria-live="polite">Checking daily messages…</div>
+    <div id="attachmentPreview" class="attachment-preview" hidden></div><div class="composer-note">Attach photos or documents to give your squad more context.</div><div id="usageMeter" class="usage-meter" role="status" aria-live="polite">Checking daily messages…</div><div class="submission-boost"><button type="button" class="boost-open" id="submissionBoostOpen">Need more submissions? Explore a 7-day boost ↗</button></div>
    </div>
   </section>
  </main>
 </div>
-<div class="feature-modal" id="featureModal" hidden><section class="feature-card" role="dialog" aria-modal="true" aria-labelledby="featureTitle"><div class="feature-head"><h2 id="featureTitle">Workspace</h2><button class="feature-close" id="featureClose" type="button" aria-label="Close">×</button></div><div class="feature-content" id="featureContent"></div></section></div>
+<div class="boost-modal" id="submissionBoostModal" hidden><section class="boost-card" role="dialog" aria-modal="true" aria-labelledby="submissionBoostTitle"><button class="boost-close" id="submissionBoostClose" type="button" aria-label="Close">×</button><h2 id="submissionBoostTitle">7-day submission boost</h2><p>Need more room to work? We’re planning a temporary add-on that gives your account extra chat submissions for seven days.</p><div class="boost-status">Coming soon · Price and extra submission amount not set · Checkout is not connected. No payment will be taken.</div></section></div><div class="feature-modal" id="featureModal" hidden><section class="feature-card" role="dialog" aria-modal="true" aria-labelledby="featureTitle"><div class="feature-head"><h2 id="featureTitle">Workspace</h2><button class="feature-close" id="featureClose" type="button" aria-label="Close">×</button></div><div class="feature-content" id="featureContent"></div></section></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (function(){
@@ -556,6 +558,11 @@ async function authHeaders(){const {data,error}=await authClient.auth.getSession
 let dailyUsageState=null;
 let dailyUsageClock=null;
 let dailyUsageRefreshing=false;
+const submissionBoostModal=document.getElementById("submissionBoostModal");
+document.getElementById("submissionBoostOpen").addEventListener("click",()=>{submissionBoostModal.hidden=false;document.getElementById("submissionBoostClose").focus();});
+document.getElementById("submissionBoostClose").addEventListener("click",()=>{submissionBoostModal.hidden=true;});
+submissionBoostModal.addEventListener("click",e=>{if(e.target===submissionBoostModal)submissionBoostModal.hidden=true;});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!submissionBoostModal.hidden)submissionBoostModal.hidden=true;});
 function renderDailyUsage(){const el=document.getElementById("usageMeter");if(!el)return;if(!dailyUsageState){el.textContent="Daily message allowance: 20 messages";return;}const left=Math.max(0,Date.parse(dailyUsageState.resetAt)-Date.now());if(left<=0){refreshDailyUsage();return;}const h=Math.floor(left/3600000),m=Math.floor(left%3600000/60000),s=Math.floor(left%60000/1000);const timer=[h,m,s].map(x=>String(x).padStart(2,"0")).join(":");const reached=dailyUsageState.used>=dailyUsageState.limit;el.classList.toggle("at-limit",reached);el.textContent=reached?"Daily limit reached · You can message again in "+timer:"Daily messages: "+dailyUsageState.used+" / "+dailyUsageState.limit+" · Resets in "+timer;const locked=reached;sendBtn.disabled=busy||locked;input.disabled=busy||locked;if(locked)input.placeholder="Daily limit reached — come back after the reset";else if(input.disabled)input.placeholder="Message your squad…";}
 async function refreshDailyUsage(){if(dailyUsageRefreshing)return;dailyUsageRefreshing=true;try{const headers=await authHeaders();const response=await fetch(AGENT_API_URL.replace(/\/chat$/,"/usage"),{headers});if(!response.ok)throw new Error("Usage status unavailable");dailyUsageState=await response.json();renderDailyUsage();}catch(e){console.warn("Daily usage status unavailable",e);const el=document.getElementById("usageMeter");if(el)el.textContent="Daily allowance: 20 messages · Status temporarily unavailable";}finally{dailyUsageRefreshing=false;}}
 
