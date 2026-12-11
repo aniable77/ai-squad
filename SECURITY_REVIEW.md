@@ -1,0 +1,145 @@
+# Combinze security and reliability review
+
+Date: 2026-11-29
+Scope: Read-only review of the GitHub Pages frontend, the connected Cloudflare Workers, and the existing billing draft PR. No production settings, database schema, secrets, or deployments were changed.
+
+## Confirmed architecture
+
+- The public frontend is hosted at `https://aniable77.github.io`.
+- The frontend routes chat and image requests through `combinze-agent-router`.
+- The router has a single allowed browser origin (`https://aniable77.github.io`), Supabase user verification for admin routes, D1 usage accounting, and separate chat/image rate-limit bindings.
+- The router uses a daily estimated-usage budget in D1. This is an estimate, not a substitute for Cloudflare billing alerts.
+- The four specialist Workers require an internal header token, validate JSON/message sizes, and call Workers AI.
+- The Maker Worker fans out to the four specialist Workers and has an in-memory rate limiter.
+- A separate `ai-squad-backend` Worker remains deployed and has a wildcard CORS policy.
+
+## Findings
+
+### High priority: review the legacy `ai-squad-backend` Worker
+
+The deployed source currently allows `Access-Control-Allow-Origin: *`, accepts chat requests without Supabase authentication or an internal shared-token check, and does not show a rate limiter. It also calls Workers AI directly. This is separate from the frontend's currently configured router URL, so it may be legacy/unreferenced, but its public endpoint should be checked.
+
+Recommended safe action: confirm whether anything still uses this Worker. If unused, disable or remove it only after confirming dependencies and with an explicit owner-approved change. If it must remain, add authentication, rate limiting, strict input validation, and a narrow origin policy. Do not assume CORS is authentication.
+
+### Medium priority: Maker rate limiting is isolate-local
+
+The Maker's rate limiter uses a JavaScript `Map` in one Worker isolate. It can reset when isolates recycle and is not globally consistent across instances. The main router's shared Cloudflare rate-limit bindings are a stronger control. Consider routing Maker requests through shared rate limiting or attaching durable limits at the edge.
+
+### Medium priority: specialist endpoints depend on a shared internal token
+
+The four specialist Workers reject requests without `X-Combinze-Internal` matching `env.INTERNAL_TOKEN`. Verify that each Worker has a strong, unique secret configured and that the value is never exposed in frontend code, logs, or public repositories. Rotate only through a planned coordinated change because the Maker must use the matching value.
+
+### Medium priority: budget controls need billing reconciliation
+
+The router records estimated AI costs and blocks requests after a configured daily estimate. Keep Cloudflare account billing alerts enabled and periodically compare actual invoices with the estimate. Do not describe the estimate as an exact spend cap.
+
+### Billing draft is incomplete and must remain unmerged
+
+PR #1 (`feature/monthly-billing`) is still a draft. It currently supports only one monthly Stripe Price ID. It does not include annual pricing, customer portal/cancellation flow, full webhook event coverage for invoice/payment failures, idempotent event storage, pricing UI, or server-side paid-feature enforcement. The SQL migration has not been applied and the Worker handler has not been mounted or deployed.
+
+Before implementation, decide monthly and annual price points and paid feature entitlements. An eligible adult must manage the merchant account and approve all payment/business settings. Use Stripe test mode first.
+
+## Safe next steps
+
+1. Verify whether `ai-squad-backend` is unused by searching all frontend and deployment references before changing it.
+2. Review the full router source and its configured bindings; test malformed requests, unauthorized admin calls, origin rejection, and rate-limit behavior without stressing production.
+3. Add annual Stripe price selection to the draft only after price IDs and product tiers are decided.
+4. Add webhook idempotency and invoice/payment failure handling before any real billing test.
+5. Add a responsive-layout and accessibility pass to the frontend on a separate branch.
+6. Do not merge, apply SQL, change secrets, or deploy until the user explicitly approves the exact changes.
+
+## Limitations
+
+This is a source/configuration review, not a penetration test. No live endpoint load tests, secret rotation, production writes, or payment transactions were performed.
+
+## Follow-up: legacy backend dependency check
+
+The current default-branch `index.html` was fetched and searched for both `ai-squad-backend` and `ai-squad-backend.reedyjhaddon.workers.dev`; neither string appears. The frontend does reference `combinze-agent-router` for chat/image API traffic. The current `sw.js` only caches same-origin static shell assets and does not reference the legacy Worker.
+
+This is evidence that the current checked-in frontend does not call the legacy Worker directly. It is not proof that no external client, old deployment, bookmark, or third-party integration uses its public URL. Therefore the Worker should remain untouched until its usage is checked in Cloudflare analytics/logs and any external consumers are ruled out.
+
+
+## Follow-up: Cloudflare usage confirms legacy Worker activity
+
+Cloudflare Workers Observability usage was checked read-only for the trailing 30-day window ending 2026-11-29 (UTC). The `cloudflare-workers` dataset reported **100 events** for service `ai-squad-backend`, all bucketed on 2026-11-26 (event size reported as 397,600 bytes). This confirms the legacy Worker has recent observed activity; it must **not** be treated as unused or disabled based only on the current repository frontend not referencing it. Next step is to identify the request sources/routes using telemetry or logs, then plan hardening without interrupting legitimate clients.
+
+## Router code-review notes (read-only inspection)
+
+The deployed `combinze-agent-router` source was re-read. Positive controls include an explicit allowed browser origin, per-IP and (when signed in) per-user rate limiting, a D1-backed estimated daily budget, an emergency-shutdown check, Supabase token verification when an Authorization header is supplied, and admin membership checks for admin routes.
+
+Items to validate or improve before changing production:
+
+- The public `/chat` and `/image` routes accept requests without a Supabase bearer token; this may be intentional for guest access, but IP limits alone are not a strong identity or abuse control.
+- JSON bodies are parsed before a request-size cap is enforced; message/prompt fields are length-checked afterward. Add a streaming/content-length guard before parsing to reduce oversized-body resource risk.
+- Admin routes parse JSON without an explicit body-size cap; add the same bounded parsing.
+- CORS allowlisting is a browser control, not authentication. Requests without an Origin header are not rejected by the origin check; rely on actual auth/authorization for protected actions.
+- The daily budget is an estimated usage guard, not a Cloudflare billing hard cap; continue reconciling it against actual Cloudflare billing/alerts.
+
+These are review findings only. No deployed Worker, secret, binding, database, or production setting was changed.
+
+
+## Confirmed live caller evidence (Cloudflare telemetry)
+
+A read-only Workers Observability event query for the trailing 7 days (ending 2026-11-29 UTC) returned events for `ai-squad-backend` whose request origin and referer were `https://aniable77.github.io/`, with requests to `POST /chat` and matching CORS preflights to `OPTIONS /chat`. A grouped query returned 27 OPTIONS events, 20 POST events with outcome `ok`, and 7 POST events with outcome `canceled` for that origin/path grouping. Individual sampled events showed mobile Safari requests. This is strong evidence that a browser session on the current GitHub Pages origin is still reaching the legacy endpoint, despite the currently fetched `main/index.html` pointing at the newer router.
+
+Likely explanations to investigate include an older cached frontend/service-worker client or another still-served frontend asset/version. The telemetry does not identify the exact page/script responsible, and must not be used to infer a particular person's identity. Do not disable the legacy Worker. Next investigation: inspect deployed/current page assets and service-worker cache/version behavior, reproduce safely with browser network diagnostics if available, and map the old endpoint call to its exact client before planning a migration. Treat the legacy Worker as actively depended upon until that is resolved.
+
+
+## Timeline reconciliation: legacy traffic predates latest frontend commits
+
+The observed legacy Worker request events were timestamped 2026-11-26. The current default-branch `index.html` was fetched and confirmed to use `combinze-agent-router` for chat and image calls, with no legacy backend URL. GitHub commit history shows subsequent frontend changes on 2026-11-28 (including commits `75593bb`, `5466bfc`, and `9514601`), after the observed legacy traffic. This makes an older deployed/cached page or a previously open client a plausible explanation for the historical events; it does not establish the exact cause. The observed traffic should therefore be treated as historical activity, not proof that the current frontend still calls the legacy Worker. Re-check telemetry after the 2026-11-28 updates to determine whether any new legacy requests occur. Do not disable the legacy Worker until that check and dependency verification are complete.
+
+The current service worker uses a network-first strategy for navigations and caches the latest successful `index.html`; its cache name is `combinze-shell-v4`. This is not, by itself, evidence that the service worker caused the 2026-11-26 requests.
+
+
+## Production changes after owner authorization (2026-11-29)
+
+The project owner explicitly authorized live changes. Two Workers were updated through the Cloudflare API and the deployed scripts/settings were fetched afterward to verify the uploaded versions.
+
+### Legacy `ai-squad-backend` retired
+
+- A read-only telemetry query covering the period after the latest 2026-11-28 frontend commits returned no recorded events for this Worker in that observed window.
+- The Worker was changed to a retirement response: `POST /chat` returns HTTP 410, the root health response identifies the endpoint as retired, and the old wildcard CORS policy was narrowed to the GitHub Pages origin.
+- The Worker no longer invokes Workers AI.
+- This was a deliberate live change after the user authorized live modifications. Historical 2026-11-26 traffic remains documented above; the telemetry check does not prove that no external client could ever call the endpoint.
+
+### Active router request-size protection
+
+- `combinze-agent-router` now enforces a 24 KiB streaming request-body cap before JSON parsing for `/chat`, `/image`, and `/admin/budget`.
+- These routes now require `application/json`.
+- Existing AI, D1, and chat/image rate-limit bindings were preserved.
+- Cloudflare accepted the deployment and a subsequent script/settings read confirmed the guard and bindings. A live HTTP smoke test could not be completed from the execution environment because outbound requests to the Worker hostname were blocked.
+
+### Maker request validation and shared rate limiting
+
+- `combinze-maker` now enforces a 24 KiB request-body limit using UTF-8 byte length, requires `application/json`, and no longer returns internal exception details to callers.
+- The previous isolate-local JavaScript `Map` limiter was replaced with a Cloudflare Workers Rate Limiting binding named `MAKER_LIMITER` (8 requests per 60 seconds per IP key, namespace ID `741003`).
+- The limiter fails closed with HTTP 503 if its binding is unavailable.
+- The Maker's AI and existing `INTERNAL_TOKEN` bindings were preserved and verified after deployment.
+- Cloudflare rate limiting is distributed/approximate and should not be described as a globally exact counter. It is still preferable to the previous isolate-local map for shared edge enforcement.
+
+### Verification limitations and follow-up
+
+- Cloudflare confirmed all three deployments and subsequent read-back confirmed the intended source and bindings.
+- The execution environment blocked direct HTTP smoke tests to the Worker hostnames, so runtime behavior has not yet been independently exercised from an external client.
+- Next: arrange controlled, low-volume endpoint tests from an allowed client; confirm the legacy endpoint returns 410 and the current frontend still works through the router; monitor Worker telemetry and actual Cloudflare billing.
+
+
+### Frontend/router contract and Maker architecture check (2026-11-29)
+
+- The production frontend's four Agent Router chat calls were sending JSON bodies with `Content-Type: text/plain;charset=UTF-8`, while the live router correctly requires `application/json`. This contract mismatch caused the router to reject those requests with HTTP 415.
+- Updated all four affected calls on `main` to send `application/json`. GitHub read-back confirmed the four calls now match the router's content-type requirement.
+- The Maker planner now includes recent conversation context when choosing specialists. The selected specialist calls and final synthesis still go through the Agent Router, so their estimated usage is accounted for by the existing D1 ledger.
+- The frontend does not call `MAKER_API_URL`; its Maker mode is currently implemented client-side using the Agent Router. The separate `combinze-maker` Worker fans out directly to specialist Workers and performs its own synthesis without the shared D1 usage ledger. Its per-IP rate limiter is not a substitute for the daily budget.
+- Do not switch the frontend to the separate Maker Worker until shared usage accounting or an equivalent enforced budget is implemented and verified. The unused Worker remains a cost-control follow-up; avoid describing Maker's full backend path as unified until that is resolved.
+- The frontend changes were committed directly to `main` after the user authorized live changes. Static GitHub read-back verified the request headers and planner prompt. A live browser-to-Worker smoke test remains outstanding because direct HTTP requests from the execution environment are blocked.
+
+- Follow-up refinement: Maker routing context is now sent in the router's dedicated `context` field (which the router bounds) rather than concatenated into the planner's `message` field, avoiding accidental 6,000-character message-limit failures. The unused `MAKER_API_URL` frontend constant was removed so the UI no longer advertises the separate, unbudgeted Worker as its active Maker endpoint.
+
+
+### Gemma 4 empty-response mitigation (2026-11-29)
+
+- Reproduced the relevant code path by inspection: the Agent Router invokes `@cf/google/gemma-4-26b-a4b-it` for normal chat with a 512-token output cap but did not explicitly disable Gemma 4's thinking mode.
+- Cloudflare's current Workers AI example for Gemma 4 sets `chat_template_kwargs.enable_thinking=false` for ordinary chat generation. This is now passed on the Router's inference call to avoid spending the small output budget on hidden reasoning instead of a user-visible answer.
+- Deployed Router version tag `c55b397bbdcf4ca9bd7908bc3e1b7c32`, deployment `f192aa1510eb47528d54fbe4c86fbc5c`. Read-back verified the option is present and AI, CHAT_LIMITER, IMAGE_LIMITER, and USAGE_DB bindings remain.
+- This is a reasoned mitigation, not yet a confirmed resolution: a real browser-to-Worker chat smoke test is still required. If empty responses persist, inspect the raw Workers AI result metadata/finish reason and verify actual inference behavior before changing model or limits.
