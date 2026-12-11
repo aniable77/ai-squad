@@ -485,6 +485,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
    <button type="button" data-view="health"><span class="nav-icon">♡</span> Health</button>
    <button type="button" data-view="finances"><span class="nav-icon">$</span> Finances</button>
    <button type="button" data-view="images"><span class="nav-icon">◉</span> Images</button>
+   <button type="button" data-view="account"><span class="nav-icon">◉</span> Account & usage</button>
    <button type="button" data-view="settings"><span class="nav-icon">⚙</span> Settings</button>
    <button type="button" id="adminNav" data-view="admin" hidden><span class="nav-icon">🔐</span> Admin Dashboard</button>
   </nav>
@@ -894,7 +895,7 @@ document.getElementById("newChat").addEventListener("click",makeChat);
 document.getElementById("newChatTop").addEventListener("click",makeChat);
 const featureModal=document.getElementById("featureModal"),featureTitle=document.getElementById("featureTitle"),featureContent=document.getElementById("featureContent");
 function openFeature(view){
- const names={scheduled:"Scheduled",library:"Library",customize:"Customize Combinze",projects:"Projects",billing:"Plans & billing",plugins:"Plugins",remote:"Remote control",health:"Health",finances:"Finances",images:"Images",settings:"Settings",admin:"Admin Dashboard"};
+ const names={scheduled:"Scheduled",library:"Library",customize:"Customize Combinze",projects:"Projects",billing:"Plans & billing",plugins:"Plugins",remote:"Remote control",health:"Health",finances:"Finances",images:"Images",account:"Account & usage",settings:"Settings",admin:"Admin Dashboard"};
  featureTitle.textContent=names[view]||"Workspace";featureContent.replaceChildren();
  const p=(t)=>{const el=document.createElement("p");el.textContent=t;featureContent.appendChild(el);return el};
  const note=(t)=>{const el=document.createElement("div");el.className="feature-note";el.textContent=t;featureContent.appendChild(el)};
@@ -944,6 +945,21 @@ function openFeature(view){
    planCard("Combinze Plus (Maker Pro)","Price not set","Coming soon",["Automatic team planning","Specialist collaboration and peer review","Synthesized final answers","Expanded project context"],true);
    const status=document.createElement("div");status.className="feature-note";status.textContent="Combinze Plus is the paid tier powered by Maker Pro. Payments and subscriptions are not connected: there is no checkout, no card collection, and no active purchase. Pricing and included limits will be decided before launch.";featureContent.appendChild(status);
    note("Never enter card details here. This section is a transparent plan preview, not a payment processor.");
+  }else if(view==="account"){
+   p("A live overview of your account and daily Combinze chat allowance.");
+   const identity=document.createElement("div");identity.className="feature-note";identity.textContent="Checking your account…";featureContent.appendChild(identity);
+   const usageCard=document.createElement("section");usageCard.style.cssText="border:1px solid rgba(156,131,255,.25);border-radius:15px;padding:16px;margin:12px 0;background:linear-gradient(135deg,rgba(119,91,205,.13),rgba(57,119,184,.08))";featureContent.appendChild(usageCard);
+   const usageHeading=document.createElement("div");usageHeading.style.cssText="font-size:13px;color:#aeb9cf;font-weight:750";usageHeading.textContent="TODAY’S CHAT SUBMISSIONS";usageCard.appendChild(usageHeading);
+   const usageCount=document.createElement("div");usageCount.style.cssText="font-size:32px;font-weight:850;letter-spacing:-.04em;margin:9px 0 3px";usageCard.appendChild(usageCount);
+   const usageRemaining=document.createElement("div");usageRemaining.style.cssText="font-size:12px;color:#aab5ca";usageCard.appendChild(usageRemaining);
+   const track=document.createElement("div");track.style.cssText="height:8px;border-radius:99px;background:#ffffff12;overflow:hidden;margin:14px 0 10px";const fill=document.createElement("div");fill.style.cssText="height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#9c83ff,#6aa9ff);transition:width .25s";track.appendChild(fill);usageCard.appendChild(track);
+   const reset=document.createElement("div");reset.style.cssText="font-size:11px;color:#8996ad";usageCard.appendChild(reset);
+   const boost=document.createElement("div");boost.className="feature-note";boost.textContent="7-day submission boost: Not active · Planned feature · Checkout is not connected.";featureContent.appendChild(boost);
+   const refresh=document.createElement("button");refresh.type="button";refresh.className="feature-primary";refresh.textContent="↻ Refresh usage";refresh.style.marginTop="10px";featureContent.appendChild(refresh);
+   const renderAccountUsage=()=>{if(!dailyUsageState){usageCount.textContent="— / 20";usageRemaining.textContent="Usage information is temporarily unavailable.";fill.style.width="0%";reset.textContent="Try refreshing in a moment.";return;}const used=Math.max(0,Number(dailyUsageState.used)||0),limit=Math.max(1,Number(dailyUsageState.limit)||20),remaining=Math.max(0,limit-used);usageCount.textContent=used+" / "+limit;usageRemaining.textContent=remaining+" submission"+(remaining===1?"":"s")+" remaining today";fill.style.width=Math.min(100,used/limit*100)+"%";const when=new Date(dailyUsageState.resetAt);reset.textContent="Daily allowance resets "+(Number.isNaN(when.getTime())?"at the next UTC day":when.toLocaleString([], {weekday:"short",hour:"numeric",minute:"2-digit",timeZoneName:"short"}));};
+   (async()=>{try{if(localStorage.getItem("combinze_guest_mode")==="1"){identity.textContent="Guest preview · Usage is tracked separately for this browser’s network.";}else{const {data,error}=await authClient.auth.getUser();if(error)throw error;const username=typeof data.user?.user_metadata?.username==="string"?data.user.user_metadata.username:"";const email=typeof data.user?.email==="string"&&!data.user.email.endsWith("@users.combinze.invalid")?data.user.email:"";identity.textContent=username?"Signed in as @"+username:email?"Signed in as "+email:"Account details unavailable.";}}catch(e){identity.textContent="Account details are temporarily unavailable.";}await refreshDailyUsage();renderAccountUsage();if(!dailyUsageState)note("Usage could not be loaded. Your chat allowance is still protected by the server.");})();
+   refresh.addEventListener("click",async()=>{refresh.disabled=true;refresh.textContent="Refreshing…";await refreshDailyUsage();renderAccountUsage();refresh.disabled=false;refresh.textContent="↻ Refresh usage";});
+   note("Your daily chat allowance is 20 submissions. Squad specialists working on one message are grouped as one submission. Image generation is tracked separately.");
   }else if(view==="settings"){
    p("Manage your Combinze account and workspace.");
    const accountState=document.createElement("div");accountState.className="feature-note";accountState.textContent="Loading account…";featureContent.appendChild(accountState);
