@@ -373,6 +373,35 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 
 
 
+
+/* Phone layout: move the decorative squad orbit beyond the headline's text column. */
+@media(max-width:760px){
+ .main:has(.messages .welcome) .squad-wallpaper:before,
+ .main:has(.messages .welcome) .squad-wallpaper:after,
+ .main:has(.messages .welcome) .squad-wallpaper .wallpaper-core,
+ .main:has(.messages .welcome) .wallpaper-agent:not([data-agent="thinker"]){
+  left:112%!important;
+  top:24%!important;
+ }
+ .main:has(.messages .welcome) .squad-wallpaper .wallpaper-core{
+  width:96px!important;
+ }
+ .main:has(.messages .welcome) .wallpaper-agent:not([data-agent="thinker"]){
+  width:38px!important;height:38px!important;margin:-19px!important;
+ }
+ .main:has(.messages .welcome) .wallpaper-agent[data-agent="creator"]{--x:88px!important;--y:0px!important}
+ .main:has(.messages .welcome) .wallpaper-agent[data-agent="researcher"]{--x:0px!important;--y:88px!important}
+ .main:has(.messages .welcome) .wallpaper-agent[data-agent="builder"]{--x:-88px!important;--y:0px!important}
+ .main:has(.messages .welcome) .squad-wallpaper:before{width:210px!important}
+ .main:has(.messages .welcome) .squad-wallpaper:after{width:270px!important}
+}
+@media(max-width:390px){
+ .main:has(.messages .welcome) .squad-wallpaper .wallpaper-core{width:86px!important}
+ .main:has(.messages .welcome) .wallpaper-agent[data-agent="creator"]{--x:76px!important}
+ .main:has(.messages .welcome) .wallpaper-agent[data-agent="researcher"]{--y:76px!important}
+ .main:has(.messages .welcome) .wallpaper-agent[data-agent="builder"]{--x:-76px!important}
+}
+
 /* Keep the decorative orbit beside the welcome copy, never on top of it */
 .main:has(.messages .welcome) .squad-wallpaper:before,
 .main:has(.messages .welcome) .squad-wallpaper:after{
