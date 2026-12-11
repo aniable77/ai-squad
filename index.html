@@ -127,7 +127,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .composer textarea::placeholder{color:#758096}
 .send-btn{width:39px;height:39px;flex:none;border:0;border-radius:12px;background:linear-gradient(135deg,#9674f4,#4c96e9);display:grid;place-items:center;cursor:pointer;font-size:17px;box-shadow:0 5px 18px #775be944}
 .send-btn:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
-.composer-note{text-align:center;color:#657087;font-size:10px;margin-top:10px}
+.composer-note{text-align:center;color:#657087;font-size:10px;margin-top:10px}.usage-meter{text-align:center;color:#8290aa;font-size:11px;margin-top:7px;min-height:16px}.usage-meter.at-limit{color:#f0b56a;font-weight:600}
 .mobile-backdrop{display:none}
 .empty-list{color:#68738a;font-size:12px;padding:12px 9px}
 @media(max-width:760px){
@@ -514,7 +514,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
      <textarea id="userInput" rows="1" maxlength="6000" placeholder="Message your squad..." aria-label="Message The Maker"></textarea>
      <button class="send-btn" id="sendBtn" type="submit" aria-label="Send message">➤</button>
     </form>
-    <div id="attachmentPreview" class="attachment-preview" hidden></div><div class="composer-note">Attach photos or documents to give your squad more context.</div>
+    <div id="attachmentPreview" class="attachment-preview" hidden></div><div class="composer-note">Attach photos or documents to give your squad more context.</div><div id="usageMeter" class="usage-meter" role="status" aria-live="polite">Checking daily messages…</div>
    </div>
   </section>
  </main>
@@ -545,7 +545,7 @@ renderRememberedAccounts();
   if(r.ok&&await r.json()===true)button.hidden=false;
  }catch(e){console.warn("Admin check unavailable")}
 }
-function showCombinze(){introScreen.hidden=true;authScreen.hidden=true;document.getElementById("app").style.display="grid";const tag=document.querySelector(".top-tag");if(tag)tag.textContent=localStorage.getItem("combinze_guest_mode")==="1"?"● GUEST PREVIEW":"● SQUAD ONLINE";}
+function showCombinze(){introScreen.hidden=true;authScreen.hidden=true;document.getElementById("app").style.display="grid";const tag=document.querySelector(".top-tag");if(tag)tag.textContent=localStorage.getItem("combinze_guest_mode")==="1"?"● GUEST PREVIEW":"● SQUAD ONLINE";refreshDailyUsage();if(!dailyUsageClock)dailyUsageClock=setInterval(renderDailyUsage,1000);}
 document.getElementById("guestMode").addEventListener("click",()=>{localStorage.setItem("combinze_last_auth_method","guest");localStorage.setItem("combinze_guest_mode","1");showCombinze();});
 (async()=>{const {data,error}=await authClient.auth.getSession();if(error){authError.textContent=error.message;return;}if(data.session){localStorage.removeItem("combinze_guest_mode");showCombinze();refreshAdminAccess();syncCloudLibrary();syncCloudProjects();}else if(localStorage.getItem("combinze_guest_mode")==="1")showCombinze();})();
 authClient.auth.onAuthStateChange((event,session)=>{if(session){if(session.user?.user_metadata?.username||session.user?.email)rememberAccount(session.user.user_metadata?.username||session.user.email);localStorage.removeItem("combinze_guest_mode");showCombinze();refreshAdminAccess();if(event==="INITIAL_SESSION"||event==="SIGNED_IN"||event==="TOKEN_REFRESHED"){activateAccountScope(session.user?.id||"guest");syncCloudLibrary();syncCloudProjects();}}else if(event==="SIGNED_OUT"){activateAccountScope("guest");localStorage.removeItem("combinze_guest_mode");setCloudSyncLabel("Browser only");document.getElementById("adminNav").hidden=true;document.getElementById("app").style.display="none";authScreen.hidden=false;}});
@@ -553,7 +553,12 @@ authClient.auth.onAuthStateChange((event,session)=>{if(session){if(session.user?
 const AGENT_API_URL="https://combinze-agent-router.reedyjhaddon.workers.dev/chat";
 const IMAGE_API_URL="https://combinze-agent-router.reedyjhaddon.workers.dev/image";
 async function authHeaders(){const {data,error}=await authClient.auth.getSession();if(error)throw error;return data.session?.access_token?{Authorization:"Bearer "+data.session.access_token}:{}}
-function friendlyApiError(message){const s=String(message||"");if(/too many requests|request limit|429/i.test(s))return "Combinze is taking a short breather. Please wait a minute, then try again. Your message has been kept.";if(/session expired|invalid sign-in|401/i.test(s))return "Your sign-in session needs refreshing. Please sign in again; your message has been kept.";if(/temporarily unavailable|503/i.test(s))return "Combinze protection is temporarily unavailable. Please try again shortly. Your message has been kept.";if(/failed to fetch|networkerror|load failed/i.test(s))return "Could not connect to Combinze. Check your connection and try again. Your message has been kept.";return s||"Something went wrong. Your message has been kept."}
+let dailyUsageState=null;
+let dailyUsageClock=null;
+function renderDailyUsage(){const el=document.getElementById("usageMeter");if(!el)return;if(!dailyUsageState){el.textContent="Daily message allowance: 20 messages";return;}const left=Math.max(0,Date.parse(dailyUsageState.resetAt)-Date.now());const h=Math.floor(left/3600000),m=Math.floor(left%3600000/60000),s=Math.floor(left%60000/1000);const timer=[h,m,s].map(x=>String(x).padStart(2,"0")).join(":");const reached=dailyUsageState.used>=dailyUsageState.limit;el.classList.toggle("at-limit",reached);el.textContent=reached?"Daily limit reached · You can message again in "+timer:"Daily messages: "+dailyUsageState.used+" / "+dailyUsageState.limit+" · Resets in "+timer;const locked=reached&&!busy;sendBtn.disabled=locked;input.disabled=locked;if(locked)input.placeholder="Daily limit reached — come back after the reset";else if(input.disabled)input.placeholder="Message your squad…";}
+async function refreshDailyUsage(){try{const headers=await authHeaders();const response=await fetch(AGENT_API_URL.replace(/\/chat$/,"/usage"),{headers});if(!response.ok)throw new Error("Usage status unavailable");dailyUsageState=await response.json();renderDailyUsage();}catch(e){console.warn("Daily usage status unavailable",e);const el=document.getElementById("usageMeter");if(el)el.textContent="Daily allowance: 20 messages · Status temporarily unavailable";}}
+
+function friendlyApiError(message){const s=String(message||"");if(/daily message limit/i.test(s))return "You’ve used today’s 20 messages. Your countdown is shown below the message box.";if(/too many requests|request limit|429/i.test(s))return "Combinze is taking a short breather. Please wait a minute, then try again. Your message has been kept.";if(/session expired|invalid sign-in|401/i.test(s))return "Your sign-in session needs refreshing. Please sign in again; your message has been kept.";if(/temporarily unavailable|503/i.test(s))return "Combinze protection is temporarily unavailable. Please try again shortly. Your message has been kept.";if(/failed to fetch|networkerror|load failed/i.test(s))return "Could not connect to Combinze. Check your connection and try again. Your message has been kept.";return s||"Something went wrong. Your message has been kept."}
 let thinkHarder=false;
 document.getElementById("toolsTrigger").addEventListener("click",()=>{const m=document.getElementById("toolsMenu");m.hidden=!m.hidden;});
 document.getElementById("createImageTool").addEventListener("click",()=>{document.getElementById("toolsMenu").hidden=true;document.getElementById("imageModal").hidden=false;document.getElementById("imagePrompt").focus();});
@@ -783,10 +788,10 @@ async function fetchWithRetry(url,options){
 }
 
 function buildContext(c){const saved=loadSquadMemory();const memoryText=saved.length?"Saved squad memory (user-approved notes):\n"+saved.map(x=>"- "+x.text).join("\n")+"\n\n":"";return (memoryText+c.messages.slice(-16).map(m=>{const who=m.role==="user"?"User":(AGENTS[m.agent]?.name||"Assistant")+" (specialist)";const body=String(m.content||"").trim();return body?who+": "+body:""}).filter(Boolean).join("\n\n")).slice(-11000)}
-async function planMakerAgents(message,context){
+async function planMakerAgents(message,context,dailyMessageId){
  const prompt='Choose the smallest useful set of Combinze specialists for this request. Available specialists: thinker (reasoning and evaluation), creator (creative concepts and writing), researcher (factual research and uncertainty), builder (coding and implementation). Select only specialists that add real value; use multiple for genuinely multi-disciplinary requests. Return ONLY valid JSON in this exact shape: {"agents":["thinker","builder"]}. No prose or markdown. User request: '+message;
  try{
-  const response=await fetchWithRetry(AGENT_API_URL,{method:"POST",headers:{"Content-Type":"application/json",...(await authHeaders())},body:JSON.stringify({agent:"thinker",message:prompt,context:context||"",thinking:false})});
+  const response=await fetchWithRetry(AGENT_API_URL,{method:"POST",headers:{"Content-Type":"application/json",...(await authHeaders())},body:JSON.stringify({agent:"thinker",message:prompt,context:context||"",thinking:false,dailyMessageId})});
   const data=await response.json();if(!response.ok||typeof data.reply!=="string")throw new Error("Planner unavailable");
   const first=data.reply.indexOf("{"),last=data.reply.lastIndexOf("}");if(first<0||last<first)throw new Error("Planner returned invalid JSON");
   const parsed=JSON.parse(data.reply.slice(first,last+1)),allowed=["thinker","creator","researcher","builder"];
@@ -796,7 +801,7 @@ async function planMakerAgents(message,context){
  }catch(e){console.warn("Maker planning fallback:",e);return ["thinker"]}
 }
 async function sendMessage(raw,files=selectedAttachments){
- const value=raw.trim();if((!value&&!files.length)||busy)return;
+ const value=raw.trim();if((!value&&!files.length)||busy)return;const dailyMessageId=crypto.randomUUID();
  if(!activeChat())makeChat();
  const c=activeChat();if(!c)return;
  const chosen=selectedAgents();if(!chosen.length&&!makerMode){statusAgentHint();return;}c.agents=chosen;c.makerMode=makerMode;c.agent=makerMode?"maker":chosen.length===1?chosen[0]:"squad";const agent=makerMode?AGENTS.maker:chosen.length===1?AGENTS[chosen[0]]:AGENTS.squad;
@@ -816,11 +821,11 @@ async function sendMessage(raw,files=selectedAttachments){
  try{
   const context=buildContext({...c,messages:c.messages.slice(0,-1)});
   let reply="",contributions=[];
-  const squad=makerMode?await planMakerAgents(value,context):chosen;
+  const squad=makerMode?await planMakerAgents(value,context,dailyMessageId):chosen;
   let completed=0;
   if(makerMode){statusText.textContent="Maker Pro selected "+squad.length+" specialist"+(squad.length===1?"":"s")+"…";setWorkStage("Planning the team","Choosing specialists for this request",0);}else setWorkStage("Generating responses","Your selected specialists are working",1);
   const results=await Promise.allSettled(squad.map(async key=>{
-   const response=await fetchWithRetry(AGENT_API_URL,{method:"POST",headers:{"Content-Type":"application/json",...(await authHeaders())},body:JSON.stringify({agent:key,message:value||"Please review the attached files.",context,attachments:files.map(x=>({name:x.name,type:x.type,data:x.data,kind:x.kind})),thinking:thinkHarder})});
+   const response=await fetchWithRetry(AGENT_API_URL,{method:"POST",headers:{"Content-Type":"application/json",...(await authHeaders())},body:JSON.stringify({agent:key,message:value||"Please review the attached files.",context,attachments:files.map(x=>({name:x.name,type:x.type,data:x.data,kind:x.kind})),thinking:thinkHarder,dailyMessageId})});
    let data;try{data=await response.json()}catch(e){throw new Error(key+" returned unreadable data")}
    if(!response.ok)throw new Error(data.error||key+" HTTP "+response.status);
    if(typeof data.reply!=="string"||!data.reply.trim())throw new Error(key+" returned an empty reply");
@@ -836,7 +841,7 @@ async function sendMessage(raw,files=selectedAttachments){
    const reviews=await Promise.allSettled(contributions.map(async item=>{
     const peerWork=contributions.filter(x=>x.agent!==item.agent).map(x=>x.agent.toUpperCase()+" wrote:\n"+x.reply).join("\n\n");
     const discussionPrompt="You are participating in a real Combinze specialist team discussion. The user's original request is below. You have already submitted an initial response. Now read the other specialists' work, identify useful points, correct or challenge weak assumptions respectfully, and improve your own answer. Do not merely praise or repeat them. Keep your specialist role and return only your revised final contribution to the user. Be concise and concrete.\n\nORIGINAL USER REQUEST:\n"+value+"\n\nYOUR FIRST DRAFT:\n"+item.reply+"\n\nOTHER SPECIALISTS' CONTRIBUTIONS (read these before revising):\n"+peerWork;
-    const response=await fetchWithRetry(AGENT_API_URL,{method:"POST",headers:{"Content-Type":"application/json",...(await authHeaders())},body:JSON.stringify({agent:item.agent,message:discussionPrompt,context:"Combinze team discussion. You can see the other specialists' first-round contributions in the message. Review their reasoning and revise your own work; do not claim to have spoken to them outside this shared discussion.",thinking:thinkHarder})});
+    const response=await fetchWithRetry(AGENT_API_URL,{method:"POST",headers:{"Content-Type":"application/json",...(await authHeaders())},body:JSON.stringify({agent:item.agent,message:discussionPrompt,context:"Combinze team discussion. You can see the other specialists' first-round contributions in the message. Review their reasoning and revise your own work; do not claim to have spoken to them outside this shared discussion.",thinking:thinkHarder,dailyMessageId})});
     let data;try{data=await response.json()}catch(e){throw new Error(item.agent+" review returned unreadable data")}
     if(!response.ok||typeof data.reply!=="string"||!data.reply.trim())throw new Error(data.error||item.agent+" review failed");
     return {agent:item.agent,reply:data.reply.trim()};
@@ -850,7 +855,7 @@ async function sendMessage(raw,files=selectedAttachments){
   if(makerMode){
    statusText.textContent="Maker Pro is combining the specialists' work…";setWorkStage("Preparing the final answer","Combining the reviewed contributions",3);
    const synthesisPrompt="Synthesize the selected specialists' contributions into one polished, unified answer. Do not introduce yourself or list the specialists unless useful. Remove repetition, resolve overlaps, preserve concrete details, and clearly state uncertainty or missing information. Answer the original request directly.\n\nOriginal user request: "+value+"\n\n"+contributions.map(x=>x.agent.toUpperCase()+" contribution:\n"+x.reply).join("\n\n");
-   const finalResponse=await fetchWithRetry(AGENT_API_URL,{method:"POST",headers:{"Content-Type":"application/json",...(await authHeaders())},body:JSON.stringify({agent:"thinker",message:synthesisPrompt,context:"You are the Thinker specialist preparing a unified synthesis of other specialist contributions for Combinze Maker mode. Maintain your Thinker identity; do not claim to be another agent. Do not invent facts or claim actions were completed.",thinking:thinkHarder})});
+   const finalResponse=await fetchWithRetry(AGENT_API_URL,{method:"POST",headers:{"Content-Type":"application/json",...(await authHeaders())},body:JSON.stringify({agent:"thinker",message:synthesisPrompt,context:"You are the Thinker specialist preparing a unified synthesis of other specialist contributions for Combinze Maker mode. Maintain your Thinker identity; do not claim to be another agent. Do not invent facts or claim actions were completed.",thinking:thinkHarder,dailyMessageId})});
    const finalData=await finalResponse.json();
    if(!finalResponse.ok||typeof finalData.reply!=="string"||!finalData.reply.trim())throw new Error("The Maker couldn't combine the specialist responses");
    reply=finalData.reply.trim();
@@ -872,7 +877,7 @@ async function sendMessage(raw,files=selectedAttachments){
   status.classList.add("error");status.textContent=friendlyApiError(err&&err.message?err.message:"Unknown error");
   dots.remove();input.value=value;resizeInput();
   const retry=document.createElement("button");retry.className="tiny-btn";retry.textContent="Try again";retry.addEventListener("click",()=>{pending.remove();const last=c.messages[c.messages.length-1];if(last&&last.role==="user"&&last.content===value)c.messages.pop();persist();sendMessage(value,files)});body.appendChild(retry);
- }finally{setBusy(false);input.focus();scrollBottom()}
+ }finally{await refreshDailyUsage();setBusy(false);input.focus();scrollBottom()}
 }
 form.addEventListener("submit",e=>{e.preventDefault();sendMessage(input.value)});
 input.addEventListener("input",resizeInput);
