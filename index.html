@@ -454,6 +454,43 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 }
 @media(max-width:390px){.sync-status{display:none}}
 
+
+/* Mobile welcome composition: keep the squad artwork out of the headline's reading area. */
+@media(max-width:760px){
+ .main:has(.messages .welcome) .squad-wallpaper:before,
+ .main:has(.messages .welcome) .squad-wallpaper:after,
+ .main:has(.messages .welcome) .squad-wallpaper .wallpaper-core,
+ .main:has(.messages .welcome) .wallpaper-agent{
+  left:100%!important;
+  top:27%!important;
+ }
+ .main:has(.messages .welcome) .squad-wallpaper .wallpaper-core{
+  width:96px!important;
+  opacity:.72;
+ }
+ .main:has(.messages .welcome) .squad-wallpaper:before{width:210px!important}
+ .main:has(.messages .welcome) .squad-wallpaper:after{width:270px!important}
+ .main:has(.messages .welcome) .wallpaper-agent{
+  width:40px!important;height:40px!important;margin:-20px!important;
+  opacity:.68;
+ }
+ .main:has(.messages .welcome) .wallpaper-agent[data-agent="thinker"]{
+  left:auto!important;right:3%!important;top:7%!important;
+  width:42px!important;height:42px!important;margin:0!important;
+ }
+ .main:has(.messages .welcome) .wallpaper-agent[data-agent="creator"]{--x:78px!important;--y:0px!important}
+ .main:has(.messages .welcome) .wallpaper-agent[data-agent="researcher"]{--x:0px!important;--y:78px!important}
+ .main:has(.messages .welcome) .wallpaper-agent[data-agent="builder"]{--x:-78px!important;--y:0px!important}
+ .welcome{position:relative;z-index:2}
+ .welcome h1,.welcome p,.welcome .welcome-mark{position:relative;z-index:3}
+}
+@media(max-width:390px){
+ .main:has(.messages .welcome) .squad-wallpaper .wallpaper-core{width:84px!important}
+ .main:has(.messages .welcome) .wallpaper-agent[data-agent="creator"]{--x:68px!important}
+ .main:has(.messages .welcome) .wallpaper-agent[data-agent="researcher"]{--y:68px!important}
+ .main:has(.messages .welcome) .wallpaper-agent[data-agent="builder"]{--x:-68px!important}
+}
+
 </style>
 </head>
 <body>
