@@ -47,7 +47,7 @@ if (originGuard < 0 || bodyReader < 0 || originGuard > bodyReader) {
   throw new Error("Worker must reject disallowed origins before reading POST bodies");
 }
 
-const budgetReservation = worker.indexOf('reserveUsage(env,"chat",reserve)');
+const budgetReservation = worker.indexOf('reserveUsage(env,"chat",reserve,usageDay)');
 const dailyReservation = worker.indexOf('reserveDailyMessage(env,key,dailyMessageId)');
 if (budgetReservation < 0 || dailyReservation < 0 || budgetReservation > dailyReservation) {
   throw new Error("Worker must reserve AI budget before consuming a daily message allowance");
