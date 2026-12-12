@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 const html = readFileSync("index.html", "utf8");
 const manifest = JSON.parse(readFileSync("manifest.webmanifest", "utf8"));
 const sw = readFileSync("sw.js", "utf8");
+const worker = readFileSync("worker.js", "utf8");
 
 if (!/<meta[^>]+name=["']viewport["']/i.test(html)) throw new Error("Missing mobile viewport");
 if (!/serviceWorker\.register/.test(html)) throw new Error("Service worker registration is missing");
@@ -34,4 +35,27 @@ for (const icon of manifest.icons || []) {
   if (!existsSync(path)) throw new Error(`Manifest icon is missing: ${path}`);
 }
 
-console.log(`Validated ${scripts.length} inline script(s), manifest JSON, mobile viewport, and ${assets.length} precache asset(s).`);
+const workerCheck = spawnSync(process.execPath, ["--check", "worker.js"], { encoding: "utf8" });
+if (workerCheck.status !== 0) {
+  process.stderr.write(workerCheck.stderr || workerCheck.stdout);
+  throw new Error("Worker JavaScript syntax check failed");
+}
+
+const originGuard = worker.indexOf('if(origin&&!ALLOWED.has(origin))');
+const bodyReader = worker.indexOf('request.body?.getReader()');
+if (originGuard < 0 || bodyReader < 0 || originGuard > bodyReader) {
+  throw new Error("Worker must reject disallowed origins before reading POST bodies");
+}
+
+const budgetReservation = worker.indexOf('reserveUsage(env,"chat",reserve)');
+const dailyReservation = worker.indexOf('reserveDailyMessage(env,key,dailyMessageId)');
+if (budgetReservation < 0 || dailyReservation < 0 || budgetReservation > dailyReservation) {
+  throw new Error("Worker must reserve AI budget before consuming a daily message allowance");
+}
+const quotaFailure = worker.indexOf('if(!dailyUsage.allowed)');
+const refund = worker.indexOf('adjustUsage(env,-reserve)', quotaFailure);
+if (quotaFailure < 0 || refund < quotaFailure) {
+  throw new Error("Worker must refund the AI budget reservation when daily quota rejects a request");
+}
+
+console.log(`Validated ${scripts.length} inline script(s), Worker syntax and request safeguards, manifest JSON, mobile viewport, and ${assets.length} precache asset(s).`);
