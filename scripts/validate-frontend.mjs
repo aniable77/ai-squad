@@ -59,3 +59,13 @@ if (quotaFailure < 0 || refund < quotaFailure) {
 }
 
 console.log(`Validated ${scripts.length} inline script(s), Worker syntax and request safeguards, manifest JSON, mobile viewport, and ${assets.length} precache asset(s).`);
+
+const daySnapshot = worker.match(/const usageDay=utcDay\(\);const reserve=/g) || [];
+if (daySnapshot.length !== 2) throw new Error("Chat and image requests must snapshot the UTC usage day before reserving budget");
+if (!/function reserveUsage\(env,kind,amount,day=utcDay\(\)\)/.test(worker) ||
+    !/function adjustUsage\(env,delta,day=utcDay\(\)\)/.test(worker)) {
+  throw new Error("Usage reservations and adjustments must accept an explicit UTC accounting day");
+}
+if (/adjustUsage\(env,(?:-reserve|actual-reserve)\)/.test(worker)) {
+  throw new Error("Every usage adjustment must use the request's original accounting day");
+}
