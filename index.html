@@ -928,6 +928,7 @@ document.getElementById("newChat").addEventListener("click",makeChat);
 document.getElementById("newChatTop").addEventListener("click",makeChat);
 const featureModal=document.getElementById("featureModal"),featureTitle=document.getElementById("featureTitle"),featureContent=document.getElementById("featureContent");
 function openFeature(view){
+ if(view==="admin"){window.location.href="./admin.html";return;}
  const names={scheduled:"Scheduled",library:"Library",customize:"Customize Combinze",projects:"Projects",billing:"Plans & billing",plugins:"Plugins",remote:"Remote control",health:"Health",finances:"Finances",images:"Images",account:"Account & usage",feedback:"Feedback",settings:"Settings",admin:"Admin Dashboard"};
  featureTitle.textContent=names[view]||"Workspace";featureContent.replaceChildren();
  const p=(t)=>{const el=document.createElement("p");el.textContent=t;featureContent.appendChild(el);return el};
