@@ -69,3 +69,8 @@ if (!/function reserveUsage\(env,kind,amount,day=utcDay\(\)\)/.test(worker) ||
 if (/adjustUsage\(env,(?:-reserve|actual-reserve)\)/.test(worker)) {
   throw new Error("Every usage adjustment must use the request's original accounting day");
 }
+
+if (!/function reserveDailyMessage\(env,key,requestId,day=utcDay\(\)\)/.test(worker) ||
+    !/reserveDailyMessage\(env,key,dailyMessageId,usageDay\)/.test(worker)) {
+  throw new Error("Daily message quota must use the same request-start UTC day as AI budget accounting");
+}
