@@ -53,7 +53,7 @@ if (budgetReservation < 0 || dailyReservation < 0 || budgetReservation > dailyRe
   throw new Error("Worker must reserve AI budget before consuming a daily message allowance");
 }
 const quotaFailure = worker.indexOf('if(!dailyUsage.allowed)');
-const refund = worker.indexOf('adjustUsage(env,-reserve)', quotaFailure);
+const refund = worker.indexOf('adjustUsage(env,-reserve,usageDay)', quotaFailure);
 if (quotaFailure < 0 || refund < quotaFailure) {
   throw new Error("Worker must refund the AI budget reservation when daily quota rejects a request");
 }
