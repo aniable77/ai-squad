@@ -48,7 +48,7 @@ if (originGuard < 0 || bodyReader < 0 || originGuard > bodyReader) {
 }
 
 const budgetReservation = worker.indexOf('reserveUsage(env,"chat",reserve,usageDay)');
-const dailyReservation = worker.indexOf('reserveDailyMessage(env,key,dailyMessageId)');
+const dailyReservation = worker.indexOf('reserveDailyMessage(env,key,dailyMessageId,usageDay)');
 if (budgetReservation < 0 || dailyReservation < 0 || budgetReservation > dailyReservation) {
   throw new Error("Worker must reserve AI budget before consuming a daily message allowance");
 }
