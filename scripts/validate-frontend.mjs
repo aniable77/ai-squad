@@ -47,15 +47,25 @@ if (originGuard < 0 || bodyReader < 0 || originGuard > bodyReader) {
   throw new Error("Worker must reject disallowed origins before reading POST bodies");
 }
 
-const budgetReservation = worker.indexOf('reserveUsage(env,"chat",reserve)');
+const budgetReservation = worker.indexOf('reserveUsage(env,"chat",reserve,usageDay)');
 const dailyReservation = worker.indexOf('reserveDailyMessage(env,key,dailyMessageId)');
 if (budgetReservation < 0 || dailyReservation < 0 || budgetReservation > dailyReservation) {
   throw new Error("Worker must reserve AI budget before consuming a daily message allowance");
 }
 const quotaFailure = worker.indexOf('if(!dailyUsage.allowed)');
-const refund = worker.indexOf('adjustUsage(env,-reserve)', quotaFailure);
+const refund = worker.indexOf('adjustUsage(env,-reserve,usageDay)', quotaFailure);
 if (quotaFailure < 0 || refund < quotaFailure) {
   throw new Error("Worker must refund the AI budget reservation when daily quota rejects a request");
 }
 
 console.log(`Validated ${scripts.length} inline script(s), Worker syntax and request safeguards, manifest JSON, mobile viewport, and ${assets.length} precache asset(s).`);
+
+const daySnapshot = worker.match(/const usageDay=utcDay\(\);const reserve=/g) || [];
+if (daySnapshot.length !== 2) throw new Error("Chat and image requests must snapshot the UTC usage day before reserving budget");
+if (!/function reserveUsage\(env,kind,amount,day=utcDay\(\)\)/.test(worker) ||
+    !/function adjustUsage\(env,delta,day=utcDay\(\)\)/.test(worker)) {
+  throw new Error("Usage reservations and adjustments must accept an explicit UTC accounting day");
+}
+if (/adjustUsage\(env,(?:-reserve|actual-reserve)\)/.test(worker)) {
+  throw new Error("Every usage adjustment must use the request's original accounting day");
+}
