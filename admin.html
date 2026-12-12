@@ -48,6 +48,23 @@ main{max-width:900px;margin:0 auto}.top{display:flex;justify-content:space-betwe
 <div class="muted" id="budgetMessage" style="margin-top:10px"></div>
 <div class="notice">Estimates use approximate token counts and published model rates. They are not invoices. Totals are app-wide and do not store prompts or account IDs. Compare against Cloudflare billing for actual usage.</div>
 </section>
+<section class="card" style="margin-top:14px">
+<h2>ADMIN ANALYTICS · LAST 7 DAYS</h2>
+<div class="grid">
+ <article class="card"><div class="muted">Active visitors today</div><div class="value" id="activeToday">—</div></article>
+ <article class="card"><div class="muted">Active visitors · 7 days</div><div class="value" id="active7d">—</div></article>
+ <article class="card"><div class="muted">Submissions today</div><div class="value" id="submissionsToday">—</div></article>
+ <article class="card"><div class="muted">Server errors · 7 days</div><div class="value" id="errors7d">—</div></article>
+ <article class="card"><div class="muted">Estimated AI cost · 7 days</div><div class="value" id="cost7d">—</div></article>
+</div>
+<div style="margin-top:18px;overflow-x:auto">
+<table style="width:100%;border-collapse:collapse;font-size:13px;min-width:560px">
+<thead><tr style="color:var(--muted);text-align:left"><th style="padding:9px">UTC day</th><th>Active</th><th>Submissions</th><th>Chat calls</th><th>Images</th><th>Server errors</th><th>Est. cost</th></tr></thead>
+<tbody id="analyticsRows"><tr><td colspan="7" class="muted" style="padding:12px">Loading analytics…</td></tr></tbody>
+</table>
+</div>
+<div class="notice" id="analyticsNote">Analytics contain aggregate counts only. No prompts, message content, emails, or raw IP addresses are stored. Active visitors include hashed guest IPs. Server errors count HTTP 5xx responses recorded from this release onward; older errors are not available.</div>
+</section>
 <div class="notice" id="notice"></div>
 </section>
 <div id="denied" class="hidden card"><h2>Access unavailable</h2><p class="muted" id="deniedText">This account is not authorized.</p></div>
@@ -110,8 +127,26 @@ async function load(){
  document.getElementById("limits").textContent=result.services.chatRateLimit&&result.services.imageRateLimit?"Active":"Incomplete";
  document.getElementById("notice").textContent=result.notice;
  if(result.usage){document.getElementById("costToday").textContent="$"+Number(result.usage.estimatedUsd||0).toFixed(4);document.getElementById("chatToday").textContent=result.usage.chatRequests||0;document.getElementById("imageToday").textContent=result.usage.imageRequests||0;document.getElementById("blockedToday").textContent=result.usage.blockedRequests||0;document.getElementById("dailyBudget").value=Number(result.usage.dailyLimitUsd||1).toFixed(2)}
- state.textContent="Admin access verified.";dash.classList.remove("hidden");await loadShutdown();
+ state.textContent="Admin access verified.";dash.classList.remove("hidden");await Promise.all([loadShutdown(),loadAnalytics()]);
  }catch(e){state.textContent="Could not reach the admin service. Try again.";denied.classList.remove("hidden");document.getElementById("deniedText").textContent="The admin service could not be reached."}
+}
+async function loadAnalytics(){
+ const note=document.getElementById("analyticsNote"),body=document.getElementById("analyticsRows");
+ try{
+  const r=await fetch(ROUTER+"/admin/analytics",{headers:{Authorization:"Bearer "+currentSession.access_token}});
+  const data=await r.json();if(!r.ok)throw new Error(data.error||"Could not load analytics.");
+  const s=data.summary||{};
+  document.getElementById("activeToday").textContent=Number(s.active_today||0).toLocaleString();
+  document.getElementById("active7d").textContent=Number(s.active_7d||0).toLocaleString();
+  document.getElementById("submissionsToday").textContent=Number(s.submissions_today||0).toLocaleString();
+  document.getElementById("errors7d").textContent=Number(s.server_errors_7d||0).toLocaleString();
+  document.getElementById("cost7d").textContent="$"+Number(s.estimated_cost_7d||0).toFixed(4);
+  body.replaceChildren();
+  const rows=Array.isArray(data.days)?data.days:[];
+  if(!rows.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=7;td.className="muted";td.style.padding="12px";td.textContent="No activity recorded in this period yet.";tr.append(td);body.append(tr)}
+  for(const day of rows){const tr=document.createElement("tr");tr.style.borderTop="1px solid var(--line)";[day.day,day.active_visitors,day.submissions,day.chat_requests,day.image_requests,day.server_errors,"$"+Number(day.estimated_usd||0).toFixed(4)].forEach(value=>{const td=document.createElement("td");td.style.padding="10px 9px";td.textContent=String(value??0);tr.append(td)});body.append(tr)}
+  note.textContent="Aggregate analytics only. No prompts, message content, emails, or raw IP addresses are stored. Active visitors include hashed guest IPs. Server errors count HTTP 5xx responses recorded from this release onward; older errors are not available. Costs are estimates, not invoices.";
+ }catch(e){note.textContent="Analytics could not load: "+e.message;body.replaceChildren();const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=7;td.className="muted";td.style.padding="12px";td.textContent="Analytics unavailable.";tr.append(td);body.append(tr)}
 }
 document.getElementById("refresh").addEventListener("click",load);
 load();
