@@ -65,6 +65,24 @@ main{max-width:900px;margin:0 auto}.top{display:flex;justify-content:space-betwe
 </div>
 <div class="notice" id="analyticsNote">Analytics contain aggregate counts only. No prompts, message content, emails, or raw IP addresses are stored. Active visitors include hashed guest IPs. Server errors count HTTP 5xx responses recorded from this release onward; older errors are not available.</div>
 </section>
+<section class="card" style="margin-top:14px" id="productAnalytics">
+<h2>PRODUCT ANALYTICS · POSTHOG · LAST 7 DAYS</h2>
+<div class="grid">
+ <article class="card"><div class="muted">Active visitors · latest day</div><div class="value" id="phActive">—</div></article>
+ <article class="card"><div class="muted">Pageviews · 7 days</div><div class="value" id="phPageviews">—</div></article>
+ <article class="card"><div class="muted">Chat submissions · 7 days</div><div class="value" id="phChats">—</div></article>
+ <article class="card"><div class="muted">Signups · 7 days</div><div class="value" id="phSignups">—</div></article>
+ <article class="card"><div class="muted">Logins · 7 days</div><div class="value" id="phLogins">—</div></article>
+ <article class="card"><div class="muted">Image requests · 7 days</div><div class="value" id="phImages">—</div></article>
+</div>
+<div style="margin-top:18px;overflow-x:auto">
+<table style="width:100%;border-collapse:collapse;font-size:13px;min-width:560px">
+<thead><tr style="color:var(--muted);text-align:left"><th style="padding:9px">UTC day</th><th>Visitors</th><th>Pageviews</th><th>Chats</th><th>Signups</th><th>Logins</th><th>Images</th></tr></thead>
+<tbody id="productAnalyticsRows"><tr><td colspan="7" class="muted" style="padding:12px">Loading product analytics…</td></tr></tbody>
+</table>
+</div>
+<div class="notice" id="productAnalyticsNote">Aggregate event counts only. PostHog receives no chat prompts, message text, or personal details through these metrics.</div>
+</section>
 <div class="notice" id="notice"></div>
 </section>
 <div id="denied" class="hidden card"><h2>Access unavailable</h2><p class="muted" id="deniedText">This account is not authorized.</p></div>
@@ -127,8 +145,32 @@ async function load(){
  document.getElementById("limits").textContent=result.services.chatRateLimit&&result.services.imageRateLimit?"Active":"Incomplete";
  document.getElementById("notice").textContent=result.notice;
  if(result.usage){document.getElementById("costToday").textContent="$"+Number(result.usage.estimatedUsd||0).toFixed(4);document.getElementById("chatToday").textContent=result.usage.chatRequests||0;document.getElementById("imageToday").textContent=result.usage.imageRequests||0;document.getElementById("blockedToday").textContent=result.usage.blockedRequests||0;document.getElementById("dailyBudget").value=Number(result.usage.dailyLimitUsd||1).toFixed(2)}
- state.textContent="Admin access verified.";dash.classList.remove("hidden");await Promise.all([loadShutdown(),loadAnalytics()]);
+ state.textContent="Admin access verified.";dash.classList.remove("hidden");await Promise.all([loadShutdown(),loadAnalytics(),loadProductAnalytics()]);
  }catch(e){state.textContent="Could not reach the admin service. Try again.";denied.classList.remove("hidden");document.getElementById("deniedText").textContent="The admin service could not be reached."}
+}
+async function loadProductAnalytics(){
+ const note=document.getElementById("productAnalyticsNote"),body=document.getElementById("productAnalyticsRows");
+ const ids=["phActive","phPageviews","phChats","phSignups","phLogins","phImages"];
+ ids.forEach(id=>document.getElementById(id).textContent="—");
+ try{
+  const r=await fetch(ROUTER+"/admin/product-analytics",{headers:{Authorization:"Bearer "+currentSession.access_token}});
+  const data=await r.json();if(!r.ok)throw new Error(data.error||"Could not load PostHog analytics.");
+  const s=data.summary||{};
+  document.getElementById("phActive").textContent=Number(s.active_visitors_latest_day||0).toLocaleString();
+  document.getElementById("phPageviews").textContent=Number(s.pageviews_7d||0).toLocaleString();
+  document.getElementById("phChats").textContent=Number(s.chat_submissions_7d||0).toLocaleString();
+  document.getElementById("phSignups").textContent=Number(s.signups_7d||0).toLocaleString();
+  document.getElementById("phLogins").textContent=Number(s.logins_7d||0).toLocaleString();
+  document.getElementById("phImages").textContent=Number(s.image_requests_7d||0).toLocaleString();
+  body.replaceChildren();
+  const rows=Array.isArray(data.days)?data.days:[];
+  if(!rows.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=7;td.className="muted";td.style.padding="12px";td.textContent="No PostHog activity recorded in this period yet.";tr.append(td);body.append(tr)}
+  for(const day of rows){const tr=document.createElement("tr");tr.style.borderTop="1px solid var(--line)";[day.day,day.active_visitors,day.pageviews,day.chat_submissions,day.signups,day.logins,day.image_requests].forEach(value=>{const td=document.createElement("td");td.style.padding="10px 9px";td.textContent=String(value??0);tr.append(td)});body.append(tr)}
+  note.textContent="PostHog aggregate event counts only. No prompts, message contents, account identifiers, or personal details are returned. Signups, logins, and image requests may show zero until those events have been recorded.";
+ }catch(e){
+  note.textContent=e.message;
+  body.replaceChildren();const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=7;td.className="muted";td.style.padding="12px";td.textContent="Product analytics unavailable until the secure PostHog connection is configured.";tr.append(td);body.append(tr);
+ }
 }
 async function loadAnalytics(){
  const note=document.getElementById("analyticsNote"),body=document.getElementById("analyticsRows");
