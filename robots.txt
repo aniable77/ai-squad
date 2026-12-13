@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://aniable77.github.io/ai-squad/sitemap.xml
