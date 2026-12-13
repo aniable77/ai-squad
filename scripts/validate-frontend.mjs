@@ -5,6 +5,7 @@ const html = readFileSync("index.html", "utf8");
 const manifest = JSON.parse(readFileSync("manifest.webmanifest", "utf8"));
 const sw = readFileSync("sw.js", "utf8");
 const worker = readFileSync("worker.js", "utf8");
+const staging = readFileSync("scripts/stage-pages.mjs", "utf8");
 
 if (!/<meta[^>]+name=["']viewport["']/i.test(html)) throw new Error("Missing mobile viewport");
 if (!/serviceWorker\.register/.test(html)) throw new Error("Service worker registration is missing");
@@ -35,6 +36,20 @@ for (const icon of manifest.icons || []) {
   if (!existsSync(path)) throw new Error(`Manifest icon is missing: ${path}`);
 }
 
+const stagingCheck = spawnSync(process.execPath, ["--check", "scripts/stage-pages.mjs"], { encoding: "utf8" });
+if (stagingCheck.status !== 0) {
+  process.stderr.write(stagingCheck.stderr || stagingCheck.stdout);
+  throw new Error("Pages staging script syntax check failed");
+}
+if (!/const PUBLIC_FILES = \\[/.test(staging) || !/copyFileSync\(source, destination\)/.test(staging)) {
+  throw new Error("Pages deployment must use an explicit public-file allowlist");
+}
+for (const privateOrSourceFile of ["worker.js", "migrations/", "scripts/"]) {
+  if (staging.includes(`"${privateOrSourceFile}"`)) {
+    throw new Error(`Pages staging allowlist must not publish ${privateOrSourceFile}`);
+  }
+}
+
 const workerCheck = spawnSync(process.execPath, ["--check", "worker.js"], { encoding: "utf8" });
 if (workerCheck.status !== 0) {
   process.stderr.write(workerCheck.stderr || workerCheck.stdout);
@@ -58,7 +73,7 @@ if (quotaFailure < 0 || refund < quotaFailure) {
   throw new Error("Worker must refund the AI budget reservation when daily quota rejects a request");
 }
 
-console.log(`Validated ${scripts.length} inline script(s), Worker syntax and request safeguards, manifest JSON, mobile viewport, and ${assets.length} precache asset(s).`);
+console.log(`Validated ${scripts.length} inline script(s), Pages staging allowlist, Worker syntax and request safeguards, manifest JSON, mobile viewport, and ${assets.length} precache asset(s).`);
 
 const daySnapshot = worker.match(/const usageDay=utcDay\(\);const reserve=/g) || [];
 if (daySnapshot.length !== 2) throw new Error("Chat and image requests must snapshot the UTC usage day before reserving budget");
