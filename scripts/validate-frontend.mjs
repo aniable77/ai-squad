@@ -41,7 +41,7 @@ if (stagingCheck.status !== 0) {
   process.stderr.write(stagingCheck.stderr || stagingCheck.stdout);
   throw new Error("Pages staging script syntax check failed");
 }
-if (!/const PUBLIC_FILES = \\[/.test(staging) || !/copyFileSync\(source, destination\)/.test(staging)) {
+if (!staging.includes("const PUBLIC_FILES = [") || !staging.includes("copyFileSync(source, destination)")) {
   throw new Error("Pages deployment must use an explicit public-file allowlist");
 }
 for (const privateOrSourceFile of ["worker.js", "migrations/", "scripts/"]) {
