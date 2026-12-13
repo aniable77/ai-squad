@@ -16,8 +16,8 @@ const referencedIds = [...html.matchAll(/getElementById\(["']([^"']+)["']\)/g)].
 const missingIds = [...new Set(referencedIds.filter(id => !declaredIds.has(id)))];
 if (missingIds.length) throw new Error(`Application references missing DOM id(s): ${missingIds.join(", ")}`);
 
-const adminDeclaredIds = new Set([...adminHtml.matchAll(/\\bid=["']([^"']+)["']/g)].map(match => match[1]));
-const adminReferencedIds = [...adminHtml.matchAll(/getElementById\\(["']([^"']+)["']\\)/g)].map(match => match[1]);
+const adminDeclaredIds = new Set([...adminHtml.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]));
+const adminReferencedIds = [...adminHtml.matchAll(/getElementById\(["']([^"']+)["']\)/g)].map(match => match[1]);
 const missingAdminIds = [...new Set(adminReferencedIds.filter(id => !adminDeclaredIds.has(id)))];
 if (missingAdminIds.length) throw new Error(`Admin dashboard references missing DOM id(s): ${missingAdminIds.join(", ")}`);
 
@@ -28,12 +28,12 @@ if (!/const AD_CONFIG=Object\.freeze\(\{enabled:false,provider:"",publisherId:""
 if (/googlesyndication|pagead2\.googlesyndication|adsbygoogle/i.test(html)) throw new Error("Unapproved ad network code must not be shipped");
 
 function validateInlineScripts(source, label) {
-  const scripts = [...source.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)]
-    .filter(([, attrs, body]) => !/\\bsrc\\s*=/.test(attrs) && body.trim());
+  const scripts = [...source.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+    .filter(([, attrs, body]) => !/\bsrc\s*=/.test(attrs) && body.trim());
   if (!scripts.length) throw new Error(`No inline scripts found in ${label}`);
 
   scripts.forEach(([, attrs, body], index) => {
-    const isModule = /\\btype=["']module["']/i.test(attrs);
+    const isModule = /\btype=["']module["']/i.test(attrs);
     const file = `/tmp/combinze-${label.replace(/[^a-z0-9]+/gi, "-")}-inline-${index}.${isModule ? "mjs" : "js"}`;
     writeFileSync(file, body);
     const check = spawnSync(process.execPath, ["--check", file], { encoding: "utf8" });
