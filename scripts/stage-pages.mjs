@@ -8,7 +8,9 @@ const PUBLIC_FILES = [
   "support.html",
   "sw.js",
   "manifest.webmanifest",
-  "icon.svg"
+  "icon.svg",
+  "robots.txt",
+  "sitemap.xml"
 ];
 
 const output = resolve("dist");
