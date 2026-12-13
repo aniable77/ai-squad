@@ -3,6 +3,8 @@ import { spawnSync } from "node:child_process";
 
 const html = readFileSync("index.html", "utf8");
 const adminHtml = readFileSync("admin.html", "utf8");
+const statusHtml = readFileSync("status.html", "utf8");
+const supportHtml = readFileSync("support.html", "utf8");
 const manifest = JSON.parse(readFileSync("manifest.webmanifest", "utf8"));
 const sw = readFileSync("sw.js", "utf8");
 const worker = readFileSync("worker.js", "utf8");
@@ -20,6 +22,14 @@ const adminDeclaredIds = new Set([...adminHtml.matchAll(/\bid=["']([^"']+)["']/g
 const adminReferencedIds = [...adminHtml.matchAll(/getElementById\(["']([^"']+)["']\)/g)].map(match => match[1]);
 const missingAdminIds = [...new Set(adminReferencedIds.filter(id => !adminDeclaredIds.has(id)))];
 if (missingAdminIds.length) throw new Error(`Admin dashboard references missing DOM id(s): ${missingAdminIds.join(", ")}`);
+
+for (const [label, source] of [["status page", statusHtml], ["support page", supportHtml]]) {
+  const declared = new Set([...source.matchAll(/\\bid=["']([^"']+)["']/g)].map(match => match[1]));
+  const referenced = [...source.matchAll(/getElementById\\(["']([^"']+)["']\\)/g)].map(match => match[1]);
+  const missing = [...new Set(referenced.filter(id => !declared.has(id)))];
+  if (missing.length) throw new Error(`${label} references missing DOM id(s): ${missing.join(", ")}`);
+}
+
 
 if (/id="makerModeBtn"|getElementById\("makerModeBtn"\)\.addEventListener/.test(html)) throw new Error("Paid Maker Pro toggle and its click handler must not ship in the free workspace");
 
@@ -47,6 +57,8 @@ function validateInlineScripts(source, label) {
 
 const appScriptCount = validateInlineScripts(html, "workspace");
 const adminScriptCount = validateInlineScripts(adminHtml, "admin dashboard");
+const statusScriptCount = validateInlineScripts(statusHtml, "status page");
+const supportScriptCount = validateInlineScripts(supportHtml, "support page");
 
 const cacheAssets = sw.match(/const CORE=\[([\s\S]*?)\]/)?.[1] || "";
 const assets = [...cacheAssets.matchAll(/["'](\.\/[^"']+)["']/g)].map(match => match[1]);
@@ -96,7 +108,7 @@ if (quotaFailure < 0 || refund < quotaFailure) {
   throw new Error("Worker must refund the AI budget reservation when daily quota rejects a request");
 }
 
-console.log(`Validated ${appScriptCount} workspace and ${adminScriptCount} admin inline script(s), DOM references, Pages staging allowlist, Worker syntax and request safeguards, manifest JSON, mobile viewport, and ${assets.length} precache asset(s).`);
+console.log(`Validated ${appScriptCount} workspace, ${adminScriptCount} admin, ${statusScriptCount} status, and ${supportScriptCount} support inline script(s), public-page DOM references, Pages staging allowlist, Worker syntax and request safeguards, manifest JSON, mobile viewport, and ${assets.length} precache asset(s).`);
 
 const daySnapshot = worker.match(/const usageDay=utcDay\(\);const reserve=/g) || [];
 if (daySnapshot.length !== 2) throw new Error("Chat and image requests must snapshot the UTC usage day before reserving budget");
