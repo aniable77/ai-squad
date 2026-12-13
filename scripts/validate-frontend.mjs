@@ -10,6 +10,10 @@ const staging = readFileSync("scripts/stage-pages.mjs", "utf8");
 if (!/<meta[^>]+name=["']viewport["']/i.test(html)) throw new Error("Missing mobile viewport");
 if (!/serviceWorker\.register/.test(html)) throw new Error("Service worker registration is missing");
 
+if (!/id="workspaceAdSlot"[^>]*data-ad-slot="workspace-inline"[^>]*hidden/.test(html)) throw new Error("Workspace ad slot must exist but remain hidden until provider approval");
+if (!/const AD_CONFIG=Object\.freeze\(\{enabled:false,provider:"",publisherId:"",slots:Object\.freeze\(\{workspace:""\}\)\}\)/.test(html)) throw new Error("Ads must remain disabled until a provider and adult-managed publisher account are configured");
+if (/googlesyndication|pagead2\.googlesyndication|adsbygoogle/i.test(html)) throw new Error("Unapproved ad network code must not be shipped");
+
 const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
   .filter(([, attrs, body]) => !/\bsrc\s*=/.test(attrs) && body.trim());
 if (!scripts.length) throw new Error("No inline application scripts found");
