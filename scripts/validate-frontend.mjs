@@ -5,6 +5,8 @@ const html = readFileSync("index.html", "utf8");
 const adminHtml = readFileSync("admin.html", "utf8");
 const statusHtml = readFileSync("status.html", "utf8");
 const supportHtml = readFileSync("support.html", "utf8");
+const robots = readFileSync("robots.txt", "utf8");
+const sitemap = readFileSync("sitemap.xml", "utf8");
 const manifest = JSON.parse(readFileSync("manifest.webmanifest", "utf8"));
 const sw = readFileSync("sw.js", "utf8");
 const worker = readFileSync("worker.js", "utf8");
@@ -79,6 +81,7 @@ if (stagingCheck.status !== 0) {
 if (!staging.includes("const PUBLIC_FILES = [") || !staging.includes("copyFileSync(source, destination)")) {
   throw new Error("Pages deployment must use an explicit public-file allowlist");
 }
+for (const publicDiscoveryFile of ["robots.txt", "sitemap.xml"]) { if (!staging.includes(`"${publicDiscoveryFile}"`)) throw new Error(`Pages staging must publish ${publicDiscoveryFile}`); }
 for (const privateOrSourceFile of ["worker.js", "migrations/", "scripts/"]) {
   if (staging.includes(`"${privateOrSourceFile}"`)) {
     throw new Error(`Pages staging allowlist must not publish ${privateOrSourceFile}`);
