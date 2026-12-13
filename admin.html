@@ -10,6 +10,39 @@
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 70% -10%,#51428a55,transparent 45%),var(--bg);color:var(--text);font:15px system-ui,-apple-system,sans-serif;padding:24px}
 main{max-width:900px;margin:0 auto}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0 28px}.brand{font-weight:900;letter-spacing:.14em}.sub{color:var(--muted);font-size:13px;margin-top:5px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.card{background:linear-gradient(145deg,#151c2b,#101521);border:1px solid var(--line);border-radius:17px;padding:19px}.card h2{font-size:14px;margin:0 0 14px;color:#c9c1ff}.value{font-size:21px;font-weight:750}.muted{color:var(--muted);font-size:13px;line-height:1.5}.status{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:8px}.status.off{background:var(--red)}button,a.btn{border:1px solid #51477d;background:#201c37;color:white;border-radius:10px;padding:10px 14px;text-decoration:none;cursor:pointer;font:inherit}.notice{margin-top:16px;border:1px solid #5a4b85;background:#1c1830;padding:14px;border-radius:12px;color:#d8d0ff;font-size:13px;line-height:1.5}#state{margin:14px 0;color:var(--muted)}.hidden{display:none!important}
+
+/* Responsive admin control-center layout */
+main{width:100%}
+.grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.card{min-width:0}
+.card .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
+input,button,a.btn{max-width:100%}
+button:focus-visible,a.btn:focus-visible,input:focus-visible{outline:2px solid var(--purple);outline-offset:3px}
+button:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:700px){
+ body{padding:clamp(12px,3vw,20px)}
+ main{max-width:100%}
+ .top{align-items:flex-start;margin:10px 0 20px}
+ .top>div:last-child{display:flex;gap:8px;flex-wrap:wrap}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .card{padding:15px;border-radius:14px}
+ .card .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .value{font-size:clamp(17px,4vw,21px);overflow-wrap:anywhere}
+ table{white-space:nowrap}
+}
+@media(max-width:440px){
+ body{padding:10px}
+ .top{gap:10px}
+ .top>div:last-child{width:100%}
+ .top>div:last-child>*{flex:1;text-align:center}
+ .grid,.card .grid{grid-template-columns:minmax(0,1fr)}
+ .card{padding:13px}
+ .card h2{font-size:13px}
+ button,a.btn{min-height:42px;padding:10px 12px}
+ .notice{font-size:12px;padding:12px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
 </style>
 </head>
 <body>
