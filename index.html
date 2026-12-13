@@ -502,6 +502,45 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 
 /* First-run workspace tour */
 .onboarding-overlay{position:fixed;inset:0;z-index:180;background:rgba(3,5,12,.82);backdrop-filter:blur(10px);display:grid;place-items:center;padding:18px}.onboarding-overlay[hidden]{display:none!important}.onboarding-card{width:min(100%,500px);padding:25px;border:1px solid rgba(166,145,255,.34);border-radius:22px;background:linear-gradient(145deg,#171d2d,#101622);box-shadow:0 28px 100px #000b}.onboarding-top{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#a99aff;font-size:11px;font-weight:850;letter-spacing:.13em;text-transform:uppercase}.onboarding-progress{height:5px;border-radius:99px;background:#293247;overflow:hidden;margin:16px 0 22px}.onboarding-progress span{display:block;height:100%;width:25%;border-radius:99px;background:linear-gradient(90deg,#9c83ff,#69b9ff);transition:width .2s}.onboarding-icon{width:54px;height:54px;border-radius:17px;display:grid;place-items:center;background:#272344;border:1px solid #8e7be955;font-size:27px;margin-bottom:16px}.onboarding-card h2{font-size:24px;line-height:1.2;margin:0 0 10px;color:#f4f6ff}.onboarding-card p{font-size:14px;line-height:1.7;color:#aeb9ce;margin:0}.onboarding-tip{margin-top:16px;padding:12px 13px;border:1px solid #ffffff12;border-radius:12px;background:#ffffff08;color:#d2d9e8;font-size:12px;line-height:1.6}.onboarding-actions{display:flex;align-items:center;gap:9px;margin-top:23px}.onboarding-actions button{min-height:42px;padding:0 14px;border-radius:11px;border:1px solid #39445a;background:#1b2435;color:#e9edfa;font-weight:700;cursor:pointer}.onboarding-actions .onboarding-next{margin-left:auto;border:0;background:linear-gradient(110deg,#896be8,#4c91e8);color:#fff}.onboarding-actions button:disabled{opacity:.35;cursor:not-allowed}.onboarding-skip{margin-right:auto!important;background:transparent!important;border-color:transparent!important;color:#9ca8bd!important;padding-left:4px!important}@media(max-width:760px){.onboarding-card{padding:21px;border-radius:19px}.onboarding-card h2{font-size:22px}.onboarding-actions{gap:6px}.onboarding-actions button{padding:0 11px;font-size:12px}}
+
+/* Responsive layout pass: tablet workspace, compact phones, and wide displays */
+@media (min-width:761px) and (max-width:1100px){
+ .app{grid-template-columns:248px minmax(0,1fr)}
+ .sidebar{padding-left:12px;padding-right:12px}
+ .topbar{padding-left:20px;padding-right:20px}
+ .content{padding-left:22px;padding-right:22px}
+ .messages{padding-top:28px}
+ .composer{max-width:100%}
+ .agent-picker,.tools-row,.composer,.ad-slot{max-width:780px}
+}
+@media (min-width:1101px) and (max-width:1399px){.content{max-width:940px}.topbar{padding-left:30px;padding-right:30px}}
+@media (min-width:1600px){.content{max-width:1080px}.messages{padding-top:44px}}
+@media (max-width:520px){
+ .topbar{gap:8px}.top-left{gap:8px;flex:1;min-width:0}.top-right{gap:6px}
+ .current-title{max-width:min(42vw,170px);font-size:13px}.top-tag{padding:5px 7px;letter-spacing:.03em}
+ .icon-btn{width:34px;height:34px;flex:none}.content{padding-left:12px;padding-right:12px}
+ .welcome h1{font-size:clamp(29px,8vw,36px)}.welcome p{font-size:13px}
+ .suggestion{padding:13px}.turn{gap:9px}.turn-body{min-width:0}
+ .composer-wrap{padding-top:6px}.agent-picker{gap:6px}.agent-options{gap:5px}
+ .agent-options label,.agent-all{padding:7px 9px;font-size:10px}
+ .tools-trigger{min-height:36px}.attachment-preview{max-width:100%;overflow-x:auto}
+}
+@media (max-width:360px){
+ .top-tag{display:none}.current-title{max-width:42vw}.content{padding-left:9px;padding-right:9px}
+ .welcome{padding-left:4px;padding-right:4px}.welcome h1{font-size:29px}
+ .turn-text{font-size:12.5px}.agent-picker-label{width:100%}
+}
+@media (max-height:560px) and (max-width:760px){
+ .topbar{height:52px}.messages{padding-top:14px;padding-bottom:10px}
+ .welcome{padding-top:14px;padding-bottom:20px}.welcome-mark{width:48px;height:48px;margin-bottom:12px}
+ .welcome h1{font-size:28px;margin-bottom:8px}.welcome p{font-size:12px}
+ .suggestions{margin-top:16px;gap:7px}.composer-wrap{padding-top:4px}
+}
+@media (hover:none) and (pointer:coarse){
+ .chat-item .delete-chat{opacity:1}.suggestion:hover{transform:none}
+ button,.chat-item,.suggestion{touch-action:manipulation}
+}
+
 </style>
 </head>
 <body>
