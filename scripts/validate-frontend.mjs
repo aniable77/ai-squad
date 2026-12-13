@@ -10,8 +10,8 @@ const staging = readFileSync("scripts/stage-pages.mjs", "utf8");
 if (!/<meta[^>]+name=["']viewport["']/i.test(html)) throw new Error("Missing mobile viewport");
 if (!/serviceWorker\.register/.test(html)) throw new Error("Service worker registration is missing");
 
-const declaredIds = new Set([...html.matchAll(/\\bid=["']([^"']+)["']/g)].map(match => match[1]));
-const referencedIds = [...html.matchAll(/getElementById\\(["']([^"']+)["']\\)/g)].map(match => match[1]);
+const declaredIds = new Set([...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]));
+const referencedIds = [...html.matchAll(/getElementById\(["']([^"']+)["']\)/g)].map(match => match[1]);
 const missingIds = [...new Set(referencedIds.filter(id => !declaredIds.has(id)))];
 if (missingIds.length) throw new Error(`Application references missing DOM id(s): ${missingIds.join(", ")}`);
 
