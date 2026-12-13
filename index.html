@@ -873,7 +873,9 @@ async function sendMessage(raw,files=selectedAttachments){
  const value=raw.trim();if((!value&&!files.length)||busy)return;const dailyMessageId=crypto.randomUUID();
  if(!activeChat())makeChat();
  const c=activeChat();if(!c)return;
- const chosen=selectedAgents();if(!chosen.length&&!makerMode){statusAgentHint();return;}c.agents=chosen;c.makerMode=makerMode;c.agent=makerMode?"maker":chosen.length===1?chosen[0]:"squad";const agent=makerMode?AGENTS.maker:chosen.length===1?AGENTS[chosen[0]]:AGENTS.squad;
+ const chosen=selectedAgents();if(!chosen.length&&!makerMode){statusAgentHint();return;}
+ try{if(window.posthog)window.posthog.capture("combinze_chat_submission_started",{specialist_count:chosen.length,has_attachments:files.length>0,maker_mode:Boolean(makerMode)});}catch(error){console.warn("Analytics capture unavailable");}
+ c.agents=chosen;c.makerMode=makerMode;c.agent=makerMode?"maker":chosen.length===1?chosen[0]:"squad";const agent=makerMode?AGENTS.maker:chosen.length===1?AGENTS[chosen[0]]:AGENTS.squad;
  c.messages.push({role:"user",content:value||"Please review the attached files.",attachments:files.map(x=>({name:x.name,type:x.type,size:x.size})),at:Date.now()});
  if(c.messages.length===1&&c.title==="New chat")c.title=titleFrom(value);
  c.updatedAt=Date.now();chats.sort((a,b)=>b.updatedAt-a.updatedAt);persist();renderAll();
@@ -1077,11 +1079,6 @@ function openFeature(view){
  featureModal.hidden=false;
 }
 document.querySelectorAll(".workspace-nav [data-view]").forEach(b=>b.addEventListener("click",()=>openFeature(b.dataset.view)));
-document.getElementById("chatForm").addEventListener("submit", () => {
-  if (document.getElementById("userInput").value.trim() && window.posthog) {
-    window.posthog.capture("combinze_chat_submission_started", { specialist_count: document.querySelectorAll("#agentOptions input:checked").length, has_attachments: selectedAttachments.length > 0, maker_mode: Boolean(makerMode) });
-  }
-});
 document.getElementById("generateImageBtn").addEventListener("click", () => {
   if (document.getElementById("imagePrompt").value.trim() && window.posthog) window.posthog.capture("combinze_image_generation_requested");
 });
