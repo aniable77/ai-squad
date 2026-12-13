@@ -502,6 +502,70 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 
 /* First-run workspace tour */
 .onboarding-overlay{position:fixed;inset:0;z-index:180;background:rgba(3,5,12,.82);backdrop-filter:blur(10px);display:grid;place-items:center;padding:18px}.onboarding-overlay[hidden]{display:none!important}.onboarding-card{width:min(100%,500px);padding:25px;border:1px solid rgba(166,145,255,.34);border-radius:22px;background:linear-gradient(145deg,#171d2d,#101622);box-shadow:0 28px 100px #000b}.onboarding-top{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#a99aff;font-size:11px;font-weight:850;letter-spacing:.13em;text-transform:uppercase}.onboarding-progress{height:5px;border-radius:99px;background:#293247;overflow:hidden;margin:16px 0 22px}.onboarding-progress span{display:block;height:100%;width:25%;border-radius:99px;background:linear-gradient(90deg,#9c83ff,#69b9ff);transition:width .2s}.onboarding-icon{width:54px;height:54px;border-radius:17px;display:grid;place-items:center;background:#272344;border:1px solid #8e7be955;font-size:27px;margin-bottom:16px}.onboarding-card h2{font-size:24px;line-height:1.2;margin:0 0 10px;color:#f4f6ff}.onboarding-card p{font-size:14px;line-height:1.7;color:#aeb9ce;margin:0}.onboarding-tip{margin-top:16px;padding:12px 13px;border:1px solid #ffffff12;border-radius:12px;background:#ffffff08;color:#d2d9e8;font-size:12px;line-height:1.6}.onboarding-actions{display:flex;align-items:center;gap:9px;margin-top:23px}.onboarding-actions button{min-height:42px;padding:0 14px;border-radius:11px;border:1px solid #39445a;background:#1b2435;color:#e9edfa;font-weight:700;cursor:pointer}.onboarding-actions .onboarding-next{margin-left:auto;border:0;background:linear-gradient(110deg,#896be8,#4c91e8);color:#fff}.onboarding-actions button:disabled{opacity:.35;cursor:not-allowed}.onboarding-skip{margin-right:auto!important;background:transparent!important;border-color:transparent!important;color:#9ca8bd!important;padding-left:4px!important}@media(max-width:760px){.onboarding-card{padding:21px;border-radius:19px}.onboarding-card h2{font-size:22px}.onboarding-actions{gap:6px}.onboarding-actions button{padding:0 11px;font-size:12px}}
+
+/* Responsive layout pass: tablet workspace, compact phones, and wide displays */
+@media (min-width:761px) and (max-width:1100px){
+ .app{grid-template-columns:248px minmax(0,1fr)}
+ .sidebar{padding-left:12px;padding-right:12px}
+ .topbar{padding-left:20px;padding-right:20px}
+ .content{padding-left:22px;padding-right:22px}
+ .messages{padding-top:28px}
+ .composer{max-width:100%}
+ .agent-picker,.tools-row,.composer,.ad-slot{max-width:780px}
+}
+@media (min-width:1101px) and (max-width:1399px){
+ .content{max-width:940px}
+ .topbar{padding-left:30px;padding-right:30px}
+}
+@media (min-width:1600px){
+ .content{max-width:1080px}
+ .messages{padding-top:44px}
+}
+@media (max-width:520px){
+ .topbar{gap:8px}
+ .top-left{gap:8px;flex:1;min-width:0}
+ .top-right{gap:6px}
+ .current-title{max-width:min(42vw,170px);font-size:13px}
+ .top-tag{padding:5px 7px;letter-spacing:.03em}
+ .icon-btn{width:34px;height:34px;flex:none}
+ .content{padding-left:12px;padding-right:12px}
+ .welcome h1{font-size:clamp(29px,8vw,36px)}
+ .welcome p{font-size:13px}
+ .suggestion{padding:13px}
+ .turn{gap:9px}
+ .turn-body{min-width:0}
+ .composer-wrap{padding-top:6px}
+ .agent-picker{gap:6px}
+ .agent-options{gap:5px}
+ .agent-options label,.agent-all{padding:7px 9px;font-size:10px}
+ .tools-trigger{min-height:36px}
+ .attachment-preview{max-width:100%;overflow-x:auto}
+}
+@media (max-width:360px){
+ .top-tag{display:none}
+ .current-title{max-width:42vw}
+ .content{padding-left:9px;padding-right:9px}
+ .welcome{padding-left:4px;padding-right:4px}
+ .welcome h1{font-size:29px}
+ .turn-text{font-size:12.5px}
+ .agent-picker-label{width:100%}
+}
+@media (max-height:560px) and (max-width:760px){
+ .topbar{height:52px}
+ .messages{padding-top:14px;padding-bottom:10px}
+ .welcome{padding-top:14px;padding-bottom:20px}
+ .welcome-mark{width:48px;height:48px;margin-bottom:12px}
+ .welcome h1{font-size:28px;margin-bottom:8px}
+ .welcome p{font-size:12px}
+ .suggestions{margin-top:16px;gap:7px}
+ .composer-wrap{padding-top:4px}
+}
+@media (hover:none) and (pointer:coarse){
+ .chat-item .delete-chat{opacity:1}
+ .suggestion:hover{transform:none}
+ button,.chat-item,.suggestion{touch-action:manipulation}
+}
+
 </style>
 </head>
 <body>
@@ -997,108 +1061,3 @@ function openFeature(view){
   row("Cloud Projects","Sync your account's project list",{label:"Sync now",run:async()=>{await syncCloudProjects();openFeature("projects")}});
   const list=document.createElement("div");list.className="feature-list";projects.forEach(x=>{const el=document.createElement("div");el.className="feature-row";const label=document.createElement("span");label.textContent="📁 "+x.name;const rename=document.createElement("button");rename.type="button";rename.textContent="Rename";rename.addEventListener("click",async()=>{const next=prompt("Rename project",x.name);if(!next||!next.trim())return;x.name=next.trim().slice(0,60);x.updatedAt=Date.now();persistProjects();if(localStorage.getItem("combinze_guest_mode")!=="1")await syncCloudProjects();openFeature("projects")});const remove=document.createElement("button");remove.type="button";remove.textContent="Delete";remove.addEventListener("click",async()=>{if(!confirm('Delete "'+x.name+'"?'))return;projects=projects.filter(p=>p.id!==x.id);persistProjects();if(localStorage.getItem("combinze_guest_mode")!=="1"){const {data}=await authClient.auth.getSession();const token=data.session?.access_token;if(token){const r=await fetch(SUPABASE_URL+"/rest/v1/projects?id=eq."+encodeURIComponent(x.id),{method:"DELETE",headers:cloudHeaders(token)});if(!r.ok)projectSyncLabel="Cloud delete needs retry"}}openFeature("projects")});el.append(label,rename,remove);list.appendChild(el)});featureContent.appendChild(list);
   if(!projects.length)note("Your projects will appear here.");
-  note("Guest projects stay on this device. Sign in to sync projects privately through your account.");
-  }else if(view==="billing"){
-   p("Choose how you want to use Combinze. Billing is not enabled yet, so this page is informational only. No payment details are collected.");
-   const planCard=(name,price,tag,features,featured)=>{
-    const card=document.createElement("section");card.style.cssText="border:1px solid "+(featured?"rgba(164,139,255,.55)":"var(--line)")+";border-radius:15px;padding:15px;margin:12px 0;background:"+(featured?"linear-gradient(135deg,rgba(119,91,205,.15),rgba(57,119,184,.09))":"#ffffff05");
-    const top=document.createElement("div");top.style.cssText="display:flex;justify-content:space-between;align-items:center;gap:8px";
-    const title=document.createElement("strong");title.textContent=name;const badge=document.createElement("span");badge.textContent=tag;badge.style.cssText="font-size:10px;color:"+(featured?"#cbbaff":"#9ba8bd")+";border:1px solid var(--line);padding:4px 7px;border-radius:20px";top.append(title,badge);card.appendChild(top);
-    const cost=document.createElement("div");cost.style.cssText="font-size:25px;font-weight:800;margin:12px 0 8px";cost.textContent=price;card.appendChild(cost);
-    features.forEach(t=>{const line=document.createElement("div");line.textContent="✓  "+t;line.style.cssText="font-size:12px;color:#b9c5d8;padding:4px 0";card.appendChild(line)});featureContent.appendChild(card);
-   };
-   planCard("Combinze Free","$0","Available",["Chat with individual specialists","Use All Four","Standard squad experience","Protected AI usage"],false);
-   planCard("Combinze Plus (Maker Pro)","Price not set","Coming soon",["Automatic team planning","Specialist collaboration and peer review","Synthesized final answers","Expanded project context"],true);
-   const status=document.createElement("div");status.className="feature-note";status.textContent="Combinze Plus is the paid tier powered by Maker Pro. Payments and subscriptions are not connected: there is no checkout, no card collection, and no active purchase. Pricing and included limits will be decided before launch.";featureContent.appendChild(status);
-   note("Never enter card details here. This section is a transparent plan preview, not a payment processor.");
-  }else if(view==="account"){
-   p("A live overview of your account and daily Combinze chat allowance.");
-   const identity=document.createElement("div");identity.className="feature-note";identity.textContent="Checking your account…";featureContent.appendChild(identity);
-   const usageCard=document.createElement("section");usageCard.style.cssText="border:1px solid rgba(156,131,255,.25);border-radius:15px;padding:16px;margin:12px 0;background:linear-gradient(135deg,rgba(119,91,205,.13),rgba(57,119,184,.08))";featureContent.appendChild(usageCard);
-   const usageHeading=document.createElement("div");usageHeading.style.cssText="font-size:13px;color:#aeb9cf;font-weight:750";usageHeading.textContent="TODAY’S CHAT SUBMISSIONS";usageCard.appendChild(usageHeading);
-   const usageCount=document.createElement("div");usageCount.style.cssText="font-size:32px;font-weight:850;letter-spacing:-.04em;margin:9px 0 3px";usageCard.appendChild(usageCount);
-   const usageRemaining=document.createElement("div");usageRemaining.style.cssText="font-size:12px;color:#aab5ca";usageCard.appendChild(usageRemaining);
-   const track=document.createElement("div");track.style.cssText="height:8px;border-radius:99px;background:#ffffff12;overflow:hidden;margin:14px 0 10px";const fill=document.createElement("div");fill.style.cssText="height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#9c83ff,#6aa9ff);transition:width .25s";track.appendChild(fill);usageCard.appendChild(track);
-   const reset=document.createElement("div");reset.style.cssText="font-size:11px;color:#8996ad";usageCard.appendChild(reset);
-   const boost=document.createElement("div");boost.className="feature-note";boost.textContent="7-day submission boost: Not active · Planned feature · Checkout is not connected.";featureContent.appendChild(boost);
-   const refresh=document.createElement("button");refresh.type="button";refresh.className="feature-primary";refresh.textContent="↻ Refresh usage";refresh.style.marginTop="10px";featureContent.appendChild(refresh);
-   const renderAccountUsage=()=>{if(!dailyUsageState){usageCount.textContent="— / 20";usageRemaining.textContent="Usage information is temporarily unavailable.";fill.style.width="0%";reset.textContent="Try refreshing in a moment.";return;}const used=Math.max(0,Number(dailyUsageState.used)||0),limit=Math.max(1,Number(dailyUsageState.limit)||20),remaining=Math.max(0,limit-used);usageCount.textContent=used+" / "+limit;usageRemaining.textContent=remaining+" submission"+(remaining===1?"":"s")+" remaining today";fill.style.width=Math.min(100,used/limit*100)+"%";const when=new Date(dailyUsageState.resetAt);reset.textContent="Daily allowance resets "+(Number.isNaN(when.getTime())?"at the next UTC day":when.toLocaleString([], {weekday:"short",hour:"numeric",minute:"2-digit",timeZoneName:"short"}));};
-   (async()=>{try{if(localStorage.getItem("combinze_guest_mode")==="1"){identity.textContent="Guest preview · Usage is tracked separately for this browser’s network.";}else{const {data,error}=await authClient.auth.getUser();if(error)throw error;const username=typeof data.user?.user_metadata?.username==="string"?data.user.user_metadata.username:"";const email=typeof data.user?.email==="string"&&!data.user.email.endsWith("@users.combinze.invalid")?data.user.email:"";identity.textContent=username?"Signed in as @"+username:email?"Signed in as "+email:"Account details unavailable.";}}catch(e){identity.textContent="Account details are temporarily unavailable.";}await refreshDailyUsage();renderAccountUsage();if(!dailyUsageState)note("Usage could not be loaded. Your chat allowance is still protected by the server.");})();
-   refresh.addEventListener("click",async()=>{refresh.disabled=true;refresh.textContent="Refreshing…";await refreshDailyUsage();renderAccountUsage();refresh.disabled=false;refresh.textContent="↻ Refresh usage";});
-   note("Your daily chat allowance is 20 submissions. Squad specialists working on one message are grouped as one submission. Image generation is tracked separately.");
-  }else if(view==="feedback"){
-   p("Help us make Combinze better. Tell us what worked, what broke, or what you'd love to see next.");
-   const status=document.createElement("div");status.className="feature-note";status.textContent="Checking sign-in…";featureContent.appendChild(status);
-   const form=document.createElement("form");form.style.cssText="display:grid;gap:12px;margin-top:14px";featureContent.appendChild(form);
-   const categoryLabel=document.createElement("label");categoryLabel.textContent="What is this about?";categoryLabel.style.cssText="display:grid;gap:6px;font-size:12px;color:#bdc8da;font-weight:700";form.appendChild(categoryLabel);
-   const category=document.createElement("select");category.className="feature-input";category.style.cssText="width:100%;box-sizing:border-box";[["bug","Report a bug"],["idea","Suggest an idea"],["general","General feedback"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;category.appendChild(option)});categoryLabel.appendChild(category);
-   const ratingLabel=document.createElement("label");ratingLabel.textContent="How is your experience?";ratingLabel.style.cssText="display:grid;gap:8px;font-size:12px;color:#bdc8da;font-weight:700";form.appendChild(ratingLabel);
-   const stars=document.createElement("div");stars.style.cssText="display:flex;gap:7px;align-items:center";ratingLabel.appendChild(stars);let rating=5;
-   const starButtons=[];for(let n=1;n<=5;n++){const star=document.createElement("button");star.type="button";star.textContent="★";star.setAttribute("aria-label",n+" out of 5 stars");star.style.cssText="font-size:25px;line-height:1;border:0;background:transparent;padding:2px;color:#f5c86a;cursor:pointer";star.addEventListener("click",()=>{rating=n;starButtons.forEach((x,i)=>{x.style.opacity=i<n? "1":".35";x.setAttribute("aria-pressed",String(i+1===rating))})});starButtons.push(star);stars.appendChild(star)}
-   const messageLabel=document.createElement("label");messageLabel.textContent="Your feedback";messageLabel.style.cssText="display:grid;gap:6px;font-size:12px;color:#bdc8da;font-weight:700";form.appendChild(messageLabel);
-   const message=document.createElement("textarea");message.className="feature-input";message.placeholder="Tell us a little more (10–2,000 characters)…";message.minLength=10;message.maxLength=2000;message.required=true;message.rows=5;message.style.cssText="width:100%;box-sizing:border-box;resize:vertical;min-height:110px";messageLabel.appendChild(message);
-   const submit=document.createElement("button");submit.type="submit";submit.className="feature-primary";submit.textContent="Send feedback";form.appendChild(submit);
-   const helper=document.createElement("div");helper.style.cssText="font-size:11px;line-height:1.6;color:#8996ad";helper.textContent="Feedback is private to the Combinze team. Please don't include passwords, payment details, or other sensitive personal information.";form.appendChild(helper);
-   (async()=>{try{const {data,error}=await authClient.auth.getSession();if(error)throw error;if(!data.session?.access_token){status.textContent="Please sign in to send feedback. Guest feedback is not enabled yet.";form.querySelectorAll("input,select,textarea,button").forEach(x=>x.disabled=true);}else status.textContent="You're signed in. Your feedback will be sent privately to the Combinze team.";}catch(e){status.textContent="Could not verify your sign-in. Please refresh and try again.";form.querySelectorAll("input,select,textarea,button").forEach(x=>x.disabled=true);}})();
-   form.addEventListener("submit",async e=>{e.preventDefault();const value=message.value.trim();if(value.length<10||value.length>2000){status.textContent="Please enter between 10 and 2,000 characters.";return;}submit.disabled=true;submit.textContent="Sending…";status.textContent="Sending your feedback securely…";try{const headers=await authHeaders();if(!headers.Authorization)throw new Error("Please sign in before sending feedback.");const response=await fetch(AGENT_API_URL.replace(/\/chat$/,"/feedback"),{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify({category:category.value,rating,message:value})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Feedback could not be sent. Please try again.");status.textContent="Thanks! Your feedback was sent to the Combinze team.";message.value="";}catch(err){status.textContent=err.message||"Feedback could not be sent. Please try again.";}finally{submit.disabled=false;submit.textContent="Send feedback";}});
-  }else if(view==="settings"){
-   p("Manage your Combinze account and workspace.");
-   const accountState=document.createElement("div");accountState.className="feature-note";accountState.textContent="Loading account…";featureContent.appendChild(accountState);
-   (async()=>{try{const {data,error}=await authClient.auth.getUser();if(error)throw error;const username=typeof data.user?.user_metadata?.username==="string"?data.user.user_metadata.username:"";const email=typeof data.user?.email==="string"&&!data.user.email.endsWith("@users.combinze.invalid")?data.user.email:"";accountState.textContent=username?"Signed in as @"+username:email?"Currently signed in as "+email:"You're using guest preview. Sign in to sync chats and switch between accounts.";}catch(e){accountState.textContent="Account details are temporarily unavailable.";}})();
-   const leaveAccount=async()=>{const {error}=await authClient.auth.signOut();if(error){alert("Could not sign out: "+error.message);return;}localStorage.removeItem("combinze_guest_mode");document.getElementById("app").style.display="none";introScreen.hidden=true;authScreen.hidden=false;setAuthMode("login");featureModal.hidden=true;};
-   row("Switch account","Sign out, then choose another existing account or create one",{label:"Switch",run:leaveAccount});
-   row("Log out","End your current Combinze session",{label:"Log out",run:leaveAccount});
-   note("Switching accounts signs out of the current account and returns to the Combinze sign-in screen. Choose another account there. Only one account is active at a time on this browser.");
-   row("Customize Combinze","Choose your specialists",{label:"Open",run:()=>openFeature("customize")});
-   row("Usage and limits","AI requests are protected by short-term limits",{label:"Details",run:()=>note("Chat: 60 requests per minute per IP and signed-in account. Images: 12 per minute per IP and signed-in account. These are not daily or monthly spending budgets.")});
-   row("Notifications","Not connected yet",{label:"Info",run:()=>note("Push and email notification preferences are planned, but not active yet.")});
-   row("Voice","Not connected yet",{label:"Info",run:()=>note("Voice is planned. This screen does not request microphone access.")});
-   row("Safety & wellbeing","Use Combinze thoughtfully",{label:"Info",run:()=>note("Combinze is an AI tool. Check important information and take breaks when you need them.")});
-   row("Security and login","Managed by Supabase Auth",{label:"Info",run:()=>note("Supabase handles sign-in. Signed-in session tokens are checked by the Combinze AI router.")});
-   row("Storage","Local browser storage",{label:"Check",run:async()=>{let detail="Chats are saved in this browser on this device.";try{if(navigator.storage?.estimate){const x=await navigator.storage.estimate(),used=Number(x.usage||0);detail+=" Approximate site storage used: "+(used<1048576?Math.round(used/1024)+" KB":(used/1048576).toFixed(1)+" MB")+". This includes all site data.";}}catch(e){}note(detail)}});
-   row("Data controls","Export or clear this browser's chats",{label:"Open",run:()=>openFeature("dataControls")});
-   note("Signed-in conversation text syncs through the private Cloud Library. Guest chats stay local. Push notifications and voice are still planned.");
-  }else if(view==="dataControls"){
-   p("Export the conversations currently available in this workspace before clearing local browser data.");
-   const exportBtn=document.createElement("button");exportBtn.className="feature-primary";exportBtn.textContent="Export conversations";exportBtn.addEventListener("click",()=>{const payload={product:"Combinze",exportedAt:new Date().toISOString(),chats};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="combinze-chats-backup.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});featureContent.appendChild(exportBtn);
-   const memories=loadSquadMemory();const memoryInfo=document.createElement("div");memoryInfo.className="memory-note";memoryInfo.textContent="Squad memory: "+memories.length+" saved note"+(memories.length===1?"":"s")+". Notes you explicitly save from assistant replies are included in future squad context on this account or device.";featureContent.appendChild(memoryInfo);
-   const clearMemory=document.createElement("button");clearMemory.type="button";clearMemory.textContent="Clear saved squad memory";clearMemory.style.cssText="display:block;margin-top:10px;border:1px solid #4a456b;background:#211d39;color:#d9d0ff;border-radius:10px;padding:9px 12px";clearMemory.addEventListener("click",()=>{if(!confirm("Clear all saved squad memory notes for this account or device?"))return;localStorage.removeItem(squadMemoryKey());memoryInfo.textContent="Squad memory cleared.";});featureContent.appendChild(clearMemory);
-   const clearBtn=document.createElement("button");clearBtn.type="button";clearBtn.textContent="Clear all local conversations";clearBtn.style.cssText="display:block;margin-top:12px;border:1px solid #9b5360;background:#3a2029;color:#fff;border-radius:10px;padding:10px 14px";clearBtn.addEventListener("click",()=>{if(!confirm("Delete all conversations saved in this browser? Export a backup first if you want to keep them."))return;chats=[];activeId=null;localStorage.removeItem(chatStorageKey());renderAll();featureModal.hidden=true;});featureContent.appendChild(clearBtn);
-   note("Clearing removes this device’s local conversation copy only. Signed-in cloud copies remain in your Cloud Library.");
- }else if(view==="customize"){
-  p("Choose which specialists you want to talk to. Your selection also controls the squad experience.");
-  const names=[["thinker","🧠 Thinker"],["creator","🎨 Creator"],["researcher","🔎 Researcher"],["builder","🛠️ Builder"]];
-  names.forEach(([key,label])=>{const el=document.createElement("label");el.className="feature-row";const cb=document.createElement("input");cb.type="checkbox";cb.checked=selectedAgents().includes(key);cb.addEventListener("change",()=>{const keys=selectedAgents();const next=cb.checked?[...keys,key]:keys.filter(x=>x!==key);setSelectedAgents(next);const c=activeChat();if(c){c.agents=next;c.agent=next.length===4?"maker":next.length===1?next[0]:"custom";persist()}});el.append(cb,document.createTextNode(label));featureContent.appendChild(el)});
-  note("Maker Pro automatically selects the specialists needed, runs a peer-review round when multiple specialists are chosen, and combines their improved contributions.");
- }else{
-  const descriptions={scheduled:"Plan and schedule future tasks. Automated scheduling is not connected yet.",plugins:"Connect external tools and services. Plugin integrations are not connected yet.",remote:"Remote computer control is not available in this build.",health:"Health tools are not connected. This section is a placeholder, not a medical service.",finances:"Finance tools are not connected. No bank or payment accounts are linked.",images:"Create images from the Tools button in the chat composer. Your generated images appear in conversations."};
-  p(descriptions[view]||"This workspace feature is being prepared.");
-  if(view==="images"){const b=document.createElement("button");b.className="feature-primary";b.textContent="Open image creator";b.addEventListener("click",()=>{featureModal.hidden=true;document.getElementById("createImageTool").click()});featureContent.appendChild(b)}
-  note("This section is visible for navigation, but its full integration is not available yet.");
- }
- featureModal.hidden=false;
-}
-document.querySelectorAll(".workspace-nav [data-view]").forEach(b=>b.addEventListener("click",()=>openFeature(b.dataset.view)));
-document.getElementById("generateImageBtn").addEventListener("click", () => {
-  if (document.getElementById("imagePrompt").value.trim() && window.posthog) window.posthog.capture("combinze_image_generation_requested");
-});
-document.getElementById("featureClose").addEventListener("click",()=>featureModal.hidden=true);
-featureModal.addEventListener("click",e=>{if(e.target===featureModal)featureModal.hidden=true});
-document.addEventListener("keydown",e=>{if(e.key==="Escape")featureModal.hidden=true});
-document.getElementById("menuBtn").addEventListener("click",openMenu);
-document.getElementById("backdrop").addEventListener("click",closeMenu);
-document.getElementById("chatSearch").addEventListener("input",renderList);
-agentOptions.addEventListener("change",e=>{makerMode=false;const target=e.target;if(target.matches("input")&&!selectedAgents().length)target.checked=true;updateAgentHint();updateSquadWallpaper();const c=activeChat();if(c){c.agents=selectedAgents();c.makerMode=false;c.agent=c.agents.length===4?"squad":c.agents.length===1?c.agents[0]:"custom";persist();}});
-document.getElementById("selectAllAgents").addEventListener("click",()=>{makerMode=false;setSelectedAgents(["thinker","creator","researcher","builder"]);const c=activeChat();if(c){c.agents=selectedAgents();c.makerMode=false;c.agent="squad";persist();}});
-document.getElementById("actionsBtn").addEventListener("click",()=>document.getElementById("actionMenu").classList.toggle("open"));
-document.getElementById("renameChat").addEventListener("click",renameChat);
-document.getElementById("exportChat").addEventListener("click",exportChat);
-document.getElementById("clearChat").addEventListener("click",clearChat);
-document.addEventListener("click",e=>{if(!e.target.closest(".top-actions"))closeActionMenu()});
-if(!activeId&&chats.length)activeId=chats[0].id;
-renderAll();
-})();
-if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}
-</script>
-</body>
-</html>
