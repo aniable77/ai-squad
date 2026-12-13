@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 
 const html = readFileSync("index.html", "utf8");
+const adminHtml = readFileSync("admin.html", "utf8");
 const manifest = JSON.parse(readFileSync("manifest.webmanifest", "utf8"));
 const sw = readFileSync("sw.js", "utf8");
 const worker = readFileSync("worker.js", "utf8");
@@ -15,26 +16,37 @@ const referencedIds = [...html.matchAll(/getElementById\(["']([^"']+)["']\)/g)].
 const missingIds = [...new Set(referencedIds.filter(id => !declaredIds.has(id)))];
 if (missingIds.length) throw new Error(`Application references missing DOM id(s): ${missingIds.join(", ")}`);
 
+const adminDeclaredIds = new Set([...adminHtml.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]));
+const adminReferencedIds = [...adminHtml.matchAll(/getElementById\(["']([^"']+)["']\)/g)].map(match => match[1]);
+const missingAdminIds = [...new Set(adminReferencedIds.filter(id => !adminDeclaredIds.has(id)))];
+if (missingAdminIds.length) throw new Error(`Admin dashboard references missing DOM id(s): ${missingAdminIds.join(", ")}`);
+
 if (/id="makerModeBtn"|getElementById\("makerModeBtn"\)\.addEventListener/.test(html)) throw new Error("Paid Maker Pro toggle and its click handler must not ship in the free workspace");
 
 if (!/id="workspaceAdSlot"[^>]*data-ad-slot="workspace-inline"[^>]*hidden/.test(html)) throw new Error("Workspace ad slot must exist but remain hidden until provider approval");
 if (!/const AD_CONFIG=Object\.freeze\(\{enabled:false,provider:"",publisherId:"",slots:Object\.freeze\(\{workspace:""\}\)\}\)/.test(html)) throw new Error("Ads must remain disabled until a provider and adult-managed publisher account are configured");
 if (/googlesyndication|pagead2\.googlesyndication|adsbygoogle/i.test(html)) throw new Error("Unapproved ad network code must not be shipped");
 
-const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
-  .filter(([, attrs, body]) => !/\bsrc\s*=/.test(attrs) && body.trim());
-if (!scripts.length) throw new Error("No inline application scripts found");
+function validateInlineScripts(source, label) {
+  const scripts = [...source.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+    .filter(([, attrs, body]) => !/\bsrc\s*=/.test(attrs) && body.trim());
+  if (!scripts.length) throw new Error(`No inline scripts found in ${label}`);
 
-scripts.forEach(([, attrs, body], index) => {
-  const isModule = /\btype=["']module["']/i.test(attrs);
-  const file = `/tmp/combinze-inline-${index}.${isModule ? "mjs" : "js"}`;
-  writeFileSync(file, body);
-  const check = spawnSync(process.execPath, ["--check", file], { encoding: "utf8" });
-  if (check.status !== 0) {
-    process.stderr.write(check.stderr || check.stdout);
-    throw new Error(`JavaScript syntax check failed for inline script ${index + 1}`);
-  }
-});
+  scripts.forEach(([, attrs, body], index) => {
+    const isModule = /\btype=["']module["']/i.test(attrs);
+    const file = `/tmp/combinze-${label.replace(/[^a-z0-9]+/gi, "-")}-inline-${index}.${isModule ? "mjs" : "js"}`;
+    writeFileSync(file, body);
+    const check = spawnSync(process.execPath, ["--check", file], { encoding: "utf8" });
+    if (check.status !== 0) {
+      process.stderr.write(check.stderr || check.stdout);
+      throw new Error(`JavaScript syntax check failed in ${label}, inline script ${index + 1}`);
+    }
+  });
+  return scripts.length;
+}
+
+const appScriptCount = validateInlineScripts(html, "workspace");
+const adminScriptCount = validateInlineScripts(adminHtml, "admin dashboard");
 
 const cacheAssets = sw.match(/const CORE=\[([\s\S]*?)\]/)?.[1] || "";
 const assets = [...cacheAssets.matchAll(/["'](\.\/[^"']+)["']/g)].map(match => match[1]);
@@ -84,7 +96,7 @@ if (quotaFailure < 0 || refund < quotaFailure) {
   throw new Error("Worker must refund the AI budget reservation when daily quota rejects a request");
 }
 
-console.log(`Validated ${scripts.length} inline script(s), Pages staging allowlist, Worker syntax and request safeguards, manifest JSON, mobile viewport, and ${assets.length} precache asset(s).`);
+console.log(`Validated ${appScriptCount} workspace and ${adminScriptCount} admin inline script(s), DOM references, Pages staging allowlist, Worker syntax and request safeguards, manifest JSON, mobile viewport, and ${assets.length} precache asset(s).`);
 
 const daySnapshot = worker.match(/const usageDay=utcDay\(\);const reserve=/g) || [];
 if (daySnapshot.length !== 2) throw new Error("Chat and image requests must snapshot the UTC usage day before reserving budget");
