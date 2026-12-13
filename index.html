@@ -1068,7 +1068,6 @@ document.getElementById("backdrop").addEventListener("click",closeMenu);
 document.getElementById("chatSearch").addEventListener("input",renderList);
 agentOptions.addEventListener("change",e=>{makerMode=false;const target=e.target;if(target.matches("input")&&!selectedAgents().length)target.checked=true;updateAgentHint();updateSquadWallpaper();const c=activeChat();if(c){c.agents=selectedAgents();c.makerMode=false;c.agent=c.agents.length===4?"squad":c.agents.length===1?c.agents[0]:"custom";persist();}});
 document.getElementById("selectAllAgents").addEventListener("click",()=>{makerMode=false;setSelectedAgents(["thinker","creator","researcher","builder"]);const c=activeChat();if(c){c.agents=selectedAgents();c.makerMode=false;c.agent="squad";persist();}});
-document.getElementById("makerModeBtn").addEventListener("click",()=>{makerMode=!makerMode;if(makerMode)setSelectedAgents(["thinker","creator","researcher","builder"]);updateAgentHint();updateSquadWallpaper();const c=activeChat();if(c){c.makerMode=makerMode;c.agents=selectedAgents();c.agent=makerMode?"maker":c.agents.length===1?c.agents[0]:"squad";persist();}});
 document.getElementById("actionsBtn").addEventListener("click",()=>document.getElementById("actionMenu").classList.toggle("open"));
 document.getElementById("renameChat").addEventListener("click",renameChat);
 document.getElementById("exportChat").addEventListener("click",exportChat);
