@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
 const PUBLIC_FILES = [
@@ -22,7 +22,13 @@ for (const file of PUBLIC_FILES) {
   }
   const destination = resolve(output, file);
   mkdirSync(dirname(destination), { recursive: true });
-  copyFileSync(source, destination);
+  if (file === "index.html") {
+    const token = process.env.POSTHOG_PROJECT_TOKEN || "";
+    const html = readFileSync(source, "utf8").replaceAll("__COMBINZE_POSTHOG_TOKEN__", token);
+    writeFileSync(destination, html);
+  } else {
+    copyFileSync(source, destination);
+  }
 }
 
 console.log(`Prepared GitHub Pages artifact with ${PUBLIC_FILES.length} explicitly allowlisted files.`);
