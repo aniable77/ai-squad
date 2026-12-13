@@ -24,8 +24,8 @@ const missingAdminIds = [...new Set(adminReferencedIds.filter(id => !adminDeclar
 if (missingAdminIds.length) throw new Error(`Admin dashboard references missing DOM id(s): ${missingAdminIds.join(", ")}`);
 
 for (const [label, source] of [["status page", statusHtml], ["support page", supportHtml]]) {
-  const declared = new Set([...source.matchAll(/\\bid=["']([^"']+)["']/g)].map(match => match[1]));
-  const referenced = [...source.matchAll(/getElementById\\(["']([^"']+)["']\\)/g)].map(match => match[1]);
+  const declared = new Set([...source.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]));
+  const referenced = [...source.matchAll(/getElementById\(["']([^"']+)["']\)/g)].map(match => match[1]);
   const missing = [...new Set(referenced.filter(id => !declared.has(id)))];
   if (missing.length) throw new Error(`${label} references missing DOM id(s): ${missing.join(", ")}`);
 }
