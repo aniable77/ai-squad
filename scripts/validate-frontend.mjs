@@ -15,12 +15,17 @@ const signupRateLimitMigration = readFileSync("migrations/0004_atomic_username_s
 const staging = readFileSync("scripts/stage-pages.mjs", "utf8");
 
 const phoneIntroRules = [
+  ".main:has(.messages .turn) .turn.user-turn .turn-text",
+  "background:#1717a8",
+  ".main:has(.messages .turn) .composer-wrap",
+  "position:relative;z-index:6;flex:none",
+
   ".intro-copy{grid-row:1",
   ".intro-stage{grid-row:2",
   "contain:layout paint",
   ".intro-orbit-track{width:min(calc(100vw - 104px),270px)",
   ".intro-stage{grid-row:2;position:relative",
-  ".main:has(.messages .welcome) .squad-wallpaper .wallpaper-core{left:50%;top:12%;width:104px",
+  ".main:has(.messages .welcome) .squad-wallpaper .wallpaper-core{\n  left:50vw;top:12%;transform:translate(-50%,-50%);width:104px",
   ".main:has(.messages .welcome) .welcome h1{text-shadow:0 2px 18px"
 ];
 for (const rule of phoneIntroRules) {
