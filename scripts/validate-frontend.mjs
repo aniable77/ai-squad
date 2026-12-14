@@ -20,7 +20,7 @@ const phoneIntroRules = [
   "contain:layout paint",
   ".intro-orbit-track{width:min(calc(100vw - 104px),270px)",
   ".intro-stage{grid-row:2;position:relative",
-  ".main:has(.messages .welcome) .squad-wallpaper .wallpaper-core{left:76%;top:8%;width:96px",
+  ".main:has(.messages .welcome) .squad-wallpaper .wallpaper-core{left:50%;top:12%;width:104px",
   ".main:has(.messages .welcome) .welcome h1{text-shadow:0 2px 18px"
 ];
 for (const rule of phoneIntroRules) {
@@ -156,6 +156,7 @@ for (const rule of [
   "max-width:300px!important",
   ".main:has(.messages .welcome) .suggestions{display:none!important}",
   ".main:has(.messages .welcome) .squad-wallpaper{",
+  "left:50%;top:12%;width:210px;transform:translateX(-50%);",
   "display:block!important;opacity:.48!important;"
 ]) {
   if (!html.includes(rule)) throw new Error(`Mobile welcome layout rule missing: ${rule}`);
