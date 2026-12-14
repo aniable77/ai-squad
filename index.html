@@ -846,6 +846,80 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
  }
 }
 
+
+
+/* Prevent horizontal page scrolling on phones; every conversation region stays
+   inside the viewport and long content wraps or scrolls within its own block. */
+@media(max-width:760px){
+ html,body{
+  width:100%!important;max-width:100%!important;
+  overflow-x:hidden!important;
+ }
+ .app{
+  width:100%!important;max-width:100%!important;min-width:0!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  overflow-x:hidden!important;
+ }
+ .main,.topbar,.content,.messages,.composer-wrap{
+  width:100%!important;max-width:100%!important;min-width:0!important;
+  box-sizing:border-box!important;
+ }
+ .main:has(.messages .turn) .topbar,
+ .main:has(.messages .turn) .content{
+  min-width:0!important;max-width:100%!important;
+ }
+ .main:has(.messages .turn) .messages{
+  width:100%!important;min-width:0!important;max-width:100%!important;
+  overflow-x:hidden!important;
+ }
+ .main:has(.messages .turn) .turn{
+  width:100%!important;min-width:0!important;max-width:100%!important;
+  box-sizing:border-box!important;margin-left:0!important;margin-right:0!important;
+ }
+ .main:has(.messages .turn) .turn-body,
+ .main:has(.messages .turn) .turn-text{
+  min-width:0!important;width:auto;max-width:100%!important;
+  overflow-wrap:anywhere!important;word-break:normal;
+ }
+ .main:has(.messages .turn) .turn-text img,
+ .main:has(.messages .turn) .turn-text video,
+ .main:has(.messages .turn) .turn-text iframe,
+ .main:has(.messages .turn) .code-card,
+ .main:has(.messages .turn) .work-panel{
+  max-width:100%!important;min-width:0!important;
+ }
+ .main:has(.messages .turn) .turn-text pre,
+ .main:has(.messages .turn) .turn-text table{
+  display:block;max-width:100%!important;overflow-x:auto!important;
+ }
+ .main:has(.messages .turn) .turn-tools,
+ .main:has(.messages .turn) .turn-action-row{
+  display:flex;flex-wrap:wrap!important;min-width:0!important;
+  max-width:100%!important;gap:7px;
+ }
+ .main:has(.messages .turn) .turn-tools button,
+ .main:has(.messages .turn) .turn-action-row button{
+  max-width:100%;white-space:normal!important;
+ }
+ .main:has(.messages .turn) .agent-picker,
+ .main:has(.messages .turn) .agent-options,
+ .main:has(.messages .turn) .tools-row,
+ .main:has(.messages .turn) .composer{
+  width:100%!important;min-width:0!important;max-width:100%!important;
+  box-sizing:border-box!important;
+ }
+ .main:has(.messages .turn) .agent-options{
+  flex-wrap:wrap!important;
+ }
+ .main:has(.messages .turn) .agent-options label,
+ .main:has(.messages .turn) .agent-all{
+  white-space:normal!important;min-width:0;
+ }
+ .main:has(.messages .turn) .composer textarea{
+  min-width:0!important;width:100%;
+ }
+}
+
 </style>
 <script type="application/ld+json">
 {
