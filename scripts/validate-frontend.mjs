@@ -91,7 +91,7 @@ for (const privateOrSourceFile of ["worker.js", "migrations/", "scripts/"]) {
 }
 
 
-if (!/Content-Type must be application\\/json/.test(signupFunction) ||
+if (!/Content-Type must be application\/json/.test(signupFunction) ||
     !/Request body must be valid JSON/.test(signupFunction) ||
     !/Request body must be a JSON object/.test(signupFunction)) {
   throw new Error("Username signup must reject malformed or non-JSON request payloads");
