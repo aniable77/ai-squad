@@ -681,6 +681,19 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
  .agent-options label,.agent-all{font-size:11px!important;padding:7px 8px!important}
 }
 
+
+/* Prevent welcome suggestions from being trapped behind the fixed phone composer. */
+@media(max-width:760px){
+ .main:has(.messages .welcome) .welcome h1{
+  display:block!important;width:100%!important;max-width:300px!important;
+  white-space:normal!important;overflow-wrap:normal!important;
+  font-size:clamp(28px,7.2vw,34px)!important;
+ }
+ .main:has(.messages .welcome) .suggestions{display:none!important}
+ .main:has(.messages .welcome) .welcome{padding-bottom:12px!important}
+ .main:has(.messages .welcome) .messages{padding-bottom:8px!important}
+}
+
 </style>
 <script type="application/ld+json">
 {
