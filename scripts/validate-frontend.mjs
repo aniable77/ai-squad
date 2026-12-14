@@ -141,6 +141,15 @@ if (quotaFailure < 0 || refund < quotaFailure) {
   throw new Error("Worker must refund the AI budget reservation when daily quota rejects a request");
 }
 
+
+for (const rule of [
+  ".main:has(.messages .welcome) .squad-wallpaper{display:none!important}",
+  ".agent-options{display:grid!important;",
+  ".welcome h1{max-width:360px;font-size:clamp(27px,7.2vw,34px)!important"
+]) {
+  if (!html.includes(rule)) throw new Error(`Phone-first workspace regression rule missing: ${rule}`);
+}
+
 console.log(`Validated ${appScriptCount} workspace, ${adminScriptCount} admin, ${statusScriptCount} status, and ${supportScriptCount} support inline script(s), public-page DOM references, Pages staging allowlist, Worker syntax and request safeguards, manifest JSON, mobile viewport, and ${assets.length} precache asset(s).`);
 
 const daySnapshot = worker.match(/const usageDay=utcDay\(\);const reserve=/g) || [];

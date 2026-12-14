@@ -640,6 +640,47 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
  .main:has(.messages .welcome) .welcome h1{text-shadow:0 2px 18px #080a11,0 0 34px #080a11}
 }
 
+
+/* True phone-first workspace: compact welcome, hidden desktop artwork, stacked controls. */
+@media(max-width:760px){
+ .main:has(.messages .welcome) .squad-wallpaper{display:none!important}
+ .messages{padding:12px 0 12px!important}
+ .welcome{
+  min-height:0!important;height:auto!important;max-width:560px;width:100%;
+  margin:0 auto!important;padding:20px 8px 24px!important;
+  justify-content:flex-start!important;gap:0;
+ }
+ .welcome-mark{width:52px!important;height:52px!important;border-radius:17px!important;
+  font-size:25px!important;margin:0 auto 16px!important}
+ .welcome h1{max-width:360px;font-size:clamp(27px,7.2vw,34px)!important;
+  line-height:1.08!important;letter-spacing:-.05em!important;margin:0 auto 10px!important}
+ .welcome p{max-width:360px!important;font-size:13px!important;line-height:1.55!important;
+  padding:0 6px}
+ .suggestions{width:100%;max-width:430px;grid-template-columns:1fr!important;
+  gap:8px;margin:18px auto 0!important}
+ .agent-picker{display:grid!important;grid-template-columns:1fr!important;
+  align-items:stretch!important;gap:8px!important;width:100%;max-width:100%!important;
+  margin:0 auto 9px!important}
+ .agent-picker-label{font-size:11px}
+ .agent-options{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:7px!important;width:100%}
+ .agent-options label,.agent-all{justify-content:flex-start!important;
+  min-width:0;min-height:40px;padding:8px 10px!important;font-size:12px!important;
+  white-space:normal!important}
+ .agent-all{justify-content:center!important}
+ .agent-hint{grid-column:1/-1}
+ .tools-row,.composer{width:100%;max-width:100%!important}
+ .composer{min-height:58px;padding:8px 8px 8px 13px!important;border-radius:17px!important}
+ .composer textarea{font-size:15px!important}
+ .composer-wrap{padding:7px 0 calc(12px + env(safe-area-inset-bottom))!important}
+ .composer-note,.usage-meter{font-size:10px}
+}
+@media(max-width:390px){
+ .welcome{padding:16px 5px 20px!important}
+ .welcome h1{font-size:27px!important}
+ .agent-options label,.agent-all{font-size:11px!important;padding:7px 8px!important}
+}
+
 </style>
 <script type="application/ld+json">
 {
