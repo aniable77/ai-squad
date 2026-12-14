@@ -25,7 +25,7 @@ const phoneIntroRules = [
   "contain:layout paint",
   ".intro-orbit-track{width:min(calc(100vw - 104px),270px)",
   ".intro-stage{grid-row:2;position:relative",
-  ".main:has(.messages .welcome) .squad-wallpaper .wallpaper-core{left:50vw;top:12%;transform:translate(-50%,-50%);width:104px",
+  ".main:has(.messages .welcome) .squad-wallpaper .wallpaper-core{\n  left:50vw;top:12%;transform:translate(-50%,-50%);width:104px",
   ".main:has(.messages .welcome) .welcome h1{text-shadow:0 2px 18px"
 ];
 for (const rule of phoneIntroRules) {
