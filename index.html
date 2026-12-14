@@ -551,6 +551,59 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
  button,.chat-item,.suggestion{touch-action:manipulation}
 }
 
+
+/* Final phone intro layout: headline owns its row; the animated squad sits below it. */
+@media(max-width:760px){
+ .intro-screen{
+  display:block;
+  min-height:100dvh;
+  height:100dvh;
+  overflow-x:hidden;
+  overflow-y:auto;
+  padding:calc(18px + env(safe-area-inset-top,0px)) 16px calc(24px + env(safe-area-inset-bottom,0px));
+  -webkit-overflow-scrolling:touch;
+ }
+ .intro-inner{width:100%;max-width:560px;margin:0 auto;text-align:center}
+ .intro-top{margin-bottom:20px;min-height:46px}
+ .intro-hero{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;gap:0;min-height:0;width:100%;align-items:start}
+ .intro-copy{grid-row:1;position:relative;z-index:3;width:100%;min-width:0;padding:0 3px;text-align:center}
+ .intro-eyebrow{margin-bottom:12px}
+ .intro-inner h1{max-width:520px;margin:0 auto 13px;font-size:clamp(37px,10vw,54px);line-height:1.04;letter-spacing:-.055em;text-wrap:balance}
+ .intro-lead{max-width:440px;margin:0 auto;font-size:14px;line-height:1.55;text-wrap:pretty}
+ .intro-stage{grid-row:2;position:relative;display:grid;place-items:center;width:100%;max-width:390px;height:320px;min-height:320px;margin:12px auto 20px;overflow:hidden;contain:layout paint}
+ .intro-orbit-track{width:min(calc(100vw - 104px),270px)!important;max-width:270px!important}
+ .intro-orb-position{width:60px;height:60px}
+ .intro-orb{width:100%!important;height:100%!important;border-radius:16px}
+ .intro-orb span{font-size:20px}
+ .intro-orb b{font-size:7px;letter-spacing:.05em}
+ .intro-core{width:104px;height:104px;padding:8px;gap:6px}
+ .intro-core span{font-size:25px}
+ .intro-core strong{font-size:8px;letter-spacing:.1em}
+ .intro-core small{font-size:6px;max-width:78px}
+ .intro-capabilities{position:relative;z-index:1;grid-template-columns:minmax(0,1fr);gap:9px;margin:0 auto 20px}
+ .intro-feature{min-height:0;padding:13px 14px;align-items:center}
+ .intro-feature small{overflow-wrap:anywhere}
+ .intro-bottom{width:100%;padding-bottom:8px}
+ .intro-actions{display:grid;grid-template-columns:minmax(0,1fr);width:100%;max-width:430px;margin:0 auto;gap:9px}
+ .intro-button{width:100%;min-width:0;min-height:48px}
+ .intro-foot{line-height:1.5}
+}
+@media(max-width:360px){
+ .intro-screen{padding-left:12px;padding-right:12px}
+ .intro-top-note{font-size:8px;letter-spacing:.13em}
+ .intro-stage{height:290px;min-height:290px}
+ .intro-orbit-track{width:min(calc(100vw - 88px),240px)!important;max-width:240px!important}
+ .intro-orb-position{width:56px;height:56px}
+ .intro-core{width:96px;height:96px}
+ .intro-inner h1{font-size:clamp(35px,10vw,42px)}
+}
+@media(min-width:761px){
+ .intro-screen{overflow-y:auto}
+ .intro-hero{grid-template-columns:minmax(0,1fr) minmax(340px,.95fr);gap:clamp(18px,3vw,42px)}
+ .intro-copy{max-width:620px}
+ .intro-stage{justify-self:center}
+}
+
 </style>
 <script type="application/ld+json">
 {
