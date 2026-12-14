@@ -150,6 +150,14 @@ for (const rule of [
   if (!html.includes(rule)) throw new Error(`Phone-first workspace regression rule missing: ${rule}`);
 }
 
+
+for (const rule of [
+  ".main:has(.messages .welcome) .welcome h1{",
+  "max-width:300px!important",
+  ".main:has(.messages .welcome) .suggestions{display:none!important}"
+]) {
+  if (!html.includes(rule)) throw new Error(`Mobile welcome layout rule missing: ${rule}`);
+}
 console.log(`Validated ${appScriptCount} workspace, ${adminScriptCount} admin, ${statusScriptCount} status, and ${supportScriptCount} support inline script(s), public-page DOM references, Pages staging allowlist, Worker syntax and request safeguards, manifest JSON, mobile viewport, and ${assets.length} precache asset(s).`);
 
 const daySnapshot = worker.match(/const usageDay=utcDay\(\);const reserve=/g) || [];
