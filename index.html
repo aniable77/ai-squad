@@ -961,6 +961,50 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
  }
 }
 
+
+
+/* Compact phone controls: reduce visual bulk while preserving comfortable
+   touch targets and the existing desktop sizing. */
+@media(max-width:760px){
+ .main .agent-options{gap:7px!important}
+ .main .agent-options label,
+ .main .agent-all{
+  min-height:44px!important;
+  padding:8px 12px!important;
+  font-size:13px!important;
+  line-height:1.2!important;
+  border-radius:22px!important;
+ }
+ .main .agent-options label input{width:17px!important;height:17px!important}
+ .main .tools-row{gap:7px!important}
+ .main .tools-row button,
+ .main .tools-row .tool-btn{
+  min-height:42px!important;
+  padding:8px 12px!important;
+  font-size:13px!important;
+  border-radius:20px!important;
+ }
+ .main .composer{
+  min-height:56px!important;
+  padding:8px 10px 8px 14px!important;
+ }
+ .main .composer textarea{font-size:15px!important}
+ .main .send-btn{
+  width:40px!important;height:40px!important;min-width:40px!important;
+ }
+ .main .topbar button{
+  min-width:42px!important;min-height:42px!important;
+  padding:8px!important;
+ }
+ .main:has(.messages .turn) .agent-options label,
+ .main:has(.messages .turn) .agent-all{
+  min-height:40px!important;padding:7px 10px!important;font-size:12px!important;
+ }
+ .main:has(.messages .turn) .tools-row button{
+  min-height:38px!important;padding:7px 10px!important;font-size:12px!important;
+ }
+}
+
 </style>
 <script type="application/ld+json">
 {
