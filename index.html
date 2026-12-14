@@ -797,6 +797,55 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
  .main:has(.messages .turn) .ad-slot{display:none!important}
 }
 
+
+
+/* Full-height mobile transcript: plain messages, no colored user bubbles. */
+@media(max-width:760px){
+ .main:has(.messages .turn){
+  height:100dvh!important;min-height:0!important;overflow:hidden;
+ }
+ .main:has(.messages .turn) .topbar{height:66px;min-height:66px;flex:none}
+ .main:has(.messages .turn) .content{
+  flex:1 1 0!important;height:auto!important;min-height:0!important;
+  max-height:none!important;padding:0 16px!important;gap:0!important;
+ }
+ .main:has(.messages .turn) .messages{
+  display:block;flex:1 1 0!important;height:auto!important;min-height:0!important;
+  overflow-y:auto!important;overflow-x:hidden!important;
+  padding:30px 2px 36px!important;scroll-padding-bottom:30px;
+  overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;
+ }
+ .main:has(.messages .turn) .turn{
+  display:flex;width:100%;max-width:none;margin:0 0 52px;
+  gap:0;align-items:flex-start;
+ }
+ .main:has(.messages .turn) .turn.user-turn{
+  justify-content:flex-end;margin-bottom:62px;
+ }
+ .main:has(.messages .turn) .turn.user-turn .turn-body{
+  max-width:88%;flex:0 1 auto;text-align:right;padding:0;
+ }
+ .main:has(.messages .turn) .turn.user-turn .turn-text{
+  display:block;background:transparent!important;color:#f4f4f5!important;
+  border:0!important;border-radius:0!important;padding:0!important;
+  box-shadow:none!important;line-height:1.65;
+ }
+ .main:has(.messages .turn) .turn.assistant-turn{
+  justify-content:flex-start;margin-bottom:58px;
+ }
+ .main:has(.messages .turn) .turn.assistant-turn .turn-body{
+  max-width:100%;padding:0;
+ }
+ .main:has(.messages .turn) .turn.assistant-turn .turn-text{
+  color:#f4f4f5;font-size:17px;line-height:1.7;
+ }
+ .main:has(.messages .turn) .composer-wrap{
+  position:relative;z-index:6;flex:none;
+  padding:10px 0 calc(10px + env(safe-area-inset-bottom))!important;
+  background:linear-gradient(180deg,rgba(0,0,0,0),#000 16%)!important;
+ }
+}
+
 </style>
 <script type="application/ld+json">
 {
