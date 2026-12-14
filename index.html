@@ -604,6 +604,22 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
  .intro-stage{justify-self:center}
 }
 
+
+/* Keep the workspace welcome headline clear of the decorative squad orbit on phones. */
+@media(max-width:760px){
+ .main:has(.messages .welcome) .squad-wallpaper{opacity:.72}
+ .main:has(.messages .welcome) .squad-wallpaper .wallpaper-core{top:9%;width:clamp(112px,31vw,132px)}
+ .main:has(.messages .welcome) .squad-wallpaper:before{top:9%;width:clamp(176px,49vw,210px)}
+ .main:has(.messages .welcome) .squad-wallpaper:after{top:9%;width:clamp(228px,64vw,270px)}
+ .main:has(.messages .welcome) .wallpaper-agent{top:9%;width:44px;height:44px;margin:-22px;font-size:19px}
+ .main:has(.messages .welcome) .wallpaper-agent[data-agent="thinker"]{--y:-112px}
+ .main:has(.messages .welcome) .wallpaper-agent[data-agent="creator"]{--x:104px}
+ .main:has(.messages .welcome) .wallpaper-agent[data-agent="researcher"]{--y:112px}
+ .main:has(.messages .welcome) .wallpaper-agent[data-agent="builder"]{--x:-104px}
+ .main:has(.messages .welcome) .welcome-mark,.main:has(.messages .welcome) .welcome h1,.main:has(.messages .welcome) .welcome p{position:relative;z-index:2}
+ .main:has(.messages .welcome) .welcome h1{text-shadow:0 2px 18px #080a11,0 0 34px #080a11}
+}
+
 </style>
 <script type="application/ld+json">
 {
