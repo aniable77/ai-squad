@@ -14,6 +14,16 @@ const signupFunction = readFileSync("supabase/functions/username-signup/index.ts
 const signupRateLimitMigration = readFileSync("migrations/0004_atomic_username_signup_rate_limit.sql", "utf8");
 const staging = readFileSync("scripts/stage-pages.mjs", "utf8");
 
+const phoneIntroRules = [
+  ".intro-copy{grid-row:1",
+  ".intro-stage{grid-row:2",
+  "contain:layout paint",
+  ".intro-orbit-track{width:min(calc(100vw - 104px),270px)",
+  ".intro-stage{height:320px;min-height:320px"
+];
+for (const rule of phoneIntroRules) {
+  if (!html.includes(rule)) throw new Error("Phone intro layout is missing required rule: " + rule);
+}
 if (!/<meta[^>]+name=["']viewport["']/i.test(html)) throw new Error("Missing mobile viewport");
 if (!/serviceWorker\.register/.test(html)) throw new Error("Service worker registration is missing");
 
