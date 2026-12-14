@@ -21,11 +21,24 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   try {
+    const contentType = req.headers.get("content-type") || "";
+    if (!/^application\\/json(?:\\s*;|$)/i.test(contentType)) {
+      return json({ error: "Content-Type must be application/json." }, 415);
+    }
     const raw = await req.text();
     if (raw.length > 4096) return json({ error: "Request too large" }, 413);
-    const body = JSON.parse(raw);
-    const username = String(body.username ?? "").trim().toLowerCase();
-    const password = String(body.password ?? "");
+    let body: unknown;
+    try {
+      body = JSON.parse(raw);
+    } catch {
+      return json({ error: "Request body must be valid JSON." }, 400);
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return json({ error: "Request body must be a JSON object." }, 400);
+    }
+    const payload = body as Record<string, unknown>;
+    const username = String(payload.username ?? "").trim().toLowerCase();
+    const password = String(payload.password ?? "");
     if (!/^[a-z0-9_]{3,20}$/.test(username)) {
       return json({ error: "Username must be 3–20 characters using letters, numbers, or underscores." }, 400);
     }
