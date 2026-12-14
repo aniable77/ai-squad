@@ -19,7 +19,9 @@ const phoneIntroRules = [
   ".intro-stage{grid-row:2",
   "contain:layout paint",
   ".intro-orbit-track{width:min(calc(100vw - 104px),270px)",
-  ".intro-stage{grid-row:2;position:relative"
+  ".intro-stage{grid-row:2;position:relative",
+  ".main:has(.messages .welcome) .squad-wallpaper .wallpaper-core{top:9%",
+  ".main:has(.messages .welcome) .welcome h1{text-shadow:0 2px 18px"
 ];
 for (const rule of phoneIntroRules) {
   if (!html.includes(rule)) throw new Error("Phone intro layout is missing required rule: " + rule);
