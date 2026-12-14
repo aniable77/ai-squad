@@ -91,9 +91,9 @@ for (const privateOrSourceFile of ["worker.js", "migrations/", "scripts/"]) {
 }
 
 
-if (!/Content-Type must be application\/json/.test(signupFunction) ||
-    !/Request body must be valid JSON/.test(signupFunction) ||
-    !/Request body must be a JSON object/.test(signupFunction)) {
+if (!signupFunction.includes("Content-Type must be application/json") ||
+    !signupFunction.includes("Request body must be valid JSON") ||
+    !signupFunction.includes("Request body must be a JSON object")) {
   throw new Error("Username signup must reject malformed or non-JSON request payloads");
 }
 if (!/admin\.rpc\(["']reserve_username_signup_attempt["']/.test(signupFunction) ||
