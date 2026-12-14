@@ -15,6 +15,12 @@ const signupRateLimitMigration = readFileSync("migrations/0004_atomic_username_s
 const staging = readFileSync("scripts/stage-pages.mjs", "utf8");
 
 const phoneIntroRules = [
+  "position:fixed!important;inset:0!important",
+  "width:100vw!important;max-width:100vw!important",
+  "left:0!important;right:0!important;transform:none!important",
+  ".main{",
+  "grid-column:1!important;position:relative!important",
+  "overscroll-behavior-x:none!important",,
   "overflow-x:hidden!important",
   ".main:has(.messages .turn) .turn-body",
   ".main:has(.messages .turn) .turn-text",
