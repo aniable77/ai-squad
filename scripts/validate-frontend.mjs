@@ -15,6 +15,10 @@ const signupRateLimitMigration = readFileSync("migrations/0004_atomic_username_s
 const staging = readFileSync("scripts/stage-pages.mjs", "utf8");
 
 const phoneIntroRules = [
+  "min-height:44px!important",
+  "padding:8px 12px!important",
+  "width:40px!important;height:40px!important;min-width:40px!important",
+  ".main .agent-options label",,
   "position:fixed!important;inset:0!important",
   "width:100vw!important;max-width:100vw!important",
   "left:0!important;right:0!important;transform:none!important",
