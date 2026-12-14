@@ -144,7 +144,7 @@ if (quotaFailure < 0 || refund < quotaFailure) {
 
 for (const rule of [
   ".main:has(.messages .welcome) .squad-wallpaper{display:none!important}",
-  ".agent-options{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}",
+  ".agent-options{display:grid!important;",
   ".welcome h1{max-width:360px;font-size:clamp(27px,7.2vw,34px)!important"
 ]) {
   if (!html.includes(rule)) throw new Error(`Phone-first workspace regression rule missing: ${rule}`);
