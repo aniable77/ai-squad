@@ -10,6 +10,8 @@ const sitemap = readFileSync("sitemap.xml", "utf8");
 const manifest = JSON.parse(readFileSync("manifest.webmanifest", "utf8"));
 const sw = readFileSync("sw.js", "utf8");
 const worker = readFileSync("worker.js", "utf8");
+const signupFunction = readFileSync("supabase/functions/username-signup/index.ts", "utf8");
+const signupRateLimitMigration = readFileSync("migrations/0004_atomic_username_signup_rate_limit.sql", "utf8");
 const staging = readFileSync("scripts/stage-pages.mjs", "utf8");
 
 if (!/<meta[^>]+name=["']viewport["']/i.test(html)) throw new Error("Missing mobile viewport");
@@ -86,6 +88,17 @@ for (const privateOrSourceFile of ["worker.js", "migrations/", "scripts/"]) {
   if (staging.includes(`"${privateOrSourceFile}"`)) {
     throw new Error(`Pages staging allowlist must not publish ${privateOrSourceFile}`);
   }
+}
+
+
+if (!/admin\.rpc\(["']reserve_username_signup_attempt["']/.test(signupFunction) ||
+    /username_signup_attempts["']\)\s*\.select\(/.test(signupFunction)) {
+  throw new Error("Username signup must use the atomic database rate-limit reservation");
+}
+if (!/pg_advisory_xact_lock/.test(signupRateLimitMigration) ||
+    !/grant execute on function public\.reserve_username_signup_attempt\(text\) to service_role/i.test(signupRateLimitMigration) ||
+    /grant execute on function public\.reserve_username_signup_attempt\(text\) to (public|anon|authenticated)/i.test(signupRateLimitMigration)) {
+  throw new Error("Username signup rate-limit RPC must serialize reservations and remain service-role-only");
 }
 
 const workerCheck = spawnSync(process.execPath, ["--check", "worker.js"], { encoding: "utf8" });
