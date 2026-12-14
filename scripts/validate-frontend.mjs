@@ -154,7 +154,8 @@ for (const rule of [
 for (const rule of [
   ".main:has(.messages .welcome) .welcome h1{",
   "max-width:300px!important",
-  ".main:has(.messages .welcome) .suggestions{display:none!important}"
+  ".main:has(.messages .welcome) .suggestions{display:none!important}",
+  ".main:has(.messages .welcome) .squad-wallpaper{display:block!important;opacity:.48!important}"
 ]) {
   if (!html.includes(rule)) throw new Error(`Mobile welcome layout rule missing: ${rule}`);
 }
