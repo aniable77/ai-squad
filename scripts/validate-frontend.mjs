@@ -156,10 +156,10 @@ for (const rule of [
   "max-width:300px!important",
   ".main:has(.messages .welcome) .suggestions{display:none!important}",
   ".main:has(.messages .welcome) .squad-wallpaper{",
-  "left:50%;top:12%;width:210px;transform:translateX(-50%);",
-  "left:50%;top:12%;transform:translate(-50%,-50%);width:104px;gap:5px",
+  "left:50vw;top:12%;width:210px;transform:translateX(-50%);",
+  "left:50vw;top:12%;transform:translate(-50%,-50%);width:104px;gap:5px",
   ".main:has(.messages .welcome) .wallpaper-agent{",
-  "left:50%;top:12%;width:40px;height:40px;margin:-20px",
+  "left:50vw;top:12%;width:40px;height:40px;margin:-20px",
   "display:block!important;opacity:.48!important;"
 ]) {
   if (!html.includes(rule)) throw new Error(`Mobile welcome layout rule missing: ${rule}`);
