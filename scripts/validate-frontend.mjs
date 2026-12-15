@@ -148,6 +148,24 @@ if (!/pg_advisory_xact_lock/.test(signupRateLimitMigration) ||
   throw new Error("Username signup rate-limit RPC must serialize reservations and remain service-role-only");
 }
 
+const specialistRequirements = [
+  ["Thinker", "identify assumptions"],
+  ["Creator", "Avoid generic filler"],
+  ["Researcher", "Never pretend to browse"],
+  ["Builder", "secure, maintainable defaults"]
+];
+for (const [specialist, requirement] of specialistRequirements) {
+  const start = worker.indexOf(specialist.toLowerCase() + ":{name:\"" + specialist + "\"");
+  const end = start < 0 ? -1 : worker.indexOf("},", start);
+  const prompt = start < 0 ? "" : worker.slice(start, end < 0 ? start + 1600 : end);
+  if (!prompt.includes(requirement)) throw new Error(specialist + " backend instructions are missing their specialist-specific quality requirements");
+}
+if (!worker.includes("Do not expose private chain-of-thought") ||
+    !worker.includes("Do not invent citations") ||
+    !worker.includes("Do not claim to have executed, deployed, or verified")) {
+  throw new Error("Specialist instructions must enforce transparent, safe response boundaries");
+}
+
 const workerCheck = spawnSync(process.execPath, ["--check", "worker.js"], { encoding: "utf8" });
 if (workerCheck.status !== 0) {
   process.stderr.write(workerCheck.stderr || workerCheck.stdout);
