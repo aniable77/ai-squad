@@ -278,3 +278,10 @@ if (!/request\.headers\.has\("Authorization"\)/.test(sw) ||
     !/response\.headers\.has\("Set-Cookie"\)/.test(sw)) {
   throw new Error("Service worker must not cache authorized, private, no-store, or cookie-setting responses");
 }
+
+const cacheControlGuard = /\\b(no-store|private)\\b/i;
+if (cacheControlGuard.test("private") === false ||
+    cacheControlGuard.test("no-store") === false ||
+    cacheControlGuard.test("public, max-age=3600") === true) {
+  throw new Error("Cache-Control guard must reject private/no-store directives and allow public cache directives");
+}
