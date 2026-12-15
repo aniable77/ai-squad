@@ -57,6 +57,7 @@ if (!/<meta[^>]+name=["']viewport["']/i.test(html)) throw new Error("Missing mob
 if (!/id="attachmentInput"[^>]*aria-label="Attach files to your message"/.test(html)) throw new Error("Attachment input must expose an accessible label");
 if (!/serviceWorker\.register/.test(html)) throw new Error("Service worker registration is missing");
 if (!/id="exportAllData"/.test(html) || !/addEventListener\("click",exportAllData\)/.test(html) || !/function exportAllData\(\)/.test(html)) throw new Error("All-data export control must be wired to its export handler");
+if (!/function persistProjects\(\)\{[\s\S]*?\}updateChatActions\(\)/.test(html)) throw new Error("Project changes must refresh all-data export availability");
 
 if (!/id="authEmail"[^>]*aria-label="Username or email"/.test(html) ||
     !/id="authPassword"[^>]*aria-label="Password"/.test(html) ||
