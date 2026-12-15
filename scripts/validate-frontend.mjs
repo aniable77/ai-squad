@@ -166,6 +166,16 @@ if (!worker.includes("Do not expose private chain-of-thought") ||
   throw new Error("Specialist instructions must enforce transparent, safe response boundaries");
 }
 
+
+if (worker.includes("@cf/qwen/qwq-32b") ||
+    !worker.includes("@cf/qwen/qwen3.8-27b") ||
+    !worker.includes('reasoning_effort:"medium"')) {
+  throw new Error("Think Harder must use the supported Qwen 3.8 reasoning model and enable reasoning");
+}
+if (!/const inputRate=body\.thinking===true\?0\.45:0\.10;const outputRate=body\.thinking===true\?3\.20:0\.30;/.test(worker)) {
+  throw new Error("AI budget estimates must match the selected model's published token rates");
+}
+
 const workerCheck = spawnSync(process.execPath, ["--check", "worker.js"], { encoding: "utf8" });
 if (workerCheck.status !== 0) {
   process.stderr.write(workerCheck.stderr || workerCheck.stdout);
