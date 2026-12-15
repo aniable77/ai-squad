@@ -248,6 +248,12 @@ if (!/const syncScope=accountStorageId/.test(html) ||
   throw new Error("Cloud chat and project sync must isolate in-flight work across account switches");
 }
 
+if (!/async function deleteCloudChat\(chatId,syncScope\)/.test(html) ||
+    !/userData\.user\?\.id!==syncScope/.test(html) ||
+    !/async function deleteChat\(chatId\)[\s\S]*?const syncScope=accountStorageId;const removed=await deleteCloudChat\(chatId,syncScope\);if\(accountStorageId!==syncScope\)return/.test(html)) {
+  throw new Error("Chat deletion must verify the authenticated account and ignore stale results after account switches");
+}
+
 
 const literalIds = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]);
 const duplicateLiteralIds = [...new Set(literalIds.filter((id, index) => literalIds.indexOf(id) !== index))];
@@ -257,7 +263,7 @@ if (!html.includes('cloud.id="libraryCloudSyncStatus"') ||
   throw new Error("Header and Library cloud-sync indicators must have unique IDs and update together");
 }
 
-if (!/const CACHE="combinze-shell-v21"/.test(sw) ||
+if (!/const CACHE="combinze-shell-v22"/.test(sw) ||
     !/const isCacheableAsset=request=>/.test(sw) ||
     !/request\.destination==="script"/.test(sw) ||
     !/request\.destination==="style"/.test(sw) ||
@@ -268,7 +274,15 @@ if (!/const CACHE="combinze-shell-v21"/.test(sw) ||
 }
 if (!/request\.headers\.has\("Authorization"\)/.test(sw) ||
     !/function isSafePublicResponse|const isSafePublicResponse=/.test(sw) ||
-    !/no-store\|private/.test(sw) ||
+    !sw.includes(String.raw`return !/\b(no-store|private)\b/i`) ||
+    !/if\(isSafePublicResponse\(response\)\)/.test(sw) ||
     !/response\.headers\.has\("Set-Cookie"\)/.test(sw)) {
   throw new Error("Service worker must not cache authorized, private, no-store, or cookie-setting responses");
+}
+
+const cacheControlGuard = /\b(no-store|private)\b/i;
+if (cacheControlGuard.test("private") === false ||
+    cacheControlGuard.test("no-store") === false ||
+    cacheControlGuard.test("public, max-age=3600") === true) {
+  throw new Error("Cache-Control guard must reject private/no-store directives and allow public cache directives");
 }
