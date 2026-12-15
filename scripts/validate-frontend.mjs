@@ -248,6 +248,7 @@ if (!/const syncScope=accountStorageId/.test(html) ||
   throw new Error("Cloud chat and project sync must isolate in-flight work across account switches");
 }
 
+// Keep the async admin gate tied to the identity that initiated the check.
 if (!html.includes("async function refreshAdminAccess(){") ||
     !html.includes("userId!==syncScope") ||
     !html.includes("const isAdmin=await r.json()") ||
