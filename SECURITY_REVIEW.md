@@ -143,3 +143,37 @@ The project owner explicitly authorized live changes. Two Workers were updated t
 - Cloudflare's current Workers AI example for Gemma 4 sets `chat_template_kwargs.enable_thinking=false` for ordinary chat generation. This is now passed on the Router's inference call to avoid spending the small output budget on hidden reasoning instead of a user-visible answer.
 - Deployed Router version tag `c55b397bbdcf4ca9bd7908bc3e1b7c32`, deployment `f192aa1510eb47528d54fbe4c86fbc5c`. Read-back verified the option is present and AI, CHAT_LIMITER, IMAGE_LIMITER, and USAGE_DB bindings remain.
 - This is a reasoned mitigation, not yet a confirmed resolution: a real browser-to-Worker chat smoke test is still required. If empty responses persist, inspect the raw Workers AI result metadata/finish reason and verify actual inference behavior before changing model or limits.
+
+
+## Current-state recheck (2026-12-15)
+
+This section supersedes older status statements above where the repository or deployed configuration has since changed. It is a read-only recheck; no production settings, secrets, database schema, or Workers were modified.
+
+### Confirmed current state
+
+- GitHub `main` is at `55a5049cdce7be928136d3c09df4d6740d71dd34`. The latest observed frontend validation workflow (run `49496615639`) completed successfully, and the associated GitHub Pages deployment run `49496615721` completed successfully. These are CI/deployment checks, not browser end-to-end tests.
+- Cloudflare reports the active `combinze-agent-router` deployment created 2026-12-15 07:38 UTC. Its deployed bindings include Workers AI, the D1 usage ledger, and separate chat/image rate-limit bindings. Logs are enabled; traces are disabled. This confirms deployed configuration, not live request correctness.
+- Supabase reports the `username-signup` Edge Function as ACTIVE, version 2. Its current source checks the allowed GitHub Pages origin, POST method, JSON content type, a 4 KiB body limit, username/password format, and a service-role-backed rate-limit RPC before creating the user.
+- The frontend currently supports Google OAuth and username/password sign-in. New username accounts use an internal `.invalid` email alias and the UI explicitly says no email is required. No password-reset or recovery flow was found in the current frontend auth flow. Because username accounts have no verified recovery address, a reset email cannot recover those accounts as currently designed.
+- The current frontend auth screen contains no visible privacy-policy or terms-of-service link. The checked-in repository paths searched did not contain a privacy or terms page.
+
+### Current Supabase security advisor findings
+
+- `auth_leaked_password_protection` is WARN: leaked-password protection is disabled. This is an Auth project setting and was not changed during this review.
+- `authenticated_security_definer_function_executable` is WARN for `public.combinze_admin_overview()` and `public.combinze_is_admin()`. Both functions have an empty search path and explicitly check `auth.uid()` against `public.admin_members` before returning privileged information or an admin result. The frontend calls `combinze_is_admin()` while signed in, so revoking authenticated EXECUTE without first replacing that call would break admin navigation. Keep the warning documented until an equivalent safer design is implemented and tested.
+- `username_signup_attempts` has RLS enabled and no policies. Its current signup function accesses it through the service-role client; the absence of client policies is intentional defense-in-depth, not a reason to add public access.
+- The performance advisor returned no findings at this check.
+
+### Remaining work and safe remediation order
+
+1. Enable leaked-password protection in Supabase Auth settings, then verify the setting and rerun the security advisor. This requires an authorized project settings change; it was not performed here.
+2. Design a recovery method for username-only accounts before implementing reset UI. Options include adding a verified recovery email for new accounts (with a migration path for existing users) or issuing high-entropy one-time recovery codes at signup. Do not invent an email address, expose a service-role endpoint, or claim existing accounts are recoverable without a verified factor.
+3. Draft accurate privacy and terms pages that disclose the actual services, analytics, storage behavior, user content handling, and account limitations; have the responsible adult owner review them before publishing as legal terms.
+4. Rework the admin RPC authorization only if a replacement preserves server-side membership checks and the current dashboard behavior. Do not simply revoke authenticated EXECUTE from `combinze_is_admin()` while the frontend depends on it.
+5. Run controlled browser/device tests for Google OAuth, username signup/login, account switching, chat, images, attachments, cloud sync, and admin access. CI passing is not a substitute. Avoid tests that consume paid usage or alter real user data.
+6. Re-check the legacy `ai-squad-backend` Worker using fresh post-deployment telemetry before changing or retiring it. Historical activity in the earlier audit is not proof of current use or non-use.
+7. Keep Stripe billing disabled/incomplete until an eligible adult manages the merchant account and approves the commercial terms, prices, entitlements, and test plan. No live billing, secrets, or subscription migration were activated.
+
+### Verification limitations
+
+No browser automation or physical-device test was available in this review. No production chat/image requests were sent, no account recovery was attempted against real users, no Supabase Auth setting was changed, and no billing or legacy Worker change was made.
