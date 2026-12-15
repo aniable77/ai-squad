@@ -1232,15 +1232,18 @@ async function syncCloudLibrary(){
  }catch(e){if(accountStorageId===syncScope)setCloudSyncLabel("Sync paused · "+(e.message||"try again"))}
  finally{cloudSyncBusy=false;if(cloudSyncAgain){cloudSyncAgain=false;queueCloudSync()}}
 }
-async function deleteCloudChat(chatId){
- if(localStorage.getItem("combinze_guest_mode")==="1")return true;
+async function deleteCloudChat(chatId,syncScope){
+ if(localStorage.getItem("combinze_guest_mode")==="1")return accountStorageId===syncScope;
  try{
   const {data,error}=await authClient.auth.getSession();if(error)throw error;
   const token=data.session?.access_token;if(!token)throw new Error("Your sign-in session is unavailable.");
+  const {data:userData,error:userError}=await authClient.auth.getUser();if(userError)throw userError;
+  if(accountStorageId!==syncScope||userData.user?.id!==syncScope)return false;
   const r=await fetch(SUPABASE_URL+"/rest/v1/conversations?id=eq."+encodeURIComponent(chatId),{method:"DELETE",headers:cloudHeaders(token)});
+  if(accountStorageId!==syncScope)return false;
   if(!r.ok)throw new Error("Cloud delete failed ("+r.status+")");
   return true;
- }catch(e){setCloudSyncLabel("Cloud delete failed");return false}
+ }catch(e){if(accountStorageId===syncScope)setCloudSyncLabel("Cloud delete failed");return false}
 }
 function showStorageNotice(){const n=document.getElementById("storageNotice");if(n)return;const el=document.createElement("div");el.id="storageNotice";el.className="composer-note";el.textContent="Browser storage is full. Older chats may not save.";document.querySelector(".composer-wrap").appendChild(el)}
 function activeChat(){return chats.find(c=>c.id===activeId)||null}
@@ -1342,7 +1345,7 @@ function exportChat(){const c=activeChat();if(!c)return;const payload={app:"Comb
 function renameChat(){const c=activeChat();if(!c)return;const next=prompt("Name this conversation:",c.title);if(next===null)return;const title=next.trim().slice(0,60);if(!title)return;c.title=title;c.updatedAt=Date.now();persist();renderAll();closeActionMenu()}
 function clearChat(){const c=activeChat();if(!c||!confirm("Clear all messages in this conversation?"))return;c.messages=[];c.title="New chat";c.updatedAt=Date.now();persist();renderAll();closeActionMenu()}
 function scrollBottom(){messagesEl.scrollTop=messagesEl.scrollHeight}
-async function deleteChat(chatId){const c=chats.find(x=>x.id===chatId);if(!c)return;if(!confirm("Delete this conversation? This cannot be undone."))return;const removed=await deleteCloudChat(chatId);if(!removed){alert("Combinze could not confirm the cloud deletion. Your conversation was kept. Check your connection and try again.");return;}chats=chats.filter(x=>x.id!==chatId);if(activeId===chatId)activeId=chats[0]?.id||null;persist();renderAll()}
+async function deleteChat(chatId){const c=chats.find(x=>x.id===chatId);if(!c)return;if(!confirm("Delete this conversation? This cannot be undone."))return;const syncScope=accountStorageId;const removed=await deleteCloudChat(chatId,syncScope);if(accountStorageId!==syncScope)return;if(!removed){alert("Combinze could not confirm the cloud deletion. Your conversation was kept. Check your connection and try again.");return;}chats=chats.filter(x=>x.id!==chatId);if(activeId===chatId)activeId=chats[0]?.id||null;persist();renderAll()}
 function closeMenu(){app.classList.remove("menu-open")}
 function openMenu(){app.classList.add("menu-open")}
 function resizeInput(){input.style.height="auto";input.style.height=Math.min(input.scrollHeight,180)+"px"}
