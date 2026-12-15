@@ -18,19 +18,19 @@ const phoneIntroRules = [
   "min-height:44px!important",
   "padding:8px 12px!important",
   "width:40px!important;height:40px!important;min-width:40px!important",
-  ".main .agent-options label",,
+  ".main .agent-options label",
   "position:fixed!important;inset:0!important",
   "width:100vw!important;max-width:100vw!important",
   "left:0!important;right:0!important;transform:none!important",
   ".main{",
   "grid-column:1!important;position:relative!important",
-  "overscroll-behavior-x:none!important",,
+  "overscroll-behavior-x:none!important",
   "overflow-x:hidden!important",
   ".main:has(.messages .turn) .turn-body",
   ".main:has(.messages .turn) .turn-text",
   ".main:has(.messages .turn) .turn-action-row",
   "flex-wrap:wrap!important;min-width:0!important",
-  ".main:has(.messages .turn) .messages",,
+  ".main:has(.messages .turn) .messages",
   ".main:has(.messages .turn){\n  height:100dvh!important",
   ".main:has(.messages .turn) .messages{\n  display:block;flex:1 1 0!important;height:auto!important",
   "background:transparent!important;color:#f4f4f5!important",
@@ -50,6 +50,7 @@ const phoneIntroRules = [
   ".main:has(.messages .welcome) .welcome h1{text-shadow:0 2px 18px"
 ];
 for (const rule of phoneIntroRules) {
+  if (typeof rule !== "string" || !rule.trim()) throw new Error("Phone intro validation contains an empty rule");
   if (!html.includes(rule)) throw new Error("Phone intro layout is missing required rule: " + rule);
 }
 if (!/<meta[^>]+name=["']viewport["']/i.test(html)) throw new Error("Missing mobile viewport");
