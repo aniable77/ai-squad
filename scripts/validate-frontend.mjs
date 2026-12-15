@@ -248,6 +248,12 @@ if (!/const syncScope=accountStorageId/.test(html) ||
   throw new Error("Cloud chat and project sync must isolate in-flight work across account switches");
 }
 
+if (!/async function refreshAdminAccess\(\)[\\s\\S]*?userId!==syncScope/.test(html) ||
+    !/const isAdmin=await r\\.json\\(\\)/.test(html) ||
+    !/currentData\\.session\\?\\.user\\?\\.id!==syncScope/.test(html)) {
+  throw new Error("Admin visibility checks must remain scoped to the authenticated account across async responses");
+}
+
 if (!/async function deleteCloudChat\(chatId,syncScope\)/.test(html) ||
     !/userData\.user\?\.id!==syncScope/.test(html) ||
     !/async function deleteChat\(chatId\)[\s\S]*?const syncScope=accountStorageId;const removed=await deleteCloudChat\(chatId,syncScope\);if\(accountStorageId!==syncScope\)return/.test(html)) {
