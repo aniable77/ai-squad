@@ -263,7 +263,7 @@ if (!html.includes('cloud.id="libraryCloudSyncStatus"') ||
   throw new Error("Header and Library cloud-sync indicators must have unique IDs and update together");
 }
 
-if (!/const CACHE="combinze-shell-v21"/.test(sw) ||
+if (!/const CACHE="combinze-shell-v22"/.test(sw) ||
     !/const isCacheableAsset=request=>/.test(sw) ||
     !/request\.destination==="script"/.test(sw) ||
     !/request\.destination==="style"/.test(sw) ||
@@ -274,12 +274,12 @@ if (!/const CACHE="combinze-shell-v21"/.test(sw) ||
 }
 if (!/request\.headers\.has\("Authorization"\)/.test(sw) ||
     !/function isSafePublicResponse|const isSafePublicResponse=/.test(sw) ||
-    !/no-store\|private/.test(sw) ||
+    !/return !\/\\\\b\(no-store\|private\)\\\\b\/i/.test(sw) ||
     !/response\.headers\.has\("Set-Cookie"\)/.test(sw)) {
   throw new Error("Service worker must not cache authorized, private, no-store, or cookie-setting responses");
 }
 
-const cacheControlGuard = /\\b(no-store|private)\\b/i;
+const cacheControlGuard = /\b(no-store|private)\b/i;
 if (cacheControlGuard.test("private") === false ||
     cacheControlGuard.test("no-store") === false ||
     cacheControlGuard.test("public, max-age=3600") === true) {
