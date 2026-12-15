@@ -248,6 +248,12 @@ if (!/const syncScope=accountStorageId/.test(html) ||
   throw new Error("Cloud chat and project sync must isolate in-flight work across account switches");
 }
 
+if (!/async function deleteCloudChat\(chatId,syncScope\)/.test(html) ||
+    !/userData\.user\?\.id!==syncScope/.test(html) ||
+    !/async function deleteChat\(chatId\)[\s\S]*?const syncScope=accountStorageId;const removed=await deleteCloudChat\(chatId,syncScope\);if\(accountStorageId!==syncScope\)return/.test(html)) {
+  throw new Error("Chat deletion must verify the authenticated account and ignore stale results after account switches");
+}
+
 
 const literalIds = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]);
 const duplicateLiteralIds = [...new Set(literalIds.filter((id, index) => literalIds.indexOf(id) !== index))];
