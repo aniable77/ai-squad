@@ -135,6 +135,9 @@ if (!signupFunction.includes("Content-Type must be application/json") ||
     !signupFunction.includes("Request body must be a JSON object")) {
   throw new Error("Username signup must reject malformed or non-JSON request payloads");
 }
+if (!/if \(!\/\^application\\\/json\(\?:\\s\*;\|\$\)\/i\.test\(contentType\)\)/.test(signupFunction)) {
+  throw new Error("Username signup Content-Type validation must use a valid JSON media-type regex");
+}
 if (!/admin\.rpc\(["']reserve_username_signup_attempt["']/.test(signupFunction) ||
     /username_signup_attempts["']\)\s*\.select\(/.test(signupFunction)) {
   throw new Error("Username signup must use the atomic database rate-limit reservation");
