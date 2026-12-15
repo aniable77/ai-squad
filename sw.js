@@ -1,4 +1,4 @@
-const CACHE="combinze-shell-v21";
+const CACHE="combinze-shell-v22";
 const CORE=["./","./index.html","./manifest.webmanifest","./icon.svg"];
 const isCacheableAsset=request=>{
  const url=new URL(request.url);
@@ -11,7 +11,7 @@ const isCacheableAsset=request=>{
 const isSafePublicResponse=response=>{
  if(!response.ok||response.type!=="basic")return false;
  const cacheControl=response.headers.get("Cache-Control")||"";
- return !/\\b(no-store|private)\\b/i.test(cacheControl)&&!response.headers.has("Set-Cookie");
+ return !/\b(no-store|private)\b/i.test(cacheControl)&&!response.headers.has("Set-Cookie");
 };
 self.addEventListener("install",event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE)).then(()=>self.skipWaiting()));});
 self.addEventListener("activate",event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim()));});
@@ -19,7 +19,7 @@ self.addEventListener("fetch",event=>{
  const request=event.request;
  if(request.method!=="GET"||new URL(request.url).origin!==self.location.origin||request.headers.has("Authorization"))return;
  if(request.mode==="navigate"){
-  event.respondWith(fetch(request).then(response=>{const copy=response.clone();caches.open(CACHE).then(cache=>cache.put("./index.html",copy));return response;}).catch(()=>caches.match("./index.html")));
+  event.respondWith(fetch(request).then(response=>{if(isSafePublicResponse(response)){const copy=response.clone();caches.open(CACHE).then(cache=>cache.put("./index.html",copy));}return response;}).catch(()=>caches.match("./index.html")));
   return;
  }
  if(!isCacheableAsset(request))return;
