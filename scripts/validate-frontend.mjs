@@ -248,6 +248,14 @@ if (!/const syncScope=accountStorageId/.test(html) ||
   throw new Error("Cloud chat and project sync must isolate in-flight work across account switches");
 }
 
+// Keep the async admin gate tied to the identity that initiated the check.
+if (!html.includes("async function refreshAdminAccess(){") ||
+    !html.includes("userId!==syncScope") ||
+    !html.includes("const isAdmin=await r.json()") ||
+    !html.includes("currentData.session?.user?.id!==syncScope")) {
+  throw new Error("Admin visibility checks must remain scoped to the authenticated account across async responses");
+}
+
 if (!/async function deleteCloudChat\(chatId,syncScope\)/.test(html) ||
     !/userData\.user\?\.id!==syncScope/.test(html) ||
     !/async function deleteChat\(chatId\)[\s\S]*?const syncScope=accountStorageId;const removed=await deleteCloudChat\(chatId,syncScope\);if\(accountStorageId!==syncScope\)return/.test(html)) {
