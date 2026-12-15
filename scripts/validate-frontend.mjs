@@ -56,6 +56,12 @@ for (const rule of phoneIntroRules) {
 if (!/<meta[^>]+name=["']viewport["']/i.test(html)) throw new Error("Missing mobile viewport");
 if (!/serviceWorker\.register/.test(html)) throw new Error("Service worker registration is missing");
 
+if (!/id="authEmail"[^>]*aria-label="Username or email"/.test(html) ||
+    !/id="authPassword"[^>]*aria-label="Password"/.test(html) ||
+    !/id="imagePrompt"[^>]*aria-label="Image description"/.test(html)) {
+  throw new Error("Sign-in and image prompt fields must expose accessible labels");
+}
+
 const declaredIds = new Set([...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]));
 const referencedIds = [...html.matchAll(/getElementById\(["']([^"']+)["']\)/g)].map(match => match[1]);
 const missingIds = [...new Set(referencedIds.filter(id => !declaredIds.has(id)))];
