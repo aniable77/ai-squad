@@ -247,3 +247,12 @@ if (!/const syncScope=accountStorageId/.test(html) ||
     !/if\(projectSyncAgain\)\{projectSyncAgain=false;syncCloudProjects\(\)\}/.test(html)) {
   throw new Error("Cloud chat and project sync must isolate in-flight work across account switches");
 }
+
+
+const literalIds = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]);
+const duplicateLiteralIds = [...new Set(literalIds.filter((id, index) => literalIds.indexOf(id) !== index))];
+if (duplicateLiteralIds.length) throw new Error("Workspace HTML contains duplicate IDs: " + duplicateLiteralIds.join(", "));
+if (!html.includes('cloud.id="libraryCloudSyncStatus"') ||
+    !html.includes('["cloudSyncStatus","libraryCloudSyncStatus"]')) {
+  throw new Error("Header and Library cloud-sync indicators must have unique IDs and update together");
+}
