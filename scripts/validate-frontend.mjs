@@ -238,3 +238,12 @@ if (!/function reserveDailyMessage\(env,key,requestId,day=utcDay\(\)\)/.test(wor
     !/reserveDailyMessage\(env,key,dailyMessageId,usageDay\)/.test(worker)) {
   throw new Error("Daily message quota must use the same request-start UTC day as AI budget accounting");
 }
+
+
+if (!/const syncScope=accountStorageId/.test(html) ||
+    !/accountStorageId!==syncScope\|\|user\.id!==syncScope/.test(html) ||
+    !/if\(accountStorageId!==syncScope\)return/.test(html) ||
+    !/let projectSyncBusy=false,projectSyncAgain=false/.test(html) ||
+    !/if\(projectSyncAgain\)\{projectSyncAgain=false;syncCloudProjects\(\)\}/.test(html)) {
+  throw new Error("Cloud chat and project sync must isolate in-flight work across account switches");
+}

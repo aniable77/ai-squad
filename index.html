@@ -1172,24 +1172,30 @@ function id(){return "c_"+Date.now().toString(36)+"_"+Math.random().toString(36)
 function activateAccountScope(userId){const next=String(userId||"guest");if(next===accountStorageId)return;accountStorageId=next;chats=loadChats();projects=loadProjects();activeId=null;makerMode=false;setSelectedAgents(["thinker"]);renderAll();setCloudSyncLabel(next==="guest"?"Browser only":"Loading private account data…");}
 function loadChats(){try{const x=JSON.parse(localStorage.getItem(chatStorageKey())||"[]");if(Array.isArray(x))return x.filter(c=>c&&typeof c.id==="string"&&Array.isArray(c.messages)).slice(0,100)}catch(e){}return []}
 let cloudSyncTimer=null,cloudSyncBusy=false,cloudSyncAgain=false,cloudSyncLabel="Browser only";
-let projectSyncBusy=false,projectSyncLabel="Browser only",projects=loadProjects();
+let projectSyncBusy=false,projectSyncAgain=false,projectSyncLabel="Browser only",projects=loadProjects();
 function loadProjects(){try{const x=JSON.parse(localStorage.getItem(projectsStorageKey())||"[]");return Array.isArray(x)?x.filter(p=>p&&typeof p.name==="string").slice(0,50):[]}catch(e){return []}}
 function persistProjects(){try{localStorage.setItem(projectsStorageKey(),JSON.stringify(projects.slice(0,50)))}catch(e){showStorageNotice()}}
 async function syncCloudProjects(){
- if(projectSyncBusy||localStorage.getItem("combinze_guest_mode")==="1")return;
+ if(projectSyncBusy){projectSyncAgain=true;return}
+ if(localStorage.getItem("combinze_guest_mode")==="1")return;
  projectSyncBusy=true;projectSyncLabel="Syncing…";
+ const syncScope=accountStorageId;
  try{
   const {data}=await authClient.auth.getSession();const token=data.session?.access_token;if(!token){projectSyncLabel="Browser only";return}
+  if(accountStorageId!==syncScope)return;
   const user=await signedInUser();if(!user){projectSyncLabel="Browser only";return}
+  if(accountStorageId!==syncScope||user.id!==syncScope)return;
   const r=await fetch(SUPABASE_URL+"/rest/v1/projects?select=id,name,description,created_at,updated_at&order=updated_at.desc",{headers:cloudHeaders(token)});
+  if(accountStorageId!==syncScope)return;
   if(!r.ok)throw new Error("Cloud Projects unavailable ("+r.status+")");
-  const remote=await r.json(),byId=new Map(projects.map(p=>[p.id,p]));
+  const remote=await r.json();if(accountStorageId!==syncScope)return;
+  const byId=new Map(projects.map(p=>[p.id,p]));
   for(const row of remote){const local=byId.get(row.id);const cloud={id:row.id,name:row.name,description:row.description||"",createdAt:Date.parse(row.created_at)||Date.now(),updatedAt:Date.parse(row.updated_at)||Date.now()};if(!local||cloud.updatedAt>Number(local.updatedAt||0))byId.set(row.id,cloud)}
   projects=[...byId.values()].sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).slice(0,50);persistProjects();
-  for(const p of projects){if(!p.id)continue;const body={id:p.id,user_id:user.id,name:p.name,description:p.description||"",created_at:new Date(p.createdAt||Date.now()).toISOString(),updated_at:new Date(p.updatedAt||Date.now()).toISOString()};const up=await fetch(SUPABASE_URL+"/rest/v1/projects?on_conflict=id",{method:"POST",headers:{...cloudHeaders(token),Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(body)});if(!up.ok)throw new Error("Project save failed ("+up.status+")")}
-  projectSyncLabel="Cloud synced";
- }catch(e){projectSyncLabel="Sync paused · "+(e.message||"try again")}
- finally{projectSyncBusy=false}
+  for(const p of projects){if(accountStorageId!==syncScope)return;if(!p.id)continue;const body={id:p.id,user_id:user.id,name:p.name,description:p.description||"",created_at:new Date(p.createdAt||Date.now()).toISOString(),updated_at:new Date(p.updatedAt||Date.now()).toISOString()};const up=await fetch(SUPABASE_URL+"/rest/v1/projects?on_conflict=id",{method:"POST",headers:{...cloudHeaders(token),Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(body)});if(accountStorageId!==syncScope)return;if(!up.ok)throw new Error("Project save failed ("+up.status+")")}
+  if(accountStorageId===syncScope)projectSyncLabel="Cloud synced";
+ }catch(e){if(accountStorageId===syncScope)projectSyncLabel="Sync paused · "+(e.message||"try again")}
+ finally{projectSyncBusy=false;if(projectSyncAgain){projectSyncAgain=false;syncCloudProjects()}}
 }
 async function saveProject(name){
  const now=Date.now();const p={id:id(),name,description:"",createdAt:now,updatedAt:now};projects.unshift(p);projects=projects.slice(0,50);persistProjects();
@@ -1203,24 +1209,27 @@ function persist(){try{localStorage.setItem(chatStorageKey(),JSON.stringify(chat
 function queueCloudSync(){if(localStorage.getItem("combinze_guest_mode")==="1")return;if(cloudSyncTimer)clearTimeout(cloudSyncTimer);cloudSyncTimer=setTimeout(()=>syncCloudLibrary(),1400)}
 async function syncCloudLibrary(){
  if(cloudSyncBusy){cloudSyncAgain=true;return}
- cloudSyncBusy=true;
+ cloudSyncBusy=true;const syncScope=accountStorageId;
  try{
-  const {data}=await authClient.auth.getSession();const token=data.session?.access_token;if(!token){setCloudSyncLabel("Browser only");return}
+  const {data}=await authClient.auth.getSession();const token=data.session?.access_token;if(!token){if(accountStorageId===syncScope)setCloudSyncLabel("Browser only");return}
+  if(accountStorageId!==syncScope)return;
   setCloudSyncLabel("Syncing…");
-  const user=await signedInUser();if(!user){setCloudSyncLabel("Browser only");return}
+  const user=await signedInUser();if(!user){if(accountStorageId===syncScope)setCloudSyncLabel("Browser only");return}
+  if(accountStorageId!==syncScope||user.id!==syncScope)return;
   const url=SUPABASE_URL+"/rest/v1/conversations?select=id,title,payload,updated_at&order=updated_at.desc";
   const response=await fetch(url,{headers:cloudHeaders(token)});
+  if(accountStorageId!==syncScope)return;
   if(!response.ok)throw new Error("Could not load cloud Library ("+response.status+")");
-  const remote=await response.json();const byId=new Map(chats.map(c=>[c.id,c]));
+  const remote=await response.json();if(accountStorageId!==syncScope)return;
+  const byId=new Map(chats.map(c=>[c.id,c]));
   for(const row of remote){const c=row.payload;if(!c||typeof c.id!=="string"||!Array.isArray(c.messages))continue;const local=byId.get(c.id);if(!local||Number(c.updatedAt||0)>Number(local.updatedAt||0))byId.set(c.id,c)}
   chats=[...byId.values()].sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).slice(0,100);
   try{localStorage.setItem(chatStorageKey(),JSON.stringify(chats))}catch(e){showStorageNotice()}
   const records=chats.map(c=>{const safe=cloudSafeChat(c);return {id:safe.id,user_id:user.id,title:String(safe.title||"New chat").slice(0,120),payload:safe,updated_at:new Date(safe.updatedAt||Date.now()).toISOString(),created_at:new Date(safe.createdAt||Date.now()).toISOString()}});
-  let oversized=0;for(const record of records){const body=JSON.stringify(record);if(new Blob([body]).size>240000){oversized++;continue;}const up=await fetch(SUPABASE_URL+"/rest/v1/conversations?on_conflict=id",{method:"POST",headers:{...cloudHeaders(token),Prefer:"resolution=merge-duplicates,return=minimal"},body});if(!up.ok)throw new Error("Cloud save failed ("+up.status+")")}
-  setCloudSyncLabel(oversized?"Cloud synced · "+oversized+" large chat(s) stay on this device":"Cloud synced");
-  if(activeId&&!chats.some(c=>c.id===activeId))activeId=null;
-  renderAll();
- }catch(e){setCloudSyncLabel("Sync paused · "+(e.message||"try again"))}
+  let oversized=0;for(const record of records){if(accountStorageId!==syncScope)return;const body=JSON.stringify(record);if(new Blob([body]).size>240000){oversized++;continue;}const up=await fetch(SUPABASE_URL+"/rest/v1/conversations?on_conflict=id",{method:"POST",headers:{...cloudHeaders(token),Prefer:"resolution=merge-duplicates,return=minimal"},body});if(accountStorageId!==syncScope)return;if(!up.ok)throw new Error("Cloud save failed ("+up.status+")")}
+  if(accountStorageId===syncScope)setCloudSyncLabel(oversized?"Cloud synced · "+oversized+" large chat(s) stay on this device":"Cloud synced");
+  if(accountStorageId===syncScope){if(activeId&&!chats.some(c=>c.id===activeId))activeId=null;renderAll();}
+ }catch(e){if(accountStorageId===syncScope)setCloudSyncLabel("Sync paused · "+(e.message||"try again"))}
  finally{cloudSyncBusy=false;if(cloudSyncAgain){cloudSyncAgain=false;queueCloudSync()}}
 }
 async function deleteCloudChat(chatId){
