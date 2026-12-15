@@ -1179,7 +1179,7 @@ function loadChats(){try{const x=JSON.parse(localStorage.getItem(chatStorageKey(
 let cloudSyncTimer=null,cloudSyncBusy=false,cloudSyncAgain=false,cloudSyncLabel="Browser only";
 let projectSyncBusy=false,projectSyncAgain=false,projectSyncLabel="Browser only",projects=loadProjects();
 function loadProjects(){try{const x=JSON.parse(localStorage.getItem(projectsStorageKey())||"[]");return Array.isArray(x)?x.filter(p=>p&&typeof p.name==="string").slice(0,50):[]}catch(e){return []}}
-function persistProjects(){try{localStorage.setItem(projectsStorageKey(),JSON.stringify(projects.slice(0,50)))}catch(e){showStorageNotice()}}
+function persistProjects(){try{localStorage.setItem(projectsStorageKey(),JSON.stringify(projects.slice(0,50)))}catch(e){showStorageNotice()}updateChatActions()}
 async function syncCloudProjects(){
  if(projectSyncBusy){projectSyncAgain=true;return}
  if(localStorage.getItem("combinze_guest_mode")==="1")return;
