@@ -1201,7 +1201,7 @@ async function saveProject(name){
  const now=Date.now();const p={id:id(),name,description:"",createdAt:now,updatedAt:now};projects.unshift(p);projects=projects.slice(0,50);persistProjects();
  if(localStorage.getItem("combinze_guest_mode")!=="1")await syncCloudProjects();
 }
-function setCloudSyncLabel(value){cloudSyncLabel=value;const n=document.getElementById("cloudSyncStatus");if(n)n.textContent=value}
+function setCloudSyncLabel(value){cloudSyncLabel=value;for(const id of ["cloudSyncStatus","libraryCloudSyncStatus"]){const n=document.getElementById(id);if(n)n.textContent=value}}
 async function signedInUser(){const {data,error}=await authClient.auth.getUser();if(error)throw error;return data.user||null}
 function cloudHeaders(token){return {apikey:SUPABASE_KEY,Authorization:"Bearer "+token,"Content-Type":"application/json"}}
 function cloudSafeChat(c){const copy={...c,messages:(c.messages||[]).map(m=>{const x={...m};delete x.image;delete x.attachmentData;return x;})};return copy}
@@ -1512,7 +1512,7 @@ function openFeature(view){
   const list=document.createElement("div");list.className="feature-list";
   if(!chats.length)p("No conversations yet.");
   chats.forEach(c=>{const el=document.createElement("div");el.className="feature-row library-chat-row";const label=document.createElement("span");label.textContent=c.title||"New chat";const actions=document.createElement("div");actions.className="library-chat-actions";const btn=document.createElement("button");btn.textContent="Open";btn.addEventListener("click",()=>{activeId=c.id;renderAll();featureModal.hidden=true;});const del=document.createElement("button");del.textContent="Delete";del.className="library-delete";del.addEventListener("click",async()=>{await deleteChat(c.id);if(!featureModal.hidden)openFeature("library")});actions.append(btn,del);el.append(label,actions);list.appendChild(el)});featureContent.appendChild(list);
-  const cloud=document.createElement("div");cloud.className="feature-note";cloud.id="cloudSyncStatus";cloud.textContent=cloudSyncLabel;featureContent.appendChild(cloud);row("Cloud Library","Signed-in chats sync across devices","Sync now");featureContent.lastChild.querySelector("button").addEventListener("click",()=>syncCloudLibrary());note("Signed-in text chats sync securely. Guest chats stay on this device. Generated image files are kept locally and are not uploaded to the cloud Library.");
+  const cloud=document.createElement("div");cloud.className="feature-note";cloud.id="libraryCloudSyncStatus";cloud.textContent=cloudSyncLabel;featureContent.appendChild(cloud);row("Cloud Library","Signed-in chats sync across devices","Sync now");featureContent.lastChild.querySelector("button").addEventListener("click",()=>syncCloudLibrary());note("Signed-in text chats sync securely. Guest chats stay on this device. Generated image files are kept locally and are not uploaded to the cloud Library.");
  }else if(view==="projects"){
   p("Create and organize projects. Signed-in projects sync to your Combinze account across devices.");
   const input=document.createElement("input");input.className="feature-input";input.placeholder="Project name";input.maxLength=60;input.id="projectNameInput";featureContent.appendChild(input);
