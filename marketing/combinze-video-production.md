@@ -2,11 +2,15 @@
 
 ## Free tool
 
-Use [Microsoft Clipchamp](https://clipchamp.com/en/video-editor/) as the no-cost editor for the first Combinze promo. Microsoft's free-plan page says users can make and export as many videos as they like, up to 1080p, without a watermark. Keep the project to personal recordings, original graphics, and assets explicitly marked free; avoid premium stock items that trigger an upgrade.
+**First try: [Google Vids](https://vids.new).** Google's September 2026 announcement says anyone with a Google Account can create AI videos at no cost. Google's account-availability page lists personal accounts with 50 monthly credits and up to 60 seconds of AI video clips per month; feature access can vary by account. Every generated clip includes an invisible SynthID watermark. If the AI-video option is not available on the account, do not try to work around eligibility restrictions.
 
-This is a free editing workflow, not unlimited generative text-to-video. As of December 2026, no verified hosted AI video generator has been confirmed to offer unlimited video generation at no cost.
+**Free editor/fallback: [Microsoft Clipchamp](https://clipchamp.com/en/video-editor/).** Its free plan offers unlimited watermark-free exports up to 1080p. Use it to assemble screen recordings, captions, narration, and generated clips. Keep to original recordings, original graphics, and assets explicitly marked free; avoid premium stock items that trigger an upgrade.
+
+There is no verified hosted AI video generator with unlimited free generations. Google Flow's no-subscription allowance has a minimum-age requirement of 18, so it is not an option for this project.
 
 ## First video: “One workspace. Many minds.”
+
+Official plan references: [Google Vids free AI video announcement](https://blog.google/products-and-platforms/products/workspace/gemini-omni-in-google-vids/), [Google Vids account limits](https://support.google.com/docs/answer/15609411), [Clipchamp free plan](https://www.microsoft.com/en-us/microsoft-365/clipchamp), [Google Flow age eligibility](https://support.google.com/flow/answer/16353333).
 
 **Goal:** Explain Combinze in about 20 seconds and invite people to try the live site.
 
@@ -26,10 +30,10 @@ This is a free editing workflow, not unlimited generative text-to-video. As of D
 
 1. Record the live Combinze site on a clean demo account. Use fictional sample content and keep private account details out of frame.
 2. Capture each storyboard moment as a separate short screen recording.
-3. Import the clips into Clipchamp and arrange them in the order above.
+3. If Google Vids AI video generation is available on the account, use its free allowance for a few short supporting scenes; otherwise use original screen recordings and motion graphics. Assemble the complete video in Clipchamp.
 4. Add the on-screen copy as editable text; use simple cuts and restrained transitions.
 5. Use only original narration/music or audio with a clear free licence for promotional use. Do not assume every stock track or asset is cleared for business promotion.
-6. Export at 1080p. Check the export for premium-asset warnings and confirm the final file has no watermark.
+6. Export at 1080p in Clipchamp. Check for premium-asset warnings and confirm the final edit has no editor watermark; disclose AI-generated clips appropriately.
 7. Review the final cut for factual claims: do not promise features, uptime, or AI capabilities that have not been verified.
 
 ## Copy-ready voiceover
