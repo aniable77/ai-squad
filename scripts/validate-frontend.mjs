@@ -275,7 +275,7 @@ if (!/const CACHE="combinze-shell-v22"/.test(sw) ||
 if (!/request\.headers\.has\("Authorization"\)/.test(sw) ||
     !/function isSafePublicResponse|const isSafePublicResponse=/.test(sw) ||
     !sw.includes(String.raw`return !/\b(no-store|private)\b/i`) ||
-    !/if\\(isSafePublicResponse\\(response\\)\\)/.test(sw) ||
+    !/if\(isSafePublicResponse\(response\)\)/.test(sw) ||
     !/response\.headers\.has\("Set-Cookie"\)/.test(sw)) {
   throw new Error("Service worker must not cache authorized, private, no-store, or cookie-setting responses");
 }
