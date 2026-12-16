@@ -247,3 +247,19 @@ No Supabase Auth settings, production Edge Functions, secrets, or user records w
 - Recovery PR #116 remains a draft and is not deployed. Its branch was refreshed to retain the current main frontend-validation workflow while adding the recovery validator; a fresh CI run is required after that branch update.
 - Supabase's current security-issues check still reports only the warning that leaked-password protection is disabled. No Auth setting was changed.
 - Account deletion remains unimplemented. The D1 and Supabase inventories are documented in `ACCOUNT_RECOVERY_DELETION_PLAN.md`; no account records were deleted or modified.
+
+
+## Current-state refresh (2026-12-16, later read-only check)
+
+This section supersedes earlier deployment/run IDs and any older statement about the legacy Worker being absent or unused.
+
+- GitHub Pages deployment run `49920311128` for main commit `008a7fff71dca395ca251db629ab9f58fae50903` completed successfully. Frontend validation run `49920311105` for the same commit also completed successfully. These checks do not replace browser/device end-to-end testing.
+- The current Supabase project is `ACTIVE_HEALTHY` in `us-east-2`, PostgreSQL 17. The only deployed application Edge Function remains `username-signup`, ACTIVE version 3. The recovery migration and both recovery functions remain absent from production.
+- The latest Supabase security checks completed. The only warning remains disabled leaked-password protection. The informational no-policy finding on `username_signup_attempts` is intentional because client-role access is revoked and the signup function uses the service role.
+- The legacy `ai-squad-backend` Worker remains deployed and publicly addressable as a retirement responder; it was not disabled. Observability showed no events for it in the trailing 7-day window checked on 2026-12-16, but did show 100 events on each of 2026-11-26 and 2026-11-27 in the trailing 30-day window. Historical traffic is not proof of a current dependency, and a quiet week is not proof that no external client exists. Keep the Worker unchanged until its consumers and retirement behavior are verified.
+- The current frontend source does not reference `ai-squad-backend`; it uses `combinze-agent-router`. This only rules out direct references in the checked-in frontend, not external clients or old cached deployments.
+- PR #121 added `ACCOUNT_RECOVERY_SESSION_REVIEW.md` and was merged after its frontend validation completed successfully. It is internal engineering documentation only; it does not authorize a recovery rollout.
+- PR #116 remains a draft, diverged from `main`, and is not deployed. Do not force-update or merge it without reconciling its 18-ahead/6-behind history and completing disposable-account testing.
+- Account deletion remains design-only. The Supabase and D1 inventory still requires a verified, retry-safe cross-service deletion flow, including last-admin protection and a clear retention policy.
+
+No production Worker, Supabase setting, database row, secret, user account, or billing configuration was changed during this refresh.
