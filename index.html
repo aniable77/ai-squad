@@ -1371,7 +1371,6 @@ function addAssistantActions(body,m){
  const action=(label,fn,extra="")=>{const b=document.createElement("button");b.type="button";b.className="turn-action "+extra;b.textContent=label;b.addEventListener("click",fn);bar.appendChild(b);return b};
  action("Copy",async()=>{try{await navigator.clipboard.writeText(String(m.content||""));}catch(e){const t=document.createElement("textarea");t.value=String(m.content||"");document.body.appendChild(t);t.select();try{document.execCommand("copy")}catch(_){}t.remove();}});
  const c=activeChat(),idx=c?c.messages.indexOf(m):-1;
- const c=activeChat(),idx=c?c.messages.indexOf(m):-1;
  const helpful=action(m.feedback==="helpful"?"✓ Helpful":"👍 Helpful",()=>setFeedback("helpful"),m.feedback==="helpful"?"saved":"");
  const notHelpful=action(m.feedback==="not_helpful"?"✓ Not helpful":"👎 Not helpful",()=>setFeedback("not_helpful"),m.feedback==="not_helpful"?"saved":"");
  helpful.setAttribute("aria-pressed",String(m.feedback==="helpful"));notHelpful.setAttribute("aria-pressed",String(m.feedback==="not_helpful"));
