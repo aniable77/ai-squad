@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path";
 
 const PUBLIC_FILES = [
   "index.html",
+  "studio.html",
   "admin.html",
   "status.html",
   "support.html",
