@@ -205,3 +205,15 @@ The audit is read-only. No users, account data, migrations, Auth settings, or Ed
 - Google OAuth accounts are intentionally excluded from this recovery flow.
 
 Keep PR #110 in draft until the pepper is configured securely, session behavior is resolved, the password-update failure path is reviewed, and disposable-account end-to-end tests pass.
+
+
+## Cloudflare D1 account-data inventory (read-only, 2026-12-16)
+
+The `combinze-usage-ledger` D1 database was inspected read-only. It contains five application tables: `account_daily_messages`, `analytics_errors`, `budget_settings`, `feedback_submissions`, and `usage_daily` (plus Cloudflare's internal `_cf_KV`). The table definitions and deployed Agent Router source show:
+
+- `account_daily_messages.account_key` is `user:<verified Supabase user ID>` for signed-in users and `guest:<SHA-256 of IP>` for guests. These records are account-linked usage metadata and should be removed for a deleting user; guest rows are not directly attributable to an account.
+- `feedback_submissions` stores a plain `user_id` and free-text feedback, so the user's feedback records are part of the account deletion inventory.
+- `usage_daily` is global aggregate usage/cost data and `budget_settings` is global configuration; neither should be removed for one account.
+- `analytics_errors` stores endpoint/status/time without user identity; handle it under operational log retention.
+
+No D1 data was modified. A complete deletion flow must include a server-side Router cleanup operation for the two user-linked tables before deleting the Auth user. The Router must derive the user ID from a verified bearer token, never from a browser-supplied identifier. Define a retry-safe cross-service sequence before implementation.
