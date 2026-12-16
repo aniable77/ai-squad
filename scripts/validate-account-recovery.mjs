@@ -18,7 +18,8 @@ has(migration, /v_ip_count >= 20 or v_account_count >= 5/i, "recovery attempts m
 has(migration, /pg_advisory_xact_lock/i, "recovery rate limits must serialize concurrent attempts");
 
 for (const [name, source] of [["enrollment", enroll], ["reset", reset]]) {
-  has(source, /Access-Control-Allow-Origin.*aniable77\.github\.io/i, name + " must use the exact site origin");
+  has(source, /const ORIGIN = "https:\/\/aniable77\.github\.io"/i, name + " must define the exact site origin");
+  has(source, /"Access-Control-Allow-Origin": ORIGIN/i, name + " must bind CORS to the exact site origin");
   has(source, /req\.headers\.get\("origin"\) !== ORIGIN/i, name + " must reject unapproved origins");
   has(source, /readLimited\(req/i, name + " must bound request-body reads");
   has(source, /RECOVERY_CODE_PEPPER/i, name + " must require a server-side pepper");
