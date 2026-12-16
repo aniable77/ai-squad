@@ -1,10 +1,19 @@
 import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 
 const migration = readFileSync("migrations/20261216090000_account_recovery_codes.sql", "utf8");
 const enroll = readFileSync("supabase/functions/account-recovery-enroll/index.ts", "utf8");
 const reset = readFileSync("supabase/functions/account-recovery-reset/index.ts", "utf8");
 const frontend = readFileSync("index.html", "utf8");
 const fail = (message) => { throw new Error("Account recovery validation failed: " + message); };
+for (const path of ["supabase/functions/account-recovery-enroll/index.ts", "supabase/functions/account-recovery-reset/index.ts"]) {
+  try {
+    execFileSync(process.execPath, ["--experimental-strip-types", "--check", path], { stdio: "pipe" });
+  } catch {
+    fail("TypeScript syntax check failed in " + path);
+  }
+}
+
 const has = (source, pattern, message) => { if (!pattern.test(source)) fail(message); };
 
 has(migration, /create table if not exists public\.account_recovery_codes[\s\S]*references auth\.users\(id\) on delete cascade/i, "recovery codes must be scoped to Auth users and cascade on deletion");
