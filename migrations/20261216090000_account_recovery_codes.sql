@@ -91,14 +91,14 @@ begin
   if p_user_id is null
      or p_code_hashes is null
      or cardinality(p_code_hashes) <> 8
-     or (select count(distinct h) from unnest(p_code_hashes) as h) <> 8
-     or exists (select 1 from unnest(p_code_hashes) as h where h !~ '^[0-9a-f]{64}$') then
+     or (select count(distinct code_hash) from unnest(p_code_hashes) as hashes(code_hash)) <> 8
+     or exists (select 1 from unnest(p_code_hashes) as hashes(code_hash) where code_hash !~ '^[0-9a-f]{64}$') then
     raise exception 'Invalid recovery code set';
   end if;
 
   delete from public.account_recovery_codes where user_id = p_user_id;
   insert into public.account_recovery_codes(user_id, code_hash)
-  select p_user_id, h from unnest(p_code_hashes) as h;
+  select p_user_id, code_hash from unnest(p_code_hashes) as hashes(code_hash);
 end;
 $$;
 revoke all on function public.replace_account_recovery_codes(uuid, text[]) from public, anon, authenticated;
