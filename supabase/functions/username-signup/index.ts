@@ -50,7 +50,7 @@ Deno.serve(async (req: Request) => {
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
 
-    const ip = req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    const ip = req.headers.get("cf-connecting-ip") || "unknown";
     const ipHash = await sha256(serviceKey + ":" + ip);
     const { data: allowed, error: limitError } = await admin.rpc("reserve_username_signup_attempt", {
       p_ip_hash: ipHash,
