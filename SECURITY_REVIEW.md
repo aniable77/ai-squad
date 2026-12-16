@@ -177,3 +177,31 @@ This section supersedes older status statements above where the repository or de
 ### Verification limitations
 
 No browser automation or physical-device test was available in this review. No production chat/image requests were sent, no account recovery was attempted against real users, no Supabase Auth setting was changed, and no billing or legacy Worker change was made.
+
+
+## Account lifecycle follow-up audit (2026-12-16)
+
+A fresh read-only inventory of the connected Combinze Supabase project confirms:
+
+- The only application-owned tables outside Supabase-managed schemas are the six `public` tables: `conversations`, `projects`, `admin_members`, `app_control`, `username_signup_attempts`, and `squad_memories`. All have RLS enabled.
+- User foreign keys on `conversations`, `projects`, `admin_members`, and `squad_memories` use `ON DELETE CASCADE`. Deleting an Auth user therefore removes that user's conversations, projects, squad memories, and admin membership.
+- `app_control` is a global emergency-control record and must never be deleted as part of an individual account deletion.
+- `username_signup_attempts` is an IP-based rate-limit ledger without a user foreign key. It needs a short retention/cleanup policy, not per-user deletion.
+- No custom non-system schema or Supabase Storage buckets were present in this inventory. Re-check immediately before implementation because future features may add data stores.
+- Supabase-managed Auth identity/session/MFA/OAuth records have their own user relationships; most inspected user foreign keys cascade, while `auth.scim_users.user_id` is SET NULL. Do not directly edit Supabase-managed Auth tables.
+- The last-admin case needs an explicit guard: deleting the final `admin_members` row would leave the project without an administrator. Require admin transfer or block deletion of the final admin.
+
+The audit is read-only. No users, account data, migrations, Auth settings, or Edge Functions were changed.
+
+## Recovery implementation current state
+
+- Draft PR #110 contains the recovery migration, enrollment/reset Edge Functions, account-settings enrollment UI, and sign-in recovery UI. Its CI validation job passed.
+- It is not merged or deployed. The production Supabase project still lists only the `username-signup` Edge Function; the recovery migration and functions are absent from production.
+- The recovery pepper is not configured. Existing accounts have not been changed and no recovery codes have been issued.
+- Enrollment is opt-in for existing username/password users. The current signup flow does not issue codes automatically.
+- Codes are 128-bit random values, stored server-side only as keyed hashes, shown once, and single-use. They do not expire automatically; regenerating a set invalidates the previous set.
+- Password reset consumes the code before calling the Auth Admin password-update API. If that update fails, the code remains consumed; support-assisted recovery/re-enrollment is needed. Do not claim a failed update preserves the code.
+- The reset flow does not currently demonstrate global session revocation. Supabase's documented server-side sign-out API requires a user's JWT, which an unauthenticated recovery-code request does not possess. Access tokens can remain valid until their expiry even after refresh-token revocation. Resolve this with a supported and tested design before production release.
+- Google OAuth accounts are intentionally excluded from this recovery flow.
+
+Keep PR #110 in draft until the pepper is configured securely, session behavior is resolved, the password-update failure path is reviewed, and disposable-account end-to-end tests pass.
