@@ -61,6 +61,8 @@ if (!/function persistProjects\(\)\{[\s\S]*?\}updateChatActions\(\)/.test(html))
 if (!/Choose a Combinze backup JSON file/.test(html) || !/data\.schemaVersion===1/.test(html) || !/data\.product==="Combinze"/.test(html) || !/Backup files must be 5 MB or smaller/.test(html) || !/Existing data will be kept/.test(html)) throw new Error("Data controls must validate and safely merge supported Combinze backups");
 if (!/row\("Saved prompts","Keep reusable instructions ready for chat",\{label:"Open",run:\(\)=>openFeature\("prompts"\)\}\)/.test(html) || !/combinze_saved_prompts_/.test(html) || !/You can save up to 30 prompts/.test(html) || !/composer\.value=item\.text/.test(html) || !/composer\.focus\(\)/.test(html)) throw new Error("Saved prompts must be account-scoped, capped, and inserted without auto-sending");
 
+if (!/m\.feedback==="helpful"\?"✓ Helpful":"👍 Helpful"/.test(html) || !/m\.feedback==="not_helpful"\?"✓ Not helpful":"👎 Not helpful"/.test(html) || !/aria-pressed/.test(html) || !/function setFeedback\(value\)/.test(html)) throw new Error("Assistant answers must expose toggleable, accessible helpfulness feedback");
+
 if (!/id="authEmail"[^>]*aria-label="Username or email"/.test(html) ||
     !/id="authPassword"[^>]*aria-label="Password"/.test(html) ||
     !/id="imagePrompt"[^>]*aria-label="Image description"/.test(html)) {
