@@ -1,6 +1,6 @@
 # Username account recovery — implementation notes
 
-Status: implementation draft on a feature branch. Not deployed; not wired into the frontend.
+Status: implementation draft on a feature branch. The sign-in recovery screen and account-settings enrollment UI are wired in this branch, but the migration and Edge Functions are not deployed and the feature is not live.
 
 ## What is included
 
@@ -29,7 +29,7 @@ The functions also use Supabase's standard `SUPABASE_URL`, `SUPABASE_ANON_KEY`, 
 
 ## Known follow-ups
 
-- The frontend UI is not yet wired to these endpoints.
+- The frontend UI is wired on this feature branch but must not be released before the backend is configured, deployed, and tested.
 - Session revocation after a password reset still needs a supported, tested implementation.
 - Recovery codes do not expire automatically; each code is single-use and regeneration invalidates the old set.
 - Google OAuth accounts are intentionally excluded from this username-password recovery flow.
