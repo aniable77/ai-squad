@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 
 const html = readFileSync("index.html", "utf8");
 const adminHtml = readFileSync("admin.html", "utf8");
+const studioHtml = readFileSync("studio.html", "utf8");
 const statusHtml = readFileSync("status.html", "utf8");
 const supportHtml = readFileSync("support.html", "utf8");
 const robots = readFileSync("robots.txt", "utf8");
@@ -113,6 +114,8 @@ function validateInlineScripts(source, label) {
 
 const appScriptCount = validateInlineScripts(html, "workspace");
 const adminScriptCount = validateInlineScripts(adminHtml, "admin dashboard");
+const studioScriptCount = validateInlineScripts(studioHtml, "code studio");
+if (!studioHtml.includes("sandbox=") || !studioHtml.includes("connect-src") || !studioHtml.includes("frame-src") || !studioHtml.includes("id=editor") || !studioHtml.includes("id=preview") || !studioHtml.includes("id=testBtn")) throw new Error("Code Studio sandbox controls or isolation policy missing");
 const statusScriptCount = validateInlineScripts(statusHtml, "status page");
 const supportScriptCount = validateInlineScripts(supportHtml, "support page");
 
@@ -132,6 +135,7 @@ if (stagingCheck.status !== 0) {
   process.stderr.write(stagingCheck.stderr || stagingCheck.stdout);
   throw new Error("Pages staging script syntax check failed");
 }
+if (!staging.includes("studio.html")) throw new Error("Pages staging must publish Code Studio");
 if (!staging.includes("const PUBLIC_FILES = [") || !staging.includes("copyFileSync(source, destination)")) {
   throw new Error("Pages deployment must use an explicit public-file allowlist");
 }
@@ -235,7 +239,7 @@ for (const rule of [
 ]) {
   if (!html.includes(rule)) throw new Error(`Mobile welcome layout rule missing: ${rule}`);
 }
-console.log(`Validated ${appScriptCount} workspace, ${adminScriptCount} admin, ${statusScriptCount} status, and ${supportScriptCount} support inline script(s), public-page DOM references, Pages staging allowlist, Worker syntax and request safeguards, manifest JSON, mobile viewport, and ${assets.length} precache asset(s).`);
+console.log(`Validated ${appScriptCount} workspace, ${adminScriptCount} admin, ${studioScriptCount} code studio, ${statusScriptCount} status, and ${supportScriptCount} support inline script(s), public-page DOM references, Pages staging allowlist, Worker syntax and request safeguards, manifest JSON, mobile viewport, and ${assets.length} precache asset(s).`);
 
 const daySnapshot = worker.match(/const usageDay=utcDay\(\);const reserve=/g) || [];
 if (daySnapshot.length !== 2) throw new Error("Chat and image requests must snapshot the UTC usage day before reserving budget");
