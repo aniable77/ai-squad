@@ -1,0 +1,43 @@
+import { readFileSync } from "node:fs";
+
+const migration = readFileSync("migrations/20261216090000_account_recovery_codes.sql", "utf8");
+const enroll = readFileSync("supabase/functions/account-recovery-enroll/index.ts", "utf8");
+const reset = readFileSync("supabase/functions/account-recovery-reset/index.ts", "utf8");
+const fail = (message) => { throw new Error("Account recovery validation failed: " + message); };
+const has = (source, pattern, message) => { if (!pattern.test(source)) fail(message); };
+
+has(migration, /create table if not exists public\.account_recovery_codes[\s\S]*references auth\.users\(id\) on delete cascade/i, "recovery codes must be scoped to Auth users and cascade on deletion");
+has(migration, /alter table public\.account_recovery_codes enable row level security/i, "recovery codes table must enable RLS");
+has(migration, /revoke all on table public\.account_recovery_codes from public, anon, authenticated/i, "recovery codes must not be accessible to client roles");
+has(migration, /cardinality\(p_code_hashes\) <> 8/i, "replacement must require exactly eight recovery codes");
+has(migration, /count\(distinct h\)[\s\S]*<> 8/i, "replacement must reject duplicate recovery code hashes");
+has(migration, /grant execute on function public\.replace_account_recovery_codes\(uuid, text\[\]\) to service_role/i, "only service_role may replace recovery codes");
+has(migration, /lookup_username_auth_user[\s\S]*auth\.users[\s\S]*u-\[0-9a-f\]\{64\}/i, "username lookup must be restricted to the internal alias format");
+has(migration, /grant execute on function public\.lookup_username_auth_user\(text\) to service_role/i, "only service_role may look up username Auth users");
+has(migration, /v_ip_count >= 20 or v_account_count >= 5/i, "recovery attempts must be rate limited by IP and account");
+has(migration, /pg_advisory_xact_lock/i, "recovery rate limits must serialize concurrent attempts");
+
+for (const [name, source] of [["enrollment", enroll], ["reset", reset]]) {
+  has(source, /Access-Control-Allow-Origin.*aniable77\.github\.io/i, name + " must use the exact site origin");
+  has(source, /req\.headers\.get\("origin"\) !== ORIGIN/i, name + " must reject unapproved origins");
+  has(source, /readLimited\(req/i, name + " must bound request-body reads");
+  has(source, /RECOVERY_CODE_PEPPER/i, name + " must require a server-side pepper");
+  has(source, /reserve_account_recovery_attempt/i, name + " must enforce the database-backed rate limit");
+  if (/console\.(log|info|debug)\(/i.test(source)) fail(name + " must not log sensitive account data");
+}
+
+has(enroll, /auth\.getUser\(token\)/i, "enrollment must verify the caller's bearer token");
+has(enroll, /signInWithPassword\(\{ email: user\.email, password: currentPassword \}\)/i, "enrollment must reverify the current password");
+has(enroll, /endsWith\("@users\.combinze\.invalid"\)/i, "enrollment must restrict recovery codes to username accounts");
+has(enroll, /crypto\.getRandomValues/i, "recovery codes must use cryptographically secure randomness");
+has(enroll, /replace_account_recovery_codes/i, "enrollment must replace hashes atomically");
+has(enroll, /recovery_codes: codes/i, "raw codes must be returned for one-time display");
+
+has(reset, /lookup_username_auth_user/i, "reset must use the service-only username lookup");
+has(reset, /reserve_account_recovery_attempt/i, "reset must rate limit attempts");
+has(reset, /\.is\("consumed_at", null\)/i, "reset must consume codes only once with an atomic conditional update");
+has(reset, /updateUserById\(user\.id, \{ password: newPassword \}\)/i, "reset must update only the resolved Auth user");
+has(reset, /const generic = \{ success: true/i, "invalid usernames and codes must not reveal account existence");
+has(reset, /Cache-Control.*no-store/i, "recovery responses must not be cached");
+
+console.log("Account recovery security checks passed.");
