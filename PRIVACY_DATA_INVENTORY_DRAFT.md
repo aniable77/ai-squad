@@ -39,6 +39,17 @@ Status: internal engineering inventory, not a public privacy policy, legal advic
 - The support page states checkout is not connected, does not collect payment details, and does not charge users.
 - The frontend ad configuration is explicitly disabled. No active ad provider or publisher ID is configured in the checked-in source.
 
+## Production configuration snapshot — checked 2026-12-16
+
+Read-only Supabase project inspection confirmed:
+- Project status was `ACTIVE_HEALTHY` in region `us-east-2`.
+- The only active Edge Function listed was `username-signup`; the account-recovery enrollment/reset functions are not deployed.
+- The applied migration list did not include the account-recovery-codes migration.
+- The listed public application tables (`conversations`, `projects`, `admin_members`, `app_control`, `username_signup_attempts`, and `squad_memories`) all reported RLS enabled.
+- Supabase security/performance/health checks completed. The only warning returned was disabled Auth leaked-password protection.
+
+This is a point-in-time dashboard/API snapshot, not a full security audit. Recheck before publication or deployment.
+
 ## Must be verified before a public privacy policy is approved
 
 1. **Operator/contact details:** identify the legal operator, responsible contact, and an appropriate privacy contact address.
