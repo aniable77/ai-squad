@@ -20,7 +20,7 @@ if (!/<meta\\s+name=["']robots["']\\s+content=["']noindex,nofollow["']/i.test(ad
 if (/<url>\\s*<loc>[^<]*admin\\.html/i.test(sitemap) || /admin\\.html/i.test(sitemap)) {
   throw new Error("Private Admin dashboard must not be listed in the public sitemap");
 }
-if (!/^User-agent:\\s*\\*\\s*$/m.test(robots) || !/^Allow:\\s*\\//m.test(robots) || /^Disallow:\\s*\\/admin\\.html/m.test(robots)) {
+if (!robots.includes("User-agent: *") || !robots.includes("Allow: /") || robots.includes("Disallow: /admin.html")) {
   throw new Error("Robots policy must allow crawlers to read the Admin noindex directive without advertising Admin in the sitemap");
 }
 
