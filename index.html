@@ -1064,6 +1064,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
    <div class="nav-caption">Workspace</div>
    <button type="button" data-view="scheduled"><span class="nav-icon">◷</span> Scheduled</button>
    <button type="button" data-view="library"><span class="nav-icon">▤</span> Library</button>
+   <button type="button" data-view="studio"><span class="nav-icon">⌘</span> Code Studio</button>
    <button type="button" data-view="customize"><span class="nav-icon">☷</span> Customize</button>
    <button type="button" data-view="projects"><span class="nav-icon">▱</span> Projects</button>
    <button type="button" data-view="billing"><span class="nav-icon">◇</span> Plans & billing</button>
@@ -1531,6 +1532,7 @@ document.getElementById("newChat").addEventListener("click",makeChat);
 document.getElementById("newChatTop").addEventListener("click",makeChat);
 const featureModal=document.getElementById("featureModal"),featureTitle=document.getElementById("featureTitle"),featureContent=document.getElementById("featureContent");
 function openFeature(view){
+ if(view==="studio"){window.location.href="./studio.html";return;}
  if(view==="admin"){window.location.href="./admin.html";return;}
  const names={scheduled:"Scheduled",library:"Library",customize:"Customize Combinze",projects:"Projects",billing:"Plans & billing",plugins:"Plugins",remote:"Remote control",health:"Health",finances:"Finances",images:"Images",account:"Account & usage",feedback:"Feedback",settings:"Settings",admin:"Admin Dashboard"};
  featureTitle.textContent=names[view]||"Workspace";featureContent.replaceChildren();
