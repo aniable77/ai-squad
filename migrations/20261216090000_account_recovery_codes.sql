@@ -81,8 +81,9 @@ grant execute on function public.reserve_account_recovery_attempt(text, text) to
 
 create or replace function public.replace_account_recovery_codes(
   p_user_id uuid,
-  p_code_hashes text[]
-) returns void
+  p_code_hashes text[],
+  p_replace_existing boolean default false
+) returns boolean
 language plpgsql
 security definer
 set search_path = ''
@@ -96,13 +97,21 @@ begin
     raise exception 'Invalid recovery code set';
   end if;
 
+  -- Serialize enrollments so two tabs cannot silently invalidate each other's new codes.
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_user_id::text, 0));
+  if not coalesce(p_replace_existing, false)
+     and exists (select 1 from public.account_recovery_codes where user_id = p_user_id) then
+    return false;
+  end if;
+
   delete from public.account_recovery_codes where user_id = p_user_id;
   insert into public.account_recovery_codes(user_id, code_hash)
   select p_user_id, code_hash from unnest(p_code_hashes) as hashes(code_hash);
+  return true;
 end;
 $$;
-revoke all on function public.replace_account_recovery_codes(uuid, text[]) from public, anon, authenticated;
-grant execute on function public.replace_account_recovery_codes(uuid, text[]) to service_role;
+revoke all on function public.replace_account_recovery_codes(uuid, text[], boolean) from public, anon, authenticated;
+grant execute on function public.replace_account_recovery_codes(uuid, text[], boolean) to service_role;
 
 -- Resolve the synthetic username email without exposing auth.users to clients.
 create or replace function public.lookup_username_auth_user(p_internal_email text)
