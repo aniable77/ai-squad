@@ -1723,7 +1723,7 @@ function openFeature(view){
     try{
      let response=await request(false);let data=await response.json().catch(()=>({}));
      if(response.status===409&&data.requires_confirmation){
-      if(!confirm("Generating new recovery codes will immediately invalidate every previously issued code. Continue?")){status.textContent="No changes made. Your existing codes remain valid.";return;}
+      if(!confirm("Generating new recovery codes will immediately invalidate every previously issued code. Continue?")){status.textContent="No changes made. Your existing codes remain valid.";generate.textContent="Generate recovery codes";return;}
       response=await request(true);data=await response.json().catch(()=>({}));
      }
      if(!response.ok)throw new Error(data.error||"Could not create recovery codes.");
