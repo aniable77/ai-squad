@@ -24,12 +24,12 @@ PR #113 contains:
 - Enrollment is opt-in for existing username/password accounts; signup does not automatically issue codes.
 - Codes do not expire automatically. Each is single-use; generating a replacement set invalidates every prior code.
 - The reset endpoint consumes the code before calling the Auth Admin password-update API. If that API fails, the code remains consumed. This is fail-closed but creates a support/re-enrollment requirement; test and document this failure path.
-- Global session revocation is unresolved. The documented server-side sign-out API requires a user's JWT, but a recovery-code request has no authenticated user session. Access tokens may remain valid until expiry after refresh-token revocation. Do not claim immediate global logout without a verified solution.
+- Session behavior needs a precise verification gate. Supabase's current Sessions guide says a password change terminates a session, but its Admin `updateUserById` reference documents the password update without explicitly specifying the exact revocation behavior for every existing session. The documented `signOut({ scope: 'global' })` API is a user-session operation and requires an authenticated user's JWT, which a recovery-code request does not possess. Even after refresh-token/session revocation, already-issued access JWTs can remain valid until their `exp` time unless sensitive routes also check the JWT `session_id` against `auth.sessions`. Before release, verify the Admin password-reset behavior with disposable accounts and document the maximum residual access-token window; do not claim immediate global logout without that test.
 - Google OAuth accounts are not covered.
 
 ### Required gates before production
 
-1. Resolve and test the post-reset session-revocation behavior using supported Supabase Auth APIs.
+1. Verify post-reset session behavior using disposable accounts, including refresh-token reuse and the residual lifetime of already-issued access JWTs. If immediate invalidation is required, design and test `session_id` checks on sensitive routes.
 2. Review the consumed-code/password-update failure path and define a safe recovery support process.
 3. Configure a strong random pepper through Supabase Edge Function secrets, with a secure backup/rotation plan.
 4. Apply the migration only to a non-production project first.
