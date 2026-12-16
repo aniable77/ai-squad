@@ -14,6 +14,16 @@ const signupFunction = readFileSync("supabase/functions/username-signup/index.ts
 const signupRateLimitMigration = readFileSync("migrations/0004_atomic_username_signup_rate_limit.sql", "utf8");
 const staging = readFileSync("scripts/stage-pages.mjs", "utf8");
 
+if (!/<meta\\s+name=["']robots["']\\s+content=["']noindex,nofollow["']/i.test(adminHtml)) {
+  throw new Error("Private Admin dashboard must keep its noindex,nofollow robots metadata");
+}
+if (/<url>\\s*<loc>[^<]*admin\\.html/i.test(sitemap) || /admin\\.html/i.test(sitemap)) {
+  throw new Error("Private Admin dashboard must not be listed in the public sitemap");
+}
+if (!/^User-agent:\\s*\\*\\s*$/m.test(robots) || !/^Allow:\\s*\\//m.test(robots) || /^Disallow:\\s*\\/admin\\.html/m.test(robots)) {
+  throw new Error("Robots policy must allow crawlers to read the Admin noindex directive without advertising Admin in the sitemap");
+}
+
 const phoneIntroRules = [
   "min-height:44px!important",
   "padding:8px 12px!important",
