@@ -96,16 +96,17 @@ Deno.serve(async (req: Request) => {
     const { data: verified, error: passwordError } = await verifier.auth.signInWithPassword({ email: user.email, password: currentPassword });
     if (passwordError || verified.user?.id !== user.id) return json({ error: "Current password could not be verified." }, 401);
 
-    const { count, error: countError } = await admin.from("account_recovery_codes").select("id", { count: "exact", head: true }).eq("user_id", user.id);
-    if (countError) return json({ error: "Unable to check recovery settings right now." }, 503);
-    if ((count || 0) > 0 && body.replace_existing !== true) {
-      return json({ error: "Recovery codes already exist. Confirm replacement to invalidate all previously issued codes.", requires_confirmation: true }, 409);
-    }
-
     const codes = makeCodes();
     const hashes = await Promise.all(codes.map(code => hmacHex(pepper, "code:" + user.id + ":" + code)));
-    const { error: replaceError } = await admin.rpc("replace_account_recovery_codes", { p_user_id: user.id, p_code_hashes: hashes });
+    const { data: replaced, error: replaceError } = await admin.rpc("replace_account_recovery_codes", {
+      p_user_id: user.id,
+      p_code_hashes: hashes,
+      p_replace_existing: body.replace_existing === true,
+    });
     if (replaceError) return json({ error: "Unable to save recovery codes. Your previous codes have not been changed." }, 503);
+    if (replaced !== true) {
+      return json({ error: "Recovery codes already exist. Confirm replacement to invalidate all previously issued codes.", requires_confirmation: true }, 409);
+    }
 
     return json({ success: true, recovery_codes: codes, message: "Save these codes somewhere private. They are shown only once." });
   } catch {
