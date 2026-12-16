@@ -2,7 +2,7 @@
 
 **One workspace. Many minds.**
 
-Combinze is a free-first AI workspace built around a coordinated squad of specialized assistants. Bring a question, idea, research task, or project into one place and work with assistants focused on different kinds of thinking.
+Combinze is a free-first AI workspace that brings four specialist assistants into one chat experience. Bring a question, idea, research task, or project into one place and choose the kind of help you need.
 
 ## Open Combinze
 
@@ -10,15 +10,16 @@ Combinze is a free-first AI workspace built around a coordinated squad of specia
 
 No installation is required to try the web app.
 
-## What Combinze is building
+## The squad
 
-- **Thinker** — help reason through questions and ideas.
-- **Creator** — help develop creative directions and content.
-- **Researcher** — help investigate topics and organize findings.
-- **Builder** — help turn plans into practical implementation steps.
-- **Maker** — coordinate work across the squad.
+- **Thinker** — reason through questions, compare ideas, and explain complex topics.
+- **Creator** — develop original ideas, creative directions, and content.
+- **Researcher** — investigate topics, organize findings, and be clear about uncertainty.
+- **Builder** — turn requests into practical implementation, including complete code when asked.
 
-Combinze is being developed with an everyone-first, free-first approach. Availability of individual AI capabilities can depend on the connected services and current product configuration.
+You can choose a specialist or use **All Four** for collaborative help. Available capabilities depend on the connected services and current product configuration.
+
+Combinze is being developed with an everyone-first, free-first approach. Availability and usage limits may change as the service evolves.
 
 ## Useful links
 
@@ -30,6 +31,7 @@ Combinze is being developed with an everyone-first, free-first approach. Availab
 ## Feedback
 
 Trying Combinze? Open an issue with:
+
 1. What you were trying to do.
 2. What happened.
 3. What you expected to happen.
