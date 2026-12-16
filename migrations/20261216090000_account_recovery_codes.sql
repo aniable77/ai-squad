@@ -103,3 +103,20 @@ end;
 $$;
 revoke all on function public.replace_account_recovery_codes(uuid, text[]) from public, anon, authenticated;
 grant execute on function public.replace_account_recovery_codes(uuid, text[]) to service_role;
+
+-- Resolve the synthetic username email without exposing auth.users to clients.
+create or replace function public.lookup_username_auth_user(p_internal_email text)
+returns uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select u.id
+  from auth.users as u
+  where u.email = p_internal_email
+    and p_internal_email ~ '^u-[0-9a-f]{64}@users[.]combinze[.]invalid$'
+  limit 1;
+$$;
+revoke all on function public.lookup_username_auth_user(text) from public, anon, authenticated;
+grant execute on function public.lookup_username_auth_user(text) to service_role;
