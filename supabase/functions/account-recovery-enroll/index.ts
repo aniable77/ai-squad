@@ -82,7 +82,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Recovery codes are currently available for username/password accounts only." }, 403);
     }
 
-    const ip = req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    const ip = req.headers.get("cf-connecting-ip") || "unknown";
     const [ipHash, accountHash] = await Promise.all([
       hmacHex(pepper, "ip:" + ip),
       hmacHex(pepper, "account:" + user.id),
