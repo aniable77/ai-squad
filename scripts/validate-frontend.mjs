@@ -115,7 +115,7 @@ function validateInlineScripts(source, label) {
 const appScriptCount = validateInlineScripts(html, "workspace");
 const adminScriptCount = validateInlineScripts(adminHtml, "admin dashboard");
 const studioScriptCount = validateInlineScripts(studioHtml, "code studio");
-if (!studioHtml.includes("sandbox=") || !studioHtml.includes("connect-src") || !studioHtml.includes("frame-src") || !studioHtml.includes("id=editor") || !studioHtml.includes("id=preview") || !studioHtml.includes("id=testBtn")) throw new Error("Code Studio sandbox controls or isolation policy missing");
+if (!studioHtml.includes("sandbox=") || !studioHtml.includes("connect-src") || !studioHtml.includes("frame-src") || !studioHtml.includes('id="editor"') || !studioHtml.includes('id="preview"') || !studioHtml.includes('id="testBtn"')) throw new Error("Code Studio sandbox controls or isolation policy missing");
 const statusScriptCount = validateInlineScripts(statusHtml, "status page");
 const supportScriptCount = validateInlineScripts(supportHtml, "support page");
 
