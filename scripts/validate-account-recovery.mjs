@@ -12,7 +12,7 @@ has(migration, /alter table public\.account_recovery_codes enable row level secu
 has(migration, /revoke all on table public\.account_recovery_codes from public, anon, authenticated/i, "recovery codes must not be accessible to client roles");
 has(migration, /cardinality\(p_code_hashes\) <> 8/i, "replacement must require exactly eight recovery codes");
 has(migration, /count\(distinct code_hash\)[\s\S]*<> 8/i, "replacement must reject duplicate recovery code hashes");
-has(migration, /grant execute on function public\.replace_account_recovery_codes\(uuid, text\[\], boolean\) to service_role/i, "only service_role may replace recovery codes");
+if (!migration.includes("grant execute on function public.replace_account_recovery_codes(uuid, text[], boolean) to service_role;")) fail("only service_role may replace recovery codes");
 has(migration, /lookup_username_auth_user[\s\S]*auth\.users[\s\S]*u-\[0-9a-f\]\{64\}/i, "username lookup must be restricted to the internal alias format");
 has(migration, /grant execute on function public\.lookup_username_auth_user\(text\) to service_role/i, "only service_role may look up username Auth users");
 has(migration, /v_ip_count >= 20 or v_account_count >= 5/i, "recovery attempts must be rate limited by IP and account");
