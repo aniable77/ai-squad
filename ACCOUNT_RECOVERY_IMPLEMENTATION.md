@@ -1,6 +1,6 @@
 # Username account recovery — implementation notes
 
-Status: implementation draft on a feature branch. The sign-in recovery screen and account-settings enrollment UI are wired in this branch, but the migration and Edge Functions are not deployed and the feature is not live.
+Status: implementation draft in draft PR #116 (`feature/account-recovery-rebased-dec-16`). The latest recovery validator CI run (49911192192) passed; this is static validation only, not end-to-end testing. The sign-in recovery screen and account-settings enrollment UI are wired in this branch, but the migration and Edge Functions are not deployed and the feature is not live.
 
 ## What is included
 
@@ -30,10 +30,10 @@ The functions also use Supabase's standard `SUPABASE_URL`, `SUPABASE_ANON_KEY`, 
 ## Known follow-ups
 
 - The frontend UI is wired on this feature branch but must not be released before the backend is configured, deployed, and tested.
-- Session revocation after a password reset remains unresolved. The documented server-side sign-out API requires a user JWT, which the unauthenticated recovery-code flow does not have. Access tokens may remain valid until expiry even after refresh tokens are revoked; resolve and test this before production release.
+- Session behavior requires disposable-account verification. Supabase's Sessions guide says a password change terminates a session, but the Admin `updateUserById` reference does not specify every existing-session effect. Verify refresh-token reuse and the residual lifetime of already-issued access JWTs after recovery; do not claim immediate global logout without evidence. If necessary, check JWT `session_id` against `auth.sessions` on sensitive routes.
 - The reset endpoint consumes a code before calling the Auth Admin password-update API. If the password update fails, the code remains consumed. This is fail-closed; support-assisted re-enrollment must be planned and the failure path tested.
 - Signup does not automatically issue recovery codes. Existing username/password users must opt in through authenticated settings after the feature is released.
 - Recovery codes do not expire automatically; each code is single-use and regeneration invalidates the old set.
 - Google OAuth accounts are intentionally excluded from this username-password recovery flow.
 - The Auth leaked-password protection project setting remains a separate dashboard/Management API task and has not been changed.
-- Do not deploy this draft until the secret is configured and all acceptance tests pass on disposable accounts.
+- Do not deploy this draft until the secret is configured and all acceptance tests pass on disposable accounts. The latest static CI pass does not satisfy these runtime gates.
