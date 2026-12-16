@@ -84,3 +84,5 @@ The current Supabase deletion design alone is therefore incomplete: before delet
 ## Launch status
 
 Account recovery and account deletion remain production launch blockers. Recovery is a tested-at-CI draft, not a live feature. Deletion has not been implemented. No production users, accounts, Auth settings, or recovery data have been changed.
+
+The deployed Router source currently contains no D1 deletion statements for `account_daily_messages` or `feedback_submissions`, and no `scheduled()` cleanup handler was found. Therefore neither per-user deletion nor age-based cleanup of guest usage rows, feedback, analytics errors, or daily aggregates is currently automated. Define retention periods and implement verified cleanup before treating account deletion or data minimization as complete.
