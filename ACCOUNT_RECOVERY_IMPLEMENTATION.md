@@ -24,13 +24,15 @@ The functions also use Supabase's standard `SUPABASE_URL`, `SUPABASE_ANON_KEY`, 
 2. Apply `20261216213000_account_recovery_codes.sql` to a non-production project.
 3. Deploy both Edge Functions with JWT verification enabled for `account-recovery-enroll`; deploy `account-recovery-reset` without requiring a caller JWT because it authenticates via one-time codes and performs its own rate limiting. Do not disable JWT verification for enrollment.
 4. Test on disposable username accounts: enrollment, one-time display, explicit regeneration, valid reset, invalid code, reused code, wrong password, unknown username, concurrent code reuse, rate limits, and wrong-origin rejection.
-5. Wire the UI only after the backend tests pass. The UI must never save codes in localStorage, analytics, URLs, or logs; show them once with a clear copy/download/print affordance and an explicit acknowledgement before leaving.
+5. The sign-in and account-settings UI are already wired in this draft PR, but must remain unreleased until the backend is configured and all disposable-account tests pass. The UI must never save codes in browser storage, analytics, URLs, or logs; show them once with a clear copy action and a save acknowledgement.
 6. Re-run Supabase security issues and verify the table is invisible to anon/authenticated roles.
 
 ## Known follow-ups
 
 - The frontend UI is wired on this feature branch but must not be released before the backend is configured, deployed, and tested.
-- Session revocation after a password reset still needs a supported, tested implementation.
+- Session revocation after a password reset remains unresolved. The documented server-side sign-out API requires a user JWT, which the unauthenticated recovery-code flow does not have. Access tokens may remain valid until expiry even after refresh tokens are revoked; resolve and test this before production release.
+- The reset endpoint consumes a code before calling the Auth Admin password-update API. If the password update fails, the code remains consumed. This is fail-closed; support-assisted re-enrollment must be planned and the failure path tested.
+- Signup does not automatically issue recovery codes. Existing username/password users must opt in through authenticated settings after the feature is released.
 - Recovery codes do not expire automatically; each code is single-use and regeneration invalidates the old set.
 - Google OAuth accounts are intentionally excluded from this username-password recovery flow.
 - The Auth leaked-password protection project setting remains a separate dashboard/Management API task and has not been changed.
