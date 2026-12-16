@@ -275,6 +275,8 @@ if (!/async function deleteCloudChat\(chatId,syncScope\)/.test(html) ||
 const literalIds = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]);
 const duplicateLiteralIds = [...new Set(literalIds.filter((id, index) => literalIds.indexOf(id) !== index))];
 if (duplicateLiteralIds.length) throw new Error("Workspace HTML contains duplicate IDs: " + duplicateLiteralIds.join(", "));
+if (!/row\("Replay quick tour","Take the four-step introduction again",\{label:"Start",run:\(\)=>\{localStorage\.removeItem\(onboardingKey\);onboardingIndex=0;renderOnboarding\(\);featureModal\.hidden=true;onboardingOverlay\.hidden=false;onboardingOverlay\.dataset\.open="1";/.test(html)) throw new Error("Account settings must provide a working way to replay onboarding");
+
 if (!html.includes('cloud.id="libraryCloudSyncStatus"') ||
     !html.includes('["cloudSyncStatus","libraryCloudSyncStatus"]')) {
   throw new Error("Header and Library cloud-sync indicators must have unique IDs and update together");
