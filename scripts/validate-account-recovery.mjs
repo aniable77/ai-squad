@@ -5,6 +5,7 @@ const migration = readFileSync("migrations/20261216090000_account_recovery_codes
 const enroll = readFileSync("supabase/functions/account-recovery-enroll/index.ts", "utf8");
 const reset = readFileSync("supabase/functions/account-recovery-reset/index.ts", "utf8");
 const frontend = readFileSync("index.html", "utf8");
+const signup = readFileSync("supabase/functions/username-signup/index.ts", "utf8");
 const fail = (message) => { throw new Error("Account recovery validation failed: " + message); };
 for (const path of ["supabase/functions/account-recovery-enroll/index.ts", "supabase/functions/account-recovery-reset/index.ts"]) {
   try {
@@ -44,6 +45,11 @@ has(enroll, /crypto\.getRandomValues/i, "recovery codes must use cryptographical
 has(enroll, /replace_account_recovery_codes/i, "enrollment must replace hashes atomically");
 has(migration, /pg_advisory_xact_lock[\s\S]*p_replace_existing/i, "concurrent recovery enrollments must require explicit replacement");
 has(enroll, /recovery_codes: codes/i, "raw codes must be returned for one-time display");
+
+
+has(signup, /const digest = await sha256\(username\)[\s\S]*"u-" \+ digest \+ "@users\.combinze\.invalid"/i, "recovery username resolution must match the signup alias format");
+has(reset, /const usernameDigest = await sha256\(username\)[\s\S]*"u-" \+ usernameDigest \+ "@users\.combinze\.invalid"/i, "reset must resolve the exact same username alias used at signup");
+has(signup, /user_metadata: \{ username, auth_method: "username" \}/i, "signup must mark username accounts for the recovery eligibility check");
 
 has(reset, /lookup_username_auth_user/i, "reset must use the service-only username lookup");
 has(reset, /reserve_account_recovery_attempt/i, "reset must rate limit attempts");
