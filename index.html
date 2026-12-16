@@ -1547,27 +1547,7 @@ function openFeature(view){
  const p=(t)=>{const el=document.createElement("p");el.textContent=t;featureContent.appendChild(el);return el};
  const note=(t)=>{const el=document.createElement("div");el.className="feature-note";el.textContent=t;featureContent.appendChild(el)};
  const row=(label,detail,action)=>{const el=document.createElement("div");el.className="feature-row";const a=document.createElement("span");a.textContent=label;const b=document.createElement("small");b.textContent=detail; b.style.color="#8794aa";el.append(a,b);if(action){const btn=document.createElement("button");btn.type="button";btn.textContent=action.label;btn.addEventListener("click",action.run);el.appendChild(btn)}featureContent.appendChild(el)};
- if(view==="admin"){
-  p("Private Combinze control center. Metrics are available only to authorized administrator accounts.");
-  const state=document.createElement("div");state.className="feature-note";state.textContent="Verifying admin access…";featureContent.appendChild(state);
-  (async()=>{
-   try{
-    const {data}=await authClient.auth.getSession();const token=data.session?.access_token;
-    if(!token)throw new Error("Sign in to access admin tools.");
-    const r=await fetch(SUPABASE_URL+"/rest/v1/rpc/combinze_admin_overview",{method:"POST",headers:cloudHeaders(token),body:"{}"});
-    if(!r.ok)throw new Error(r.status===403||r.status===401?"Access denied. This account is not an administrator.":"Admin metrics unavailable ("+r.status+")");
-    const metrics=await r.json();if(featureTitle.textContent!=="Admin Dashboard")return;
-    state.textContent="Authorized admin · Live database totals";
-    row("Registered accounts",String(metrics.users??"—"));
-    row("Saved conversations",String(metrics.conversations??"—"));
-    row("Cloud projects",String(metrics.projects??"—"));
-    note("System health, request logs, spending controls, and account management are planned. These totals are database counts, not live active-user or AI-usage metrics.");
-   const feedbackHeading=document.createElement("h3");feedbackHeading.textContent="Recent user feedback";feedbackHeading.style.cssText="font-size:14px;margin:20px 0 8px";featureContent.appendChild(feedbackHeading);
-   const feedbackList=document.createElement("div");feedbackList.className="feature-list";feedbackList.textContent="Loading feedback…";featureContent.appendChild(feedbackList);
-   (async()=>{try{const fr=await fetch(AGENT_API_URL.replace(/\/chat$/,"/admin/feedback"),{headers:{Authorization:"Bearer "+token}});const fd=await fr.json().catch(()=>({}));if(!fr.ok)throw new Error(fd.error||"Feedback inbox unavailable.");feedbackList.replaceChildren();if(!Array.isArray(fd.feedback)||!fd.feedback.length){const empty=document.createElement("div");empty.className="feature-note";empty.textContent="No feedback submissions yet.";feedbackList.appendChild(empty);return;}fd.feedback.forEach(item=>{const card=document.createElement("div");card.className="feature-row";card.style.cssText="display:block;white-space:pre-wrap;overflow-wrap:anywhere";const meta=document.createElement("div");meta.style.cssText="font-size:10px;color:#9ba8bd;margin-bottom:6px";meta.textContent=(item.category||"general").toUpperCase()+" · "+String(item.rating||"—")+"/5 · "+(item.created_at?new Date(Number(item.created_at)*1000).toLocaleString():"");const body=document.createElement("div");body.style.cssText="font-size:12px;line-height:1.6;color:#e2e8f4";body.textContent=String(item.message||"");card.append(meta,body);feedbackList.appendChild(card)});}catch(e){feedbackList.textContent=e.message||"Feedback inbox unavailable.";}})();
-   }catch(e){if(featureTitle.textContent==="Admin Dashboard")state.textContent=e.message||"Admin access unavailable";}
-  })();
- }else if(view==="library"){
+ if(view==="library"){
   p("Your conversations are stored in this browser. Open one to continue.");
   const list=document.createElement("div");list.className="feature-list";
   if(!chats.length)p("No conversations yet.");
