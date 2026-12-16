@@ -217,3 +217,6 @@ The `combinze-usage-ledger` D1 database was inspected read-only. It contains fiv
 - `analytics_errors` stores endpoint/status/time without user identity; handle it under operational log retention.
 
 No D1 data was modified. A complete deletion flow must include a server-side Router cleanup operation for the two user-linked tables before deleting the Auth user. The Router must derive the user ID from a verified bearer token, never from a browser-supplied identifier. Define a retry-safe cross-service sequence before implementation.
+
+
+The deployed Router source currently contains no D1 deletion statements for `account_daily_messages` or `feedback_submissions`, and no `scheduled()` cleanup handler was found. Therefore neither per-user deletion nor age-based cleanup of guest usage rows, feedback, analytics errors, or daily aggregates is currently automated. Define retention periods and implement verified cleanup before treating account deletion or data minimization as complete.
