@@ -55,6 +55,16 @@ The application-owned schema currently has six tables, all with RLS enabled:
 
 No custom non-system schema or Supabase Storage buckets were found in this inventory. Supabase-managed Auth tables have their own relationships; do not directly modify them. Re-run this inventory immediately before implementation.
 
+A separate read-only Cloudflare D1 audit found the `combinze-usage-ledger` database with five application tables:
+
+- `account_daily_messages(account_key, usage_day, request_id, created_at, call_count)`. Signed-in identities are keyed as `user:<Auth user ID>`; guest identities use a SHA-256 hash of the source IP. Account deletion should remove only the verified user's `user:<id>` rows. Guest rows are not directly attributable to an account and need a documented retention/cleanup window.
+- `feedback_submissions(id, user_id, category, rating, message, created_at)`. This stores user-linked feedback text and must be deleted for the verified user or handled under a clearly disclosed retention exception.
+- `usage_daily(day, estimated_usd, chat_requests, image_requests, blocked_requests)` and `budget_settings` are global aggregates/configuration, not per-user records; preserve them.
+- `analytics_errors(id, endpoint, status, created_at)` has no user ID; retain only under the operational log-retention policy.
+- `_cf_KV` is Cloudflare-managed internal storage, not application-owned data.
+
+The current Supabase deletion design alone is therefore incomplete: before deleting the Auth user, a server-side Cloudflare Router operation must remove that user's D1 `account_daily_messages` and `feedback_submissions` rows using the verified identity. Do not accept a browser-supplied account key or user ID for this cleanup. The D1 cleanup and Supabase Auth deletion need a documented retry/partial-failure strategy.
+
 **Last-admin safeguard:** deleting the final row in `admin_members` would leave the project with no administrator. A deletion flow must block deletion of the final admin until another authorized admin is added or ownership is transferred.
 
 ### Safe implementation sequence
@@ -64,11 +74,12 @@ No custom non-system schema or Supabase Storage buckets were found in this inven
 3. Call a dedicated Edge Function with the caller's bearer token. Verify it using `auth.getUser(token)`; derive the target user ID only from the verified result. Never accept a target user ID from the browser.
 4. Require an explicit confirmation value. Enforce POST, exact origin, JSON content type, bounded streaming body reads, and per-user/per-IP rate limits.
 5. Guard the last-admin case server-side and re-check the count transactionally before deletion.
-6. Delete only the verified user's application-owned records and files. Preserve global records and shared/system data. Confirm cascade behavior and retention requirements first.
-7. Delete the Auth user through the server-side Admin API. Never expose the service-role key.
-8. Make retries safe where possible. If a partial failure occurs, return a safe status and retain only the minimum operational metadata needed to resolve it.
-9. After confirmed deletion, clear that account's local caches and session. Do not clear another account's data during account switching.
-10. Test with disposable username and Google accounts, including failure/rollback, RLS isolation, and final-admin protection.
+6. Delete the verified user's D1 `account_daily_messages` rows (`account_key = 'user:' || verified_user_id`) and `feedback_submissions` rows using a server-side Router operation that verifies the same bearer identity. Do not delete global usage aggregates or anonymous hashed guest records as if they belonged to this account.
+7. Delete only the verified user's Supabase application records and files. Preserve global records and shared/system data. Confirm cascade behavior and retention requirements first.
+8. Delete the Auth user through the server-side Admin API. Never expose the service-role key.
+9. Make the cross-service sequence retry-safe. If D1 cleanup succeeds but Auth deletion fails, allow a safe retry; do not report success until both systems confirm completion.
+10. After confirmed deletion, clear that account's local chat, project, and memory caches plus its local session. Do not clear another account's data during account switching.
+11. Test with disposable username and Google accounts, including failure/rollback, RLS isolation, D1 cleanup, and final-admin protection.
 
 ## Launch status
 
