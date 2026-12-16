@@ -1582,6 +1582,7 @@ function openFeature(view){
    row("Log out","End your current Combinze session",{label:"Log out",run:leaveAccount});
    note("Switching accounts signs out of the current account and returns to the Combinze sign-in screen. Choose another account there. Only one account is active at a time on this browser.");
    row("Customize Combinze","Choose your specialists",{label:"Open",run:()=>openFeature("customize")});
+   row("Replay quick tour","Take the four-step introduction again",{label:"Start",run:()=>{localStorage.removeItem(onboardingKey);onboardingIndex=0;renderOnboarding();featureModal.hidden=true;onboardingOverlay.hidden=false;onboardingOverlay.dataset.open="1";document.getElementById("onboardingNext").focus();}});
    row("Usage and limits","AI requests are protected by short-term limits",{label:"Details",run:()=>note("Chat: 60 requests per minute per IP and signed-in account. Images: 12 per minute per IP and signed-in account. These are not daily or monthly spending budgets.")});
    row("Notifications","Not connected yet",{label:"Info",run:()=>note("Push and email notification preferences are planned, but not active yet.")});
    row("Voice","Not connected yet",{label:"Info",run:()=>note("Voice is planned. This screen does not request microphone access.")});
