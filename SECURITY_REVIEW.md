@@ -232,8 +232,18 @@ A fresh Supabase security-issues query returned:
 - **Warning:** leaked-password protection remains disabled. Enable it in Supabase Auth settings, then verify the setting and rerun the security advisor. It was not changed by this audit.
 - **Informational:** `public.username_signup_attempts` has RLS enabled and no client policies. This is intentional: the signup Edge Function accesses the table through its service-role client. Do not add public or authenticated policies merely to silence the linter.
 
-A read-only fetch of the deployed `username-signup` Edge Function also found that its IP rate limiter trusted `X-Forwarded-For` when `CF-Connecting-IP` was absent. Since forwarded-IP headers can be supplied by clients in some request paths, this fallback could let callers rotate the apparent IP and weaken rate limits. PR #115 removes that fallback, uses only Cloudflare's `CF-Connecting-IP`, retains the shared `unknown` bucket if the trusted header is absent, and adds a CI assertion. PR #115 is not merged or deployed; the live function remains unchanged until CI and review complete.
+A read-only fetch of the deployed `username-signup` Edge Function found that its IP rate limiter previously trusted `X-Forwarded-For` when `CF-Connecting-IP` was absent. PR #115 removed that fallback, uses only Cloudflare's `CF-Connecting-IP`, retains the shared `unknown` bucket if the trusted header is absent, and added a CI assertion. PR #115 was merged to `main`; the Edge Function was deployed as ACTIVE version 3 and read back to verify that the deployed source uses only `cf-connecting-ip`.
 
 The recovery PR #116 also received the same trusted-header-only correction in both recovery endpoints; its CI validation passed. Recovery remains a draft and is not deployed.
 
 No Supabase Auth settings, production Edge Functions, secrets, or user records were changed during this recheck.
+
+
+## Current deployment and repository recheck (2026-12-16)
+
+- GitHub Pages deployment for main commit `1faced8fc3872878407f4576a8474b265e3f182b` completed successfully (run `49910591963`). Frontend validation for the same commit also completed successfully (run `49910591990`). The new deployment retry step was skipped because the first deployment attempt succeeded.
+- The Pages workflow now retries the same uploaded artifact once if the first `actions/deploy-pages` call fails. It still fails the job if both attempts fail. This is a mitigation for the intermittent artifact-lookup failure, not a guarantee that GitHub's deployment service cannot fail.
+- The deployed `username-signup` Edge Function is ACTIVE version 3. Its source read-back confirms the trusted `CF-Connecting-IP`-only rate-limit behavior from PR #115.
+- Recovery PR #116 remains a draft and is not deployed. Its branch was refreshed to retain the current main frontend-validation workflow while adding the recovery validator; a fresh CI run is required after that branch update.
+- Supabase's current security-issues check still reports only the warning that leaked-password protection is disabled. No Auth setting was changed.
+- Account deletion remains unimplemented. The D1 and Supabase inventories are documented in `ACCOUNT_RECOVERY_DELETION_PLAN.md`; no account records were deleted or modified.
