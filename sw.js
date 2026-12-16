@@ -1,5 +1,5 @@
-const CACHE="combinze-shell-v23";
-const CORE=["./","./index.html","./studio.html","./manifest.webmanifest","./icon.svg"];
+const CACHE="combinze-shell-v24";
+const CORE=["./","./index.html","./manifest.webmanifest","./icon.svg"];
 const isCacheableAsset=request=>{
  const url=new URL(request.url);
  return request.destination==="script"||
