@@ -1064,7 +1064,6 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
    <div class="nav-caption">Workspace</div>
    <button type="button" data-view="scheduled"><span class="nav-icon">◷</span> Scheduled</button>
    <button type="button" data-view="library"><span class="nav-icon">▤</span> Library</button>
-   <button type="button" data-view="studio"><span class="nav-icon">⌘</span> Code Studio</button>
    <button type="button" data-view="customize"><span class="nav-icon">☷</span> Customize</button>
    <button type="button" data-view="projects"><span class="nav-icon">▱</span> Projects</button>
    <button type="button" data-view="billing"><span class="nav-icon">◇</span> Plans & billing</button>
@@ -1333,8 +1332,18 @@ function renderRichText(root,source){
    const first=part.indexOf("\n");const lang=first>=0?part.slice(0,first).trim():"code";const code=first>=0?part.slice(first+1):part;
    const card=document.createElement("section");card.className="code-card";
    const head=document.createElement("div");head.className="code-head";const label=document.createElement("span");label.textContent=lang||"code";
+   const actions=document.createElement("div");actions.style.cssText="display:flex;gap:7px;align-items:center";
+   const isHtml=/^(html|htm|xhtml)$/i.test((lang||"").trim())||/^\\s*<!doctype\\s+html|^\\s*<html[\\s>]/i.test(code);
    const copy=document.createElement("button");copy.className="code-copy";copy.type="button";copy.textContent="Copy code";copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(code);copy.textContent="Copied!";setTimeout(()=>copy.textContent="Copy code",1400)}catch(e){copy.textContent="Select code to copy"}});
-   head.append(label,copy);const pre=document.createElement("pre");const codeEl=document.createElement("code");codeEl.textContent=code;pre.appendChild(codeEl);card.append(head,pre);root.appendChild(card);return;
+   actions.appendChild(copy);
+   const pre=document.createElement("pre");const codeEl=document.createElement("code");codeEl.textContent=code;pre.appendChild(codeEl);card.append(head,pre);
+   if(isHtml){
+    const preview=document.createElement("button");preview.className="code-copy";preview.type="button";preview.textContent="Run preview";
+    const frame=document.createElement("iframe");frame.title="Code preview";frame.setAttribute("sandbox","allow-scripts");frame.hidden=true;frame.style.cssText="display:block;width:100%;height:360px;border:0;border-top:1px solid #30394d;background:#fff";
+    preview.addEventListener("click",()=>{if(frame.hidden){frame.srcdoc=code;frame.hidden=false;preview.textContent="Hide preview"}else{frame.hidden=true;frame.removeAttribute("srcdoc");preview.textContent="Run preview"}});
+    actions.appendChild(preview);card.appendChild(frame);
+   }
+   head.append(label,actions);root.appendChild(card);return;
   }
   part.split("\n").forEach(line=>{
    if(!line.trim()){root.appendChild(document.createElement("div"));return}
@@ -1532,7 +1541,6 @@ document.getElementById("newChat").addEventListener("click",makeChat);
 document.getElementById("newChatTop").addEventListener("click",makeChat);
 const featureModal=document.getElementById("featureModal"),featureTitle=document.getElementById("featureTitle"),featureContent=document.getElementById("featureContent");
 function openFeature(view){
- if(view==="studio"){window.location.href="./studio.html";return;}
  if(view==="admin"){window.location.href="./admin.html";return;}
  const names={scheduled:"Scheduled",library:"Library",customize:"Customize Combinze",projects:"Projects",billing:"Plans & billing",plugins:"Plugins",remote:"Remote control",health:"Health",finances:"Finances",images:"Images",account:"Account & usage",feedback:"Feedback",settings:"Settings",admin:"Admin Dashboard"};
  featureTitle.textContent=names[view]||"Workspace";featureContent.replaceChildren();
