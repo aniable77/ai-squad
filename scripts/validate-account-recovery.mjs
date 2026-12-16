@@ -33,6 +33,7 @@ has(enroll, /signInWithPassword\(\{ email: user\.email, password: currentPasswor
 has(enroll, /endsWith\("@users\.combinze\.invalid"\)/i, "enrollment must restrict recovery codes to username accounts");
 has(enroll, /crypto\.getRandomValues/i, "recovery codes must use cryptographically secure randomness");
 has(enroll, /replace_account_recovery_codes/i, "enrollment must replace hashes atomically");
+has(migration, /pg_advisory_xact_lock[\\s\\S]*p_replace_existing/i, "concurrent recovery enrollments must require explicit replacement");
 has(enroll, /recovery_codes: codes/i, "raw codes must be returned for one-time display");
 
 has(reset, /lookup_username_auth_user/i, "reset must use the service-only username lookup");
