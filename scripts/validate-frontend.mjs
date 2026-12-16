@@ -111,6 +111,7 @@ function validateInlineScripts(source, label) {
   return scripts.length;
 }
 
+if (!html.includes('textContent="Run preview"') || !html.includes('frame.setAttribute("sandbox","allow-scripts")')) throw new Error("Chat code blocks must include a sandboxed HTML preview");
 const appScriptCount = validateInlineScripts(html, "workspace");
 const adminScriptCount = validateInlineScripts(adminHtml, "admin dashboard");
 const statusScriptCount = validateInlineScripts(statusHtml, "status page");
