@@ -80,11 +80,12 @@ Deno.serve(async (req: Request) => {
 
     const usernameDigest = await sha256(username);
     const internalEmail = "u-" + usernameDigest + "@users.combinze.invalid";
-    const { data: lookup, error: lookupError } = await admin.auth.admin.getUserByEmail(internalEmail);
-    if (lookupError || !lookup.user?.id) return json(generic);
+    const { data: userId, error: lookupError } = await admin.rpc("lookup_username_auth_user", { p_internal_email: internalEmail });
+    if (lookupError || typeof userId !== "string") return json(generic);
 
+    const { data: lookup, error: userError } = await admin.auth.admin.getUserById(userId);
+    if (userError || !lookup.user?.id || lookup.user.user_metadata?.auth_method !== "username") return json(generic);
     const user = lookup.user;
-    if (user.user_metadata?.auth_method !== "username") return json(generic);
     const codeHash = await hmacHex(pepper, "code:" + user.id + ":" + code);
     const { data: consumed, error: consumeError } = await admin
       .from("account_recovery_codes")
