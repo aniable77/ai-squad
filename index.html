@@ -1491,6 +1491,7 @@ async function sendMessage(raw,files=selectedAttachments){
     return {agent:item.agent,reply:data.reply.trim()};
    }));
    const revised=reviews.filter(x=>x.status==="fulfilled").map(x=>x.value);
+   contributions.forEach(item=>setAgentStatus(item.agent,"done"));
    const revisedByAgent=new Map(revised.map(x=>[x.agent,x.reply]));
    contributions=contributions.map(x=>({...x,reply:revisedByAgent.get(x.agent)||x.reply}));
    const failedReviews=reviews.filter(x=>x.status==="rejected").length;
