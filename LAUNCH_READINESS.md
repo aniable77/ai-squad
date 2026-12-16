@@ -43,3 +43,31 @@ The `combinze_is_admin()` warning was cleared by changing it to SECURITY INVOKER
 - Do not remove the remaining admin function warning by weakening its authorization.
 - Keep the Stripe scaffold in draft.
 - A successful static deploy is not a guarantee that every feature works for real users.
+
+
+## Launch-readiness refresh (2026-12-16, later check)
+
+This section supersedes earlier workflow IDs and recovery-status statements above.
+
+### Latest verified state
+
+- GitHub Pages deployment run `49921084925` for main commit `9863d3b2b4667daa45ebf9f58726fd299065c67d` was in progress at the time of this note; do not treat it as completed until its final status is checked. Frontend validation run `49921084906` for that commit completed successfully.
+- PR #121, an internal session-security documentation update, passed frontend validation (run `49920831212`) and was merged as `9863d3b2b4667daa45ebf9f58726fd299065c67d`.
+- PR #116 is still a draft and is not deployed. It contains a proposed opt-in recovery-code flow for existing username/password accounts, but it remains diverged from `main` (18 commits ahead and 6 behind at the latest comparison). Its static checks do not establish end-to-end recovery correctness.
+- Production Supabase still has only the `username-signup` Edge Function deployed (ACTIVE version 3). The recovery migration and recovery functions are absent. No recovery pepper is configured and no codes have been issued.
+- Supabase security checks complete successfully; the only warning is disabled leaked-password protection. The no-policy informational finding for `username_signup_attempts` is intentional.
+- The legacy `ai-squad-backend` Worker remains deployed as a retirement responder. No events appeared in the trailing 7-day telemetry window checked 2026-12-16; 200 events were observed on 2026-11-26 and 2026-11-27 combined in the trailing 30-day window. Do not disable it based only on the current frontend having no direct reference.
+- PR #1 remains an unfinished Stripe billing scaffold and must remain draft. No billing has been activated.
+- Account deletion remains design-only. It needs verified reauthentication, last-admin protection, cross-service Supabase/D1 cleanup, retry-safe failure handling, and a reviewed retention policy.
+- Public privacy/terms pages are still absent. The internal privacy inventory is not a public policy and does not establish legal terms.
+
+### Remaining launch blockers
+
+1. Safely reconcile and fully test PR #116 on disposable accounts, including the session-revocation and consumed-code/password-update failure cases. Do not deploy recovery to production yet.
+2. Design and implement account deletion in a separate test-first branch; do not perform destructive production account operations during development.
+3. Have the responsible adult/operator and qualified reviewer validate actual data flows, retention, provider handling, contact/operator details, and applicable privacy obligations before publishing legal pages.
+4. Complete real browser/device tests for Google OAuth, username signup/login, account switching, chat, Maker/Builder, images, attachments, cloud sync, memory controls, feedback, and admin authorization.
+5. Perform controlled live smoke tests from an allowed client; prior CI and deployment checks do not prove runtime functionality.
+6. Keep Supabase plan changes and billing disabled unless the account holder explicitly approves them.
+
+No production Auth setting, secret, Worker, database row, user account, or payment configuration was changed by this refresh.
