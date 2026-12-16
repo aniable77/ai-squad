@@ -195,7 +195,7 @@ The audit is read-only. No users, account data, migrations, Auth settings, or Ed
 
 ## Recovery implementation current state
 
-- Draft PR #110 contains the recovery migration, enrollment/reset Edge Functions, account-settings enrollment UI, and sign-in recovery UI. Its CI validation job passed.
+- Draft PR #113 contains the recovery migration, enrollment/reset Edge Functions, account-settings enrollment UI, and sign-in recovery UI. Its CI validation job passed.
 - It is not merged or deployed. The production Supabase project still lists only the `username-signup` Edge Function; the recovery migration and functions are absent from production.
 - The recovery pepper is not configured. Existing accounts have not been changed and no recovery codes have been issued.
 - Enrollment is opt-in for existing username/password users. The current signup flow does not issue codes automatically.
@@ -224,3 +224,16 @@ The deployed Router source currently contains no D1 deletion statements for `acc
 ## Documentation status correction (2026-12-16)
 
 The active recovery implementation is PR #113 (not the earlier superseded PR #110). PR #113 is CI-passing but remains a draft and is not deployed. The D1 account-data audit was merged in PR #114; it is read-only and did not modify user data or production configuration.
+
+
+## Fresh security recheck (2026-12-16)
+
+A fresh Supabase security-issues query returned:
+- **Warning:** leaked-password protection remains disabled. Enable it in Supabase Auth settings, then verify the setting and rerun the security advisor. It was not changed by this audit.
+- **Informational:** `public.username_signup_attempts` has RLS enabled and no client policies. This is intentional: the signup Edge Function accesses the table through its service-role client. Do not add public or authenticated policies merely to silence the linter.
+
+A read-only fetch of the deployed `username-signup` Edge Function also found that its IP rate limiter trusted `X-Forwarded-For` when `CF-Connecting-IP` was absent. Since forwarded-IP headers can be supplied by clients in some request paths, this fallback could let callers rotate the apparent IP and weaken rate limits. PR #115 removes that fallback, uses only Cloudflare's `CF-Connecting-IP`, retains the shared `unknown` bucket if the trusted header is absent, and adds a CI assertion. PR #115 is not merged or deployed; the live function remains unchanged until CI and review complete.
+
+The recovery PR #113 also received the same trusted-header-only correction in both recovery endpoints; its CI validation passed. Recovery remains a draft and is not deployed.
+
+No Supabase Auth settings, production Edge Functions, secrets, or user records were changed during this recheck.
