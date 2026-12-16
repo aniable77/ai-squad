@@ -1697,6 +1697,7 @@ function openFeature(view){
   }else if(view==="security"){
    p("Recovery codes let you regain access to a username/password account if you forget its password. Codes are shown only once and are never saved by Combinze in browser storage.");
    const status=document.createElement("div");status.className="feature-note";status.setAttribute("role","status");status.textContent="Checking your account…";featureContent.appendChild(status);
+   (async()=>{
    const {data:userData,error:userError}=await authClient.auth.getUser();
    const user=userData?.user;
    if(userError||!user){status.textContent="Sign in to manage account recovery.";return;}
@@ -1732,6 +1733,7 @@ function openFeature(view){
     }catch(error){status.textContent=error.message||"Could not create recovery codes.";generate.textContent="Try again";}
     finally{generate.disabled=false;}
    });
+   })();
    note("Do not share recovery codes with anyone. Anyone who has an unused code may be able to reset the account password.");
   }else if(view==="memory"){
    p("The Squad can use memories you approve to adapt its tone, explanations, and recommendations. Signed-in memories sync across devices; guest memories stay in this browser.");
