@@ -1,0 +1,76 @@
+import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+
+const migration = readFileSync("migrations/20261216213000_account_recovery_codes.sql", "utf8");
+const enroll = readFileSync("supabase/functions/account-recovery-enroll/index.ts", "utf8");
+const reset = readFileSync("supabase/functions/account-recovery-reset/index.ts", "utf8");
+const frontend = readFileSync("index.html", "utf8");
+const signup = readFileSync("supabase/functions/username-signup/index.ts", "utf8");
+const fail = (message) => { throw new Error("Account recovery validation failed: " + message); };
+for (const path of ["supabase/functions/account-recovery-enroll/index.ts", "supabase/functions/account-recovery-reset/index.ts"]) {
+  try {
+    execFileSync(process.execPath, ["--experimental-strip-types", "--check", path], { stdio: "pipe" });
+  } catch {
+    fail("TypeScript syntax check failed in " + path);
+  }
+}
+
+const has = (source, pattern, message) => { if (!pattern.test(source)) fail(message); };
+
+has(migration, /create table if not exists public\.account_recovery_codes[\s\S]*references auth\.users\(id\) on delete cascade/i, "recovery codes must be scoped to Auth users and cascade on deletion");
+has(migration, /alter table public\.account_recovery_codes enable row level security/i, "recovery codes table must enable RLS");
+has(migration, /create table if not exists public\.account_recovery_attempts[\s\S]*alter table public\.account_recovery_attempts enable row level security/i, "recovery attempt ledger must exist with RLS enabled");
+has(migration, /revoke all on table public\.account_recovery_attempts from public, anon, authenticated/i, "recovery attempt ledger must be inaccessible to client roles");
+has(migration, /grant select, insert, delete on table public\.account_recovery_attempts to service_role/i, "only the service role may access the recovery attempt ledger");
+for (const signature of ["reserve_account_recovery_attempt(text, text)", "replace_account_recovery_codes(uuid, text[], boolean)", "lookup_username_auth_user(text)"]) {
+  if (!migration.includes("revoke all on function public." + signature + " from public, anon, authenticated;")) fail("privileged recovery function must revoke client execution: " + signature);
+  if (!migration.includes("grant execute on function public." + signature + " to service_role;")) fail("privileged recovery function must grant service-role execution: " + signature);
+}
+has(migration, /revoke all on table public\.account_recovery_codes from public, anon, authenticated/i, "recovery codes must not be accessible to client roles");
+has(migration, /cardinality\(p_code_hashes\) <> 8/i, "replacement must require exactly eight recovery codes");
+has(migration, /count\(distinct code_hash\)[\s\S]*<> 8/i, "replacement must reject duplicate recovery code hashes");
+if (!migration.includes("grant execute on function public.replace_account_recovery_codes(uuid, text[], boolean) to service_role;")) fail("only service_role may replace recovery codes");
+has(migration, /lookup_username_auth_user[\s\S]*auth\.users[\s\S]*u-\[0-9a-f\]\{64\}/i, "username lookup must be restricted to the internal alias format");
+has(migration, /grant execute on function public\.lookup_username_auth_user\(text\) to service_role/i, "only service_role may look up username Auth users");
+has(migration, /v_ip_count >= 20 or v_account_count >= 5/i, "recovery attempts must be rate limited by IP and account");
+has(migration, /pg_advisory_xact_lock/i, "recovery rate limits must serialize concurrent attempts");
+
+for (const [name, source] of [["enrollment", enroll], ["reset", reset]]) {
+  has(source, /const ORIGIN = "https:\/\/aniable77\.github\.io"/i, name + " must define the exact site origin");
+  has(source, /"Access-Control-Allow-Origin": ORIGIN/i, name + " must bind CORS to the exact site origin");
+  has(source, /req\.headers\.get\("origin"\) !== ORIGIN/i, name + " must reject unapproved origins");
+  has(source, /readLimited\(req/i, name + " must bound request-body reads");
+  has(source, /RECOVERY_CODE_PEPPER/i, name + " must require a server-side pepper");
+  has(source, /reserve_account_recovery_attempt/i, name + " must enforce the database-backed rate limit");
+  if (/console\.(log|info|debug)\(/i.test(source)) fail(name + " must not log sensitive account data");
+}
+
+has(enroll, /auth\.getUser\(token\)/i, "enrollment must verify the caller's bearer token");
+has(enroll, /signInWithPassword\(\{ email: user\.email, password: currentPassword \}\)/i, "enrollment must reverify the current password");
+has(enroll, /endsWith\("@users\.combinze\.invalid"\)/i, "enrollment must restrict recovery codes to username accounts");
+has(enroll, /crypto\.getRandomValues/i, "recovery codes must use cryptographically secure randomness");
+has(enroll, /replace_account_recovery_codes/i, "enrollment must replace hashes atomically");
+has(migration, /pg_advisory_xact_lock[\s\S]*p_replace_existing/i, "concurrent recovery enrollments must require explicit replacement");
+has(enroll, /recovery_codes: codes/i, "raw codes must be returned for one-time display");
+
+
+has(signup, /const digest = await sha256\(username\)[\s\S]*"u-" \+ digest \+ "@users\.combinze\.invalid"/i, "recovery username resolution must match the signup alias format");
+has(reset, /const usernameDigest = await sha256\(username\)[\s\S]*"u-" \+ usernameDigest \+ "@users\.combinze\.invalid"/i, "reset must resolve the exact same username alias used at signup");
+has(signup, /user_metadata: \{ username, auth_method: "username" \}/i, "signup must mark username accounts for the recovery eligibility check");
+
+has(reset, /lookup_username_auth_user/i, "reset must use the service-only username lookup");
+has(reset, /reserve_account_recovery_attempt/i, "reset must rate limit attempts");
+has(reset, /\.is\("consumed_at", null\)/i, "reset must consume codes only once with an atomic conditional update");
+has(reset, /updateUserById\(user\.id, \{ password: newPassword \}\)/i, "reset must update only the resolved Auth user");
+has(reset, /if \(updateError\) return json\(\{ error:/i, "a failed Auth password update must not be reported as success");
+has(reset, /const generic = \{ success: true/i, "invalid usernames and codes must not reveal account existence");
+has(reset, /Cache-Control.*no-store/i, "recovery responses must not be cached");
+if (!frontend.includes('id="forgotPasswordLink"')) fail("sign-in screen must expose the recovery path");
+if (!frontend.includes("/functions/v1/account-recovery-reset")) fail("sign-in screen must call the recovery reset function");
+if (!frontend.includes("/functions/v1/account-recovery-enroll")) fail("settings screen must call the recovery enrollment function");
+if (!frontend.includes('row("Security and login","Manage recovery codes for username accounts",{label:"Manage",run:()=>openFeature("security")})')) fail("account settings must link to security and recovery controls");
+if (!frontend.includes("output.value=data.recovery_codes.join(")) fail("recovery codes must be shown as a one-time list");
+if (/(?:localStorage|sessionStorage)\.(?:setItem|getItem)\([^\n]*recovery/i.test(frontend)) fail("recovery codes or recovery credentials must never be stored in browser storage");
+
+
+console.log("Account recovery security checks passed.");
