@@ -1005,6 +1005,17 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
  }
 }
 
+
+/* Mobile chat alignment: keep complete user prompts inside the viewport. */
+@media(max-width:760px){
+ .main,.content,.messages{min-width:0;max-width:100%;width:100%;box-sizing:border-box}
+ .messages{overflow-x:hidden!important}
+ .messages .turn{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+ .messages .turn.user-turn{width:100%;max-width:100%;justify-content:flex-end;min-width:0}
+ .messages .turn.user-turn .turn-body{width:auto;max-width:min(88%,520px);min-width:0;flex:0 1 auto;margin-left:auto;box-sizing:border-box;text-align:left}
+ .messages .turn.user-turn .turn-text{display:block;width:auto;max-width:100%;min-width:0;box-sizing:border-box;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}
+ .messages .turn.assistant-turn .turn-body,.messages .turn.assistant-turn .turn-text{min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+}
 </style>
 <script type="application/ld+json">
 {
