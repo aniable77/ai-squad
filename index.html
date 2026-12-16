@@ -1333,7 +1333,7 @@ function renderRichText(root,source){
    const card=document.createElement("section");card.className="code-card";
    const head=document.createElement("div");head.className="code-head";const label=document.createElement("span");label.textContent=lang||"code";
    const actions=document.createElement("div");actions.style.cssText="display:flex;gap:7px;align-items:center";
-   const isHtml=/^(html|htm|xhtml)$/i.test((lang||"").trim())||/^\\s*<!doctype\\s+html|^\\s*<html[\\s>]/i.test(code);
+   const isHtml=/^(html|htm|xhtml)$/i.test((lang||"").trim())||/^\s*(?:<!doctype\s+html|<html[\s>])/i.test(code);
    const copy=document.createElement("button");copy.className="code-copy";copy.type="button";copy.textContent="Copy code";copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(code);copy.textContent="Copied!";setTimeout(()=>copy.textContent="Copy code",1400)}catch(e){copy.textContent="Select code to copy"}});
    actions.appendChild(copy);
    const pre=document.createElement("pre");const codeEl=document.createElement("code");codeEl.textContent=code;pre.appendChild(codeEl);card.append(head,pre);
