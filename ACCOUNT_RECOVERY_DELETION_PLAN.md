@@ -24,12 +24,12 @@ PR #116 contains:
 - Enrollment is opt-in for existing username/password accounts; signup does not automatically issue codes.
 - Codes do not expire automatically. Each is single-use; generating a replacement set invalidates every prior code.
 - The reset endpoint consumes the code before calling the Auth Admin password-update API. If that API fails, the code remains consumed. This is fail-closed but creates a support/re-enrollment requirement; test and document this failure path.
-- Global session revocation is unresolved. The documented server-side sign-out API requires a user's JWT, but a recovery-code request has no authenticated user session. Access tokens may remain valid until expiry after refresh-token revocation. Do not claim immediate global logout without a verified solution.
+- Session behavior requires disposable-account verification. Supabase's Sessions guide says a password change terminates a session, but the Admin `updateUserById` reference does not specify every existing-session effect. Verify refresh-token reuse and the residual lifetime of already-issued access JWTs after recovery; do not claim immediate global logout without evidence. If necessary, check JWT `session_id` against `auth.sessions` on sensitive routes.
 - Google OAuth accounts are not covered.
 
 ### Required gates before production
 
-1. Resolve and test the post-reset session-revocation behavior using supported Supabase Auth APIs.
+1. Verify post-reset session behavior using disposable accounts, including refresh-token reuse and the residual lifetime of already-issued access JWTs. If immediate invalidation is required, design and test `session_id` checks on sensitive routes.
 2. Review the consumed-code/password-update failure path and define a safe recovery support process.
 3. Configure a strong random pepper through Supabase Edge Function secrets, with a secure backup/rotation plan.
 4. Apply the migration only to a non-production project first.
@@ -83,6 +83,6 @@ The current Supabase deletion design alone is therefore incomplete: before delet
 
 ## Launch status
 
-Account recovery and account deletion remain production launch blockers. Recovery PR #116 is a CI-passing draft, not a live feature. Deletion has not been implemented. The Cloudflare D1 audit is documented in the merged account-lifecycle audit. No production users, accounts, Auth settings, or recovery data have been changed.
+Account recovery and account deletion remain production launch blockers. Recovery PR #116 is a static-CI-passing draft, not a live feature. The latest branch-head documentation update is awaiting its own CI result. Deletion has not been implemented. The Cloudflare D1 audit is documented in the merged account-lifecycle audit. No production users, accounts, Auth settings, or recovery data have been changed.
 
 The deployed Router source currently contains no D1 deletion statements for `account_daily_messages` or `feedback_submissions`, and no `scheduled()` cleanup handler was found. Therefore neither per-user deletion nor age-based cleanup of guest usage rows, feedback, analytics errors, or daily aggregates is currently automated. Define retention periods and implement verified cleanup before treating account deletion or data minimization as complete.
