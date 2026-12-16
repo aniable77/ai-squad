@@ -1,6 +1,6 @@
 # Account recovery and deletion — safe implementation plan
 
-Status: design only; no production account, schema, Auth setting, or Edge Function was changed.
+Status: recovery implementation draft exists in PR #106; it is not deployed. Account deletion remains design-only. No production account, recovery schema, or Edge Function was changed.
 Updated: 2026-12-16
 
 ## Existing behavior and constraints
@@ -9,8 +9,21 @@ Updated: 2026-12-16
 - Username login derives that same alias locally. Replacing the Auth email with a real recovery email would therefore break the current username-to-alias login path unless the login design is migrated deliberately.
 - Username-only accounts do not currently have a verified recovery factor or password-reset flow.
 - Google OAuth accounts have a provider-backed sign-in path, but account recovery still needs to be tested against the configured provider and redirect settings.
-- The frontend currently supports account switching and data export, but not whole-account deletion.
+- The production frontend supports account switching and data export, but not whole-account deletion. The recovery UI exists only on the unreleased PR #106 branch.
 - The existing username signup Edge Function uses a service-role client and a database-backed rate-limit reservation. New privileged account lifecycle operations must stay server-side and preserve that boundary.
+
+## Recovery implementation status (2026-12-16)
+
+A separate draft pull request (#106) now contains an implementation of the one-time-code direction:
+
+- Eight independently generated 128-bit codes, with only keyed HMAC hashes stored in Postgres.
+- Service-role-only SQL functions for username alias lookup, atomic code replacement, and per-IP/per-account rate-limit reservations.
+- Authenticated enrollment for existing username accounts with current-password verification.
+- A password-reset Edge Function using generic responses and atomic single-use code consumption.
+- A sign-in recovery screen and account-settings enrollment UI on the feature branch.
+- CI security-invariant checks; the latest recovery branch check passed.
+
+This is **not live**: the migration and Edge Functions are not deployed, the recovery pepper is not configured, and no production user has been enrolled or changed. The signup flow does not yet issue codes automatically; users must opt in through authenticated settings after release. Session revocation after password reset remains unresolved and must be implemented and tested before production release.
 
 ## Recovery design
 
@@ -69,7 +82,7 @@ Recovery codes avoid changing the internal Auth email alias and do not require i
 
 ## Current launch status
 
-Account recovery and account deletion remain launch blockers. The design above is a safe implementation sequence, not a claim that either feature exists or has been tested.
+Account recovery and account deletion remain launch blockers in production. Recovery code implementation is drafted but not deployed or end-to-end tested; account deletion has not been implemented. This plan is a safe implementation sequence, not a claim that either feature is live.
 
 
 ## Live schema audit (read-only, 2026-12-16)
