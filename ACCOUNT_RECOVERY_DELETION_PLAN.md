@@ -70,3 +70,19 @@ Recovery codes avoid changing the internal Auth email alias and do not require i
 ## Current launch status
 
 Account recovery and account deletion remain launch blockers. The design above is a safe implementation sequence, not a claim that either feature exists or has been tested.
+
+
+## Live schema audit (read-only, 2026-12-16)
+
+The connected Combinze Supabase project was checked without changing data or settings:
+
+- Project status: `ACTIVE_HEALTHY`; PostgreSQL 17.
+- The six current `public` tables are `conversations`, `projects`, `admin_members`, `app_control`, `username_signup_attempts`, and `squad_memories`. All six currently have RLS enabled.
+- Four tables have Auth-user foreign keys with `ON DELETE CASCADE`: `conversations.user_id`, `projects.user_id`, `squad_memories.user_id`, and `admin_members.user_id`. Therefore deleting an Auth user would also remove that user's conversations, projects, memories, and admin-membership row.
+- `app_control` is a global emergency-control record, not user-owned data; it must not be deleted as part of account deletion.
+- `username_signup_attempts` is a rate-limit ledger without a user foreign key; decide a short retention/cleanup policy separately rather than treating it as user content.
+- The Storage bucket query returned no buckets at this audit. Re-check before implementation because future features may add buckets.
+- Current RLS policies on conversations, projects, and squad memories scope CRUD to `auth.uid() = user_id`. `admin_members` only allows a signed-in user to read their own membership. `app_control` allows public status reads and admin-only updates.
+- The active Edge Function list currently contains only `username-signup` (version 2). No recovery or deletion Edge Function exists.
+
+This audit narrows the initial deletion inventory but is not a complete guarantee: re-run the table, foreign-key, RLS, Storage, and Edge Function inventory immediately before implementing deletion.
