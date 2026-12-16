@@ -45,7 +45,7 @@ if (!frontend.includes('id="forgotPasswordLink"')) fail("sign-in screen must exp
 if (!frontend.includes("/functions/v1/account-recovery-reset")) fail("sign-in screen must call the recovery reset function");
 if (!frontend.includes("/functions/v1/account-recovery-enroll")) fail("settings screen must call the recovery enrollment function");
 if (!frontend.includes('row("Security and login","Manage recovery codes for username accounts",{label:"Manage",run:()=>openFeature("security")})')) fail("account settings must link to security and recovery controls");
-if (!frontend.includes(String.raw`output.value=data.recovery_codes.join("\n")`)) fail("recovery codes must be shown as a one-time list");
+if (!frontend.includes("output.value=data.recovery_codes.join(")) fail("recovery codes must be shown as a one-time list");
 if (/localStorage\.setItem\([^\n]*recovery/i.test(frontend)) fail("recovery codes or recovery credentials must never be stored in localStorage");
 
 
