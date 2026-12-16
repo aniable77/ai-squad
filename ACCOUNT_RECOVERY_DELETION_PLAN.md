@@ -1,7 +1,7 @@
 # Account recovery and deletion — current implementation plan
 
 Updated: 2026-12-16
-Status: recovery code flow is drafted in PR #116 (`feature/account-recovery-rebased-dec-16`) and is not deployed. Latest static validation run 49911192192 passed; disposable-account end-to-end tests remain outstanding. Account deletion is design-only. This document records a read-only production schema audit; no account data was changed.
+Status: recovery code flow is drafted in PR #116 but is not deployed. Account deletion is design-only. This document records a read-only production schema audit; no account data was changed.
 
 ## Recovery
 
@@ -24,7 +24,7 @@ PR #116 contains:
 - Enrollment is opt-in for existing username/password accounts; signup does not automatically issue codes.
 - Codes do not expire automatically. Each is single-use; generating a replacement set invalidates every prior code.
 - The reset endpoint consumes the code before calling the Auth Admin password-update API. If that API fails, the code remains consumed. This is fail-closed but creates a support/re-enrollment requirement; test and document this failure path.
-- Session behavior needs a precise verification gate. Supabase's current Sessions guide says a password change terminates a session, but its Admin `updateUserById` reference documents the password update without explicitly specifying the exact revocation behavior for every existing session. The documented `signOut({ scope: 'global' })` API is a user-session operation and requires an authenticated user's JWT, which a recovery-code request does not possess. Even after refresh-token/session revocation, already-issued access JWTs can remain valid until their `exp` time unless sensitive routes also check the JWT `session_id` against `auth.sessions`. Before release, verify the Admin password-reset behavior with disposable accounts and document the maximum residual access-token window; do not claim immediate global logout without that test.
+- Global session revocation is unresolved. The documented server-side sign-out API requires a user's JWT, but a recovery-code request has no authenticated user session. Access tokens may remain valid until expiry after refresh-token revocation. Do not claim immediate global logout without a verified solution.
 - Google OAuth accounts are not covered.
 
 ### Required gates before production
@@ -83,6 +83,6 @@ The current Supabase deletion design alone is therefore incomplete: before delet
 
 ## Launch status
 
-Account recovery and account deletion remain production launch blockers. Recovery PR #116 is a static-CI-passing draft, not a live feature. Deletion has not been implemented. The Cloudflare D1 audit is documented in the merged account-lifecycle audit. No production users, accounts, Auth settings, or recovery data have been changed.
+Account recovery and account deletion remain production launch blockers. Recovery PR #116 is a CI-passing draft, not a live feature. Deletion has not been implemented. The Cloudflare D1 audit is documented in the merged account-lifecycle audit. No production users, accounts, Auth settings, or recovery data have been changed.
 
 The deployed Router source currently contains no D1 deletion statements for `account_daily_messages` or `feedback_submissions`, and no `scheduled()` cleanup handler was found. Therefore neither per-user deletion nor age-based cleanup of guest usage rows, feedback, analytics errors, or daily aggregates is currently automated. Define retention periods and implement verified cleanup before treating account deletion or data minimization as complete.
