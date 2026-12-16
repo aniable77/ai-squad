@@ -14,6 +14,11 @@ const signupFunction = readFileSync("supabase/functions/username-signup/index.ts
 const signupRateLimitMigration = readFileSync("migrations/0004_atomic_username_signup_rate_limit.sql", "utf8");
 const staging = readFileSync("scripts/stage-pages.mjs", "utf8");
 
+if (!html.includes('const token = "__COMBINZE_POSTHOG_TOKEN__";') ||
+    !html.includes('if (!token || token.startsWith("__") || token.includes("PLACEHOLDER"))')) {
+  throw new Error("PostHog must remain disabled when its project token is missing or a placeholder");
+}
+
 const phoneIntroRules = [
   "min-height:44px!important",
   "padding:8px 12px!important",
