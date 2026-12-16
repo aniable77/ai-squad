@@ -204,7 +204,7 @@ The audit is read-only. No users, account data, migrations, Auth settings, or Ed
 - The reset flow does not currently demonstrate global session revocation. Supabase's documented server-side sign-out API requires a user's JWT, which an unauthenticated recovery-code request does not possess. Access tokens can remain valid until their expiry even after refresh-token revocation. Resolve this with a supported and tested design before production release.
 - Google OAuth accounts are intentionally excluded from this recovery flow.
 
-Keep PR #110 in draft until the pepper is configured securely, session behavior is resolved, the password-update failure path is reviewed, and disposable-account end-to-end tests pass.
+Keep PR #113 in draft until the pepper is configured securely, session behavior is resolved, the password-update failure path is reviewed, and disposable-account end-to-end tests pass.
 
 
 ## Cloudflare D1 account-data inventory (read-only, 2026-12-16)
@@ -220,3 +220,7 @@ No D1 data was modified. A complete deletion flow must include a server-side Rou
 
 
 The deployed Router source currently contains no D1 deletion statements for `account_daily_messages` or `feedback_submissions`, and no `scheduled()` cleanup handler was found. Therefore neither per-user deletion nor age-based cleanup of guest usage rows, feedback, analytics errors, or daily aggregates is currently automated. Define retention periods and implement verified cleanup before treating account deletion or data minimization as complete.
+
+## Documentation status correction (2026-12-16)
+
+The active recovery implementation is PR #113 (not the earlier superseded PR #110). PR #113 is CI-passing but remains a draft and is not deployed. The D1 account-data audit was merged in PR #114; it is read-only and did not modify user data or production configuration.
