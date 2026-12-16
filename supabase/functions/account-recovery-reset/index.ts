@@ -68,7 +68,7 @@ Deno.serve(async (req: Request) => {
   if (!url || !anonKey || !serviceKey || !pepper || pepper.length < 32) return json({ error: "Password recovery is not configured yet." }, 503);
 
   try {
-    const ip = req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    const ip = req.headers.get("cf-connecting-ip") || "unknown";
     const [ipHash, accountHash] = await Promise.all([
       hmacHex(pepper, "ip:" + ip),
       hmacHex(pepper, "username:" + username),
