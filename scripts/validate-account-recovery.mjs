@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 const migration = readFileSync("migrations/20261216090000_account_recovery_codes.sql", "utf8");
 const enroll = readFileSync("supabase/functions/account-recovery-enroll/index.ts", "utf8");
 const reset = readFileSync("supabase/functions/account-recovery-reset/index.ts", "utf8");
+const frontend = readFileSync("index.html", "utf8");
 const fail = (message) => { throw new Error("Account recovery validation failed: " + message); };
 const has = (source, pattern, message) => { if (!pattern.test(source)) fail(message); };
 
@@ -40,5 +41,12 @@ has(reset, /\.is\("consumed_at", null\)/i, "reset must consume codes only once w
 has(reset, /updateUserById\(user\.id, \{ password: newPassword \}\)/i, "reset must update only the resolved Auth user");
 has(reset, /const generic = \{ success: true/i, "invalid usernames and codes must not reveal account existence");
 has(reset, /Cache-Control.*no-store/i, "recovery responses must not be cached");
+has(frontend, /id="forgotPasswordLink"/i, "sign-in screen must expose the recovery path");
+has(frontend, /functions\\/v1\\/account-recovery-reset/i, "sign-in screen must call the recovery reset function");
+has(frontend, /functions\\/v1\\/account-recovery-enroll/i, "settings screen must call the recovery enrollment function");
+has(frontend, /row\\("Security and login".*openFeature\\("security"\\)/i, "account settings must link to security and recovery controls");
+has(frontend, /recovery_codes\.join\\("\\\\n"\\)/i, "recovery codes must be shown as a one-time list");
+if (/localStorage\\.setItem\\([^\\n]*recovery/i.test(frontend)) fail("recovery codes or recovery credentials must never be stored in localStorage");
+
 
 console.log("Account recovery security checks passed.");
