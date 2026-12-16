@@ -20,4 +20,4 @@ jobs:
         with:
           node-version: 22
       - name: Validate frontend scripts and app assets
-        run: node scripts/validate-frontend.mjs
+        run: node scripts/validate-frontend.mjs && node scripts/validate-account-recovery.mjs
