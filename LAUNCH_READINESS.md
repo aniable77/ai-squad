@@ -4,19 +4,25 @@ This is an internal engineering handoff, not a legal certification or a claim th
 
 ## Verified work
 
-- Latest GitHub Pages frontend validation and deployment completed successfully: Actions runs `49902541220` and `49902541230`.
-- The preceding README deployment also succeeded on retry, attempt 2 (Actions run `49890980498`).
+- Latest GitHub Pages frontend validation succeeded: Actions run `49902722414`.
+- Latest GitHub Pages deployment succeeded on attempt 2 after a transient artifact lookup failure: Actions run `49902722568`.
 - PR #104 was merged as `6ab2cfbefa6ce10b14dd58aae49a53ea73cc7969`. It synchronized the checked-in `worker.js` with the live `combinze-agent-router` source and recorded the already-applied `combinze_is_admin()` SECURITY INVOKER migration.
 - The public README describes the four configured specialists (Thinker, Creator, Researcher, Builder) and All Four collaboration without claiming a fifth live agent.
 - The standalone Code Studio was removed in the earlier release; code display and HTML preview are in chat.
 - PR #1, “Prepare monthly billing scaffold,” remains open, unmerged, and draft. Its description confirms that production Worker and database were not changed.
 
-## Current Supabase advisor findings
+## Supabase security review
 
 The latest security advisor result contains:
 - Warning: leaked-password protection is disabled. Supabase indicates this requires a higher plan; do not upgrade or enable paid billing without the account holder's approval.
-- Warning: `public.combinze_admin_overview()` remains SECURITY DEFINER and executable by authenticated users. Its definition performs an admin membership check. Do not simply revoke execution or change its security mode without a replacement that preserves the admin dashboard's authorization and behavior.
-- Info: `public.username_signup_attempts` has RLS enabled and no client policies. The signup Edge Function accesses it using its service-role client; do not add public/authenticated policies just to clear the informational warning.
+- Warning: `public.combinze_admin_overview()` remains SECURITY DEFINER and executable by authenticated users. Its body explicitly checks `auth.uid()` against `public.admin_members` before returning aggregate counts. Its empty search_path is pinned. Keep the check and preserve admin dashboard behavior; do not blindly revoke execution or change its security mode.
+- Info: `public.username_signup_attempts` has RLS enabled and no client policies. The signup Edge Function uses the service-role-only `reserve_username_signup_attempt(text)` RPC; its grants exclude `anon` and `authenticated`. Do not add client policies just to clear the informational warning.
+
+Read-only policy audit confirmed:
+- `conversations`, `projects`, and `squad_memories` have owner-scoped SELECT/INSERT/UPDATE/DELETE policies using `auth.uid() = user_id`; UPDATE policies include both USING and WITH CHECK.
+- `admin_members` permits authenticated users to read only their own membership row.
+- `app_control` allows public read of the emergency status and restricts updates to existing admins, with matching USING and WITH CHECK predicates.
+- `combinze_is_admin()` is SECURITY INVOKER. The remaining SECURITY DEFINER functions reviewed are the admin overview (with its in-function admin gate) and the signup rate-limit RPC (service-role-only).
 
 The `combinze_is_admin()` warning was cleared by changing it to SECURITY INVOKER and recording the migration in PR #104.
 
