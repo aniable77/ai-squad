@@ -12,7 +12,7 @@ has(migration, /alter table public\.account_recovery_codes enable row level secu
 has(migration, /revoke all on table public\.account_recovery_codes from public, anon, authenticated/i, "recovery codes must not be accessible to client roles");
 has(migration, /cardinality\(p_code_hashes\) <> 8/i, "replacement must require exactly eight recovery codes");
 has(migration, /count\(distinct code_hash\)[\s\S]*<> 8/i, "replacement must reject duplicate recovery code hashes");
-has(migration, /grant execute on function public\.replace_account_recovery_codes\(uuid, text\[\]\) to service_role/i, "only service_role may replace recovery codes");
+has(migration, /grant execute on function public\.replace_account_recovery_codes\(uuid, text\[\], boolean\) to service_role/i, "only service_role may replace recovery codes");
 has(migration, /lookup_username_auth_user[\s\S]*auth\.users[\s\S]*u-\[0-9a-f\]\{64\}/i, "username lookup must be restricted to the internal alias format");
 has(migration, /grant execute on function public\.lookup_username_auth_user\(text\) to service_role/i, "only service_role may look up username Auth users");
 has(migration, /v_ip_count >= 20 or v_account_count >= 5/i, "recovery attempts must be rate limited by IP and account");
@@ -33,7 +33,7 @@ has(enroll, /signInWithPassword\(\{ email: user\.email, password: currentPasswor
 has(enroll, /endsWith\("@users\.combinze\.invalid"\)/i, "enrollment must restrict recovery codes to username accounts");
 has(enroll, /crypto\.getRandomValues/i, "recovery codes must use cryptographically secure randomness");
 has(enroll, /replace_account_recovery_codes/i, "enrollment must replace hashes atomically");
-has(migration, /pg_advisory_xact_lock[\\s\\S]*p_replace_existing/i, "concurrent recovery enrollments must require explicit replacement");
+has(migration, /pg_advisory_xact_lock[\s\S]*p_replace_existing/i, "concurrent recovery enrollments must require explicit replacement");
 has(enroll, /recovery_codes: codes/i, "raw codes must be returned for one-time display");
 
 has(reset, /lookup_username_auth_user/i, "reset must use the service-only username lookup");
