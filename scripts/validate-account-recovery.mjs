@@ -41,12 +41,12 @@ has(reset, /\.is\("consumed_at", null\)/i, "reset must consume codes only once w
 has(reset, /updateUserById\(user\.id, \{ password: newPassword \}\)/i, "reset must update only the resolved Auth user");
 has(reset, /const generic = \{ success: true/i, "invalid usernames and codes must not reveal account existence");
 has(reset, /Cache-Control.*no-store/i, "recovery responses must not be cached");
-has(frontend, /id="forgotPasswordLink"/i, "sign-in screen must expose the recovery path");
-has(frontend, /functions\\/v1\\/account-recovery-reset/i, "sign-in screen must call the recovery reset function");
-has(frontend, /functions\\/v1\\/account-recovery-enroll/i, "settings screen must call the recovery enrollment function");
-has(frontend, /row\\("Security and login".*openFeature\\("security"\\)/i, "account settings must link to security and recovery controls");
-has(frontend, /recovery_codes\.join\\("\\\\n"\\)/i, "recovery codes must be shown as a one-time list");
-if (/localStorage\\.setItem\\([^\\n]*recovery/i.test(frontend)) fail("recovery codes or recovery credentials must never be stored in localStorage");
+if (!frontend.includes('id="forgotPasswordLink"')) fail("sign-in screen must expose the recovery path");
+if (!frontend.includes("/functions/v1/account-recovery-reset")) fail("sign-in screen must call the recovery reset function");
+if (!frontend.includes("/functions/v1/account-recovery-enroll")) fail("settings screen must call the recovery enrollment function");
+if (!frontend.includes('row("Security and login","Manage recovery codes for username accounts",{label:"Manage",run:()=>openFeature("security")})')) fail("account settings must link to security and recovery controls");
+if (!frontend.includes(String.raw`output.value=data.recovery_codes.join("\n")`)) fail("recovery codes must be shown as a one-time list");
+if (/localStorage\.setItem\([^\n]*recovery/i.test(frontend)) fail("recovery codes or recovery credentials must never be stored in localStorage");
 
 
 console.log("Account recovery security checks passed.");
