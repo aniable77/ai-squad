@@ -86,3 +86,18 @@ The connected Combinze Supabase project was checked without changing data or set
 - The active Edge Function list currently contains only `username-signup` (version 2). No recovery or deletion Edge Function exists.
 
 This audit narrows the initial deletion inventory but is not a complete guarantee: re-run the table, foreign-key, RLS, Storage, and Edge Function inventory immediately before implementing deletion.
+
+
+## Admin RPC security recheck (read-only, 2026-12-16)
+
+A separate live function-definition and privilege check clarified the current Supabase warning:
+
+- `public.combinze_is_admin()` is now `SECURITY INVOKER`, uses an empty search path, and is executable by authenticated users and service_role. Its membership lookup is covered by RLS on `admin_members`.
+- `public.combinze_admin_overview()` remains `SECURITY DEFINER`. It sets an empty search path and explicitly checks that `auth.uid()` is present in `public.admin_members` before counting Auth users, conversations, and projects.
+- Its current execute ACL lists only `authenticated`, `service_role`, and `postgres`; it is not granted to `anon` or `PUBLIC`.
+- The existing migration named `make_combinze_is_admin_security_invoker` changes only `combinze_is_admin()`. It does not change `combinze_admin_overview()`. The remaining linter warning is therefore expected for the overview function and should not be described as a failed application of that migration.
+- Do not simply change the overview function to invoker or revoke authenticated execution: the dashboard currently depends on it to read aggregate counts, including Auth user counts that ordinary authenticated users cannot query.
+
+A future hardening option is to move the aggregate overview behind a dedicated authenticated Edge Function: verify the caller with `auth.getUser(token)`, confirm membership server-side, invoke the privileged query only after that check, and keep the service-role credential exclusively in the function environment. Implement only after a non-production test proves that normal admin dashboard behavior and non-admin denial both work. Keep the current membership guard and restricted execute ACL intact until then.
+
+The separate `auth_leaked_password_protection` warning remains an Auth project setting, not a database migration. It was not changed in this audit.
