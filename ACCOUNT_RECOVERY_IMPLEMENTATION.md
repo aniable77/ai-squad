@@ -1,6 +1,6 @@
 # Username account recovery — implementation notes
 
-Status: implementation draft in draft PR #116 (`feature/account-recovery-rebased-dec-16`). The latest recovery validator CI run (49911192192) passed; this is static validation only, not end-to-end testing. The sign-in recovery screen and account-settings enrollment UI are wired in this branch, but the migration and Edge Functions are not deployed and the feature is not live.
+Status: implementation draft in draft PR #116 (`feature/account-recovery-rebased-dec-16`). The latest recovery validator CI run (49911536256) passed on the current branch head; this is static validation only, not end-to-end testing. The sign-in recovery screen and account-settings enrollment UI are wired in this branch, but the migration and Edge Functions are not deployed and the feature is not live.
 
 ## What is included
 
