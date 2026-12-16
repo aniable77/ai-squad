@@ -19,6 +19,13 @@ const has = (source, pattern, message) => { if (!pattern.test(source)) fail(mess
 
 has(migration, /create table if not exists public\.account_recovery_codes[\s\S]*references auth\.users\(id\) on delete cascade/i, "recovery codes must be scoped to Auth users and cascade on deletion");
 has(migration, /alter table public\.account_recovery_codes enable row level security/i, "recovery codes table must enable RLS");
+has(migration, /create table if not exists public\.account_recovery_attempts[\s\S]*alter table public\.account_recovery_attempts enable row level security/i, "recovery attempt ledger must exist with RLS enabled");
+has(migration, /revoke all on table public\.account_recovery_attempts from public, anon, authenticated/i, "recovery attempt ledger must be inaccessible to client roles");
+has(migration, /grant select, insert, delete on table public\.account_recovery_attempts to service_role/i, "only the service role may access the recovery attempt ledger");
+for (const signature of ["reserve_account_recovery_attempt(text, text)", "replace_account_recovery_codes(uuid, text[], boolean)", "lookup_username_auth_user(text)"]) {
+  if (!migration.includes("revoke all on function public." + signature + " from public, anon, authenticated;")) fail("privileged recovery function must revoke client execution: " + signature);
+  if (!migration.includes("grant execute on function public." + signature + " to service_role;")) fail("privileged recovery function must grant service-role execution: " + signature);
+}
 has(migration, /revoke all on table public\.account_recovery_codes from public, anon, authenticated/i, "recovery codes must not be accessible to client roles");
 has(migration, /cardinality\(p_code_hashes\) <> 8/i, "replacement must require exactly eight recovery codes");
 has(migration, /count\(distinct code_hash\)[\s\S]*<> 8/i, "replacement must reject duplicate recovery code hashes");
@@ -55,6 +62,7 @@ has(reset, /lookup_username_auth_user/i, "reset must use the service-only userna
 has(reset, /reserve_account_recovery_attempt/i, "reset must rate limit attempts");
 has(reset, /\.is\("consumed_at", null\)/i, "reset must consume codes only once with an atomic conditional update");
 has(reset, /updateUserById\(user\.id, \{ password: newPassword \}\)/i, "reset must update only the resolved Auth user");
+has(reset, /if \(updateError\) return json\(\{ error:/i, "a failed Auth password update must not be reported as success");
 has(reset, /const generic = \{ success: true/i, "invalid usernames and codes must not reveal account existence");
 has(reset, /Cache-Control.*no-store/i, "recovery responses must not be cached");
 if (!frontend.includes('id="forgotPasswordLink"')) fail("sign-in screen must expose the recovery path");
@@ -62,7 +70,7 @@ if (!frontend.includes("/functions/v1/account-recovery-reset")) fail("sign-in sc
 if (!frontend.includes("/functions/v1/account-recovery-enroll")) fail("settings screen must call the recovery enrollment function");
 if (!frontend.includes('row("Security and login","Manage recovery codes for username accounts",{label:"Manage",run:()=>openFeature("security")})')) fail("account settings must link to security and recovery controls");
 if (!frontend.includes("output.value=data.recovery_codes.join(")) fail("recovery codes must be shown as a one-time list");
-if (/localStorage\.setItem\([^\n]*recovery/i.test(frontend)) fail("recovery codes or recovery credentials must never be stored in localStorage");
+if (/(?:localStorage|sessionStorage)\.(?:setItem|getItem)\([^\n]*recovery/i.test(frontend)) fail("recovery codes or recovery credentials must never be stored in browser storage");
 
 
 console.log("Account recovery security checks passed.");
