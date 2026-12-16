@@ -1,5 +1,5 @@
-const CACHE="combinze-shell-v22";
-const CORE=["./","./index.html","./manifest.webmanifest","./icon.svg"];
+const CACHE="combinze-shell-v23";
+const CORE=["./","./index.html","./studio.html","./manifest.webmanifest","./icon.svg"];
 const isCacheableAsset=request=>{
  const url=new URL(request.url);
  return request.destination==="script"||
@@ -19,7 +19,7 @@ self.addEventListener("fetch",event=>{
  const request=event.request;
  if(request.method!=="GET"||new URL(request.url).origin!==self.location.origin||request.headers.has("Authorization"))return;
  if(request.mode==="navigate"){
-  event.respondWith(fetch(request).then(response=>{if(isSafePublicResponse(response)){const copy=response.clone();caches.open(CACHE).then(cache=>cache.put("./index.html",copy));}return response;}).catch(()=>caches.match("./index.html")));
+  event.respondWith(fetch(request).then(response=>{if(isSafePublicResponse(response)){const copy=response.clone();caches.open(CACHE).then(cache=>cache.put(request,copy));}return response;}).catch(()=>caches.match(request).then(cached=>cached||caches.match("./index.html")) ));
   return;
  }
  if(!isCacheableAsset(request))return;
