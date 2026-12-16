@@ -59,6 +59,7 @@ if (!/serviceWorker\.register/.test(html)) throw new Error("Service worker regis
 if (!/id="exportAllData"/.test(html) || !/addEventListener\("click",exportAllData\)/.test(html) || !/function exportAllData\(\)/.test(html)) throw new Error("All-data export control must be wired to its export handler");
 if (!/function persistProjects\(\)\{[\s\S]*?\}updateChatActions\(\)/.test(html)) throw new Error("Project changes must refresh all-data export availability");
 if (!/Choose a Combinze backup JSON file/.test(html) || !/data\.schemaVersion===1/.test(html) || !/data\.product==="Combinze"/.test(html) || !/Backup files must be 5 MB or smaller/.test(html) || !/Existing data will be kept/.test(html)) throw new Error("Data controls must validate and safely merge supported Combinze backups");
+if (!/row\("Saved prompts","Keep reusable instructions ready for chat",\{label:"Open",run:\(\)=>openFeature\("prompts"\)\}\)/.test(html) || !/combinze_saved_prompts_/.test(html) || !/You can save up to 30 prompts/.test(html) || !/composer\.value=item\.text/.test(html) || !/composer\.focus\(\)/.test(html)) throw new Error("Saved prompts must be account-scoped, capped, and inserted without auto-sending");
 
 if (!/id="authEmail"[^>]*aria-label="Username or email"/.test(html) ||
     !/id="authPassword"[^>]*aria-label="Password"/.test(html) ||
