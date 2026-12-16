@@ -4,12 +4,12 @@ This is an internal engineering handoff, not a legal certification or a claim th
 
 ## Verified work
 
-- Latest GitHub Pages frontend validation and deployment completed successfully: Actions run `49891236860` (deployment job succeeded on its first attempt).
+- Latest GitHub Pages frontend validation and deployment completed successfully: Actions runs `49902541220` and `49902541230`.
 - The preceding README deployment also succeeded on retry, attempt 2 (Actions run `49890980498`).
 - PR #104 was merged as `6ab2cfbefa6ce10b14dd58aae49a53ea73cc7969`. It synchronized the checked-in `worker.js` with the live `combinze-agent-router` source and recorded the already-applied `combinze_is_admin()` SECURITY INVOKER migration.
 - The public README describes the four configured specialists (Thinker, Creator, Researcher, Builder) and All Four collaboration without claiming a fifth live agent.
 - The standalone Code Studio was removed in the earlier release; code display and HTML preview are in chat.
-- PR #1, “Prepare monthly billing scaffold,” was rechecked and remains open, unmerged, and draft. Its own description confirms that production Worker and database were not changed.
+- PR #1, “Prepare monthly billing scaffold,” remains open, unmerged, and draft. Its description confirms that production Worker and database were not changed.
 
 ## Current Supabase advisor findings
 
@@ -22,12 +22,13 @@ The `combinze_is_admin()` warning was cleared by changing it to SECURITY INVOKER
 
 ## Public launch blockers
 
-1. **Account recovery:** the frontend has username/password signup using an internal `.invalid` email alias and no password reset flow. Username-only accounts currently have no verified recovery factor. Design a verified recovery email or one-time recovery-code process before advertising password recovery.
-2. **Privacy and terms:** no privacy-policy or terms-of-service page is present in the public frontend/repository paths checked. Drafts require accurate retention, analytics, AI-provider, storage, contact, and operator details plus responsible adult/legal review before publication.
-3. **End-to-end testing:** CI and deployment success do not verify real browser behavior. Test Google OAuth, username signup/login, account switching, chats, Builder output, image generation, attachments, cloud sync, memory controls, feedback, and admin authorization using controlled test accounts.
-4. **Live runtime checks:** the connected Cloudflare execution environment blocked direct requests to Worker and Pages hostnames. No live chat/image request or browser interaction was performed in this pass.
-5. **Supabase setting:** leaked-password protection remains disabled due the plan limitation.
-6. **Billing:** PR #1 is an unfinished Stripe scaffold and remains a draft. It has no complete subscription lifecycle, pricing UI, idempotent webhook handling, or server-side entitlements. Do not merge or enable live billing until an eligible adult account owner approves prices, business terms, account setup, and test-mode verification.
+1. **Account recovery:** username signup creates an internal `.invalid` email alias and the frontend has no password reset or verified recovery-factor enrollment. Username-only accounts currently have no verified recovery factor. Do not advertise password recovery until a verified email or one-time recovery-code process is designed and tested.
+2. **Account deletion:** the current frontend has sign-out/account switching and data export, but no account-deletion control or server-side deletion workflow. A safe implementation must reauthenticate/confirm ownership, revoke sessions, delete or appropriately retain user-owned data, and handle Auth deletion through a trusted server-side function. Do not expose the service-role key or let a client choose an arbitrary user ID.
+3. **Privacy and terms:** no privacy-policy or terms-of-service page is present in the public frontend/repository paths checked. Drafts require accurate retention, analytics, AI-provider, storage, contact, and operator details plus responsible adult/legal review before publication.
+4. **End-to-end testing:** CI and deployment success do not verify real browser behavior. Test Google OAuth, username signup/login, account switching, chats, Builder output, image generation, attachments, cloud sync, memory controls, feedback, and admin authorization using controlled test accounts.
+5. **Live runtime checks:** the connected Cloudflare execution environment blocked direct requests to Worker and Pages hostnames. No live chat/image request or browser interaction was performed in this pass.
+6. **Supabase setting:** leaked-password protection remains disabled due the plan limitation.
+7. **Billing:** PR #1 is an unfinished Stripe scaffold. It has no complete subscription lifecycle, pricing UI, idempotent webhook handling, or server-side entitlements. Keep it draft until an eligible adult account owner approves prices, business terms, account setup, and test-mode verification.
 
 ## Safety / deployment notes
 
