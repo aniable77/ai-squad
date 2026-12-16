@@ -1541,6 +1541,12 @@ document.getElementById("newChat").addEventListener("click",makeChat);
 document.getElementById("newChatTop").addEventListener("click",makeChat);
 const featureModal=document.getElementById("featureModal"),featureTitle=document.getElementById("featureTitle"),featureContent=document.getElementById("featureContent");
 function openFeature(view){
+ if(view==="admin"){window.location.href="./admin.html";return;}
+ const names={scheduled:"Scheduled",library:"Library",customize:"Customize Combinze",projects:"Projects",billing:"Plans & billing",plugins:"Plugins",remote:"Remote control",health:"Health",finances:"Finances",images:"Images",account:"Account & usage",feedback:"Feedback",settings:"Settings",admin:"Admin Dashboard"};
+ featureTitle.textContent=names[view]||"Workspace";featureContent.replaceChildren();
+ const p=(t)=>{const el=document.createElement("p");el.textContent=t;featureContent.appendChild(el);return el};
+ const note=(t)=>{const el=document.createElement("div");el.className="feature-note";el.textContent=t;featureContent.appendChild(el)};
+ const row=(label,detail,action)=>{const el=document.createElement("div");el.className="feature-row";const a=document.createElement("span");a.textContent=label;const b=document.createElement("small");b.textContent=detail; b.style.color="#8794aa";el.append(a,b);if(action){const btn=document.createElement("button");btn.type="button";btn.textContent=action.label;btn.addEventListener("click",action.run);el.appendChild(btn)}featureContent.appendChild(el)};
  if(view==="library"){
   p("Your conversations are stored in this browser. Open one to continue.");
   const list=document.createElement("div");list.className="feature-list";
