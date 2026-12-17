@@ -55,6 +55,16 @@ try {
   await page.locator("#userInput").waitFor({ state: "visible" });
   assert.equal(await page.locator("#userInput").getAttribute("aria-label"), "Message your squad");
 
+  const compactPicker = await page.locator(".agent-picker").evaluate(el => ({
+    height: Math.ceil(el.getBoundingClientRect().height),
+    width: Math.ceil(el.getBoundingClientRect().width),
+    viewport: window.innerWidth,
+    chipHeights: [...el.querySelectorAll(".agent-options label,.agent-all")].map(node => Math.ceil(node.getBoundingClientRect().height))
+  }));
+  assert.ok(compactPicker.width <= compactPicker.viewport + 1, `Specialist picker overflows phone width: ${JSON.stringify(compactPicker)}`);
+  assert.ok(compactPicker.height <= 120, `Specialist picker is too tall on phone: ${JSON.stringify(compactPicker)}`);
+  assert.ok(compactPicker.chipHeights.every(height => height <= 32), `Specialist controls are not compact: ${JSON.stringify(compactPicker)}`);
+
   // The composer must be docked even before the first message exists.
   const emptyChatDock = await page.locator(".composer-wrap").evaluate(el => {
     const rect = el.getBoundingClientRect();

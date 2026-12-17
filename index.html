@@ -1256,6 +1256,18 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 
 /* Desktop guard: never expose the phone-only menu at desktop viewport widths. */
 @media (min-width:761px){.mobile-menu{display:none!important}}
+
+
+/* Compact phone specialist picker: keep the controls small and out of the transcript. */
+@media (max-width:760px), (pointer:coarse) and (max-device-width:760px) {
+ .main:has(#messages) .agent-picker{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:4px!important;margin:0 0 5px!important;padding:0!important;width:100%!important;max-width:100%!important}
+ .main:has(#messages) .agent-picker-label{display:none!important}
+ .main:has(#messages) .agent-options{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:4px!important;width:100%!important}
+ .main:has(#messages) .agent-options label,.main:has(#messages) .agent-all{display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:5px!important;box-sizing:border-box!important;width:100%!important;min-width:0!important;min-height:30px!important;height:30px!important;padding:3px 7px!important;border-radius:10px!important;font-size:10px!important;line-height:1.1!important;white-space:nowrap!important}
+ .main:has(#messages) .agent-options input{width:13px!important;height:13px!important;flex:none!important;margin:0!important}
+ .main:has(#messages) .agent-all{grid-column:1/-1!important;justify-content:center!important}
+ .main:has(#messages) .agent-hint{font-size:9px!important;line-height:1.1!important;margin-top:1px!important}
+}
 </style>
 <script type="application/ld+json">
 {
