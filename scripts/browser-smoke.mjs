@@ -15,6 +15,21 @@ try {
 
   await page.locator("#introGetStarted").click();
   await page.locator("#guestMode").waitFor({ state: "visible", timeout: 10000 });
+
+  // Exercise the login/signup UI without creating an account or sending credentials.
+  await page.locator("#authHeading").waitFor({ state: "visible" });
+  assert.equal((await page.locator("#authHeading").textContent()).trim(), "Choose your username");
+  assert.equal(await page.locator("#authEmail").getAttribute("placeholder"), "Choose a username");
+  await page.locator("#togglePasswordVisibility").click();
+  assert.equal(await page.locator("#authPassword").getAttribute("type"), "text");
+  await page.locator("#togglePasswordVisibility").click();
+  assert.equal(await page.locator("#authPassword").getAttribute("type"), "password");
+  await page.locator("#authSwitch").click();
+  assert.equal((await page.locator("#authHeading").textContent()).trim(), "Welcome back");
+  assert.equal(await page.locator("#authEmail").getAttribute("placeholder"), "Username (or email)");
+  await page.locator("#authSwitch").click();
+  assert.equal((await page.locator("#authHeading").textContent()).trim(), "Choose your username");
+
   await page.locator("#guestMode").click();
   await page.locator("#app").waitFor({ state: "visible", timeout: 15000 });
   // A fresh browser context starts the first-visit tour; dismiss it before testing navigation.
