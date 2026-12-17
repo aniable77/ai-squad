@@ -36,4 +36,4 @@ The functions also use Supabase's standard `SUPABASE_URL`, `SUPABASE_ANON_KEY`, 
 - Recovery codes do not expire automatically; each code is single-use and regeneration invalidates the old set.
 - Google OAuth accounts are intentionally excluded from this username-password recovery flow.
 - The Auth leaked-password protection project setting remains a separate dashboard/Management API task and has not been changed.
-- Do not deploy this draft until the secret is configured and all acceptance tests pass on disposable accounts. The latest static CI pass does not satisfy these runtime gates.
+- Do not deploy this draft until the secret is configured and all acceptance tests pass on disposable accounts. The latest static CI pass does not satisfy these runtime gates. The separate `ACCOUNT_RECOVERY_SECURITY_REVIEW.md` records an additional release blocker: verify that the IP rate-limit header cannot be forged by direct callers of the Supabase Function URL.
