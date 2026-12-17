@@ -1200,6 +1200,51 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
  .intro-core{width:96px!important;height:96px!important}
 }
 
+
+
+/* Phone conversation dock: size the app to Safari's visible viewport and keep
+   the composer docked to that viewport even when browser chrome or the keyboard moves. */
+@media (max-width:760px), (pointer:coarse) and (max-device-width:760px) {
+ html,body,#app,.app,.main {
+  min-height:0!important;
+ }
+ #app,.app,.main {
+  height:var(--combinze-visual-height,100dvh)!important;
+  max-height:var(--combinze-visual-height,100dvh)!important;
+ }
+ .main:has(.messages .turn) {
+  display:flex!important;flex-direction:column!important;
+  position:relative!important;overflow:hidden!important;
+ }
+ .main:has(.messages .turn) .topbar {
+  flex:0 0 calc(58px + env(safe-area-inset-top))!important;
+  height:calc(58px + env(safe-area-inset-top))!important;
+ }
+ .main:has(.messages .turn) .content {
+  flex:1 1 auto!important;height:auto!important;min-height:0!important;
+  padding-bottom:0!important;overflow:hidden!important;
+ }
+ .main:has(.messages .turn) .messages {
+  flex:1 1 0!important;height:0!important;min-height:0!important;
+  padding-bottom:calc(150px + env(safe-area-inset-bottom))!important;
+  scroll-padding-bottom:calc(150px + env(safe-area-inset-bottom))!important;
+ }
+ .main:has(.messages .turn) .composer-wrap {
+  position:fixed!important;z-index:20!important;
+  left:0!important;right:0!important;bottom:0!important;
+  width:100%!important;max-width:none!important;
+  flex:none!important;margin:0!important;
+  padding:8px 14px calc(10px + env(safe-area-inset-bottom))!important;
+  background:linear-gradient(180deg,rgba(0,0,0,0),#000 18%)!important;
+  transform:none!important;
+ }
+ .main:has(.messages .turn) .composer,
+ .main:has(.messages .turn) .agent-picker,
+ .main:has(.messages .turn) .tools-row {
+  width:100%!important;max-width:820px!important;margin-left:auto!important;margin-right:auto!important;
+ }
+}
+
 </style>
 <script type="application/ld+json">
 {
@@ -1867,5 +1912,28 @@ renderAll();
 })();
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}
 </script>
+
+
+/* Keep mobile layout aligned with the actual visible viewport (Safari chrome and keyboard). */
+(function(){
+ const root=document.documentElement;
+ let frame=0;
+ const update=()=>{
+  cancelAnimationFrame(frame);
+  frame=requestAnimationFrame(()=>{
+   const vv=window.visualViewport;
+   const height=vv&&vv.height?vv.height:window.innerHeight;
+   if(height>0)root.style.setProperty("--combinze-visual-height",Math.round(height)+"px");
+  });
+ };
+ update();
+ window.addEventListener("resize",update,{passive:true});
+ window.addEventListener("orientationchange",()=>setTimeout(update,80),{passive:true});
+ if(window.visualViewport){
+  window.visualViewport.addEventListener("resize",update,{passive:true});
+  window.visualViewport.addEventListener("scroll",update,{passive:true});
+ }
+})();
+
 </body>
 </html>
