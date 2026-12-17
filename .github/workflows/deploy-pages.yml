@@ -39,10 +39,10 @@ jobs:
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
       - name: Retry deployment if artifact lookup fails
         id: deployment_retry
-        if: steps.deployment.outcome == 'failure'
+        if: steps.deployment.conclusion == 'failure'
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
       - name: Fail if both deployment attempts failed
-        if: steps.deployment.outcome == 'failure' && steps.deployment_retry.outcome == 'failure'
+        if: steps.deployment.conclusion == 'failure' && steps.deployment_retry.conclusion == 'failure'
         run: |
           echo "GitHub Pages deployment failed on both attempts."
           exit 1
