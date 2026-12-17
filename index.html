@@ -1253,6 +1253,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
  .main:has(#messages) .composer-wrap{position:absolute!important;left:0!important;right:0!important;bottom:0!important;z-index:20!important}
  .main:has(#messages) .messages{padding-bottom:calc(190px + env(safe-area-inset-bottom))!important}
 }
+
+/* Desktop guard: never expose the phone-only menu at desktop viewport widths. */
+@media (min-width:761px){.mobile-menu{display:none!important}}
 </style>
 <script type="application/ld+json">
 {
