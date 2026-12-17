@@ -83,11 +83,9 @@ Deno.serve(async (req: Request) => {
     }
 
     const ip = req.headers.get("cf-connecting-ip") || "unknown";
-    const username = typeof user.user_metadata?.username === "string" ? user.user_metadata.username.trim().toLowerCase() : "";
-    if (!/^[a-z0-9_]{3,20}$/.test(username)) return json({ error: "Recovery enrollment is unavailable for this account." }, 403);
     const [ipHash, accountHash] = await Promise.all([
       hmacHex(pepper, "ip:" + ip),
-      hmacHex(pepper, "username:" + username),
+      hmacHex(pepper, "account:" + user.email),
     ]);
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data: allowed, error: rateError } = await admin.rpc("reserve_account_recovery_attempt", { p_ip_hash: ipHash, p_account_hash: accountHash });
