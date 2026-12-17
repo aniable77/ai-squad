@@ -28,8 +28,20 @@ try {
   await page.locator("#backdrop").click({ force: true });
   await page.locator("#app").evaluate(el => { if (el.classList.contains("menu-open")) throw new Error("Mobile navigation did not close"); });
 
-  const dimensions = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, viewport: window.innerWidth }));
-  assert.ok(dimensions.width <= dimensions.viewport + 1, `Mobile horizontal overflow: ${JSON.stringify(dimensions)}`);
+  // Exercise the same guest workspace across narrow phones, common mobile widths,
+  // tablet, and desktop. Keep this as a layout-only check; do not send AI requests.
+  for (const width of [320, 360, 375, 390, 430, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.locator("#userInput").waitFor({ state: "visible" });
+    const dimensions = await page.evaluate(() => ({
+      width: document.documentElement.scrollWidth,
+      viewport: window.innerWidth
+    }));
+    assert.ok(
+      dimensions.width <= dimensions.viewport + 1,
+      `Horizontal overflow at ${width}px viewport: ${JSON.stringify(dimensions)}`
+    );
+  }
 
   for (const path of ["/status.html", "/support.html"]) {
     const result = await page.request.get(baseURL + path);
@@ -39,7 +51,7 @@ try {
   }
 
   assert.deepEqual(failures, [], "Browser runtime errors were reported");
-  console.log("Browser smoke checks passed: workspace loads, intro/auth/guest entry, composer accessibility, mobile menu open/close, no horizontal overflow, status/support routes, and no uncaught page errors.");
+  console.log("Browser smoke checks passed: workspace loads, intro/auth/guest entry, composer accessibility, mobile menu open/close, responsive layout at 320/360/375/390/430/768/1024/1440px, status/support routes, and no uncaught page errors.");
 } finally {
   await browser.close();
 }
