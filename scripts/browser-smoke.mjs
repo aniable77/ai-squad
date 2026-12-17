@@ -55,6 +55,19 @@ try {
   await page.locator("#userInput").waitFor({ state: "visible" });
   assert.equal(await page.locator("#userInput").getAttribute("aria-label"), "Message your squad");
 
+  // The composer must be docked even before the first message exists.
+  const emptyChatDock = await page.locator(".composer-wrap").evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    const main = document.querySelector(".main").getBoundingClientRect();
+    return {
+      position: getComputedStyle(el).position,
+      bottomGap: Math.round(main.bottom - rect.bottom),
+      viewportBottomGap: Math.round(window.innerHeight - rect.bottom)
+    };
+  });
+  assert.equal(emptyChatDock.position, "absolute", "Phone composer must be anchored to the workspace in an empty chat");
+  assert.ok(emptyChatDock.bottomGap <= 2, `Empty-chat composer must sit at workspace bottom: ${JSON.stringify(emptyChatDock)}`);
+
   // Verify guest chat creation is persisted locally without sending a paid AI request.
   await page.locator("#newChatTop").click();
   await page.waitForFunction(() => document.getElementById("chatCount")?.textContent === "1");
@@ -92,7 +105,7 @@ try {
 
   await page.locator("#menuBtn").click();
   await page.locator("#app").evaluate(el => { if (!el.classList.contains("menu-open")) throw new Error("Mobile navigation did not open"); });
-  await page.locator("#backdrop").click({ force: true });
+  await page.locator("#backdrop").click({ position: { x: 380, y: 420 }, force: true });
   await page.locator("#app").evaluate(el => { if (el.classList.contains("menu-open")) throw new Error("Mobile navigation did not close"); });
 
   const dimensions = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, viewport: window.innerWidth }));

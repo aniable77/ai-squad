@@ -31,19 +31,19 @@ const phoneIntroRules = [
   "grid-column:1!important;position:relative!important",
   "overscroll-behavior-x:none!important",
   "overflow-x:hidden!important",
-  ".main:has(.messages .turn) .turn-body",
-  ".main:has(.messages .turn) .turn-text",
-  ".main:has(.messages .turn) .turn-action-row",
+  ".main:has(#messages) .turn-body",
+  ".main:has(#messages) .turn-text",
+  ".main:has(#messages) .turn-action-row",
   "flex-wrap:wrap!important;min-width:0!important",
-  ".main:has(.messages .turn) .messages",
-  ".main:has(.messages .turn){\n  height:100dvh!important",
-  ".main:has(.messages .turn) .messages{\n  display:block;flex:1 1 0!important;height:auto!important",
+  ".main:has(#messages) .messages",
+  ".main:has(#messages){\n  height:100dvh!important",
+  ".main:has(#messages) .messages{\n  display:block;flex:1 1 0!important;height:auto!important",
   "background:transparent!important;color:#f4f4f5!important",
   "overflow-y:auto!important;overflow-x:hidden!important",
 
-  ".main:has(.messages .turn) .turn.user-turn .turn-text",
+  ".main:has(#messages) .turn.user-turn .turn-text",
   "background:#1717a8",
-  ".main:has(.messages .turn) .composer-wrap",
+  ".main:has(#messages) .composer-wrap",
   "position:relative;z-index:6;flex:none",
 
   ".intro-copy{grid-row:1",
@@ -236,19 +236,21 @@ for (const rule of [
   ".mobile-menu{display:grid!important}",
   ".intro-hero{display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto!important",
   ".intro-stage{grid-row:2!important",
-  ".main:has(.messages .turn) .turn.user-turn .turn-text{",
+  ".main:has(#messages) .turn.user-turn .turn-text{",
   "text-align:right!important;line-height:1.65!important"
 ]) {
   if (!html.includes(rule)) throw new Error(`Authoritative responsive layout rule missing: ${rule}`);
 }
 if (!html.includes("--combinze-visual-height") ||
+    !html.includes(".main:has(#messages) .composer-wrap{position:absolute!important") ||
+    html.includes(".main:has(.messages .turn)") ||
     !html.includes("window.visualViewport.addEventListener(\"resize\",update") ||
     !html.includes("window.visualViewport.addEventListener(\"scroll\",update") ||
-    !html.includes(".main:has(.messages .turn) .composer-wrap {\n  position:fixed!important;z-index:20!important") ||
-    !html.includes("padding-bottom:calc(150px + env(safe-area-inset-bottom))!important")) {
+    !html.includes(".main:has(#messages) .composer-wrap{position:absolute!important") ||
+    !html.includes("padding-bottom:calc(190px + env(safe-area-inset-bottom))!important")) {
   throw new Error("Mobile chat must follow the visual viewport and keep its composer docked at the bottom");
 }
-if (!sw.includes('const CACHE="combinze-shell-v26"')) {
+if (!sw.includes('const CACHE="combinze-shell-v27"')) {
   throw new Error("Service worker shell cache must be refreshed for the responsive layout release");
 }
 
@@ -317,7 +319,7 @@ if (!html.includes('cloud.id="libraryCloudSyncStatus"') ||
   throw new Error("Header and Library cloud-sync indicators must have unique IDs and update together");
 }
 
-if (!/const CACHE="combinze-shell-v26"/.test(sw) ||
+if (!/const CACHE="combinze-shell-v27"/.test(sw) ||
     !/const isCacheableAsset=request=>/.test(sw) ||
     !/request\.destination==="script"/.test(sw) ||
     !/request\.destination==="style"/.test(sw) ||
