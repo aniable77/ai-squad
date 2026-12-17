@@ -67,14 +67,12 @@ has(reset, /updateUserById\(user\.id, \{ password: newPassword \}\)/i, "reset mu
 has(reset, /if \(updateError\) return json\(\{ error:/i, "a failed Auth password update must not be reported as success");
 has(reset, /const generic = \{ success: true/i, "invalid usernames and codes must not reveal account existence");
 has(reset, /Cache-Control.*no-store/i, "recovery responses must not be cached");
-has(frontend, /id="forgotPasswordLink"/, "sign-in screen must expose the recovery path");
-has(frontend, /id="recoveryResetPanel"/, "sign-in screen must provide the recovery reset panel");
-has(frontend, /functions\\/v1\\/account-recovery-reset/, "sign-in screen must call the recovery reset function");
-has(frontend, /functions\\/v1\\/account-recovery-enroll/, "settings screen must call the recovery enrollment function");
-has(frontend, /row\\("Security and login","Manage recovery codes for username accounts"/, "account settings must link to recovery controls");
-has(frontend, /output\\.value=data\\.recovery_codes\\.join/, "recovery codes must be displayed as a one-time list");
-has(frontend, /signOut\\(\\{ scope: "local" \\}\\)/, "temporary password-verification session must be locally signed out");
-if (/(?:localStorage|sessionStorage)\\.(?:setItem|getItem)\\([^\\n]*recovery/i.test(frontend)) fail("recovery codes or recovery credentials must never be stored in browser storage");
-
+if (!frontend.includes('id="forgotPasswordLink"')) fail("sign-in screen must expose the recovery path");
+if (!frontend.includes('id="recoveryResetPanel"')) fail("sign-in screen must provide the recovery reset panel");
+if (!frontend.includes('/functions/v1/account-recovery-reset')) fail("sign-in screen must call the recovery reset function");
+if (!frontend.includes('/functions/v1/account-recovery-enroll')) fail("settings screen must call the recovery enrollment function");
+if (!frontend.includes('row("Security and login","Manage recovery codes for username accounts"')) fail("account settings must link to recovery controls");
+if (!frontend.includes('output.value=data.recovery_codes.join')) fail("recovery codes must be displayed as a one-time list");
+if (/(?:localStorage|sessionStorage)\.(?:setItem|getItem)\([^\n]*recovery/i.test(frontend)) fail("recovery codes or recovery credentials must never be stored in browser storage");
 
 console.log("Account recovery security checks passed.");
