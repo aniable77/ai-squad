@@ -5,6 +5,10 @@ on:
     workflows: ["Deploy Combinze to GitHub Pages"]
     types: [completed]
     branches: [main]
+  pull_request:
+    paths:
+      - ".github/workflows/browser-smoke.yml"
+      - "scripts/browser-smoke.mjs"
   workflow_dispatch:
 
 permissions:
