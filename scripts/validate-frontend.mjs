@@ -250,7 +250,7 @@ if (!html.includes("--combinze-visual-height") ||
     !html.includes("padding-bottom:calc(var(--combinze-composer-height, 360px) + 16px)!important") || !html.includes("new ResizeObserver")) {
   throw new Error("Mobile chat must follow the visual viewport and keep its composer docked at the bottom");
 }
-if (!sw.includes('const CACHE="combinze-shell-v28"')) {
+if (!sw.includes('const CACHE="combinze-shell-v29"')) {
   throw new Error("Service worker shell cache must be refreshed for the responsive layout release");
 }
 
@@ -267,6 +267,10 @@ for (const rule of [
   "display:block!important;opacity:.48!important;"
 ]) {
   if (!html.includes(rule)) throw new Error(`Mobile welcome layout rule missing: ${rule}`);
+}
+
+if (!html.includes(".main:has(#messages) .agent-options label,.main:has(#messages) .agent-all") || !html.includes("min-height:30px!important;height:30px!important")) {
+  throw new Error("Phone specialist picker must use compact 30px controls");
 }
 console.log(`Validated ${appScriptCount} workspace, ${adminScriptCount} admin, ${statusScriptCount} status, and ${supportScriptCount} support inline script(s), public-page DOM references, Pages staging allowlist, Worker syntax and request safeguards, manifest JSON, mobile viewport, and ${assets.length} precache asset(s).`);
 
@@ -319,7 +323,7 @@ if (!html.includes('cloud.id="libraryCloudSyncStatus"') ||
   throw new Error("Header and Library cloud-sync indicators must have unique IDs and update together");
 }
 
-if (!/const CACHE="combinze-shell-v28"/.test(sw) ||
+if (!/const CACHE="combinze-shell-v29"/.test(sw) ||
     !/const isCacheableAsset=request=>/.test(sw) ||
     !/request\.destination==="script"/.test(sw) ||
     !/request\.destination==="style"/.test(sw) ||
