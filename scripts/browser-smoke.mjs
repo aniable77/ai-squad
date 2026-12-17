@@ -17,6 +17,9 @@ try {
   await page.locator("#guestMode").waitFor({ state: "visible", timeout: 10000 });
   await page.locator("#guestMode").click();
   await page.locator("#app").waitFor({ state: "visible", timeout: 15000 });
+  // A fresh browser context starts the first-visit tour; dismiss it before testing navigation.
+  const onboardingSkip = page.locator("#onboardingSkip");
+  if (await onboardingSkip.isVisible()) await onboardingSkip.click();
   await page.locator("#userInput").waitFor({ state: "visible" });
   assert.equal(await page.locator("#userInput").getAttribute("aria-label"), "Message your squad");
 
