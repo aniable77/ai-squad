@@ -62,6 +62,8 @@ has(signup, /user_metadata: \{ username, auth_method: "username" \}/i, "signup m
 
 has(reset, /lookup_username_auth_user/i, "reset must use the service-only username lookup");
 has(reset, /reserve_account_recovery_attempt/i, "reset must rate limit attempts");
+has(enroll, /"account:" \+ user\.email/, "enrollment rate limit must use the immutable internal Auth alias");
+has(reset, /"account:" \+ internalEmail/, "reset rate limit must use the same internal Auth alias");
 has(reset, /\.is\("consumed_at", null\)/i, "reset must consume codes only once with an atomic conditional update");
 has(reset, /updateUserById\(user\.id, \{ password: newPassword \}\)/i, "reset must update only the resolved Auth user");
 has(reset, /if \(updateError\) return json\(\{ error:/i, "a failed Auth password update must not be reported as success");
