@@ -69,17 +69,17 @@ Deno.serve(async (req: Request) => {
 
   try {
     const ip = req.headers.get("cf-connecting-ip") || "unknown";
+    const usernameDigest = await sha256(username);
+    const internalEmail = "u-" + usernameDigest + "@users.combinze.invalid";
     const [ipHash, accountHash] = await Promise.all([
       hmacHex(pepper, "ip:" + ip),
-      hmacHex(pepper, "username:" + username),
+      hmacHex(pepper, "account:" + internalEmail),
     ]);
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data: allowed, error: rateError } = await admin.rpc("reserve_account_recovery_attempt", { p_ip_hash: ipHash, p_account_hash: accountHash });
     if (rateError || typeof allowed !== "boolean") return json({ error: "Password recovery is temporarily unavailable." }, 503);
     if (!allowed) return json({ error: "Too many recovery attempts. Try again later." }, 429);
 
-    const usernameDigest = await sha256(username);
-    const internalEmail = "u-" + usernameDigest + "@users.combinze.invalid";
     const { data: userId, error: lookupError } = await admin.rpc("lookup_username_auth_user", { p_internal_email: internalEmail });
     if (lookupError || typeof userId !== "string") return json(generic);
 
