@@ -18,7 +18,7 @@ try {
     const hero = document.querySelector(".intro-hero");
     const copy = document.querySelector(".intro-copy");
     const stage = document.querySelector(".intro-stage");
-    const columns = getComputedStyle(hero).gridTemplateColumns.trim().split(/\\s+/).length;
+    const columns = getComputedStyle(hero).gridTemplateColumns.trim().split(/\s+/).length;
     return {
       columns,
       copyBottom: copy.getBoundingClientRect().bottom,
@@ -79,7 +79,7 @@ try {
     const layout = await page.evaluate(() => ({
       viewport: window.innerWidth,
       document: document.documentElement.scrollWidth,
-      columns: getComputedStyle(document.getElementById("app")).gridTemplateColumns.trim().split(/\\s+/).length,
+      columns: getComputedStyle(document.getElementById("app")).gridTemplateColumns.trim().split(/\s+/).length,
       menuDisplay: getComputedStyle(document.getElementById("menuBtn")).display,
       sidebarPosition: getComputedStyle(document.querySelector(".sidebar")).position
     }));
@@ -115,14 +115,14 @@ try {
     const desktopResponse = await desktopPage.goto(baseURL + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
     assert.ok(desktopResponse && desktopResponse.ok(), `Desktop workspace returned HTTP ${desktopResponse?.status()}`);
     await desktopPage.locator("#introGetStarted").waitFor({ state: "visible", timeout: 20000 });
-    const desktopIntroColumns = await desktopPage.locator(".intro-hero").evaluate(el => getComputedStyle(el).gridTemplateColumns.trim().split(/\\s+/).length);
+    const desktopIntroColumns = await desktopPage.locator(".intro-hero").evaluate(el => getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length);
     assert.ok(desktopIntroColumns >= 2, "Desktop intro must retain its side-by-side composition");
     await desktopPage.locator("#introGetStarted").click();
     await desktopPage.locator("#guestMode").waitFor({ state: "visible", timeout: 10000 });
     await desktopPage.locator("#guestMode").click();
     await desktopPage.locator("#app").waitFor({ state: "visible", timeout: 15000 });
     const desktopLayout = await desktopPage.evaluate(() => ({
-      columns: getComputedStyle(document.getElementById("app")).gridTemplateColumns.trim().split(/\\s+/).length,
+      columns: getComputedStyle(document.getElementById("app")).gridTemplateColumns.trim().split(/\s+/).length,
       menuDisplay: getComputedStyle(document.getElementById("menuBtn")).display,
       sidebarPosition: getComputedStyle(document.querySelector(".sidebar")).position
     }));
