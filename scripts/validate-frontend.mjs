@@ -228,6 +228,23 @@ for (const rule of [
   if (!html.includes(rule)) throw new Error(`Phone-first workspace regression rule missing: ${rule}`);
 }
 
+for (const rule of [
+  "/* Authoritative phone layout: also catches iPhones requesting desktop-site viewport sizing. */",
+  "@media (max-width:760px), (pointer:coarse) and (max-device-width:760px)",
+  ".app{",
+  "grid-template-columns:minmax(0,1fr)!important",
+  ".mobile-menu{display:grid!important}",
+  ".intro-hero{display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto!important",
+  ".intro-stage{grid-row:2!important",
+  ".main:has(.messages .turn) .turn.user-turn .turn-text{",
+  "text-align:right!important;line-height:1.65!important"
+]) {
+  if (!html.includes(rule)) throw new Error(`Authoritative responsive layout rule missing: ${rule}`);
+}
+if (!sw.includes('const CACHE="combinze-shell-v25"')) {
+  throw new Error("Service worker shell cache must be refreshed for the responsive layout release");
+}
+
 
 for (const rule of [
   ".main:has(.messages .welcome) .welcome h1{",
