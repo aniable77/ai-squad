@@ -1948,7 +1948,7 @@ if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.se
    const composer=document.querySelector(".main:has(#messages) .composer-wrap");
    if(!composer)return;
    new ResizeObserver(entries=>{
-    const height=Math.ceil(entries[0].contentRect.height);
+    const height=Math.ceil(entries[0].target.getBoundingClientRect().height);
     if(height>0)root.style.setProperty("--combinze-composer-height",height+"px");
    }).observe(composer);
   };
