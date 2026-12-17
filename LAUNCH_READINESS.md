@@ -109,3 +109,22 @@ This was a read-only audit. No Worker code, routes, secrets, bindings, or produc
 - The real Chromium run passed: workspace HTTP load; intro and guest entry; onboarding skip when shown; composer presence/accessibility; mobile menu open/close; no horizontal overflow at 390×844; status and support routes return successfully with titles; and no uncaught browser page errors.
 - The prior attempt failed before browser launch because GitHub's `ubuntu-latest` image had moved to Ubuntu 26.04, which Playwright 1.56.1 did not support. Pinning the job to `ubuntu-24.04` resolved the installation failure.
 - Scope limitation: this is a guest/mobile-shell smoke test. It does not validate OAuth, real account creation, chat/model responses, image generation, attachments, cloud sync, account recovery/deletion, admin authorization, or payment flows. Those remain separate controlled-test requirements.
+
+
+## Verified mobile-layout deployment (2026-12-17)
+
+- PR #131 (mobile layout responsiveness), PR #132 (visual-viewport composer docking), PR #133 (composer docking in empty and active chat states), and PR #134 (desktop mobile-menu visibility guard) are merged to `main`.
+- Current main commit: `9c1da1b45bec0166310eeaeb07de039d7827cd46`.
+- Frontend validation run `50144477599` completed successfully.
+- GitHub Pages deployment run `50144477603` completed successfully.
+- Deployed-site Playwright browser smoke run `50144566310` completed successfully, including Playwright installation and the Chromium test step.
+- This verifies the automated guest/mobile-shell checks against the deployed revision. It does not replace a real iPhone visual check or authenticated end-to-end tests. The user still needs to confirm composer position and any remaining orientation/rotation concern on-device.
+
+### Remaining verification priorities
+
+1. Ask for a real iPhone check of the composer in both an empty chat and a chat with messages; capture a screenshot if it still appears misplaced.
+2. Investigate the previously reported sideways/rotation appearance only with a fresh device screenshot or reproducible browser evidence; do not assume it is a CSS orientation defect.
+3. Continue controlled end-to-end tests for OAuth, username signup/login, account switching, actual AI chat responses, image generation, attachments, cloud sync, memory controls, feedback, and admin authorization.
+4. Keep account recovery, account deletion, public privacy/terms, and billing as launch blockers until their existing safety and verification gates are met. No paid-plan upgrades or billing activation without account-holder approval.
+
+No Supabase settings, production secrets, Worker code, database rows, user accounts, or payment configuration were changed by this documentation update.
