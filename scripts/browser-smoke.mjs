@@ -55,6 +55,23 @@ try {
   await page.locator("#userInput").waitFor({ state: "visible" });
   assert.equal(await page.locator("#userInput").getAttribute("aria-label"), "Message your squad");
 
+  // Audit visible workspace descendants, not just document scrollWidth (the
+  // phone shell intentionally clips overflow at the body level).
+  const workspaceOverflow = await page.evaluate(() => {
+    const viewport = document.documentElement.clientWidth;
+    return [...document.querySelectorAll("#app *")].flatMap(el => {
+      if (el.closest(".sidebar") || el.id === "backdrop") return [];
+      const style = getComputedStyle(el);
+      const rect = el.getBoundingClientRect();
+      if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0) return [];
+      if (rect.width === 0 || rect.height === 0) return [];
+      return rect.left < -2 || rect.right > viewport + 2
+        ? [{tag:el.tagName, id:el.id, className:typeof el.className==="string"?el.className:"", left:Math.round(rect.left), right:Math.round(rect.right), width:Math.round(rect.width)}]
+        : [];
+    }).slice(0,20);
+  });
+  assert.deepEqual(workspaceOverflow, [], `Visible chat workspace elements extend beyond the phone viewport: ${JSON.stringify(workspaceOverflow)}`);
+
   const compactPicker = await page.locator(".agent-picker").evaluate(el => ({
     height: Math.ceil(el.getBoundingClientRect().height),
     width: Math.ceil(el.getBoundingClientRect().width),
