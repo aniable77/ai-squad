@@ -1,6 +1,6 @@
 # Username account recovery — implementation notes
 
-Status: isolated implementation draft on `feature/account-recovery-clean-port-dec16`, ported from draft PR #116 onto current `main`. The latest recovery validator CI run (49914726785) passed on the current branch head; this is static validation only, not end-to-end testing. The sign-in recovery screen and account-settings enrollment UI are now ported onto this branch; browser-level testing remains outstanding. The migration and Edge Functions are not deployed and the feature is not live.
+Status: isolated implementation draft on `feature/account-recovery-clean-port-dec16`, ported from draft PR #116 onto current `main`. The current branch's frontend validation workflow passed in run 49948398845; this is static CI validation only, not browser-level or disposable-account end-to-end testing. The sign-in recovery screen and account-settings enrollment UI are now ported onto this branch; browser-level testing remains outstanding. The migration and Edge Functions are not deployed and the feature is not live.
 
 ## What is included
 
