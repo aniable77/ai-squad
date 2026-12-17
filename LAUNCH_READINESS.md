@@ -83,3 +83,20 @@ No production Auth setting, secret, Worker, database row, user account, or payme
 - Account deletion remains design-only. Privacy/terms pages remain unpublished pending accurate operator/data-flow details and responsible adult/legal review. Billing remains a draft scaffold and disabled.
 
 No production Supabase settings, secrets, recovery functions, user accounts, or payment configuration were changed by PR #123 or this status update.
+
+## Worker topology and legacy endpoint audit (2026-12-17)
+
+Read-only Cloudflare API inspection of the deployed Workers and current `main` source found:
+
+- `combinze-agent-router` is deployed with its AI binding, D1 usage ledger, and separate chat/image rate-limit bindings. Its current deployed source handles specialist chat and image generation directly through its AI binding. It does not reference `combinze-builder`, `INTERNAL_TOKEN`, or `X-Combinze-Internal`.
+- Current `main/index.html` references the agent-router endpoint but contains no reference to `combinze-builder`, `ai-squad-backend`, or the Builder internal-token header.
+- `combinze-builder` remains independently deployed with an AI binding and a secret binding named `INTERNAL_TOKEN`. Its `/chat` handler requires the matching `X-Combinze-Internal` value. The secret value was not retrieved. No configured service binding or route from the agent router to this Builder Worker appeared in the topology inspection. Based on current frontend and router source, this Worker appears unused by the current app, but historical external callers have not been ruled out.
+- `ai-squad-backend` is deployed as a retirement responder: its root route reports retired and its legacy `/chat` route returns HTTP 410. It is not the current frontend endpoint.
+- Account-level Workers observability usage for the checked 30-day window returned 300 events total, all binned on 2026-11-26 and 2026-11-27: 200 for `ai-squad-backend` and 100 for `combinze-builder`. No later bins appeared in that returned window. These counts do not identify callers or prove whether requests were legitimate, automated, or probes.
+
+### Decision
+
+Do not delete, disable, or rotate either Worker based only on this audit. The retired backend is already fail-closed for chat; the Builder Worker is protected by its internal token, but its historical usage and possible external integrations are not fully known. Before retirement, inspect historical caller/source context where available, confirm with the account owner that no external client depends on either endpoint, then schedule a controlled decommission and monitor for regressions.
+
+This was a read-only audit. No Worker code, routes, secrets, bindings, or production data were changed.
+- Follow-up integrity check: extracted the deployed `combinze-agent-router` Worker module from Cloudflare's multipart script response and compared it byte-for-byte with `worker.js` on `main`; both were 33,628 bytes and matched exactly. This verifies the router code currently deployed matches the checked-in main source at the time of inspection. It does not validate runtime behavior or the separate Builder/retirement Workers.
