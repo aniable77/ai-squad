@@ -100,3 +100,12 @@ Do not delete, disable, or rotate either Worker based only on this audit. The re
 
 This was a read-only audit. No Worker code, routes, secrets, bindings, or production data were changed.
 - Follow-up integrity check: extracted the deployed `combinze-agent-router` Worker module from Cloudflare's multipart script response and compared it byte-for-byte with `worker.js` on `main`; both were 33,628 bytes and matched exactly. This verifies the router code currently deployed matches the checked-in main source at the time of inspection. It does not validate runtime behavior or the separate Builder/retirement Workers.
+
+
+## Verified browser smoke test (2026-12-17)
+
+- Main commit `d709a2d766d5c602862ddc4db6e023e465946672` passed frontend validation and GitHub Pages deployment (Actions runs `49955984437` and `49955984374`).
+- The deployed-site Playwright workflow completed successfully (Actions run `49956057399`). The workflow installed Playwright 1.56.1 and Chromium on the pinned `ubuntu-24.04` runner.
+- The real Chromium run passed: workspace HTTP load; intro and guest entry; onboarding skip when shown; composer presence/accessibility; mobile menu open/close; no horizontal overflow at 390×844; status and support routes return successfully with titles; and no uncaught browser page errors.
+- The prior attempt failed before browser launch because GitHub's `ubuntu-latest` image had moved to Ubuntu 26.04, which Playwright 1.56.1 did not support. Pinning the job to `ubuntu-24.04` resolved the installation failure.
+- Scope limitation: this is a guest/mobile-shell smoke test. It does not validate OAuth, real account creation, chat/model responses, image generation, attachments, cloud sync, account recovery/deletion, admin authorization, or payment flows. Those remain separate controlled-test requirements.
