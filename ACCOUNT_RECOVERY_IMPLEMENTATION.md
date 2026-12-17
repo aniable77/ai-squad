@@ -1,6 +1,6 @@
 # Username account recovery — implementation notes
 
-Status: isolated implementation draft on `feature/account-recovery-clean-port-dec16`, ported from draft PR #116 onto current `main`. The latest recovery validator CI run (49914726785) passed on the current branch head; this is static validation only, not end-to-end testing. The sign-in recovery screen and account-settings enrollment UI are not yet ported onto this branch. The migration and Edge Functions are not deployed and the feature is not live.
+Status: isolated implementation draft on `feature/account-recovery-clean-port-dec16`, ported from draft PR #116 onto current `main`. The latest recovery validator CI run (49914726785) passed on the current branch head; this is static validation only, not end-to-end testing. The sign-in recovery screen and account-settings enrollment UI are now ported onto this branch; browser-level testing remains outstanding. The migration and Edge Functions are not deployed and the feature is not live.
 
 ## What is included
 
@@ -29,7 +29,7 @@ The functions also use Supabase's standard `SUPABASE_URL`, `SUPABASE_ANON_KEY`, 
 
 ## Known follow-ups
 
-- The frontend recovery UI still needs a careful merge onto current `main`; do not release it before the backend is configured, deployed, and tested.
+- The frontend recovery UI is integrated but remains unreleased until the backend is configured, deployed, and tested.
 - Session behavior requires disposable-account verification. Supabase's Sessions guide says a password change terminates a session, but the Admin `updateUserById` reference does not specify every existing-session effect. Verify refresh-token reuse and the residual lifetime of already-issued access JWTs after recovery; do not claim immediate global logout without evidence. If necessary, check JWT `session_id` against `auth.sessions` on sensitive routes.
 - The reset endpoint consumes a code before calling the Auth Admin password-update API. If the password update fails, the code remains consumed. This is fail-closed; support-assisted re-enrollment must be planned and the failure path tested.
 - Signup does not automatically issue recovery codes. Existing username/password users must opt in through authenticated settings after the feature is released.
