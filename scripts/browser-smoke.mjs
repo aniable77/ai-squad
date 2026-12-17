@@ -15,6 +15,21 @@ try {
 
   await page.locator("#introGetStarted").click();
   await page.locator("#guestMode").waitFor({ state: "visible", timeout: 10000 });
+
+  // Exercise the login/signup UI without creating an account or sending credentials.
+  await page.locator("#authHeading").waitFor({ state: "visible" });
+  assert.equal((await page.locator("#authHeading").textContent()).trim(), "Choose your username");
+  assert.equal(await page.locator("#authEmail").getAttribute("placeholder"), "Choose a username");
+  await page.locator("#togglePasswordVisibility").click();
+  assert.equal(await page.locator("#authPassword").getAttribute("type"), "text");
+  await page.locator("#togglePasswordVisibility").click();
+  assert.equal(await page.locator("#authPassword").getAttribute("type"), "password");
+  await page.locator("#authSwitch").click();
+  assert.equal((await page.locator("#authHeading").textContent()).trim(), "Welcome back");
+  assert.equal(await page.locator("#authEmail").getAttribute("placeholder"), "Username (or email)");
+  await page.locator("#authSwitch").click();
+  assert.equal((await page.locator("#authHeading").textContent()).trim(), "Choose your username");
+
   await page.locator("#guestMode").click();
   await page.locator("#app").waitFor({ state: "visible", timeout: 15000 });
   // A fresh browser context starts the first-visit tour; dismiss it before testing navigation.
@@ -22,6 +37,24 @@ try {
   if (await onboardingSkip.isVisible()) await onboardingSkip.click();
   await page.locator("#userInput").waitFor({ state: "visible" });
   assert.equal(await page.locator("#userInput").getAttribute("aria-label"), "Message your squad");
+
+  // Verify guest chat creation is persisted locally without sending a paid AI request.
+  await page.locator("#newChatTop").click();
+  await page.waitForFunction(() => document.getElementById("chatCount")?.textContent === "1");
+  const guestState = await page.evaluate(() => ({
+    guestMode: localStorage.getItem("combinze_guest_mode"),
+    chats: JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]")
+  }));
+  assert.equal(guestState.guestMode, "1", "Guest mode should remain active");
+  assert.equal(guestState.chats.length, 1, "A new guest chat should be saved locally");
+  assert.equal(typeof guestState.chats[0].id, "string", "Saved chat should have an ID");
+  assert.equal(guestState.chats[0].title, "New chat", "Saved chat should retain its title");
+  assert.deepEqual(guestState.chats[0].messages, [], "New chat should start with no messages");
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#app").waitFor({ state: "visible", timeout: 15000 });
+  await page.waitForFunction(() => document.getElementById("chatCount")?.textContent === "1");
+  assert.equal(await page.locator("#chatList .chat-item").count(), 1, "Guest chat should reappear after reload");
 
   await page.locator("#menuBtn").click();
   await page.locator("#app").evaluate(el => { if (!el.classList.contains("menu-open")) throw new Error("Mobile navigation did not open"); });
