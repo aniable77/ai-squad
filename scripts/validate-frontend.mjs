@@ -243,11 +243,11 @@ for (const rule of [
 }
 if (!html.includes("--combinze-visual-height") ||
     !html.includes(".main:has(#messages) .composer-wrap{position:absolute!important") ||
-    html.includes(".main:has(#messages)") ||
+    html.includes(".main:has(.messages .turn)") ||
     !html.includes("window.visualViewport.addEventListener(\"resize\",update") ||
     !html.includes("window.visualViewport.addEventListener(\"scroll\",update") ||
-    !html.includes(".main:has(#messages) .composer-wrap {\n  position:fixed!important;z-index:20!important") ||
-    !html.includes("padding-bottom:calc(150px + env(safe-area-inset-bottom))!important")) {
+    !html.includes(".main:has(#messages) .composer-wrap{position:absolute!important") ||
+    !html.includes("padding-bottom:calc(190px + env(safe-area-inset-bottom))!important")) {
   throw new Error("Mobile chat must follow the visual viewport and keep its composer docked at the bottom");
 }
 if (!sw.includes('const CACHE="combinze-shell-v27"')) {
