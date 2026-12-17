@@ -68,6 +68,26 @@ try {
   assert.equal(emptyChatDock.position, "absolute", "Phone composer must be anchored to the workspace in an empty chat");
   assert.ok(emptyChatDock.bottomGap <= 2, `Empty-chat composer must sit at workspace bottom: ${JSON.stringify(emptyChatDock)}`);
 
+  // Simulate an existing assistant turn with feedback actions. The scroll area
+  // must reserve the measured height of the full dock, not a fixed guess.
+  const activeChatClearance = await page.evaluate(async () => {
+    const messages = document.getElementById("messages");
+    const turn = document.createElement("div");
+    turn.className = "turn assistant-turn";
+    turn.innerHTML = '<div class="turn-body"><div class="turn-text">Existing chat test message</div><div class="turn-action-row"><button>Helpful</button><button>Not helpful</button></div></div>';
+    messages.appendChild(turn);
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const dock = document.querySelector(".composer-wrap");
+    return {
+      dockHeight: Math.ceil(dock.getBoundingClientRect().height),
+      reserved: parseFloat(getComputedStyle(messages).paddingBottom),
+      dockTop: Math.round(dock.getBoundingClientRect().top),
+      turnBottom: Math.round(turn.getBoundingClientRect().bottom)
+    };
+  });
+  assert.ok(activeChatClearance.reserved >= activeChatClearance.dockHeight + 15,
+    `Existing-chat transcript must reserve the complete dock height: ${JSON.stringify(activeChatClearance)}`);
+
   // Verify guest chat creation is persisted locally without sending a paid AI request.
   await page.locator("#newChatTop").click();
   await page.waitForFunction(() => document.getElementById("chatCount")?.textContent === "1");

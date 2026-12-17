@@ -247,10 +247,10 @@ if (!html.includes("--combinze-visual-height") ||
     !html.includes("window.visualViewport.addEventListener(\"resize\",update") ||
     !html.includes("window.visualViewport.addEventListener(\"scroll\",update") ||
     !html.includes(".main:has(#messages) .composer-wrap{position:absolute!important") ||
-    !html.includes("padding-bottom:calc(190px + env(safe-area-inset-bottom))!important")) {
+    !html.includes("padding-bottom:calc(var(--combinze-composer-height, 360px) + 16px)!important") || !html.includes("new ResizeObserver")) {
   throw new Error("Mobile chat must follow the visual viewport and keep its composer docked at the bottom");
 }
-if (!sw.includes('const CACHE="combinze-shell-v27"')) {
+if (!sw.includes('const CACHE="combinze-shell-v28"')) {
   throw new Error("Service worker shell cache must be refreshed for the responsive layout release");
 }
 
@@ -319,7 +319,7 @@ if (!html.includes('cloud.id="libraryCloudSyncStatus"') ||
   throw new Error("Header and Library cloud-sync indicators must have unique IDs and update together");
 }
 
-if (!/const CACHE="combinze-shell-v27"/.test(sw) ||
+if (!/const CACHE="combinze-shell-v28"/.test(sw) ||
     !/const isCacheableAsset=request=>/.test(sw) ||
     !/request\.destination==="script"/.test(sw) ||
     !/request\.destination==="style"/.test(sw) ||
