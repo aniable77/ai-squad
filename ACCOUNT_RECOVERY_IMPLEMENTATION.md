@@ -5,7 +5,7 @@ Status: isolated implementation draft on `feature/account-recovery-clean-port-de
 ## What is included
 
 - A private `account_recovery_codes` table. It stores only HMAC-SHA256 hashes, never raw recovery codes.
-- A private attempt ledger with separate per-IP and per-account hourly limits.
+- A private attempt ledger with separate per-IP and per-account hourly limits keyed by the immutable internal Auth alias.
 - Service-role-only SQL functions for atomic code replacement, safe username-alias lookup, and rate-limit reservation.
 - `account-recovery-enroll`: requires a valid bearer session, a username/password account, and a fresh current-password check. It returns eight 128-bit one-time codes exactly once. Replacing existing codes requires an explicit confirmation flag. The SQL replacement routine takes a per-user advisory lock, so two simultaneous enrollments cannot silently invalidate one another; replacement of an existing set is rejected unless explicitly confirmed.
 - `account-recovery-reset`: accepts username, one recovery code, and a new password. It uses generic responses for unknown usernames/invalid codes, consumes a matching code with an atomic conditional update, then updates only the matching Auth user.
