@@ -250,7 +250,7 @@ if (!html.includes("--combinze-visual-height") ||
     !html.includes("padding-bottom:calc(var(--combinze-composer-height, 360px) + 16px)!important") || !html.includes("new ResizeObserver")) {
   throw new Error("Mobile chat must follow the visual viewport and keep its composer docked at the bottom");
 }
-if (!sw.includes('const CACHE="combinze-shell-v27"')) {
+if (!sw.includes('const CACHE="combinze-shell-v28"')) {
   throw new Error("Service worker shell cache must be refreshed for the responsive layout release");
 }
 
