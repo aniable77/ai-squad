@@ -242,13 +242,15 @@ for (const rule of [
   if (!html.includes(rule)) throw new Error(`Authoritative responsive layout rule missing: ${rule}`);
 }
 if (!html.includes("--combinze-visual-height") ||
+    !html.includes(".main:has(#messages) .composer-wrap{position:absolute!important") ||
+    html.includes(".main:has(.messages .turn)") ||
     !html.includes("window.visualViewport.addEventListener(\"resize\",update") ||
     !html.includes("window.visualViewport.addEventListener(\"scroll\",update") ||
     !html.includes(".main:has(.messages .turn) .composer-wrap {\n  position:fixed!important;z-index:20!important") ||
     !html.includes("padding-bottom:calc(150px + env(safe-area-inset-bottom))!important")) {
   throw new Error("Mobile chat must follow the visual viewport and keep its composer docked at the bottom");
 }
-if (!sw.includes('const CACHE="combinze-shell-v26"')) {
+if (!sw.includes('const CACHE="combinze-shell-v27"')) {
   throw new Error("Service worker shell cache must be refreshed for the responsive layout release");
 }
 
@@ -317,7 +319,7 @@ if (!html.includes('cloud.id="libraryCloudSyncStatus"') ||
   throw new Error("Header and Library cloud-sync indicators must have unique IDs and update together");
 }
 
-if (!/const CACHE="combinze-shell-v26"/.test(sw) ||
+if (!/const CACHE="combinze-shell-v27"/.test(sw) ||
     !/const isCacheableAsset=request=>/.test(sw) ||
     !/request\.destination==="script"/.test(sw) ||
     !/request\.destination==="style"/.test(sw) ||
