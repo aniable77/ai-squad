@@ -263,3 +263,12 @@ This section supersedes earlier deployment/run IDs and any older statement about
 - Account deletion remains design-only. The Supabase and D1 inventory still requires a verified, retry-safe cross-service deletion flow, including last-admin protection and a clear retention policy.
 
 No production Worker, Supabase setting, database row, secret, user account, or billing configuration was changed during this refresh.
+
+
+## Pages deployment retry correction (2026-12-16)
+
+PR #123 changed the GitHub Actions retry/failure conditions in `.github/workflows/deploy-pages.yml` to use the deployment step's final `conclusion` rather than its `outcome`. This matters because a step configured with `continue-on-error: true` can have an unsuccessful outcome while its final conclusion is success. The prior condition could therefore trigger an unnecessary second deployment attempt after a successful first attempt.
+
+PR #123 was merged as `6494a690d68c9df26f52c761fa19ccbc34239ddd`. Frontend validation run `49947098100` and Pages deployment run `49947098130` both completed successfully for that commit. This verifies CI and deployment workflow behavior, not browser-level functionality.
+
+Recovery PR #116 remains a draft, 18 commits ahead and 9 behind main, and is reported as not mergeable. Its static checks do not establish end-to-end correctness. Production recovery migration/functions/pepper remain absent. Do not release until the disposable-account, session, failure-path, and staging gates in the recovery review are complete.

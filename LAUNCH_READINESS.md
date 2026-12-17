@@ -71,3 +71,15 @@ This section supersedes earlier workflow IDs and recovery-status statements abov
 6. Keep Supabase plan changes and billing disabled unless the account holder explicitly approves them.
 
 No production Auth setting, secret, Worker, database row, user account, or payment configuration was changed by this refresh.
+
+
+## Verified update after PR #123 (2026-12-16)
+
+- PR #123 corrected the GitHub Pages retry condition to inspect the deployment step's final `conclusion`, avoiding a redundant retry when a deployment step had `continue-on-error: true` but ultimately succeeded. It was merged as `6494a690d68c9df26f52c761fa19ccbc34239ddd`.
+- Frontend validation run `49947098100` completed successfully for that main commit.
+- GitHub Pages deployment run `49947098130` completed successfully for that main commit. This confirms the workflow fix and deployment job; it does not substitute for a real browser/device smoke test.
+- PR #116 remains draft and unmerged. Its branch is 18 commits ahead and 9 behind current main, and GitHub reports it as not mergeable. Do not force-push or deploy it. The migration, both recovery Edge Functions, and `RECOVERY_CODE_PEPPER` remain absent from production. No disposable-account end-to-end tests have been performed.
+- Recovery release gates remain: reconcile the branch safely; verify reset-session behavior and residual access-token lifetime; test the consumed-code/password-update failure path; configure and protect the pepper in a non-production project; test concurrency, reuse, rate limits, wrong-origin and failure cases; and verify database privileges before any production rollout.
+- Account deletion remains design-only. Privacy/terms pages remain unpublished pending accurate operator/data-flow details and responsible adult/legal review. Billing remains a draft scaffold and disabled.
+
+No production Supabase settings, secrets, recovery functions, user accounts, or payment configuration were changed by PR #123 or this status update.
