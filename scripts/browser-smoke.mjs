@@ -101,7 +101,15 @@ try {
     assert.notEqual(layout.menuDisplay, "none", `Phone menu must be visible at ${width}px`);
     assert.equal(layout.sidebarPosition, "fixed", `Phone navigation must use an off-canvas drawer at ${width}px`);
   }
-  // Tablet widths get their own overflow check; their layout is intentionally distinct from phones.\n  for (const width of [768, 1024]) {\n    await page.setViewportSize({ width, height: 900 });\n    const dimensions = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, viewport: window.innerWidth }));\n    assert.ok(dimensions.width <= dimensions.viewport + 1, `Horizontal overflow at ${width}px viewport: ${JSON.stringify(dimensions)}`);\n  }\n  await page.setViewportSize({ width: 390, height: 844 });\n\n  await page.locator("#menuBtn").click();
+  // Tablet widths get their own overflow check; their layout is intentionally distinct from phones.
+  for (const width of [768, 1024]) {
+    await page.setViewportSize({ width, height: 900 });
+    const dimensions = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, viewport: window.innerWidth }));
+    assert.ok(dimensions.width <= dimensions.viewport + 1, `Horizontal overflow at ${width}px viewport: ${JSON.stringify(dimensions)}`);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  await page.locator("#menuBtn").click();
   await page.locator("#app").evaluate(el => { if (!el.classList.contains("menu-open")) throw new Error("Mobile navigation did not open"); });
   await page.locator("#backdrop").click({ position: { x: 380, y: 420 }, force: true });
   await page.locator("#app").evaluate(el => { if (el.classList.contains("menu-open")) throw new Error("Mobile navigation did not close"); });
