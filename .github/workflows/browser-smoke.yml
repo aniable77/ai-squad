@@ -28,11 +28,22 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
+      - name: Serve proposed PR build
+        if: github.event_name == 'pull_request'
+        run: |
+          python3 -m http.server 4173 --directory . > /tmp/combinze-preview.log 2>&1 &
+          echo $! > /tmp/combinze-preview.pid
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4173/ > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/combinze-preview.log
+          exit 1
       - name: Install Playwright
         run: |
           npm install --no-save playwright@1.56.1
           npx playwright install --with-deps chromium
       - name: Test deployed Combinze in Chromium
         env:
-          COMBINZE_BASE_URL: https://aniable77.github.io/ai-squad
+          COMBINZE_BASE_URL: ${{ github.event_name == 'pull_request' && 'http://127.0.0.1:4173' || 'https://aniable77.github.io/ai-squad' }}
         run: node scripts/browser-smoke.mjs
