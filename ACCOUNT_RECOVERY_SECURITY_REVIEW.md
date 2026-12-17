@@ -4,17 +4,19 @@ Status: source-level review only. No migration or function is deployed. This doc
 
 ## Findings
 
-### Release blocker: verify the source of the client-IP header
+### Release gate: verify the managed Supabase client-IP trust boundary
 
-Both Edge Functions currently read `cf-connecting-ip` to form the per-IP HMAC rate-limit key. That header is trustworthy only when the request is guaranteed to pass through Cloudflare and the edge overwrites/controls the header. The Supabase Edge Function URL is independently reachable, and browser CORS plus an exact `Origin` check do not authenticate non-browser callers. A direct caller may be able to supply a forged `cf-connecting-ip` value and evade the per-IP bucket.
+Both Edge Functions read `cf-connecting-ip` to form the per-IP HMAC rate-limit key. Cloudflare documents that, for ordinary incoming requests (not Worker subrequests), this header reflects the visitor IP and is overwritten by Cloudflare. Cloudflare also explicitly warns that visitor-IP headers are not authentication credentials: they are safe for rate limiting only when the Cloudflare-to-origin path is trusted and direct-origin bypass is prevented.
 
-The per-account hourly cap (five attempts per account) still applies independently, and recovery codes have 128 bits of random entropy. However, do not count the IP bucket as a reliable abuse control until the deployment path is verified.
+This Combinze project invokes the Supabase-hosted Function URL directly from the browser. The expected architecture is that the managed Supabase hostname passes through Supabase's own edge gateway, which supplies the Cloudflare header. However, the project source and current account metadata do not independently prove the managed gateway's exact header sanitization and origin path. Do not label this a confirmed exploitable bypass, but do not mark it verified solely from the header name either.
 
-Before release, choose and test one of these approaches:
-- Route reset traffic through a controlled Cloudflare Worker that overwrites a dedicated client-IP header, require a server-only shared authentication secret between Worker and Supabase Function, and prevent direct untrusted invocation from bypassing that gate; or
-- Use a platform-provided client address value whose provenance is documented and verified for Supabase-hosted Edge Functions.
+Before release, verify the managed Supabase endpoint's behavior with a disposable staging project:
+- Send a normal request and record only whether the function receives a valid client-IP value (never log the raw IP).
+- Send a request containing a forged `CF-Connecting-IP` header and confirm the function receives the actual client address rather than the forged value.
+- Confirm the function endpoint cannot be reached through an alternate direct-origin path that bypasses the managed gateway.
+- Confirm the same behavior after any custom-domain, proxy, or Worker routing change.
 
-Do not trust a caller-supplied forwarding header merely because it has a familiar name. Add tests that attempt direct invocation with forged IP headers.
+If the trust boundary cannot be demonstrated, remove reliance on this IP value and place the recovery endpoint behind an authenticated proxy or another verified abuse-control mechanism. CORS and exact-Origin checks are browser protections, not caller authentication.
 
 ### Known fail-closed recovery-code behavior
 
@@ -31,4 +33,4 @@ The reset function atomically consumes a code before calling the Auth Admin pass
 
 ## Release gate
 
-Keep this PR in draft until the IP-header trust boundary is resolved, disposable-account acceptance tests pass, Auth session behavior is verified, and the password-update failure path has a documented support procedure.
+Keep this PR in draft until the managed IP-header trust boundary is verified, disposable-account acceptance tests pass, Auth session behavior is verified, and the password-update failure path has a documented support procedure.
