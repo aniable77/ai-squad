@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+
+const baseURL = (process.env.COMBINZE_BASE_URL || "https://aniable77.github.io/ai-squad/").replace(/\/$/, "");
+const browser = await chromium.launch({ headless: true });
+const failures = [];
+const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+page.on("pageerror", error => failures.push(error.message));
+
+try {
+  const response = await page.goto(baseURL + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
+  assert.ok(response && response.ok(), `Workspace returned HTTP ${response?.status()}`);
+  await assert.doesNotReject(() => page.locator("#introGetStarted").waitFor({ state: "visible", timeout: 20000 }));
+  await page.getByRole("heading", { name: /Four minds\./ }).waitFor({ state: "visible" });
+
+  await page.locator("#introGetStarted").click();
+  await page.locator("#guestMode").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#guestMode").click();
+  await page.locator("#app").waitFor({ state: "visible", timeout: 15000 });
+  await page.locator("#userInput").waitFor({ state: "visible" });
+  assert.equal(await page.locator("#userInput").getAttribute("aria-label"), "Message your squad");
+
+  await page.locator("#menuBtn").click();
+  await page.locator("#app").evaluate(el => { if (!el.classList.contains("menu-open")) throw new Error("Mobile navigation did not open"); });
+  await page.locator("#backdrop").click({ force: true });
+  await page.locator("#app").evaluate(el => { if (el.classList.contains("menu-open")) throw new Error("Mobile navigation did not close"); });
+
+  const dimensions = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, viewport: window.innerWidth }));
+  assert.ok(dimensions.width <= dimensions.viewport + 1, `Mobile horizontal overflow: ${JSON.stringify(dimensions)}`);
+
+  for (const path of ["/status.html", "/support.html"]) {
+    const result = await page.request.get(baseURL + path);
+    assert.ok(result.ok(), `${path} returned HTTP ${result.status()}`);
+    const body = await result.text();
+    assert.ok(body.includes("<title>"), `${path} is missing a document title`);
+  }
+
+  assert.deepEqual(failures, [], "Browser runtime errors were reported");
+  console.log("Browser smoke checks passed: workspace loads, intro/auth/guest entry, composer accessibility, mobile menu open/close, no horizontal overflow, status/support routes, and no uncaught page errors.");
+} finally {
+  await browser.close();
+}
