@@ -55,6 +55,18 @@ try {
   await page.locator("#userInput").waitFor({ state: "visible" });
   assert.equal(await page.locator("#userInput").getAttribute("aria-label"), "Message your squad");
 
+  // On phones, chat metadata/actions live in the sidebar rather than a full-width top row.
+  assert.equal(await page.locator("#mobileChatControls").isVisible(), true, "Mobile chat controls should live in the sidebar");
+  assert.equal(await page.locator("#mobileRenameChat").isVisible(), true, "Mobile rename action should be available");
+  assert.equal(await page.locator("#topbar").count(), 0, "Topbar has no duplicate mobile-only ID");
+  const mobileHeaderHeight = await page.locator(".topbar").evaluate(el => el.getBoundingClientRect().height);
+  assert.ok(mobileHeaderHeight <= 1, `Mobile topbar should not consume chat height (got ${mobileHeaderHeight}px)`);
+  assert.equal(await page.locator("#menuBtn").isVisible(), true, "Floating menu button should remain available");
+  await page.locator("#menuBtn").click();
+  assert.equal(await page.locator("#app").evaluate(el => el.classList.contains("menu-open")), true, "Menu button should open the sidebar");
+  await page.locator("#menuBtn").click();
+  assert.equal(await page.locator("#app").evaluate(el => el.classList.contains("menu-open")), false, "Menu button should close the sidebar");
+
   // Specialist selection stays collapsed until the user asks for it.
   const specialistButton = page.locator("#specialistTrigger");
   assert.equal(await specialistButton.isVisible(), true, "Choose specialists button should be visible");
