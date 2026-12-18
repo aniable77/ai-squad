@@ -1,0 +1,108 @@
+-- Runs against an isolated PostgreSQL database after applying the recovery migration.
+-- This verifies SQL contracts, not Supabase Edge Gateway/IP-header behavior.
+\set ON_ERROR_STOP on
+
+DO $$
+DECLARE
+  v_user uuid := '11111111-1111-4111-8111-111111111111';
+  v_codes text[];
+  v_ip text := repeat('a', 64);
+  v_account text := repeat('b', 64);
+  v_other_ip text := repeat('c', 64);
+  v_result boolean;
+  v_count integer;
+BEGIN
+  INSERT INTO auth.users(id, email) VALUES
+    (v_user, 'u-' || repeat('1',64) || '@users.combinze.invalid');
+
+  -- Client roles cannot read or mutate recovery material or invoke privileged RPCs.
+  IF has_table_privilege('anon', 'public.account_recovery_codes', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.account_recovery_codes', 'SELECT')
+     OR has_table_privilege('anon', 'public.account_recovery_attempts', 'SELECT')
+     OR has_function_privilege('anon', 'public.replace_account_recovery_codes(uuid,text[],boolean)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.lookup_username_auth_user(text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Client role unexpectedly has recovery privileges';
+  END IF;
+
+  IF NOT has_function_privilege('service_role', 'public.replace_account_recovery_codes(uuid,text[],boolean)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.reserve_account_recovery_attempt(text,text)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.lookup_username_auth_user(text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'service_role is missing a required recovery RPC grant';
+  END IF;
+
+  SELECT array_agg(lpad(to_hex(n), 64, '0') ORDER BY n)
+    INTO v_codes FROM generate_series(1, 8) AS n;
+
+  v_result := public.replace_account_recovery_codes(v_user, v_codes, false);
+  IF v_result IS DISTINCT FROM true THEN RAISE EXCEPTION 'Initial enrollment failed'; END IF;
+
+  v_result := public.replace_account_recovery_codes(v_user, v_codes, false);
+  IF v_result IS DISTINCT FROM false THEN RAISE EXCEPTION 'Duplicate enrollment was not rejected'; END IF;
+
+  v_result := public.replace_account_recovery_codes(v_user, v_codes, true);
+  IF v_result IS DISTINCT FROM true THEN RAISE EXCEPTION 'Explicit replacement failed'; END IF;
+
+  SELECT count(*) INTO v_count FROM public.account_recovery_codes WHERE user_id = v_user;
+  IF v_count <> 8 THEN RAISE EXCEPTION 'Expected exactly 8 active recovery rows, got %', v_count; END IF;
+
+  IF public.lookup_username_auth_user('u-' || repeat('1',64) || '@users.combinze.invalid') IS DISTINCT FROM v_user THEN
+    RAISE EXCEPTION 'Internal username alias lookup failed';
+  END IF;
+  IF public.lookup_username_auth_user('attacker@example.com') IS NOT NULL THEN
+    RAISE EXCEPTION 'Lookup accepted a non-internal email';
+  END IF;
+
+  -- Five attempts per account are allowed; the sixth is denied.
+  FOR i IN 1..5 LOOP
+    IF NOT public.reserve_account_recovery_attempt(v_ip, v_account) THEN
+      RAISE EXCEPTION 'Account/IP attempt % was unexpectedly denied', i;
+    END IF;
+  END LOOP;
+  IF public.reserve_account_recovery_attempt(v_ip, v_account) THEN
+    RAISE EXCEPTION 'Sixth account attempt was unexpectedly allowed';
+  END IF;
+
+  -- IP limit is independently enforced across distinct accounts.
+  FOR i IN 1..15 LOOP
+    IF NOT public.reserve_account_recovery_attempt(v_ip, repeat(to_hex(i), 64)) THEN
+      RAISE EXCEPTION 'IP attempt % was unexpectedly denied', i + 5;
+    END IF;
+  END LOOP;
+  IF public.reserve_account_recovery_attempt(v_ip, v_other_ip) THEN
+    RAISE EXCEPTION 'Twenty-first IP attempt was unexpectedly allowed';
+  END IF;
+
+  -- Invalid hash shapes must fail closed.
+  BEGIN
+    PERFORM public.reserve_account_recovery_attempt('not-a-hash', v_account);
+    RAISE EXCEPTION 'Malformed rate-limit key was accepted';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM = 'Malformed rate-limit key was accepted' THEN RAISE; END IF;
+  END;
+END $$;
+
+-- A consumed code cannot be consumed a second time by the same conditional update.
+DO $$
+DECLARE
+  v_user uuid := '11111111-1111-4111-8111-111111111111';
+  v_id uuid;
+  v_first integer;
+  v_second integer;
+BEGIN
+  SELECT id INTO v_id FROM public.account_recovery_codes
+  WHERE user_id = v_user ORDER BY created_at, id LIMIT 1;
+
+  UPDATE public.account_recovery_codes SET consumed_at = now()
+  WHERE id = v_id AND consumed_at IS NULL;
+  GET DIAGNOSTICS v_first = ROW_COUNT;
+
+  UPDATE public.account_recovery_codes SET consumed_at = now()
+  WHERE id = v_id AND consumed_at IS NULL;
+  GET DIAGNOSTICS v_second = ROW_COUNT;
+
+  IF v_first <> 1 OR v_second <> 0 THEN
+    RAISE EXCEPTION 'One-time consumption invariant failed (first %, second %)', v_first, v_second;
+  END IF;
+END $$;
+
+SELECT 'account recovery database tests passed' AS result;
