@@ -24,6 +24,12 @@ If the trust boundary cannot be demonstrated, remove reliance on this IP value a
 
 The reset function atomically consumes a code before calling the Auth Admin password-update API. If that API fails, the code remains consumed and the user may be unable to complete recovery without a separately established support-assisted re-enrollment process; no such process is currently implemented or verified. This avoids allowing concurrent reuse, but can strand a legitimate user if the downstream update fails. Test this failure path and establish support handling before release.
 
+### Session behavior after a recovery password change
+
+Supabase's session documentation says password changes are a session-termination event, and its sign-out documentation distinguishes refresh-token revocation from access-token expiry: revoked refresh tokens cannot mint new sessions, but already-issued access-token JWTs remain valid until their `exp` time. The current recovery handler calls `auth.admin.updateUserById(..., { password })` but does not explicitly invoke a session-revocation operation. Public documentation alone does not establish the exact behavior of this particular Admin API call in the deployed project.
+
+Before release, use disposable accounts with at least two active sessions to verify which refresh tokens remain usable after recovery and whether previously issued access JWTs continue to authorize requests until expiry. If the product requires immediate protection for sensitive actions, consider checking each JWT's `session_id` against `auth.sessions` on those actions; test the performance and coverage of that check. Do not claim immediate global logout unless runtime tests prove it. See [Supabase user sessions](https://supabase.com/docs/guides/auth/sessions) and [Supabase sign-out behavior](https://supabase.com/docs/guides/auth/signout).
+
 ### Operational gap: failed password update after code consumption
 
 The reset handler deliberately consumes a matching recovery code before requesting the Auth password update. If the Auth API rejects or fails that update, the handler returns HTTP 503 and the code remains consumed. This prevents replay, but the repository does not currently implement a support-assisted recovery workflow.
