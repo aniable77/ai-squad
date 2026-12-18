@@ -68,7 +68,12 @@ Deno.serve(async (req: Request) => {
   if (!url || !anonKey || !serviceKey || !pepper || pepper.length < 32) return json({ error: "Password recovery is not configured yet." }, 503);
 
   try {
-    const ip = req.headers.get("cf-connecting-ip") || "unknown";
+    // Hosted Supabase API Gateway exposes Cloudflare visitor-IP metadata.
+    // Never fall back to X-Forwarded-For or a shared "unknown" bucket.
+    const ip = req.headers.get("cf-connecting-ip")?.trim();
+    if (!ip || ip.length > 64 || ip.includes(",") || ip.includes(" ") || ip.includes("\t")) {
+      return json({ error: "Recovery is temporarily unavailable." }, 503);
+    }
     const usernameDigest = await sha256(username);
     const internalEmail = "u-" + usernameDigest + "@users.combinze.invalid";
     const [ipHash, accountHash] = await Promise.all([
