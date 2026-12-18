@@ -103,7 +103,7 @@ Deno.serve(async (req: Request) => {
     if (consumeError || !consumed?.id) return json(generic);
 
     const { error: updateError } = await admin.auth.admin.updateUserById(user.id, { password: newPassword });
-    if (updateError) return json({ error: "The recovery code was accepted but the password update did not complete. Contact support for safe re-enrollment." }, 503);
+    if (updateError) return json({ error: "The recovery code was accepted, but the password update did not complete. This code cannot be reused. Contact the site administrator for next steps." }, 503);
     return json(generic);
   } catch {
     return json({ error: "Password recovery is temporarily unavailable." }, 503);
