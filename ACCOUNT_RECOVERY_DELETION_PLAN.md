@@ -1,29 +1,29 @@
 # Account recovery and deletion — current implementation plan
 
-Updated: 2026-12-16
-Status: recovery code flow is drafted in PR #116 but is not deployed. Account deletion is design-only. This document records a read-only production schema audit; no account data was changed.
+Updated: 2026-12-18
+Status: recovery code flow is drafted in PR #125 but is not deployed. Account deletion is design-only. This document records a read-only production schema audit; no account data was changed.
 
 ## Recovery
 
 ### Current draft
 
-PR #116 contains:
+PR #125 contains:
 - Eight independently generated 128-bit recovery codes for username/password accounts.
 - HMAC-SHA256 keyed hashes only in the database; raw codes are returned once for display.
 - Authenticated enrollment from account settings, requiring a valid session and a fresh current-password check.
 - A sign-in recovery screen accepting username, one-time code, and a new password.
 - Service-role-only SQL functions for code replacement, internal username-alias lookup, and rate-limit reservation.
-- Per-IP and per-account rate limits, exact-origin checks, bounded request bodies, generic responses for unknown usernames/invalid codes, and no-store responses.
+- Per-IP and per-account rate limits, exact-origin checks, bounded request bodies, generic responses for unknown usernames/invalid codes, and no-store responses. The hosted Supabase API Gateway runs through Cloudflare and exposes `cf-connecting-ip` in request metadata; the implementation now rejects a missing or ambiguous value instead of collapsing all callers into an `unknown` bucket. A staging test must still confirm what the function receives when a client attempts to supply that header.
 - Static CI checks; the PR's validation job passed.
 
 ### Not production-ready
 
-- PR #116 is a draft and is not merged or deployed.
+- PR #125 is a draft and is not merged or deployed.
 - The migration and both Edge Functions are absent from the production project. Only `username-signup` is currently deployed.
 - `RECOVERY_CODE_PEPPER` is not configured. It must be generated and stored as an Edge Function secret, never in Git, frontend code, SQL, or chat.
 - Enrollment is opt-in for existing username/password accounts; signup does not automatically issue codes.
 - Codes do not expire automatically. Each is single-use; generating a replacement set invalidates every prior code.
-- The reset endpoint consumes the code before calling the Auth Admin password-update API. If that API fails, the code remains consumed. This is fail-closed but creates a support/re-enrollment requirement; test and document this failure path.
+- The reset endpoint consumes the code before calling the Auth Admin password-update API. If that API fails, the code remains consumed. This is fail-closed but can strand a user who has no other recovery route; keep the feature disabled until a tested support/re-enrollment process exists.
 - Session behavior requires disposable-account verification. Supabase's Sessions guide says a password change terminates a session, but the Admin `updateUserById` reference does not specify every existing-session effect. Verify refresh-token reuse and the residual lifetime of already-issued access JWTs after recovery; do not claim immediate global logout without evidence. If necessary, check JWT `session_id` against `auth.sessions` on sensitive routes.
 - Google OAuth accounts are not covered.
 
@@ -83,6 +83,6 @@ The current Supabase deletion design alone is therefore incomplete: before delet
 
 ## Launch status
 
-Account recovery and account deletion remain production launch blockers. Recovery PR #116 is a static-CI-passing draft, not a live feature. The latest branch-head documentation update is awaiting its own CI result. Deletion has not been implemented. The Cloudflare D1 audit is documented in the merged account-lifecycle audit. No production users, accounts, Auth settings, or recovery data have been changed.
+Account recovery and account deletion remain production launch blockers. Recovery PR #125 is a static-CI-passing draft, not a live feature. The latest branch-head implementation update is awaiting CI. Deletion has not been implemented. The Cloudflare D1 audit is documented in the merged account-lifecycle audit. No production users, accounts, Auth settings, or recovery data have been changed.
 
 The deployed Router source currently contains no D1 deletion statements for `account_daily_messages` or `feedback_submissions`, and no `scheduled()` cleanup handler was found. Therefore neither per-user deletion nor age-based cleanup of guest usage rows, feedback, analytics errors, or daily aggregates is currently automated. Define retention periods and implement verified cleanup before treating account deletion or data minimization as complete.
