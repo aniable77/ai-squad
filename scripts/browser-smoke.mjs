@@ -55,6 +55,17 @@ try {
   await page.locator("#userInput").waitFor({ state: "visible" });
   assert.equal(await page.locator("#userInput").getAttribute("aria-label"), "Message your squad");
 
+  // Specialist selection stays collapsed until the user asks for it.
+  const specialistButton = page.locator("#specialistTrigger");
+  assert.equal(await specialistButton.isVisible(), true, "Choose specialists button should be visible");
+  assert.equal(await specialistButton.getAttribute("aria-expanded"), "false", "Specialist panel should start collapsed");
+  assert.equal(await page.locator("#agentOptions").isVisible(), false, "Specialist choices should be hidden by default");
+  await specialistButton.click();
+  assert.equal(await specialistButton.getAttribute("aria-expanded"), "true", "Specialist panel should open on tap");
+  assert.equal(await page.locator("#agentOptions").isVisible(), true, "Specialist choices should appear when opened");
+  await specialistButton.click();
+  assert.equal(await page.locator("#agentOptions").isVisible(), false, "Specialist panel should collapse on second tap");
+
   // Audit visible workspace descendants, not just document scrollWidth (the
   // phone shell intentionally clips overflow at the body level).
   const workspaceOverflow = await page.evaluate(() => {
