@@ -1,0 +1,13 @@
+# Keep Edge Function gateway authentication aligned with each handler's own auth.
+# Recovery enrollment requires a signed-in user's JWT.
+[functions.account-recovery-enroll]
+verify_jwt = true
+
+# Password reset is intentionally unauthenticated at the gateway; the recovery code
+# is the credential and the handler performs its own validation and rate limiting.
+[functions.account-recovery-reset]
+verify_jwt = false
+
+# Preserve the existing username-signup gateway behavior.
+[functions.username-signup]
+verify_jwt = false
