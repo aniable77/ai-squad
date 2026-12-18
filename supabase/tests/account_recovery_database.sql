@@ -18,18 +18,48 @@ BEGIN
   -- Client roles cannot read or mutate recovery material or invoke privileged RPCs.
   IF has_table_privilege('anon', 'public.account_recovery_codes', 'SELECT')
      OR has_table_privilege('authenticated', 'public.account_recovery_codes', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.account_recovery_codes', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.account_recovery_codes', 'UPDATE')
+     OR has_table_privilege('authenticated', 'public.account_recovery_codes', 'DELETE')
      OR has_table_privilege('anon', 'public.account_recovery_attempts', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.account_recovery_attempts', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.account_recovery_attempts', 'DELETE')
      OR has_function_privilege('anon', 'public.replace_account_recovery_codes(uuid,text[],boolean)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.lookup_username_auth_user(text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'Client role unexpectedly has recovery privileges';
   END IF;
 
-  IF NOT has_function_privilege('service_role', 'public.replace_account_recovery_codes(uuid,text[],boolean)', 'EXECUTE')
+  IF NOT has_table_privilege('service_role', 'public.account_recovery_codes', 'SELECT,INSERT,UPDATE,DELETE')
+     OR NOT has_table_privilege('service_role', 'public.account_recovery_attempts', 'SELECT,INSERT,DELETE')
+     OR NOT has_function_privilege('service_role', 'public.replace_account_recovery_codes(uuid,text[],boolean)', 'EXECUTE')
      OR NOT has_function_privilege('service_role', 'public.reserve_account_recovery_attempt(text,text)', 'EXECUTE')
      OR NOT has_function_privilege('service_role', 'public.lookup_username_auth_user(text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'service_role is missing a required recovery RPC grant';
   END IF;
 
+  SELECT array_agg(lpad(to_hex(n), 64, '0') ORDER BY n)
+    INTO v_codes FROM generate_series(1, 8) AS n;
+
+  -- Malformed and duplicate code sets must be rejected before any replacement.
+  BEGIN
+    PERFORM public.replace_account_recovery_codes(v_user, ARRAY[repeat('a',64)], false);
+    RAISE EXCEPTION 'Wrong-sized code set was accepted';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM = 'Wrong-sized code set was accepted' THEN RAISE; END IF;
+  END;
+  BEGIN
+    PERFORM public.replace_account_recovery_codes(v_user, array_fill(repeat('a',64), ARRAY[8]), false);
+    RAISE EXCEPTION 'Duplicate code hashes were accepted';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM = 'Duplicate code hashes were accepted' THEN RAISE; END IF;
+  END;
+  BEGIN
+    v_codes[1] := 'not-a-valid-hash';
+    PERFORM public.replace_account_recovery_codes(v_user, v_codes, false);
+    RAISE EXCEPTION 'Malformed code hash was accepted';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM = 'Malformed code hash was accepted' THEN RAISE; END IF;
+  END;
   SELECT array_agg(lpad(to_hex(n), 64, '0') ORDER BY n)
     INTO v_codes FROM generate_series(1, 8) AS n;
 
