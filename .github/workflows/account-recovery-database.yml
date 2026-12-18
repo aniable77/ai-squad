@@ -6,6 +6,7 @@ on:
     paths:
       - "migrations/20261216213000_account_recovery_codes.sql"
       - "supabase/tests/account_recovery_database.sql"
+      - "scripts/test-account-recovery-rate-limit-race.sh"
       - ".github/workflows/account-recovery-database.yml"
   workflow_dispatch:
 
