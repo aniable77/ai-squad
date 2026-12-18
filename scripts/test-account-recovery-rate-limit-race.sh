@@ -54,10 +54,8 @@ consume_two=$!
 wait "$consume_one"
 wait "$consume_two"
 
-consumed="$(cat "$tmp/consume-one" "$tmp/consume-two" | grep -c '^t
- || true)"
-rejected="$(cat "$tmp/consume-one" "$tmp/consume-two" | grep -c '^f
- || true)"
+consumed="$(cat "$tmp/consume-one" "$tmp/consume-two" | awk '$0 == "t" { n++ } END { print n+0 }')"
+rejected="$(cat "$tmp/consume-one" "$tmp/consume-two" | awk '$0 == "f" { n++ } END { print n+0 }')"
 if [[ "$consumed" != "1" || "$rejected" != "1" ]]; then
   echo "Expected exactly one concurrent recovery-code consumer; got consumed=$consumed rejected=$rejected"
   cat "$tmp/consume-one" "$tmp/consume-two"
