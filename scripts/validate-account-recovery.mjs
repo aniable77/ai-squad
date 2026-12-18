@@ -42,7 +42,8 @@ for (const [name, source] of [["enrollment", enroll], ["reset", reset]]) {
   has(source, /readLimited\(req/i, name + " must bound request-body reads");
   has(source, /RECOVERY_CODE_PEPPER/i, name + " must require a server-side pepper");
   has(source, /reserve_account_recovery_attempt/i, name + " must enforce the database-backed rate limit");
-  has(source, /req\.headers\.get\("cf-connecting-ip"\) \|\| "unknown"/i, name + " must derive an IP rate-limit key from the Cloudflare forwarding header (deployment trust boundary must be verified)");
+  has(source, /req\.headers\.get\("cf-connecting-ip"\)\?\.trim\(\)/i, name + " must use the hosted Supabase Cloudflare visitor-IP header");
+  has(source, /ip\.includes\(","\)[\s\S]*ip\.includes\(" "\)/i, name + " must fail closed when the visitor-IP header is missing or ambiguous");
   if (/x-forwarded-for/i.test(source)) fail(name + " must not trust a client-supplied forwarded-IP header for rate limiting");
   if (/console\.(log|info|debug)\(/i.test(source)) fail(name + " must not log sensitive account data");
 }
