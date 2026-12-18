@@ -20,7 +20,7 @@ If the trust boundary cannot be demonstrated, remove reliance on this IP value a
 
 ### Known fail-closed recovery-code behavior
 
-The reset function atomically consumes a code before calling the Auth Admin password-update API. If that API fails, the code remains consumed and the user must use a support-assisted recovery/re-enrollment path. This avoids allowing concurrent reuse, but can strand a legitimate user if the downstream update fails. Test this failure path and establish support handling before release.
+The reset function atomically consumes a code before calling the Auth Admin password-update API. If that API fails, the code remains consumed and the user may be unable to complete recovery without a separately established support-assisted re-enrollment process; no such process is currently implemented or verified. This avoids allowing concurrent reuse, but can strand a legitimate user if the downstream update fails. Test this failure path and establish support handling before release.
 
 ### Operational gap: failed password update after code consumption
 
