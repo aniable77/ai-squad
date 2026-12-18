@@ -1268,6 +1268,10 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
  .main:has(#messages) .agent-all{grid-column:1/-1!important;justify-content:center!important}
  .main:has(#messages) .agent-hint{font-size:9px!important;line-height:1.1!important;margin-top:1px!important}
 }
+
+/* The specialist menu is disclosure-controlled, including legacy mobile grid overrides. */
+.agent-picker:not(.open) .agent-options{display:none!important}
+.agent-picker.open .agent-options{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;width:100%;}
 </style>
 <script type="application/ld+json">
 {
