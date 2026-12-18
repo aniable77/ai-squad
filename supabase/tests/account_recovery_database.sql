@@ -15,6 +15,57 @@ BEGIN
   INSERT INTO auth.users(id, email) VALUES
     (v_user, 'u-' || repeat('1',64) || '@users.combinze.invalid');
 
+  -- Both tables must have RLS enabled and no client-facing policies.
+  IF NOT EXISTS (
+       SELECT 1 FROM pg_catalog.pg_class
+       WHERE oid = 'public.account_recovery_codes'::regclass AND relrowsecurity
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM pg_catalog.pg_class
+       WHERE oid = 'public.account_recovery_attempts'::regclass AND relrowsecurity
+     ) THEN
+    RAISE EXCEPTION 'Recovery tables must both have row-level security enabled';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM pg_catalog.pg_policy
+    WHERE polrelid IN (
+      'public.account_recovery_codes'::regclass,
+      'public.account_recovery_attempts'::regclass
+    )
+  ) THEN
+    RAISE EXCEPTION 'Recovery tables must not expose any row-level security policies';
+  END IF;
+
+  -- Every privileged RPC must be SECURITY DEFINER with an empty search_path.
+  IF EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_proc p
+    JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public'
+      AND p.proname IN (
+        'reserve_account_recovery_attempt',
+        'replace_account_recovery_codes',
+        'lookup_username_auth_user'
+      )
+      AND (
+        NOT p.prosecdef
+        OR NOT coalesce(p.proconfig, ARRAY[]::text[]) @> ARRAY['search_path=""']::text[]
+      )
+  ) OR (
+    SELECT count(*)
+    FROM pg_catalog.pg_proc p
+    JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public'
+      AND p.proname IN (
+        'reserve_account_recovery_attempt',
+        'replace_account_recovery_codes',
+        'lookup_username_auth_user'
+      )
+  ) <> 3 THEN
+    RAISE EXCEPTION 'Recovery RPCs must all be SECURITY DEFINER with an empty search_path';
+  END IF;
+
   -- Client roles cannot read or mutate recovery material or invoke privileged RPCs.
   IF has_table_privilege('anon', 'public.account_recovery_codes', 'SELECT')
      OR has_table_privilege('authenticated', 'public.account_recovery_codes', 'SELECT')
