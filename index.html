@@ -1948,7 +1948,7 @@ document.getElementById("generateImageBtn").addEventListener("click", () => {
 document.getElementById("featureClose").addEventListener("click",()=>featureModal.hidden=true);
 featureModal.addEventListener("click",e=>{if(e.target===featureModal)featureModal.hidden=true});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")featureModal.hidden=true});
-document.getElementById("menuBtn").addEventListener("click",openMenu);
+document.getElementById("menuBtn").addEventListener("click",()=>{if(app.classList.contains("menu-open"))closeMenu();else openMenu()});
 document.getElementById("backdrop").addEventListener("click",closeMenu);
 document.getElementById("chatSearch").addEventListener("input",renderList);
 const agentPicker=document.getElementById("agentPicker"),specialistTrigger=document.getElementById("specialistTrigger");function refreshSpecialistTrigger(){const keys=selectedAgents();const names=keys.map(k=>AGENTS[k]?.name||k);specialistTrigger.textContent="Choose specialists · "+(names.length===4?"All Four":names.length?names.join(", "):"None");specialistTrigger.setAttribute("aria-expanded",String(agentPicker.classList.contains("open")));}specialistTrigger.addEventListener("click",()=>{agentPicker.classList.toggle("open");refreshSpecialistTrigger()});agentOptions.addEventListener("change",e=>{makerMode=false;const target=e.target;if(target.matches("input")&&!selectedAgents().length)target.checked=true;updateAgentHint();updateSquadWallpaper();refreshSpecialistTrigger();const c=activeChat();if(c){c.agents=selectedAgents();c.makerMode=false;c.agent=c.agents.length===4?"squad":c.agents.length===1?c.agents[0]:"custom";persist();}});
