@@ -1,6 +1,6 @@
 # Username account recovery — implementation notes
 
-Status: isolated implementation draft on `feature/account-recovery-clean-port-dec16`, ported from draft PR #116 onto current `main`. The current branch's frontend validation workflow passed in run 49948398845; this is static CI validation only, not browser-level or disposable-account end-to-end testing. The sign-in recovery screen and account-settings enrollment UI are now ported onto this branch; browser-level testing remains outstanding. The migration and Edge Functions are not deployed and the feature is not live.
+Status: implementation draft in PR #143 (`port/account-recovery-onto-current-main`) against current `main`. On the current PR head, the isolated PostgreSQL migration tests, Chromium browser smoke tests, and frontend validation all passed. These checks do not constitute disposable-Supabase-account end-to-end testing or verification of the managed IP-header trust boundary. The migration and Edge Functions are not deployed and the feature is not live.
 
 ## What is included
 
@@ -30,10 +30,10 @@ The functions also use Supabase's standard `SUPABASE_URL`, `SUPABASE_ANON_KEY`, 
 ## Known follow-ups
 
 - The frontend recovery UI is integrated but remains unreleased until the backend is configured, deployed, and tested.
-- Session behavior requires disposable-account verification. Supabase's Sessions guide says a password change terminates a session, but the Admin `updateUserById` reference does not specify every existing-session effect. Verify refresh-token reuse and the residual lifetime of already-issued access JWTs after recovery; do not claim immediate global logout without evidence. If necessary, check JWT `session_id` against `auth.sessions` on sensitive routes.
-- The reset endpoint consumes a code before calling the Auth Admin password-update API. If the password update fails, the code remains consumed. This is fail-closed; support-assisted re-enrollment must be planned and the failure path tested.
+- Session behavior remains a release gate. Verify refresh-token reuse and the residual lifetime of already-issued access JWTs after recovery using disposable accounts; do not claim immediate global logout without evidence. If necessary, design and test JWT `session_id` checks against `auth.sessions` on sensitive routes.
+- The reset endpoint consumes a code before calling the Auth Admin password-update API. If the password update fails, the code remains consumed. This is fail-closed, but **no support-assisted re-enrollment procedure is implemented or verified**. Do not promise a support recovery path until an authorized support identity-verification process, operator permissions, audit trail, and safe re-enrollment steps are documented and tested. Never restore a consumed code or bypass the recovery checks manually.
 - Signup does not automatically issue recovery codes. Existing username/password users must opt in through authenticated settings after the feature is released.
 - Recovery codes do not expire automatically; each code is single-use and regeneration invalidates the old set.
 - Google OAuth accounts are intentionally excluded from this username-password recovery flow.
 - The Auth leaked-password protection project setting remains a separate dashboard/Management API task and has not been changed.
-- Do not deploy this draft until the secret is configured and all acceptance tests pass on disposable accounts. The latest static CI pass does not satisfy these runtime gates. The separate `ACCOUNT_RECOVERY_SECURITY_REVIEW.md` records an additional release blocker: verify that the IP rate-limit header cannot be forged by direct callers of the Supabase Function URL.
+- Current PR #143 validation: isolated PostgreSQL migration tests passed; Chromium browser smoke tests passed; frontend validation passed. These are useful CI checks, not production acceptance. Do not deploy this draft until the secret is configured and all acceptance tests pass on disposable accounts. The separate `ACCOUNT_RECOVERY_SECURITY_REVIEW.md` records an additional release blocker: verify that the IP rate-limit header cannot be forged by direct callers of the Supabase Function URL.
