@@ -83,6 +83,6 @@ The current Supabase deletion design alone is therefore incomplete: before delet
 
 ## Launch status
 
-Account recovery and account deletion remain production launch blockers. Recovery PR #125 is a static-CI-passing draft, not a live feature. The latest branch-head documentation update is awaiting its own CI result. Deletion has not been implemented. The Cloudflare D1 audit is documented in the merged account-lifecycle audit. No production users, accounts, Auth settings, or recovery data have been changed.
+Account recovery and account deletion remain production launch blockers. Recovery PR #143 is a draft, not a live feature. On the current PR head, frontend validation, isolated PostgreSQL database tests, and Chromium browser smoke tests have passed; these checks do not replace hosted Supabase acceptance testing. Deletion has not been implemented. The Cloudflare D1 audit is documented in the merged account-lifecycle audit. No production users, accounts, Auth settings, or recovery data have been changed.
 
 The deployed Router source currently contains no D1 deletion statements for `account_daily_messages` or `feedback_submissions`, and no `scheduled()` cleanup handler was found. Therefore neither per-user deletion nor age-based cleanup of guest usage rows, feedback, analytics errors, or daily aggregates is currently automated. Define retention periods and implement verified cleanup before treating account deletion or data minimization as complete.
