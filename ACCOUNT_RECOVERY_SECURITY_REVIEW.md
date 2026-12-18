@@ -20,6 +20,31 @@ Before release, verify the managed Supabase endpoint's behavior with a disposabl
 
 If the trust boundary cannot be demonstrated, remove reliance on this IP value and place the recovery endpoint behind an authenticated proxy or another verified abuse-control mechanism. CORS and exact-Origin checks are browser protections, not caller authentication.
 
+### Proposed alternative: authenticated Cloudflare recovery proxy (not implemented)
+
+A safer architecture is to make a dedicated Cloudflare Worker the only accepted caller of the two recovery handlers. This is a design proposal, not a deployed change, and it must be implemented and tested in a non-production environment before it can replace the current release gate.
+
+1. The browser calls a dedicated recovery route on the Worker, not the Supabase Function URL. The Worker enforces the exact allowed origin, method, JSON content type, and a small request-body limit.
+2. At the Worker ingress, obtain the visitor address from the request's Cloudflare-provided `CF-Connecting-IP` value. Do not accept an IP value supplied in the JSON body or a client-controlled alternate header. This is specifically the ordinary incoming Worker request path; do not derive trust from a Worker subrequest header.
+3. Apply a dedicated Cloudflare Rate Limiting binding keyed by a normalized IP value (and route). This is a coarse edge abuse-control layer only: Cloudflare documents that Worker rate limits are approximate, location-local, and can temporarily exceed their configured threshold. Keep the existing database per-account rate limit as the authoritative strict control. Do not claim the Worker binding provides a global strict limit.
+4. The Worker forwards the original request body and, for enrollment, the caller's bearer session token to the Supabase Function. It signs a canonical request envelope with a high-entropy server-only HMAC secret shared only by the Worker and the Edge Functions. The signed fields must bind the HTTP method, exact function path, timestamp, unique nonce, body digest, and normalized visitor-IP value. Never put this secret in browser code, a public variable, logs, or Git.
+5. Each Edge Function verifies the HMAC in constant time, rejects stale timestamps, and atomically consumes the nonce through a service-role-only database RPC with a uniqueness constraint and short retention. Reject missing, invalid, expired, or reused signatures before rate-limit reservation, username lookup, code consumption, or other sensitive work. A timestamp alone is not replay protection.
+6. Only after the proxy signature is verified may the Edge Function use the signed visitor-IP value for its HMAC rate-limit key. Ignore any unsigned client-supplied visitor-IP header. Keep enrollment's user JWT and fresh-password verification, reset's one-time-code validation, atomic code consumption, and database account limits unchanged.
+7. The direct Supabase Function URL remains network-reachable, but direct requests without a valid proxy signature must fail closed. CORS and Origin checks remain defense-in-depth only; they are not the proxy authentication mechanism.
+
+Required implementation and acceptance tests:
+- Add the proxy Worker as source-controlled code and a separate non-production deployment configuration. Do not edit or redeploy the existing production AI router as a shortcut.
+- Store a new random proxy HMAC secret in both non-production services through their secret-management interfaces; never reuse the recovery-code pepper for this purpose.
+- Test normal proxied enrollment and reset with disposable accounts.
+- Test direct calls to both Supabase URLs with missing, forged, stale, malformed, and replayed signatures; every case must fail before sensitive operations.
+- Test tampered method, path, body, timestamp, nonce, and IP fields.
+- Test concurrent replay of the same signed request; exactly one nonce consumption may succeed.
+- Test Cloudflare per-IP rate limiting as a supplementary control and database per-account limits as the authoritative control.
+- Test that a proxy outage fails closed and does not silently fall back to direct Supabase calls.
+- Verify that logs never contain raw visitor IPs, bearer tokens, recovery codes, passwords, or signatures.
+
+This architecture reduces dependence on an undocumented Supabase header behavior because the Edge Function trusts only a cryptographically authenticated request envelope. It still requires secure management of the shared secret, correct canonicalization, nonce storage, source-controlled Worker code, and hosted end-to-end verification. Do not mark the IP trust boundary closed until all of these checks pass.
+
 ### Known fail-closed recovery-code behavior
 
 The reset function atomically consumes a code before calling the Auth Admin password-update API. If that API fails, the code remains consumed and the user may be unable to complete recovery without a separately established support-assisted re-enrollment process; no such process is currently implemented or verified. This avoids allowing concurrent reuse, but can strand a legitimate user if the downstream update fails. Test this failure path and establish support handling before release.
@@ -54,4 +79,4 @@ Until that procedure exists and has been tested, the user-facing failure message
 
 ## Release gate
 
-Keep this PR in draft until the managed IP-header trust boundary is verified, disposable-account acceptance tests pass, Auth session behavior is verified, and the password-update failure path has a documented and tested support procedure. The current CI suite passing does not satisfy these runtime gates.
+Keep this PR in draft until the managed IP-header trust boundary is verified or replaced by the authenticated proxy design above, disposable-account acceptance tests pass, Auth session behavior is verified, and the password-update failure path has a documented and tested support procedure. The current CI suite passing does not satisfy these runtime gates.
