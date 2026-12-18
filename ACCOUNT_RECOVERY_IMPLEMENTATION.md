@@ -1,6 +1,6 @@
 # Username account recovery — implementation notes
 
-Status: implementation draft in PR #143 (`port/account-recovery-onto-current-main`) against current `main`. On the current PR head, frontend validation, isolated PostgreSQL migration tests (including the concurrent rate-limit reservation race test), and Chromium browser smoke tests all passed. These checks do not constitute disposable-Supabase-account end-to-end testing or verification of the managed IP-header trust boundary. The migration and Edge Functions are not deployed and the feature is not live.
+Status: implementation draft in PR #143 (`port/account-recovery-onto-current-main`) against current `main`. On PR head `dcae9089e6337a33857e7ad05c9010b994ce9a0f`, frontend validation, isolated PostgreSQL migration/security assertions, concurrent rate-limit reservation and one-time-code consumption race tests, and Chromium browser smoke tests all passed. These checks do not constitute disposable-Supabase-account end-to-end testing or verification of the managed IP-header trust boundary. The migration and Edge Functions are not deployed and the feature is not live.
 
 ## What is included
 
@@ -11,6 +11,7 @@ Status: implementation draft in PR #143 (`port/account-recovery-onto-current-mai
 - `account-recovery-reset`: accepts username, one recovery code, and a new password. It uses generic responses for unknown usernames/invalid codes, consumes a matching code with an atomic conditional update, then updates only the matching Auth user.
 - Request body limits, exact-origin checks, JSON content-type checks, no-store response headers, and fail-closed secret/config checks.
 - A static CI validator for the important security invariants.
+- Isolated PostgreSQL CI that executes both concurrency race tests as an explicit workflow step.
 
 ## Required secret
 
@@ -36,4 +37,4 @@ The functions also use Supabase's standard `SUPABASE_URL`, `SUPABASE_ANON_KEY`, 
 - Recovery codes do not expire automatically; each code is single-use and regeneration invalidates the old set.
 - Google OAuth accounts are intentionally excluded from this username-password recovery flow.
 - The Auth leaked-password protection project setting remains a separate dashboard/Management API task and has not been changed.
-- Current PR #143 validation: isolated PostgreSQL migration tests passed; Chromium browser smoke tests passed; frontend validation passed. These are useful CI checks, not production acceptance. Do not deploy this draft until the secret is configured and all acceptance tests pass on disposable accounts. The separate `ACCOUNT_RECOVERY_SECURITY_REVIEW.md` records an additional release blocker: verify that the IP rate-limit header cannot be forged by direct callers of the Supabase Function URL.
+- Current PR #143 CI: frontend validation passed; isolated PostgreSQL migration/security assertions passed; the workflow's concurrent rate-limit and one-time-code race test step passed; Chromium browser smoke tests passed. These are useful CI checks, not production acceptance. Do not deploy this draft until the secret is configured and all acceptance tests pass on disposable accounts. The separate `ACCOUNT_RECOVERY_SECURITY_REVIEW.md` records an additional release blocker: verify that the IP rate-limit header cannot be forged by direct callers of the Supabase Function URL.
