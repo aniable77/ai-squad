@@ -57,3 +57,11 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d combinze_test -v ON_ERROR_STOP=1 -f supabase/tests/account_recovery_database.sql
+      - name: Run concurrent rate-limit and one-time-code race tests
+        env:
+          PGPASSWORD: postgres
+          PGHOST: localhost
+          PGPORT: 5432
+          PGUSER: postgres
+          PGDATABASE: combinze_test
+        run: bash scripts/test-account-recovery-rate-limit-race.sh
