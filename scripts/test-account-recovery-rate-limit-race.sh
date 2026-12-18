@@ -38,4 +38,30 @@ if [[ "$allowed" != "1" || "$denied" != "1" ]]; then
   exit 1
 fi
 
-echo "Concurrent account recovery rate-limit test passed."
+
+# Also race two independent consumers against the same one-time code. Exactly
+# one conditional UPDATE may claim the row; the other must observe it consumed.
+user_id="11111111-1111-4111-8111-111111111111"
+code_hash="$(printf 'f%.0s' {1..64})"
+psql -h "$host" -p "$port" -U "$user" -d "$database" -v ON_ERROR_STOP=1 \
+  -c "INSERT INTO public.account_recovery_codes(user_id, code_hash) VALUES ('$user_id', '$code_hash') ON CONFLICT (code_hash) DO UPDATE SET consumed_at = NULL" >/dev/null
+
+consume_sql="WITH claimed AS (UPDATE public.account_recovery_codes SET consumed_at = now() WHERE user_id = '$user_id' AND code_hash = '$code_hash' AND consumed_at IS NULL RETURNING id) SELECT EXISTS (SELECT 1 FROM claimed)"
+psql -h "$host" -p "$port" -U "$user" -d "$database" -v ON_ERROR_STOP=1 -At -c "$consume_sql" >"$tmp/consume-one" &
+consume_one=$!
+psql -h "$host" -p "$port" -U "$user" -d "$database" -v ON_ERROR_STOP=1 -At -c "$consume_sql" >"$tmp/consume-two" &
+consume_two=$!
+wait "$consume_one"
+wait "$consume_two"
+
+consumed="$(cat "$tmp/consume-one" "$tmp/consume-two" | grep -c '^t
+ || true)"
+rejected="$(cat "$tmp/consume-one" "$tmp/consume-two" | grep -c '^f
+ || true)"
+if [[ "$consumed" != "1" || "$rejected" != "1" ]]; then
+  echo "Expected exactly one concurrent recovery-code consumer; got consumed=$consumed rejected=$rejected"
+  cat "$tmp/consume-one" "$tmp/consume-two"
+  exit 1
+fi
+
+echo "Concurrent account recovery rate-limit and one-time-code consumption tests passed."
