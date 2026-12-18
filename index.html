@@ -1065,12 +1065,14 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
   overflow:hidden!important;transform:none!important;
  }
  .topbar{
-  position:relative!important;z-index:5!important;flex:0 0 calc(58px + env(safe-area-inset-top))!important;
-  width:100%!important;height:calc(58px + env(safe-area-inset-top))!important;
-  min-height:calc(58px + env(safe-area-inset-top))!important;max-width:100%!important;
-  padding:env(safe-area-inset-top) 12px 0!important;box-sizing:border-box!important;
+  position:relative!important;z-index:5!important;flex:0 0 0px!important;
+  width:100%!important;height:0!important;min-height:0!important;max-height:0!important;
+  max-width:100%!important;padding:0!important;margin:0!important;border:0!important;
+  overflow:visible!important;box-sizing:border-box!important;
  }
- .top-left,.top-right{min-width:0!important;gap:7px!important}
+ .top-left,.top-right{display:none!important}
+ .mobile-menu{display:grid!important;position:fixed!important;left:12px!important;
+  top:calc(env(safe-area-inset-top) + 8px)!important;z-index:12!important}
  .current-title{max-width:42vw!important;min-width:0!important;overflow:hidden!important;text-overflow:ellipsis!important}
  .content{
   display:flex!important;flex:1 1 0!important;flex-direction:column!important;
