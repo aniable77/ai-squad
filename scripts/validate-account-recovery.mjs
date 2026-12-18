@@ -68,6 +68,9 @@ has(reset, /"account:" \+ internalEmail/, "reset rate limit must use the same in
 has(reset, /\.is\("consumed_at", null\)/i, "reset must consume codes only once with an atomic conditional update");
 has(reset, /updateUserById\(user\.id, \{ password: newPassword \}\)/i, "reset must update only the resolved Auth user");
 has(reset, /if \(updateError\) return json\(\{ error:/i, "a failed Auth password update must not be reported as success");
+has(reset, /This code cannot be reused/i, "failed password updates must explain that the consumed code cannot be reused");
+if (/Contact support for safe re-enrollment/i.test(reset)) fail("reset must not promise an unimplemented support recovery path");
+
 has(reset, /const generic = \{ success: true/i, "invalid usernames and codes must not reveal account existence");
 has(reset, /Cache-Control.*no-store/i, "recovery responses must not be cached");
 if (!frontend.includes('id="forgotPasswordLink"')) fail("sign-in screen must expose the recovery path");
