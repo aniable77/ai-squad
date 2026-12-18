@@ -1272,6 +1272,19 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 /* The specialist menu is disclosure-controlled, including legacy mobile grid overrides. */
 .main:has(#messages) .agent-picker:not(.open) .agent-options,.agent-picker:not(.open) .agent-options{display:none!important}
 .agent-picker.open .agent-options{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;width:100%;}
+
+.mobile-chat-controls{display:none}
+@media (max-width:760px), (pointer:coarse) and (max-device-width:760px){
+ .topbar{height:0!important;min-height:0!important;flex:0 0 0!important;padding:0!important;margin:0!important;border:0!important;overflow:visible!important}
+ .top-left,.top-right{display:none!important}
+ .mobile-menu{display:grid!important;position:fixed!important;left:12px!important;top:calc(env(safe-area-inset-top) + 8px)!important;z-index:12!important;width:42px!important;height:42px!important;background:#171d2d!important;border:1px solid #343d52!important;border-radius:13px!important;box-shadow:0 4px 18px #0008}
+ .mobile-chat-controls{display:block;margin:10px 0 16px;padding:12px;border:1px solid #30394c;border-radius:14px;background:#111725}
+ .mobile-chat-current{display:flex;flex-direction:column;gap:4px;min-width:0;margin-bottom:10px}
+ .mobile-chat-current strong{font-size:14px;color:#f1f3fa;overflow-wrap:anywhere}
+ .mobile-chat-current span{font-size:11px;color:#8995ad}
+ .mobile-chat-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+ .mobile-chat-actions button{min-height:36px;padding:7px 8px;border:1px solid #30394c;border-radius:9px;background:#1a2232;color:#dce3f2;font-size:11px;font-weight:650}
+}
 </style>
 <script type="application/ld+json">
 {
@@ -1302,6 +1315,15 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
  <aside class="sidebar" aria-label="Chat navigation">
   <div class="brand"><div class="brand-mark">✦</div><div><div class="brand-name">COMBINZE</div><div class="brand-sub">ONE WORKSPACE. MANY MINDS.</div></div></div>
   <button class="new-chat" id="newChat"><span>＋</span> New chat</button>
+  <section class="mobile-chat-controls" id="mobileChatControls" aria-label="Current chat controls">
+   <div class="mobile-chat-current"><strong id="mobileCurrentTitle">New chat</strong><span id="mobileSyncStatus" role="status" aria-live="polite">Local save</span></div>
+   <div class="mobile-chat-actions">
+    <button type="button" id="mobileRenameChat">Rename chat</button>
+    <button type="button" id="mobileExportChat">Export chat</button>
+    <button type="button" id="mobileExportAllData">Export all data</button>
+    <button type="button" id="mobileClearChat">Clear messages</button>
+   </div>
+  </section>
   <nav class="workspace-nav" aria-label="Workspace">
    <div class="nav-caption">Workspace</div>
    <button type="button" data-view="scheduled"><span class="nav-icon">◷</span> Scheduled</button>
@@ -1933,6 +1955,15 @@ document.getElementById("renameChat").addEventListener("click",renameChat);
 document.getElementById("exportChat").addEventListener("click",exportChat);
 document.getElementById("exportAllData").addEventListener("click",exportAllData);
 document.getElementById("clearChat").addEventListener("click",clearChat);
+document.getElementById("mobileRenameChat").addEventListener("click",renameChat);
+document.getElementById("mobileExportChat").addEventListener("click",exportChat);
+document.getElementById("mobileExportAllData").addEventListener("click",exportAllData);
+document.getElementById("mobileClearChat").addEventListener("click",clearChat);
+const mobileTitleMirror=document.getElementById("mobileCurrentTitle"),mobileSyncMirror=document.getElementById("mobileSyncStatus");
+const syncMobileChatMeta=()=>{mobileTitleMirror.textContent=currentTitle.textContent||"New chat";const status=document.getElementById("cloudSyncStatus");if(status)mobileSyncMirror.textContent=status.textContent||"Local save"};
+new MutationObserver(syncMobileChatMeta).observe(currentTitle,{childList:true,subtree:true,characterData:true});
+const desktopSync=document.getElementById("cloudSyncStatus");if(desktopSync)new MutationObserver(syncMobileChatMeta).observe(desktopSync,{childList:true,subtree:true,characterData:true});
+syncMobileChatMeta();
 document.addEventListener("click",e=>{if(!e.target.closest(".top-actions"))closeActionMenu()});
 if(!activeId&&chats.length)activeId=chats[0].id;
 renderAll();
