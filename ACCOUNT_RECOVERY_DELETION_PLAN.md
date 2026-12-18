@@ -1,6 +1,6 @@
 # Account recovery and deletion — current implementation plan
 
-Updated: 2026-12-16
+Updated: 2026-12-18
 Status: recovery code flow is drafted in PR #143 but is not deployed. Account deletion is design-only. This document records a read-only production schema audit; no account data was changed.
 
 ## Recovery
@@ -14,7 +14,7 @@ PR #143 contains:
 - A sign-in recovery screen accepting username, one-time code, and a new password.
 - Service-role-only SQL functions for code replacement, internal username-alias lookup, and rate-limit reservation.
 - Per-IP and per-account rate limits, exact-origin checks, bounded request bodies, generic responses for unknown usernames/invalid codes, and no-store responses.
-- Static CI checks and isolated PostgreSQL tests, including a concurrent rate-limit reservation race test.
+- Static CI checks and isolated PostgreSQL tests, including executed concurrent rate-limit reservation and one-time-code consumption race tests.
 
 ### Not production-ready
 
@@ -53,7 +53,7 @@ The application-owned schema currently has six tables, all with RLS enabled:
 | `app_control` | Global emergency-control record; never delete for one user |
 | `username_signup_attempts` | IP-based rate-limit ledger without user FK; define short retention/cleanup separately |
 
-No custom non-system schema or Supabase Storage buckets were found in the Supabase inventory. A separate Cloudflare D1 audit found the `combinze-usage-ledger` database with `account_daily_messages`, `feedback_submissions`, `usage_daily`, `budget_settings`, and `analytics_errors`. Per-user deletion must remove only the verified user's `user:<Auth user ID>` usage rows and `feedback_submissions` rows. Preserve global aggregates/configuration and handle guest-hash usage rows and identity-free operational logs under explicit retention policies. The deployed Router currently has no per-user D1 deletion operation or scheduled retention cleanup. Supabase-managed Auth tables have their own relationships; do not directly modify them. Re-run both inventories immediately before implementation.
+No custom non-system schema or Supabase Storage buckets were found in the Supabase inventory. A separate Cloudflare D1 audit found the `combinze-usage-ledger` database with `account_daily_messages`, `feedback_submissions`, `usage_daily`, `budget_settings`, and `analytics_errors`. Per-user deletion must remove only the verified user's `user:<Auth user ID>` usage rows and `feedback_submissions` rows. Preserve global aggregates/configuration and handle guest-hash usage rows and identity-free operational logs under explicit retention policies. The deployed Router currently has no per-user D1 deletion operation or scheduled retention cleanup. Re-run both inventories immediately before implementation.
 
 A separate read-only Cloudflare D1 audit found the `combinze-usage-ledger` database with five application tables:
 
@@ -83,6 +83,6 @@ The current Supabase deletion design alone is therefore incomplete: before delet
 
 ## Launch status
 
-Account recovery and account deletion remain production launch blockers. Recovery PR #143 is a draft, not a live feature. On the current PR head, frontend validation, isolated PostgreSQL database tests, and Chromium browser smoke tests have passed; these checks do not replace hosted Supabase acceptance testing. Deletion has not been implemented. The Cloudflare D1 audit is documented in the merged account-lifecycle audit. No production users, accounts, Auth settings, or recovery data have been changed.
+Account recovery and account deletion remain production launch blockers. Recovery PR #143 is a draft, not a live feature. On PR head `dcae9089e6337a33857e7ad05c9010b994ce9a0f`, frontend validation, isolated PostgreSQL migration/security assertions, the explicit concurrent rate-limit and one-time-code race test step, and Chromium browser smoke tests all passed; these checks do not replace hosted Supabase acceptance testing. Deletion has not been implemented. The Cloudflare D1 audit is documented in the merged account-lifecycle audit. No production users, accounts, Auth settings, or recovery data have been changed.
 
 The deployed Router source currently contains no D1 deletion statements for `account_daily_messages` or `feedback_submissions`, and no `scheduled()` cleanup handler was found. Therefore neither per-user deletion nor age-based cleanup of guest usage rows, feedback, analytics errors, or daily aggregates is currently automated. Define retention periods and implement verified cleanup before treating account deletion or data minimization as complete.
