@@ -1,13 +1,13 @@
 # Account recovery and deletion — current implementation plan
 
 Updated: 2026-12-16
-Status: recovery code flow is drafted in PR #125 but is not deployed. Account deletion is design-only. This document records a read-only production schema audit; no account data was changed.
+Status: recovery code flow is drafted in PR #143 but is not deployed. Account deletion is design-only. This document records a read-only production schema audit; no account data was changed.
 
 ## Recovery
 
 ### Current draft
 
-PR #125 contains:
+PR #143 contains:
 - Eight independently generated 128-bit recovery codes for username/password accounts.
 - HMAC-SHA256 keyed hashes only in the database; raw codes are returned once for display.
 - Authenticated enrollment from account settings, requiring a valid session and a fresh current-password check.
@@ -18,7 +18,7 @@ PR #125 contains:
 
 ### Not production-ready
 
-- PR #125 is a draft and is not merged or deployed.
+- PR #143 is a draft and is not merged or deployed.
 - The migration and both Edge Functions are absent from the production project. Only `username-signup` is currently deployed.
 - `RECOVERY_CODE_PEPPER` is not configured. It must be generated and stored as an Edge Function secret, never in Git, frontend code, SQL, or chat.
 - Enrollment is opt-in for existing username/password accounts; signup does not automatically issue codes.
