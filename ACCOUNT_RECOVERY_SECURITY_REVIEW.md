@@ -22,6 +22,19 @@ If the trust boundary cannot be demonstrated, remove reliance on this IP value a
 
 The reset function atomically consumes a code before calling the Auth Admin password-update API. If that API fails, the code remains consumed and the user must use a support-assisted recovery/re-enrollment path. This avoids allowing concurrent reuse, but can strand a legitimate user if the downstream update fails. Test this failure path and establish support handling before release.
 
+### Operational gap: failed password update after code consumption
+
+The reset handler deliberately consumes a matching recovery code before requesting the Auth password update. If the Auth API rejects or fails that update, the handler returns HTTP 503 and the code remains consumed. This prevents replay, but the repository does not currently implement a support-assisted recovery workflow.
+
+Before release, the product owner must define and test a support procedure that:
+- verifies account ownership using an established, independent identity-verification process (not merely the username, a failed recovery code, or an email address supplied in the request);
+- limits re-enrollment authority to specifically authorized operators;
+- records an auditable case and operator action without recording passwords or raw recovery codes;
+- issues a fresh enrollment only after the independent verification is complete; and
+- never reactivates the consumed code, weakens rate limits, or creates a universal recovery bypass.
+
+Until that procedure exists and has been tested, the user-facing failure message must not imply that support can already complete recovery. Treat this as a release blocker, not as a completed fallback.
+
 ### Other source-level checks
 
 - Reset lookup uses a synthetic alias derived from normalized username; account existence and invalid-code cases return the same generic success body.
@@ -33,4 +46,4 @@ The reset function atomically consumes a code before calling the Auth Admin pass
 
 ## Release gate
 
-Keep this PR in draft until the managed IP-header trust boundary is verified, disposable-account acceptance tests pass, Auth session behavior is verified, and the password-update failure path has a documented support procedure.
+Keep this PR in draft until the managed IP-header trust boundary is verified, disposable-account acceptance tests pass, Auth session behavior is verified, and the password-update failure path has a documented and tested support procedure. The current CI suite passing does not satisfy these runtime gates.
