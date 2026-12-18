@@ -6,6 +6,7 @@ const enroll = readFileSync("supabase/functions/account-recovery-enroll/index.ts
 const reset = readFileSync("supabase/functions/account-recovery-reset/index.ts", "utf8");
 const signup = readFileSync("supabase/functions/username-signup/index.ts", "utf8");
 const frontend = readFileSync("index.html", "utf8");
+const config = readFileSync("supabase/config.toml", "utf8");
 const fail = (message) => { throw new Error("Account recovery validation failed: " + message); };
 for (const path of ["supabase/functions/account-recovery-enroll/index.ts", "supabase/functions/account-recovery-reset/index.ts"]) {
   try {
@@ -16,6 +17,11 @@ for (const path of ["supabase/functions/account-recovery-enroll/index.ts", "supa
 }
 
 const has = (source, pattern, message) => { if (!pattern.test(source)) fail(message); };
+
+// Gateway JWT verification is part of the recovery authentication boundary.
+has(config, /\\[functions\\.account-recovery-enroll\\][\\s\\S]*?verify_jwt\\s*=\\s*true/i, "enrollment must require a valid user JWT at the gateway");
+has(config, /\\[functions\\.account-recovery-reset\\][\\s\\S]*?verify_jwt\\s*=\\s*false/i, "password reset must allow code-authenticated requests through the gateway");
+has(config, /\\[functions\\.username-signup\\][\\s\\S]*?verify_jwt\\s*=\\s*false/i, "username signup gateway behavior must remain explicitly configured");
 
 has(migration, /create table if not exists public\.account_recovery_codes[\s\S]*references auth\.users\(id\) on delete cascade/i, "recovery codes must be scoped to Auth users and cascade on deletion");
 has(migration, /alter table public\.account_recovery_codes enable row level security/i, "recovery codes table must enable RLS");
