@@ -1,0 +1,80 @@
+# Combinze terms of service — review draft
+
+**DRAFT ONLY — NOT APPROVED FOR PUBLICATION OR EFFECTIVE USE**
+
+Prepared 2026-12-18 as an internal starting point. This is not legal advice or an enforceable final agreement. The responsible adult/operator and a qualified legal reviewer must complete the placeholders, confirm the service's audience and jurisdiction, and approve the final terms before publication or user acceptance.
+
+## 1. Operator and contact
+
+- Legal operator: **[REQUIRED — legal name/entity]**
+- Contact address: **[REQUIRED — monitored contact method]**
+- Governing law and venue: **[REQUIRED — qualified legal review]**
+- Effective date: **[REQUIRED]**
+
+## 2. The service
+
+Combinze is an AI workspace that provides chat and related features through a web application. Features, models, limits, availability, and integrations may change. Some features may be experimental, unavailable, or subject to usage limits.
+
+## 3. Eligibility and accounts
+
+**[REQUIRED LEGAL/OPERATOR DECISION]** The operator must set a lawful minimum age, determine whether parental/guardian consent is required, and implement any necessary age-appropriate protections before accepting users. Do not publish or rely on a minimum-age statement until reviewed for the service's intended audience and applicable law.
+
+Users must provide accurate account information, keep credentials and recovery codes private, and promptly report suspected account compromise. Google sign-in and username/password accounts may have different account-recovery options.
+
+## 4. Acceptable use
+
+Users must not:
+- use Combinze to violate laws or others' rights;
+- attempt to access another person's account or data;
+- interfere with, disrupt, probe, or overload the service;
+- upload malicious code or content intended to compromise systems;
+- use the service to harass, threaten, exploit, or deceive others;
+- submit content they do not have the right to share;
+- attempt to bypass safety, security, or usage controls.
+
+The final policy should add clear reporting and enforcement procedures.
+
+## 5. User content and AI output
+
+Users retain whatever rights they have in the content they submit. Users are responsible for ensuring they have the necessary rights and permissions to submit it. To operate the service, Combinze and its providers may process submitted prompts, conversation context, and attachments as described in the approved Privacy Notice.
+
+AI-generated output may be inaccurate, incomplete, outdated, or unsuitable. Users must independently review important outputs and must not treat AI responses as professional legal, medical, financial, or other expert advice.
+
+**[REQUIRED]** The operator/legal reviewer must define a narrow, appropriate license to process user content for providing, securing, and improving the service, if any. Do not add a broad ownership transfer or training license without an explicit reviewed decision and matching privacy disclosures.
+
+## 6. Availability and changes
+
+The service is provided on an evolving basis. The operator may change, suspend, or discontinue features for maintenance, security, legal compliance, or operational reasons. The final agreement must explain any notice obligations and user options.
+
+## 7. Contributions and payments
+
+The current support page states checkout is not connected and does not collect payment details or charge users. Verify that remains true. No contribution, subscription, or paid feature should be represented as available until the payment provider, prices, refund/cancellation terms, taxes, and adult-managed merchant account are configured and reviewed.
+
+## 8. Privacy
+
+Use of the service is also subject to the approved Combinze Privacy Notice. That notice must be published and linked before users are asked to accept these terms.
+
+## 9. Suspension and termination
+
+**[REQUIRED]** Define fair, proportionate suspension and termination rules, notice/appeal handling where appropriate, and what happens to user content and account data. Do not promise account deletion until the complete Supabase and Cloudflare data-deletion workflow is implemented and tested.
+
+## 10. Disclaimers and liability
+
+**[REQUIRED LEGAL REVIEW]** Any warranty disclaimer, limitation of liability, indemnity, dispute-resolution, arbitration, class-action, and consumer-rights language must be drafted by a qualified reviewer for the actual operator and jurisdictions. Do not insert generic clauses or assume they are enforceable.
+
+## 11. Changes and contact
+
+The final agreement must state how changes are communicated and provide a monitored contact method: **[REQUIRED]**.
+
+---
+
+## Publication checklist — all must be completed
+
+- [ ] Confirm legal operator, contact, jurisdiction, and effective date.
+- [ ] Set minimum age and guardian-consent requirements after qualified review.
+- [ ] Approve acceptable-use, enforcement, user-content license, and termination rules.
+- [ ] Confirm privacy notice is complete, accurate, published, and linked.
+- [ ] Confirm checkout remains disabled or complete full payment/refund/cancellation disclosures before enabling it.
+- [ ] Complete consumer-rights, liability, dispute, and other legal review.
+- [ ] Have the responsible adult/operator and qualified legal reviewer approve the final text.
+- [ ] Only then publish and require acceptance where appropriate.
