@@ -14,12 +14,12 @@ PR #143 contains:
 - A sign-in recovery screen accepting username, one-time code, and a new password.
 - Service-role-only SQL functions for code replacement, internal username-alias lookup, and rate-limit reservation.
 - Per-IP and per-account rate limits, exact-origin checks, bounded request bodies, generic responses for unknown usernames/invalid codes, and no-store responses.
-- Static CI checks; the PR's validation job passed.
+- Static CI checks and isolated PostgreSQL tests, including a concurrent rate-limit reservation race test.
 
 ### Not production-ready
 
 - PR #143 is a draft and is not merged or deployed.
-- The migration and both Edge Functions are absent from the production project. Only `username-signup` is currently deployed.
+- The migration and both Edge Functions are absent from the production project. Only `username-signup` is currently deployed. A temporary Supabase hosted branch could not be created because database branching requires Pro or above; no branch was created and no branch charge started. Continue with isolated CI tests until an eligible non-production environment is available.
 - `RECOVERY_CODE_PEPPER` is not configured. It must be generated and stored as an Edge Function secret, never in Git, frontend code, SQL, or chat.
 - Enrollment is opt-in for existing username/password accounts; signup does not automatically issue codes.
 - Codes do not expire automatically. Each is single-use; generating a replacement set invalidates every prior code.
