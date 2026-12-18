@@ -1,13 +1,13 @@
 # Account recovery and deletion — current implementation plan
 
 Updated: 2026-12-16
-Status: recovery code flow is drafted in PR #116 but is not deployed. Account deletion is design-only. This document records a read-only production schema audit; no account data was changed.
+Status: recovery code flow is drafted in PR #125 but is not deployed. Account deletion is design-only. This document records a read-only production schema audit; no account data was changed.
 
 ## Recovery
 
 ### Current draft
 
-PR #116 contains:
+PR #125 contains:
 - Eight independently generated 128-bit recovery codes for username/password accounts.
 - HMAC-SHA256 keyed hashes only in the database; raw codes are returned once for display.
 - Authenticated enrollment from account settings, requiring a valid session and a fresh current-password check.
@@ -18,7 +18,7 @@ PR #116 contains:
 
 ### Not production-ready
 
-- PR #116 is a draft and is not merged or deployed.
+- PR #125 is a draft and is not merged or deployed.
 - The migration and both Edge Functions are absent from the production project. Only `username-signup` is currently deployed.
 - `RECOVERY_CODE_PEPPER` is not configured. It must be generated and stored as an Edge Function secret, never in Git, frontend code, SQL, or chat.
 - Enrollment is opt-in for existing username/password accounts; signup does not automatically issue codes.
@@ -83,6 +83,6 @@ The current Supabase deletion design alone is therefore incomplete: before delet
 
 ## Launch status
 
-Account recovery and account deletion remain production launch blockers. Recovery PR #116 is a static-CI-passing draft, not a live feature. The latest branch-head documentation update is awaiting its own CI result. Deletion has not been implemented. The Cloudflare D1 audit is documented in the merged account-lifecycle audit. No production users, accounts, Auth settings, or recovery data have been changed.
+Account recovery and account deletion remain production launch blockers. Recovery PR #125 is a static-CI-passing draft, not a live feature. The latest branch-head documentation update is awaiting its own CI result. Deletion has not been implemented. The Cloudflare D1 audit is documented in the merged account-lifecycle audit. No production users, accounts, Auth settings, or recovery data have been changed.
 
 The deployed Router source currently contains no D1 deletion statements for `account_daily_messages` or `feedback_submissions`, and no `scheduled()` cleanup handler was found. Therefore neither per-user deletion nor age-based cleanup of guest usage rows, feedback, analytics errors, or daily aggregates is currently automated. Define retention periods and implement verified cleanup before treating account deletion or data minimization as complete.
