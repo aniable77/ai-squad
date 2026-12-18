@@ -139,7 +139,8 @@ try {
     `Existing-chat transcript must reserve the complete dock height: ${JSON.stringify(activeChatClearance)}`);
 
   // Verify guest chat creation is persisted locally without sending a paid AI request.
-  await page.locator("#newChatTop").click();
+  await page.locator("#menuBtn").click();
+  await page.locator("#newChat").click();
   await page.waitForFunction(() => document.getElementById("chatCount")?.textContent === "1");
   const guestState = await page.evaluate(() => ({
     guestMode: localStorage.getItem("combinze_guest_mode"),
