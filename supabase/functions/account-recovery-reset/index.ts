@@ -69,7 +69,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     // Hosted Supabase API Gateway exposes Cloudflare visitor-IP metadata.
-    // Never fall back to X-Forwarded-For or a shared "unknown" bucket.
+    // Missing or ambiguous visitor-IP metadata must not share a global bucket.
     const ip = req.headers.get("cf-connecting-ip")?.trim();
     if (!ip || ip.length > 64 || ip.includes(",") || ip.includes(" ") || ip.includes("\t")) {
       return json({ error: "Recovery is temporarily unavailable." }, 503);
