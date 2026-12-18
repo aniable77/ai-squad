@@ -1,6 +1,6 @@
 # Username account recovery — implementation notes
 
-Status: implementation draft in PR #143 (`port/account-recovery-onto-current-main`) against current `main`. On the current PR head, the isolated PostgreSQL migration tests, Chromium browser smoke tests, and frontend validation all passed. These checks do not constitute disposable-Supabase-account end-to-end testing or verification of the managed IP-header trust boundary. The migration and Edge Functions are not deployed and the feature is not live.
+Status: implementation draft in PR #143 (`port/account-recovery-onto-current-main`) against current `main`. On the current PR head, frontend validation, isolated PostgreSQL migration tests (including the concurrent rate-limit reservation race test), and Chromium browser smoke tests all passed. These checks do not constitute disposable-Supabase-account end-to-end testing or verification of the managed IP-header trust boundary. The migration and Edge Functions are not deployed and the feature is not live.
 
 ## What is included
 
