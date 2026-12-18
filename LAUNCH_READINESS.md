@@ -128,3 +128,20 @@ This was a read-only audit. No Worker code, routes, secrets, bindings, or produc
 4. Keep account recovery, account deletion, public privacy/terms, and billing as launch blockers until their existing safety and verification gates are met. No paid-plan upgrades or billing activation without account-holder approval.
 
 No Supabase settings, production secrets, Worker code, database rows, user accounts, or payment configuration were changed by this documentation update.
+
+
+## Verified release checkpoint (2026-12-18)
+
+- Current main commit at this check: `0111212e54427de2cf775117a7c2beaa6598c763`.
+- Frontend validation run `50242070090` completed successfully.
+- GitHub Pages deployment run `50242070165` completed successfully.
+- Deployed-site Playwright browser smoke run `50242130875` completed successfully. The browser job checked the live deployed main revision in Chromium.
+- The current browser suite now covers mobile intro stacking, signup/login UI toggles without submitting credentials, guest entry, mobile sidebar controls, specialist-picker collapse/expand, visible workspace overflow, composer docking and transcript clearance, guest-chat local persistence across reload, phone widths from 320px to 430px, tablet widths 768px and 1024px, desktop layout separation, status/support routes, and uncaught page errors.
+- This remains a guest/UI and layout test. It does not prove successful OAuth, real account creation, authenticated cloud sync, actual AI/model responses, image generation, attachment processing, account recovery/deletion, admin authorization, or payment flows.
+- PR #125 (account recovery) remains open and draft. It is not deployed. The branch is 25 commits ahead and 16 behind `main` at this check. Static validation passed on its branch, but branch reconciliation and disposable-account end-to-end security testing remain required. Do not merge or deploy it yet.
+- PR #116 is also still open and draft; do not treat either recovery PR as a production-ready recovery feature.
+- No production Supabase settings, secrets, migrations, Edge Functions, user accounts, Cloudflare Worker configuration, or payment settings were changed by this checkpoint.
+
+### Next release gate
+
+Proceed from the passing guest/mobile UI suite to controlled authenticated and live-feature tests. Use disposable test accounts and avoid production writes or paid AI requests unless the account owner has approved the test plan and any associated cost. Keep recovery, account deletion, public privacy/terms, and billing as explicit launch gates rather than silently treating a green deploy as full launch readiness.
