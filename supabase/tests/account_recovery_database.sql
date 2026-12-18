@@ -64,7 +64,7 @@ BEGIN
 
   -- IP limit is independently enforced across distinct accounts.
   FOR i IN 1..15 LOOP
-    IF NOT public.reserve_account_recovery_attempt(v_ip, repeat(to_hex(i), 64)) THEN
+    IF NOT public.reserve_account_recovery_attempt(v_ip, lpad(to_hex(i), 64, '0')) THEN
       RAISE EXCEPTION 'IP attempt % was unexpectedly denied', i + 5;
     END IF;
   END LOOP;
