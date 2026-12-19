@@ -1256,6 +1256,63 @@ try {
   const cloudProjectsBeforeImport = mockedCloudProjectRequests;
   const unexpectedRequestsBeforeImport = mockedUnexpectedWorkerRequests;
 
+  // Unsupported backup schemas and files larger than 5 MB must fail without changing local data.
+  const unsupportedBackup = {
+    name: "unsupported-backup.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ product: "Unrelated App", chats: [] }))
+  };
+  await backupInput.setInputFiles(unsupportedBackup);
+  await page.waitForFunction(() =>
+    document.querySelector('#featureContent [role="status"]')?.textContent === "This file is not a supported Combinze backup."
+  );
+  assert.deepEqual(await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]")
+  ), chatsBeforeImport, "Rejecting an unsupported backup must preserve existing conversations");
+  assert.deepEqual(await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("combinze_projects") || "[]")
+  ), projectsBeforeImport, "Rejecting an unsupported backup must preserve existing projects");
+
+  const emptyBackup = {
+    name: "empty-backup.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({
+      app: "Combinze", schemaVersion: 1, conversations: [], projects: []
+    }))
+  };
+  await backupInput.setInputFiles(emptyBackup);
+  await page.waitForFunction(() =>
+    document.querySelector('#featureContent [role="status"]')?.textContent === "No valid conversations or projects were found in this backup."
+  );
+  assert.deepEqual(await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]")
+  ), chatsBeforeImport, "Rejecting an empty backup must preserve existing conversations");
+  assert.deepEqual(await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("combinze_projects") || "[]")
+  ), projectsBeforeImport, "Rejecting an empty backup must preserve existing projects");
+
+  const oversizedBackup = {
+    name: "oversized-backup.json",
+    mimeType: "application/json",
+    buffer: Buffer.alloc(5 * 1024 * 1024 + 1, 0x78)
+  };
+  await backupInput.setInputFiles(oversizedBackup);
+  await page.waitForFunction(() =>
+    document.querySelector('#featureContent [role="status"]')?.textContent === "Backup files must be 5 MB or smaller."
+  );
+  assert.deepEqual(await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]")
+  ), chatsBeforeImport, "Rejecting an oversized backup must preserve existing conversations");
+  assert.deepEqual(await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("combinze_projects") || "[]")
+  ), projectsBeforeImport, "Rejecting an oversized backup must preserve existing projects");
+  assert.equal(mockedChatRequests.length, requestsBeforeImport,
+    "Rejected backup files must not submit chat requests");
+  assert.equal(mockedCloudProjectRequests, cloudProjectsBeforeImport,
+    "Rejected guest backup files must not contact the projects cloud endpoint");
+  assert.equal(mockedUnexpectedWorkerRequests, unexpectedRequestsBeforeImport,
+    "Rejected backup files must not make unexpected Worker requests");
+
   const cancelImportDialog = page.waitForEvent("dialog").then(async dialog => {
     assert.equal(dialog.type(), "confirm", "Importing a backup should require confirmation");
     assert.match(dialog.message(), /Import 1 conversation\(s\) and 1 project\(s\)/,
@@ -1405,7 +1462,7 @@ try {
   } finally {
     await desktopPage.close();
   }
-  console.log("Browser smoke checks passed: mobile intro/auth/guest entry; mocked specialist and All Four collaboration; chat rename/search/switch/delete; image validation and mocked generation persistence; guest memory toggle/add/edit/delete/reload; local text/GIF attachment previews and type/size/count limits; feedback persistence; phone/tablet/desktop layouts; status/support routes; no uncaught page errors.");
+  console.log("Browser smoke checks passed: intro/auth/guest entry; mocked specialist and All Four collaboration; chat rename/search/switch/clear/delete; Enter/Shift+Enter and multiline persistence; mocked image validation/generation/retry; guest memory and Saved Prompts; feedback and Projects CRUD; attachment preview/validation/send/persistence; guest backup export/import/cancel/unsupported/size-limit handling; phone/tablet/desktop layouts; status/support routes; no uncaught page errors.");
 } finally {
   await browser.close();
 }
