@@ -107,12 +107,12 @@ if (!frontend.includes('id="forgotPasswordLink"')) fail("sign-in screen must exp
 if (!frontend.includes('id="recoveryResetPanel"')) fail("sign-in screen must provide the recovery reset panel");
 if (!frontend.includes('const ACCOUNT_RECOVERY_PROXY_BASE_URL=""')) fail("live recovery calls must remain on Supabase until the proxy is deployed");
 if (!frontend.includes("function accountRecoveryEndpoint(action)")) fail("frontend must centralize recovery endpoint selection");
-if (!frontend.includes('SUPABASE_URL+"/functions/v1/account-recovery-"+action')) fail("selector must preserve the existing direct recovery endpoint");
+if (!frontend.includes('if(!base)throw new Error("Account recovery is not available yet.")')) fail("selector must fail closed until the proxy is configured");
 if (!frontend.includes('proxy.origin+"/recovery/"+action')) fail("selector must construct the dedicated Worker route");
 if (!frontend.includes('fetch(accountRecoveryEndpoint("reset")')) fail("sign-in reset must use the centralized recovery endpoint selector");
 if (!frontend.includes('fetch(accountRecoveryEndpoint("enroll")')) fail("settings enrollment must use the centralized recovery endpoint selector");
 if (!frontend.includes("function accountRecoveryHeaders(extra)")) fail("recovery request headers must be centralized");
-if (!frontend.includes("if(!ACCOUNT_RECOVERY_PROXY_BASE_URL.trim())headers.apikey=SUPABASE_KEY;")) fail("only direct Supabase recovery requests may send the publishable API key");
+if (!frontend.includes('if(!ACCOUNT_RECOVERY_PROXY_BASE_URL.trim())throw new Error("Account recovery is not available yet.");')) fail("recovery headers must fail closed until the proxy is configured");
 if (!frontend.includes("headers:accountRecoveryHeaders()")) fail("reset must use least-privilege recovery headers");
 if (!frontend.includes("headers:accountRecoveryHeaders(auth)")) fail("enrollment must use least-privilege recovery headers and preserve its bearer token");
 
