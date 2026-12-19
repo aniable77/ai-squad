@@ -10,6 +10,7 @@ page.on("pageerror", error => failures.push(error.message));
 const MOCK_CHAT_REPLY = "Mocked Thinker reply: the guest conversation flow completed.";
 const MOCK_IMAGE_PROMPT = "A blue test flower";
 const MOCK_IMAGE_DATA = "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
+const MOCK_IMAGE_FAILURE_PROMPT = "A test image that triggers a temporary service error";
 const mockedChatRequests = [];
 const mockedImagePrompts = [];
 let mockedUsageRequests = 0;
@@ -55,6 +56,14 @@ await page.route("https://combinze-agent-router.reedyjhaddon.workers.dev/**", as
     mockedImageRequests++;
     const payload = request.postDataJSON();
     mockedImagePrompts.push(payload.prompt);
+    if (payload.prompt === MOCK_IMAGE_FAILURE_PROMPT) {
+      await route.fulfill({
+        status: 503,
+        headers: { ...corsHeaders, "content-type": "application/json" },
+        body: JSON.stringify({ error: "Image service temporarily unavailable." })
+      });
+      return;
+    }
     if (payload.prompt !== MOCK_IMAGE_PROMPT) {
       await route.fulfill({
         status: 400,
@@ -486,6 +495,44 @@ try {
   assert.equal(await page.locator("#messages img.generated-image").last().getAttribute("src"), MOCK_IMAGE_DATA,
     "The mocked generated image should survive a reload");
   assert.equal(mockedImageRequests, 1, "Reloading a saved image must not resend the image request");
+
+  // A temporary service failure should be retried once, reported clearly, and never persisted as an image.
+  const imageStateBeforeFailure = await page.evaluate(title => {
+    const chats = JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]");
+    const chat = chats.find(item => item.title === title);
+    return { messageCount: chat.messages.length, imageCount: chat.messages.filter(message => !!message.image).length };
+  }, renamedTitle);
+  await page.locator("#toolsTrigger").click();
+  await page.locator("#createImageTool").click();
+  await page.locator("#imageModal").waitFor({ state: "visible" });
+  await page.locator("#imagePrompt").fill(MOCK_IMAGE_FAILURE_PROMPT);
+  await page.locator("#generateImageBtn").click();
+  await page.locator("#imageStatus")
+    .filter({ hasText: "Combinze protection is temporarily unavailable." })
+    .waitFor({ state: "visible", timeout: 10000 });
+  assert.equal(await page.locator("#imageModal").isVisible(), true,
+    "A failed image request should leave the image dialog open for retry");
+  assert.equal(await page.locator("#imagePrompt").inputValue(), MOCK_IMAGE_FAILURE_PROMPT,
+    "The failed image prompt should remain available for editing or retry");
+  assert.equal(await page.locator("#generateImageBtn").isEnabled(), true,
+    "The Generate button should be re-enabled after a failed request");
+  assert.equal(mockedImageRequests, 3,
+    "A temporary 503 should trigger one retry after the original failed image request");
+  assert.deepEqual(mockedImagePrompts, [
+    MOCK_IMAGE_PROMPT,
+    MOCK_IMAGE_FAILURE_PROMPT,
+    MOCK_IMAGE_FAILURE_PROMPT
+  ], "The retry should repeat only the exact failed image prompt");
+  const imageStateAfterFailure = await page.evaluate(title => {
+    const chats = JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]");
+    const chat = chats.find(item => item.title === title);
+    return { messageCount: chat.messages.length, imageCount: chat.messages.filter(message => !!message.image).length };
+  }, renamedTitle);
+  assert.deepEqual(imageStateAfterFailure, imageStateBeforeFailure,
+    "A failed image request must not append a false assistant message or image");
+  await page.locator("#closeImageModal").click();
+  assert.equal(await page.locator("#imageModal").isVisible(), false,
+    "The image dialog should still close normally after a failed request");
 
   // Verify guest-mode deletion removes only local conversation data.
   // The Supabase conversations endpoint above fails closed for this entire browser run.
