@@ -7,6 +7,60 @@ const failures = [];
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
 page.on("pageerror", error => failures.push(error.message));
 
+const MOCK_CHAT_REPLY = "Mocked Thinker reply: the guest conversation flow completed.";
+const mockedChatRequests = [];
+let mockedUsageRequests = 0;
+
+// Keep every Combinze Worker call inside this test isolated. In particular,
+// never send a real AI request or touch production usage/account data.
+await page.route("https://combinze-agent-router.reedyjhaddon.workers.dev/**", async route => {
+  const request = route.request();
+  const url = new URL(request.url());
+  const origin = request.headers().origin || new URL(baseURL).origin;
+  const corsHeaders = {
+    "access-control-allow-origin": origin,
+    "access-control-allow-methods": "GET, POST, OPTIONS",
+    "access-control-allow-headers": "Content-Type, Authorization",
+    "access-control-max-age": "86400",
+    "vary": "Origin"
+  };
+
+  if (request.method() === "OPTIONS") {
+    await route.fulfill({ status: 200, headers: corsHeaders, body: "" });
+    return;
+  }
+
+  if (url.pathname === "/usage" && request.method() === "GET") {
+    mockedUsageRequests++;
+    await route.fulfill({
+      status: 200,
+      headers: { ...corsHeaders, "content-type": "application/json" },
+      body: JSON.stringify({
+        used: 0,
+        limit: 20,
+        resetAt: new Date(Date.now() + 60 * 60 * 1000).toISOString()
+      })
+    });
+    return;
+  }
+
+  if (url.pathname === "/chat" && request.method() === "POST") {
+    mockedChatRequests.push(request.postDataJSON());
+    await route.fulfill({
+      status: 200,
+      headers: { ...corsHeaders, "content-type": "application/json" },
+      body: JSON.stringify({ reply: MOCK_CHAT_REPLY })
+    });
+    return;
+  }
+
+  await route.fulfill({
+    status: 404,
+    headers: { ...corsHeaders, "content-type": "application/json" },
+    body: JSON.stringify({ error: `Unexpected mocked Worker request: ${request.method()} ${url.pathname}` })
+  });
+});
+
 try {
   const response = await page.goto(baseURL + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
   assert.ok(response && response.ok(), `Workspace returned HTTP ${response?.status()}`);
@@ -138,24 +192,49 @@ try {
   assert.ok(activeChatClearance.reserved >= activeChatClearance.dockHeight + 15,
     `Existing-chat transcript must reserve the complete dock height: ${JSON.stringify(activeChatClearance)}`);
 
-  // Verify guest chat creation is persisted locally without sending a paid AI request.
+  // Verify a guest can send one message, receive a mocked specialist reply,
+// and keep the complete conversation locally without contacting the real Worker.
   await page.locator("#menuBtn").click();
   await page.locator("#newChat").click();
   await page.waitForFunction(() => document.getElementById("chatCount")?.textContent === "1");
+
+  const testPrompt = "Explain the Combinze browser smoke test.";
+  await page.locator("#userInput").fill(testPrompt);
+  await page.locator("#sendBtn").click();
+  await page.locator("#messages .turn.assistant-turn .turn-text")
+    .filter({ hasText: MOCK_CHAT_REPLY })
+    .waitFor({ state: "visible", timeout: 20000 });
+  await page.waitForFunction(() => document.getElementById("sendBtn")?.disabled === false);
+
+  assert.equal(mockedChatRequests.length, 1, "One specialist chat request should be intercepted");
+  assert.equal(mockedChatRequests[0].agent, "thinker", "The default single-specialist mode should use Thinker");
+  assert.equal(mockedChatRequests[0].message, testPrompt, "The intercepted request should contain the submitted prompt");
+  assert.ok(mockedUsageRequests > 0, "Guest usage lookups should also be mocked");
+
   const guestState = await page.evaluate(() => ({
     guestMode: localStorage.getItem("combinze_guest_mode"),
     chats: JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]")
   }));
   assert.equal(guestState.guestMode, "1", "Guest mode should remain active");
-  assert.equal(guestState.chats.length, 1, "A new guest chat should be saved locally");
+  assert.equal(guestState.chats.length, 1, "The guest chat should be saved locally");
   assert.equal(typeof guestState.chats[0].id, "string", "Saved chat should have an ID");
-  assert.equal(guestState.chats[0].title, "New chat", "Saved chat should retain its title");
-  assert.deepEqual(guestState.chats[0].messages, [], "New chat should start with no messages");
+  assert.equal(guestState.chats[0].title, testPrompt, "The chat title should reflect its first message");
+  assert.deepEqual(
+    guestState.chats[0].messages.map(message => message.role),
+    ["user", "assistant"],
+    "The complete user/assistant exchange should be persisted"
+  );
+  assert.equal(guestState.chats[0].messages[0].content, testPrompt, "The user message should be persisted");
+  assert.equal(guestState.chats[0].messages[1].content, MOCK_CHAT_REPLY, "The mocked assistant reply should be persisted");
 
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.locator("#app").waitFor({ state: "visible", timeout: 15000 });
   await page.waitForFunction(() => document.getElementById("chatCount")?.textContent === "1");
   assert.equal(await page.locator("#chatList .chat-item").count(), 1, "Guest chat should reappear after reload");
+  await page.locator("#messages .turn.assistant-turn .turn-text")
+    .filter({ hasText: MOCK_CHAT_REPLY })
+    .waitFor({ state: "visible", timeout: 15000 });
+  assert.equal(mockedChatRequests.length, 1, "Reloading the conversation must not resend a chat request");
 
   // Sweep real phone widths, including narrow devices and the wider modern phones.
   for (const width of [320, 360, 375, 390, 430]) {
@@ -223,7 +302,7 @@ try {
   } finally {
     await desktopPage.close();
   }
-  console.log("Browser smoke checks passed: mobile intro stacking, auth/guest entry, chat persistence, phone viewport sweep, mobile drawer, desktop separation, no horizontal overflow, status/support routes, and no uncaught page errors.");
+  console.log("Browser smoke checks passed: mobile intro stacking, auth/guest entry, mocked single-specialist chat send/reply and persistence, phone viewport sweep, mobile drawer, desktop separation, no horizontal overflow, status/support routes, and no uncaught page errors.");
 } finally {
   await browser.close();
 }
