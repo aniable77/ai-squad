@@ -59,6 +59,39 @@ assert.deepEqual(
 
 assert.equal(await verifyRecoveryProxySignature(await signedRequest(), body + " ", pathName, secret, now), null, "body tampering rejected");
 assert.equal(await verifyRecoveryProxySignature(await signedRequest({ timestamp: String(now - 61) }), body, pathName, secret, now), null, "stale signature rejected");
+assert.equal(await verifyRecoveryProxySignature(await signedRequest({ timestamp: String(now + 61) }), body, pathName, secret, now), null, "future timestamp rejected");
+
+function withHeader(name, value) {
+  const headers = new Headers(valid.headers);
+  if (value === null) headers.delete(name);
+  else headers.set(name, value);
+  return new Request(valid.url, { method: "POST", headers, body });
+}
+assert.equal(
+  await verifyRecoveryProxySignature(withHeader("X-Recovery-Proxy-IP", "203.0.113.43"), body, pathName, secret, now),
+  null,
+  "changing the signed IP header rejected",
+);
+assert.equal(
+  await verifyRecoveryProxySignature(withHeader("X-Recovery-Proxy-Nonce", "c".repeat(48)), body, pathName, secret, now),
+  null,
+  "changing the signed nonce header rejected",
+);
+assert.equal(
+  await verifyRecoveryProxySignature(withHeader("X-Recovery-Proxy-Timestamp", String(now + 1)), body, pathName, secret, now),
+  null,
+  "changing a still-fresh timestamp without resigning rejected",
+);
+assert.equal(
+  await verifyRecoveryProxySignature(withHeader("X-Recovery-Proxy-Signature", null), body, pathName, secret, now),
+  null,
+  "missing signature header rejected",
+);
+assert.equal(
+  await verifyRecoveryProxySignature(withHeader("X-Recovery-Proxy-Signature", "abc"), body, pathName, secret, now),
+  null,
+  "malformed signature length rejected",
+);
 assert.equal(await verifyRecoveryProxySignature(await signedRequest({ route: "/functions/v1/account-recovery-enroll" }), body, pathName, secret, now), null, "wrong path rejected");
 assert.equal(await verifyRecoveryProxySignature(await signedRequest({ method: "GET" }), body, pathName, secret, now), null, "wrong method rejected");
 assert.equal(await verifyRecoveryProxySignature(await signedRequest({ ipValue: "203.0.113.42, 10.0.0.1" }), body, pathName, secret, now), null, "ambiguous IP rejected");
