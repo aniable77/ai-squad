@@ -6,8 +6,8 @@ create table if not exists public.account_recovery_proxy_nonces (
 );
 create index if not exists account_recovery_proxy_nonces_expiry_idx on public.account_recovery_proxy_nonces(expires_at);
 alter table public.account_recovery_proxy_nonces enable row level security;
-revoke all on table public.account_recovery_proxy_nonces from public, anon, authenticated;
-grant select, insert, delete on table public.account_recovery_proxy_nonces to service_role;
+revoke all on table public.account_recovery_proxy_nonces from public, anon, authenticated, service_role;
+-- Service-role callers use the SECURITY DEFINER RPC; they do not need table access.
 
 create or replace function public.consume_account_recovery_proxy_nonce(p_nonce text,p_expires_at timestamptz)
 returns boolean language plpgsql security definer set search_path = '' as $$
