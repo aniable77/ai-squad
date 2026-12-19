@@ -115,5 +115,6 @@ has(proxy, /CF-Connecting-IP/i, "proxy must use the Cloudflare edge visitor-IP h
 has(proxy, /"Origin":origin/i, "proxy must forward the validated site origin to Supabase");
 has(proxy, /RECOVERY_PROXY_HMAC_SECRET/i, "proxy must require a dedicated signing secret");
 has(proxy, /redirect:"manual"/i, "proxy must not follow upstream redirects");
+has(proxy, /AbortSignal\.timeout\(10_000\)/i, "proxy must bound its upstream request duration");
 
 console.log("Account recovery security checks passed.");
