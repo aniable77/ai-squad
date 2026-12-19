@@ -52,6 +52,7 @@ for (const [name, source] of [["enrollment", enroll], ["reset", reset]]) {
   has(source, /RECOVERY_CODE_PEPPER/i, name + " must require a server-side pepper");
   has(source, /reserve_account_recovery_attempt/i, name + " must enforce the database-backed rate limit");
   has(source, /verifyRecoveryProxySignature/i, name + " must use the shared authenticated proxy verifier");
+  has(source, /"\\/account-recovery-(?:enroll|reset)"/i, name + " must bind verification to the function-relative runtime path");
   has(source, /consume_account_recovery_proxy_nonce/i, name + " must atomically consume a one-time proxy nonce");
   if (/cf-connecting-ip|x-forwarded-for/i.test(source)) fail(name + " must not trust an unsigned client IP header");
   if (/x-forwarded-for/i.test(source)) fail(name + " must not trust a client-supplied forwarded-IP header for rate limiting");
@@ -105,6 +106,8 @@ has(proxyVerifier, /crypto\.subtle\.verify\("HMAC"/i, "shared verifier must auth
 has(proxyVerifier, /Math\.abs\(nowSeconds - seconds\) > 60/i, "shared verifier must reject stale timestamps");
 has(proxyVerifier, /\.join\("\\n"\)/i, "shared verifier must use newline-delimited canonicalization");
 has(proxyVerifier, /path !== expectedPath/i, "shared verifier must bind the signature to the expected function path");
+has(proxyVerifier, /requestPath\.startsWith\("\/functions\/v1\/"\)[\s\S]*requestPath\.slice\("\/functions\/v1"\.length\)/i, "shared verifier must normalize the optional public gateway prefix");
+has(proxy, /path\.startsWith\("\/functions\/v1\/"\)[\s\S]*path\.slice\("\/functions\/v1"\.length\)/i, "proxy must sign the same function-relative path accepted by Edge Runtime");
 has(proxyVerifier, /req\.method !== "POST"/i, "shared verifier must reject non-POST methods");
 has(proxyMigration, /account_recovery_proxy_nonces[\s\S]*primary key[\s\S]*expires_at/i, "proxy nonce storage must enforce unique one-time nonces");
 has(proxyMigration, /alter table public\.account_recovery_proxy_nonces enable row level security/i, "proxy nonce storage must enable RLS");
