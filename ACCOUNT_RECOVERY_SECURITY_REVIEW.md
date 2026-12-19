@@ -1,17 +1,17 @@
 # Account recovery — security review
 
-Status: source-level review of PR #143 only. The authenticated Cloudflare proxy and shared Supabase verifier are now present in source, but neither is deployed. No secret values have been configured, no migration has been applied to a live Supabase project, no Worker route is active, and no hosted disposable-account acceptance tests have run. This document is not a substitute for runtime security testing.
+Status: source-level review of PR #143 only. The Worker, Edge Functions, migrations, and secrets are not deployed; no hosted disposable-account acceptance tests have run. The frontend proxy URL is blank and the selector fails closed. This document is not a substitute for runtime security testing.
 
 ## Current protection design in source
 
 ### Browser and Worker boundary
 
-- The frontend continues to use direct Supabase recovery endpoints because ACCOUNT_RECOVERY_PROXY_BASE_URL is intentionally empty. This avoids switching browsers to an undeployed Worker.
+- The frontend selector fails closed because ACCOUNT_RECOVERY_PROXY_BASE_URL is intentionally empty. It does not fall back to direct Supabase calls; the live project currently has no recovery Edge Functions deployed.
 - When configured, the browser calls only /recovery/enroll or /recovery/reset on a dedicated HTTPS Worker origin.
 - The Worker has an explicit route allowlist; it rejects other paths, non-POST methods, wrong Origin, non-JSON requests, oversized streamed bodies, invalid or missing Cloudflare ingress IP values, short/missing secrets, and unsafe Supabase upstream URLs.
 - It does not trust client-supplied X-Forwarded-For or caller-supplied apikey values. It sets the configured Supabase publishable key itself, forwards the validated Origin, and forwards Authorization only when supplied. Enrollment requires a bearer token.
 - The Worker does not follow upstream redirects and aborts upstream requests after 10 seconds.
-- Wrangler explicitly sets `workers_dev = false` and `preview_urls = false` and has no route. Operators must verify the dashboard has no alternate Preview, Version, or Deployment URL enabled. A reviewed custom route must be configured by an authorized operator; no production AI router is reused.
+- Wrangler enables the account's stable `workers.dev` endpoint (`combinze-account-recovery-proxy.reedyjhaddon.workers.dev`) and explicitly disables `preview_urls`. The connected Cloudflare account has no DNS zones attached. Verify no alternate Preview, Version, or Deployment URL is enabled; no production AI router is reused. Cloudflare recommends a custom domain/route for business-critical services, so an authorized operator must explicitly accept workers.dev or attach an appropriate zone.
 
 ### Signed Worker-to-Edge Function envelope
 
@@ -32,22 +32,23 @@ The Edge Functions still independently enforce the exact site Origin, JSON conte
 
 ### Rate limiting
 
-The database per-IP and per-account checks remain the authoritative recovery-attempt limits. The new Worker itself has no in-process/global rate limiter. Because Origin is not authentication, an external caller can send a forged Origin header to a public Worker route. Therefore, a Cloudflare WAF/edge rate-limit rule or equivalent upstream limiter is a hard deployment gate: one shared per-source-IP counter must cover both recovery paths and reject abusive traffic before the Worker signs requests and inserts nonce rows. The target is the application's 20-request/hour IP ceiling where the account's plan supports that period. If not, an equivalent upstream control is required. Start in Log mode, review normal traffic, then enforce an appropriate block/challenge action. Cloudflare WAF rule availability and supported periods vary by plan; see https://developers.cloudflare.com/waf/rate-limiting-rules/ and https://developers.cloudflare.com/waf/rate-limiting-rules/best-practices/.
+The database per-IP and per-account limits remain authoritative application limits. The Worker now also binds one SQLite-backed Durable Object per visitor IP, using the SHA-256 digest of Cloudflare's ingress `CF-Connecting-IP` value as its object name. That same object receives both enroll and reset attempts and uses a synchronous SQLite transaction to enforce a strict rolling ceiling of 20 accepted requests per hour. Only timestamps are stored; the IP itself is not stored in the table. Rejected requests do not reach HMAC signing, proxy nonce insertion, or Supabase. If the Durable Object binding or response is unavailable/invalid, the Worker fails closed with 503.
+
+This limiter is global per object, unlike Cloudflare's ordinary Workers Rate Limiting binding, whose counters are approximate and location-local with only 10- or 60-second periods. The Durable Object runs after the Worker is invoked, so it protects Supabase and nonce storage but does not prevent all edge Worker execution. The stable workers.dev route still receives requests through Cloudflare; a custom zone/WAF rule can provide additional upstream filtering if one is attached later. See [Durable Objects](https://developers.cloudflare.com/durable-objects/concepts/what-are-durable-objects/) and [SQLite storage transactions](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/).
 
 ## Remaining security gates
 
 ### 1. Verify the actual Worker ingress and route
 
 The design trusts CF-Connecting-IP only at the ordinary incoming Cloudflare Worker request boundary. This is not a credential by itself. Before release:
-- Configure the custom hostname and route in the intended Cloudflare zone.
-- Keep `workers_dev` and `preview_urls` disabled and confirm there is no dashboard-configured Preview, Version, Deployment, or alternate hostname that bypasses the intended Cloudflare edge.
-- Send a request containing a forged CF-Connecting-IP and X-Forwarded-For value through a disposable test route; confirm the Worker sees the platform-supplied visitor IP and signs that value, not the forged header.
-- Verify the WAF rate-limit counter covers both /recovery/enroll and /recovery/reset together and triggers before Worker execution.
+- Verify the stable workers.dev URL resolves to this Worker and confirm no Preview, Version, Deployment, or alternate URL bypass is enabled.
+- Send a request containing forged CF-Connecting-IP and X-Forwarded-For values through the deployed Worker; confirm it uses the platform-supplied visitor IP and ignores the caller-controlled forwarded header.
+- Verify both /recovery/enroll and /recovery/reset map the same source IP to the same Durable Object and that the 21st request in a rolling hour is rejected before proxy signing or Supabase access.
 - Confirm the deployed Worker uses the same reviewed source and only the intended environment secrets.
 
 ### 2. Verify the real Supabase Edge Runtime
 
-The shared verifier is unit-tested with both possible pathname forms, but the actual managed Edge Runtime URL representation has not been verified. On a disposable Supabase project:
+The shared verifier is unit-tested with both possible pathname forms, but the actual managed Edge Runtime URL representation has not been verified. A separate staging project is not a release prerequisite; after backup and owner/operator approval, verify against the intended project with an authorized disposable account:
 - Deploy both Edge Functions with the shared verifier and nonce migration.
 - Confirm the real req.url pathname is accepted and the same canonical function-relative path is signed by the Worker.
 - Confirm enrollment gateway JWT verification still works and reset gateway JWT behavior matches supabase/config.toml.
@@ -85,8 +86,8 @@ The PR CI currently includes:
 - Isolated PostgreSQL tests for RLS, grants/revokes, expiry, replay, and concurrent nonce/rate/code consumption.
 - Chromium tests for the recovery panel's hidden states, client-side rejection of invalid input without a request, and a valid-shaped submission intercepted by a fake response.
 
-These are valuable source and isolated-CI checks. They do not prove Cloudflare WAF configuration, the actual Cloudflare route/IP behavior, real Supabase Edge Runtime path behavior, hosted Auth behavior, refresh-token invalidation, or full recovery against a disposable live account.
+These are valuable source and isolated-CI checks. They do not prove the deployed Durable Object runtime behavior, actual Cloudflare ingress IP behavior, real Supabase Edge Runtime path behavior, hosted Auth behavior, refresh-token invalidation, or full recovery against a disposable live account.
 
 ## Current deployment state
 
-The frontend proxy URL is empty; the Worker has no custom route; `workers_dev` and `preview_urls` are explicitly false; edge rate limiting is not configured; no HMAC or recovery-code secret has been set; no nonce migration has been applied to a live project; and no Edge Function has been deployed from this PR. Production remains unchanged.
+The frontend proxy URL is empty and fails closed; Wrangler enables the stable workers.dev endpoint and disables preview URLs; no Durable Object namespace has been deployed; no HMAC or recovery-code secret has been set; neither migration has been applied to the live project; and neither recovery Edge Function has been deployed. Production remains unchanged.
