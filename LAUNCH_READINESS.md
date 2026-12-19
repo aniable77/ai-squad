@@ -379,3 +379,39 @@ The current deployed suite includes the previously documented guest export and k
 All existing mock boundaries remain in effect. This browser suite does not establish authenticated cloud export, real model or image processing, live attachment handling, recovery, account deletion, admin authorization, or payment behavior. Existing account recovery, deletion, privacy/terms, and Stripe release gates above remain unchanged.
 
 This remains an internal-only documentation update. `LAUNCH_READINESS.md` stays outside the explicit GitHub Pages public-file allowlist. No production service settings, secrets, user accounts, cloud records, or billing were changed.
+
+## Verified guest backup import and rejection checkpoint (2026-12-19)
+
+This checkpoint supersedes prior main/deployment references above and records the latest deployed guest backup-import test suite after PRs #179 and #180.
+
+### Main branch and deployed result
+
+- Current main commit: `589d7f39e5812e18bec574e25b3e3b8048a65a8b`.
+- Frontend validation run `50545051421` completed successfully.
+- GitHub Pages deployment run `50545051431` completed successfully.
+- Post-deployment Chromium browser smoke run `50545106476` completed successfully against that deployed revision.
+- PR #179 preview frontend validation and Chromium runs `50544576536` and `50544576500` passed.
+- PR #180 preview frontend validation and Chromium runs `50544952996` and `50544953021` passed on its final head `cce68ec8839b6e5699b723005786253ccf31e186`.
+
+### Backup import behavior verified
+
+- Cancelling the import confirmation leaves existing guest conversations and projects unchanged and reports `Import cancelled.`.
+- Importing a valid Combinze JSON backup restores a conversation and project.
+- Imported attachment filename/type/size metadata is retained, while raw attachment payloads, image data, and unrecognized binary fields are discarded.
+- Imported guest records and safe attachment metadata persist after reload without another chat request or any cloud write.
+- Unsupported backup formats are rejected with a clear error and preserve existing conversations/projects.
+- A supported Combinze backup containing no valid conversations or projects is rejected with a clear “No valid conversations or projects were found” status and preserves existing data.
+- Backup files larger than 5 MB are rejected before parsing and preserve existing data.
+- The browser suite verifies these rejected cases do not make chat requests, unexpected Worker calls, or guest cloud-project requests.
+
+### Test isolation and boundaries
+
+- Backup fixtures are synthetic JSON generated in memory; no real user files or account data are imported.
+- The browser tests run in guest mode and intercept/fail closed on AI Worker and Supabase endpoints. No real AI usage, cloud mutation, authenticated account, or production data is involved.
+- This suite verifies local guest backup behavior only. It does not establish authenticated cloud backup/restore, OAuth/signup/login, live model or image processing, recovery, account deletion, admin authorization, or billing.
+
+### Remaining release gates
+
+The earlier account-recovery, account-deletion, privacy/terms, and Stripe release gates remain unchanged. PR #143 is still a draft requiring approved non-production hosted acceptance and operator review; PR #145 remains a runbook, not deletion implementation; PR #144 remains internal legal drafts; older recovery PRs #116/#125 must not merge independently; and PR #1 remains an incomplete billing scaffold. Do not deploy these flows or activate paid services without the required adult/operator approval, review, and non-production verification.
+
+This documentation change is internal-only. `LAUNCH_READINESS.md` remains outside the explicit GitHub Pages public-file allowlist. No production settings, secrets, accounts, data, or billing state were changed.
