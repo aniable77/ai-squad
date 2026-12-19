@@ -224,4 +224,14 @@ BEGIN
   END IF;
 END $nonce$;
 
+-- Prove the service role can use the narrow RPC without direct table privileges.
+SET ROLE service_role;
+DO $service_nonce$
+BEGIN
+  IF public.consume_account_recovery_proxy_nonce(repeat('f', 48), now() + interval '2 minutes') IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Service-role nonce RPC failed';
+  END IF;
+END $service_nonce$;
+RESET ROLE;
+
 SELECT 'account recovery database tests passed' AS result;
