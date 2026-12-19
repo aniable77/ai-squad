@@ -91,6 +91,10 @@ if (!frontend.includes('SUPABASE_URL+"/functions/v1/account-recovery-"+action'))
 if (!frontend.includes('proxy.origin+"/recovery/"+action')) fail("selector must construct the dedicated Worker route");
 if (!frontend.includes('fetch(accountRecoveryEndpoint("reset")')) fail("sign-in reset must use the centralized recovery endpoint selector");
 if (!frontend.includes('fetch(accountRecoveryEndpoint("enroll")')) fail("settings enrollment must use the centralized recovery endpoint selector");
+if (!frontend.includes("function accountRecoveryHeaders(extra)")) fail("recovery request headers must be centralized");
+if (!frontend.includes("if(!ACCOUNT_RECOVERY_PROXY_BASE_URL.trim())headers.apikey=SUPABASE_KEY;")) fail("only direct Supabase recovery requests may send the publishable API key");
+if (!frontend.includes("headers:accountRecoveryHeaders()")) fail("reset must use least-privilege recovery headers");
+if (!frontend.includes("headers:accountRecoveryHeaders(auth)")) fail("enrollment must use least-privilege recovery headers and preserve its bearer token");
 
 if (!frontend.includes('row("Security and login","Manage recovery codes for username accounts"')) fail("account settings must link to recovery controls");
 if (!frontend.includes('output.value=data.recovery_codes.join')) fail("recovery codes must be displayed as a one-time list");
