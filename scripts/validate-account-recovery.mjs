@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 
 const migration = readFileSync("migrations/20261216213000_account_recovery_codes.sql", "utf8");
+const proxyMigration = readFileSync("migrations/20261218120000_account_recovery_proxy_nonces.sql", "utf8");
+const proxy = readFileSync("cloudflare/account-recovery-proxy/src/index.ts", "utf8");
 const enroll = readFileSync("supabase/functions/account-recovery-enroll/index.ts", "utf8");
 const reset = readFileSync("supabase/functions/account-recovery-reset/index.ts", "utf8");
 const signup = readFileSync("supabase/functions/username-signup/index.ts", "utf8");
@@ -48,8 +50,11 @@ for (const [name, source] of [["enrollment", enroll], ["reset", reset]]) {
   has(source, /readLimited\(req/i, name + " must bound request-body reads");
   has(source, /RECOVERY_CODE_PEPPER/i, name + " must require a server-side pepper");
   has(source, /reserve_account_recovery_attempt/i, name + " must enforce the database-backed rate limit");
-  has(source, /req\.headers\.get\("cf-connecting-ip"\)\?\.trim\(\)/i, name + " must use the hosted Supabase Cloudflare visitor-IP header");
-  has(source, /ip\.includes\(","\)[\s\S]*ip\.includes\(" "\)/i, name + " must fail closed when the visitor-IP header is missing or ambiguous");
+  has(source, /async function verifyRecoveryProxy[\s\S]*crypto\.subtle\.verify\("HMAC"/i, name + " must verify the authenticated proxy HMAC");
+  has(source, /consume_account_recovery_proxy_nonce/i, name + " must atomically consume a one-time proxy nonce");
+  has(source, /Math\.abs\(Math\.floor\(Date\.now\(\) \/ 1000\) - seconds\) > 60/i, name + " must reject stale proxy timestamps");
+  has(source, /\.join\("\\n"\)/i, name + " must use newline-delimited proxy canonicalization");
+  if (/cf-connecting-ip|x-forwarded-for/i.test(source)) fail(name + " must not trust an unsigned client IP header");
   if (/x-forwarded-for/i.test(source)) fail(name + " must not trust a client-supplied forwarded-IP header for rate limiting");
   if (/console\.(log|info|debug)\(/i.test(source)) fail(name + " must not log sensitive account data");
 }
@@ -86,5 +91,14 @@ if (!frontend.includes('/functions/v1/account-recovery-enroll')) fail("settings 
 if (!frontend.includes('row("Security and login","Manage recovery codes for username accounts"')) fail("account settings must link to recovery controls");
 if (!frontend.includes('output.value=data.recovery_codes.join')) fail("recovery codes must be displayed as a one-time list");
 if (/(?:localStorage|sessionStorage)\.(?:setItem|getItem)\([^\n]*recovery/i.test(frontend)) fail("recovery codes or recovery credentials must never be stored in browser storage");
+
+
+has(proxyMigration, /account_recovery_proxy_nonces[\s\S]*primary key[\s\S]*expires_at/i, "proxy nonce storage must enforce unique one-time nonces");
+has(proxyMigration, /alter table public\.account_recovery_proxy_nonces enable row level security/i, "proxy nonce storage must enable RLS");
+has(proxyMigration, /revoke all on table public\.account_recovery_proxy_nonces from public, anon, authenticated/i, "client roles must not access proxy nonce storage");
+has(proxyMigration, /consume_account_recovery_proxy_nonce[\s\S]*on conflict\(nonce\) do nothing[\s\S]*return found/i, "nonce consumption must be atomic and reject replays");
+has(proxy, /CF-Connecting-IP/i, "proxy must use the Cloudflare edge visitor-IP header");
+has(proxy, /RECOVERY_PROXY_HMAC_SECRET/i, "proxy must require a dedicated signing secret");
+has(proxy, /redirect:"manual"/i, "proxy must not follow upstream redirects");
 
 console.log("Account recovery security checks passed.");
