@@ -8,6 +8,8 @@ const body = JSON.stringify({ username: "test_user", recovery_code: "a".repeat(3
 const originalFetch = globalThis.fetch;
 let captured;
 let simulateUpstreamFailure = false;
+let allowAtEdge = true;
+const limiterIds = [];
 globalThis.fetch = async (url, init) => {
   captured = { url, init };
   if (simulateUpstreamFailure) throw new Error("simulated upstream outage");
@@ -18,6 +20,14 @@ const env = {
   SUPABASE_URL: "https://example.supabase.co",
   SUPABASE_ANON_KEY: "test-anon-key",
   RECOVERY_PROXY_HMAC_SECRET: secret,
+  RECOVERY_IP_LIMITER: {
+    idFromName(name) { limiterIds.push(name); return name; },
+    get() {
+      return { async fetch() {
+        return Response.json({ allowed: allowAtEdge }, { status: allowAtEdge ? 200 : 429 });
+      }};
+    },
+  },
 };
 const makeRequest = (path = "/recovery/reset", headers = {}) => new Request("https://proxy.example" + path, {
   method: "POST",
@@ -28,6 +38,7 @@ const makeRequest = (path = "/recovery/reset", headers = {}) => new Request("htt
 try {
   const good = await worker.fetch(makeRequest("/recovery/reset", { apikey: "untrusted-client-key", "X-Forwarded-For": "198.51.100.77" }), env);
   assert.equal(good.status, 200, "valid request should be forwarded");
+  assert.match(limiterIds[0], /^[0-9a-f]{64}$/, "rate-limit object ID must be based on a hashed IP");
   assert.equal(captured.url, "https://example.supabase.co/functions/v1/account-recovery-reset");
   assert.equal(captured.init.redirect, "manual", "proxy must not follow upstream redirects");
   assert.ok(captured.init.signal, "upstream fetch must have a bounded abort signal");
@@ -84,6 +95,7 @@ try {
   assert.equal(enrolled.status, 200, "authenticated enrollment should be forwarded");
   assert.equal(captured.url, "https://example.supabase.co/functions/v1/account-recovery-enroll");
   assert.equal(captured.init.headers.get("Authorization"), "Bearer test-session-token");
+  assert.equal(limiterIds[1], limiterIds[0], "enroll and reset must share the same IP bucket");
   assert.equal(captured.init.headers.get("Origin"), origin);
   assert.equal(captured.init.redirect, "manual");
   assert.ok(captured.init.signal);
@@ -94,6 +106,13 @@ try {
     secret,
   );
   assert.equal(enrollEnvelope?.ip, "203.0.113.8", "Supabase verifier must accept the exact Worker enrollment request");
+  allowAtEdge = false;
+  captured = undefined;
+  const deniedByLimiter = await worker.fetch(makeRequest("/recovery/reset"), env);
+  assert.equal(deniedByLimiter.status, 429, "rate limiter denial must be returned to the browser");
+  assert.equal(captured, undefined, "denied requests must not be forwarded to Supabase");
+  allowAtEdge = true;
+
   const preflight = await worker.fetch(new Request("https://proxy.example/recovery/reset", { method: "OPTIONS", headers: { Origin: origin, "Access-Control-Request-Headers": "authorization,content-type" } }), env);
   assert.equal(preflight.status, 204);
   assert.equal(preflight.headers.get("Access-Control-Allow-Headers"), "authorization, content-type");
