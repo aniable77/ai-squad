@@ -531,9 +531,9 @@ try {
   await page.locator("#attachFilesBtn").click();
   const unsupportedChooser = await unsupportedChooserPromise;
   await unsupportedChooser.setFiles({
-    name: "unsupported.bin",
-    mimeType: "application/octet-stream",
-    buffer: Buffer.from("not an accepted attachment")
+    name: "unsupported.bmp",
+    mimeType: "image/bmp",
+    buffer: Buffer.from("not an accepted bitmap attachment")
   });
   const unsupportedDialog = await unsupportedDialogPromise;
   assert.equal(unsupportedDialog.type(), "alert", "Unsupported file types should show a validation alert");
