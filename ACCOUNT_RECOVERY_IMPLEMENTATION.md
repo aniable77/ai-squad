@@ -1,6 +1,6 @@
 # Username account recovery — implementation notes
 
-Status: implementation draft in PR #143 (port/account-recovery-onto-current-main), rebased onto main at commit 58c06d7a7fb5d699f53d93aa764bcfd8a9885815. The latest PR head ba3200a6d8a375a1fcb35da52b63e78fa45493c1 passed all three GitHub Actions workflows on 2026-12-19: frontend/security validation, isolated PostgreSQL migrations/privilege and concurrency tests, and Chromium browser smoke tests. This remains source-level and isolated-CI verification only: no Supabase migration or Edge Function is deployed, no Worker route or secrets are configured, and the browser recovery submission is mocked. The feature is not live.
+Status: source implementation remains a draft in PR #143. The current revision contains the recovery code/database design, authenticated signed proxy, one-time nonce replay protection, and a Cloudflare Durable Object enforcing a shared rolling 20-requests-per-hour limit per visitor IP. Recent source commits added fail-closed frontend endpoint selection and the Durable Object binding; CI must be checked against the latest PR head before this document is treated as current. No live migrations, Edge Functions, Worker, secrets, or frontend cutover have been deployed. The feature is not live.
 
 ## What is included
 
@@ -13,8 +13,8 @@ Status: implementation draft in PR #143 (port/account-recovery-onto-current-main
 - A shared Supabase HMAC verifier. The signed envelope binds method, function-relative path, timestamp, unique nonce, body digest, SHA-256 digest of the exact Authorization header, and visitor-IP value. The verifier accepts either the function-relative pathname or the public /functions/v1 prefix, checks a 60-second timestamp window, validates header formats, and uses Web Crypto HMAC verification.
 - One-time proxy nonce storage protected by RLS, unique nonce constraint, and a SECURITY DEFINER RPC. The service role can execute the RPC but has no direct nonce-table privileges. Nonces are consumed atomically before sensitive recovery work.
 - Explicit Supabase gateway settings: enrollment requires a JWT; reset allows the recovery-code credential to reach the handler; existing username-signup behavior remains unchanged.
-- A frontend endpoint selector. Its proxy base URL is intentionally empty, so the live browser continues to call the existing Supabase recovery functions until a reviewed Worker route is deployed and tested.
-- A proxy README and rollout/rollback runbook. The runbook makes a pre-Worker, shared per-IP edge rate limit a deployment gate.
+- A frontend endpoint selector that fails closed while its proxy base URL is empty. It does not send direct requests to Supabase; the live project currently has no account-recovery Edge Functions deployed. Set the URL only after the Worker and Edge Functions are deployed and acceptance-tested.
+- A proxy README and rollout/rollback runbook. The Worker uses a globally addressed SQLite Durable Object to enforce a strict rolling 20-per-hour per-IP count across both recovery paths before signing or forwarding.
 
 ## CI and test coverage
 
@@ -37,25 +37,29 @@ The proxy requires a separate, independently generated RECOVERY_PROXY_HMAC_SECRE
 
 ## Current rollout state
 
-- Wrangler explicitly sets `workers_dev = false` and `preview_urls = false`, with no custom route. No recovery hostname has been selected or deployed. Operators must also confirm no dashboard-configured alternate URL is active.
-- The frontend proxy base URL remains empty. Direct Supabase calls remain in use until a coordinated cutover.
-- The nonce migration has not been applied to any live Supabase project.
-- The Edge Functions have not been deployed with HMAC enforcement.
-- No recovery secrets have been configured.
-- A Cloudflare WAF/edge rate-limit rule has not been configured. Before publishing the Worker route, both recovery paths must share a per-source-IP counter so abusive requests are blocked before the Worker creates signed nonces or invokes Supabase. Target the application's 20-per-hour IP ceiling where the plan supports it; otherwise configure an equivalent upstream control. Log first, then enforce after reviewing normal traffic. Availability and supported periods vary by plan.
-- The proxy route must be reachable only through the intended Cloudflare edge. Verify the platform-supplied CF-Connecting-IP value and prevent workers.dev or direct route bypass.
-- A Supabase staging branch could not be created because database branching requires Pro or above. The organization is currently on the Free plan; no upgrade or paid resource was authorized. Continue with isolated CI until an eligible non-production environment is available.
+- The connected Cloudflare account has no DNS zones attached. Its verified workers.dev subdomain is `reedyjhaddon`; Wrangler now enables the stable Worker URL `https://combinze-account-recovery-proxy.reedyjhaddon.workers.dev` and disables Preview URLs.
+- The Worker uses a SQLite-backed Durable Object, keyed by a SHA-256 digest of the Cloudflare ingress IP, to enforce a shared strict rolling 20-request/hour limit for both routes. It fails closed if the Durable Object is unavailable. This is an application-layer limiter before HMAC signing, nonce consumption, and Supabase requests; it is not a WAF rule.
+- The frontend proxy base URL remains empty and now fails closed instead of calling direct Supabase URLs. Do not merge the frontend while this value is empty.
+- The live Supabase project has only the existing `username-signup` Edge Function. Neither recovery Edge Function nor either recovery migration is deployed.
+- No recovery secrets have been configured. `RECOVERY_CODE_PEPPER` and `RECOVERY_PROXY_HMAC_SECRET` must be independently generated and set through approved secret-management interfaces.
+- The account's workers.dev subdomain is available, but Cloudflare's documentation recommends custom domains/routes for business-critical services. There is currently no Cloudflare DNS zone in this account; an authorized owner/operator should explicitly accept this stable workers.dev origin or attach a suitable zone before release.
+- The actual managed Supabase Edge Runtime pathname and gateway behavior remain unverified. Because a separate staging environment has been waived, this must be verified against the intended project using an authorized disposable account after backup/restore readiness and operator approval.
+- No support-assisted re-enrollment procedure exists for the case where a recovery code is consumed but the Auth password update fails. This remains a release gate.
+- Auth leaked-password protection is disabled in the connected project's security inventory; it is a separate dashboard setting and has not been changed.
 
 ## Required release gates
 
-1. Obtain approval from the project owner and an authorized adult/operator for a non-production environment and any plan changes or paid resources. Do not use production users for validation.
-2. Create or obtain an eligible non-production Supabase project, configure the two separate secrets, and apply both migrations there.
-3. Deploy the Worker only after selecting a recovery hostname, configuring the edge rate limit, adding the custom route, and confirming workers_dev remains disabled.
-4. Verify the real Supabase Edge Runtime pathname, gateway JWT behavior, Origin forwarding, signed bearer hash, and service-role nonce RPC using disposable accounts.
-5. Test enrollment and reset end-to-end: current-password verification, one-time display, explicit regeneration, valid/invalid/reused codes, wrong password, unknown username, wrong origin, oversized bodies, direct-call rejection, replay, concurrency, and rate limits.
-6. Verify post-reset session behavior using disposable accounts, including refresh-token reuse and residual access-token lifetime of already-issued access JWTs. Do not claim immediate global logout without evidence.
-7. Define and verify an audited support process for the case where a recovery code is consumed but the Auth password update fails. No support-assisted re-enrollment procedure is implemented.
-8. Complete the coordinated Worker/frontend/Edge Function rollout and rollback steps in cloudflare/account-recovery-proxy/ROLLOUT.md. Do not merge or deploy this draft until all gates pass.
+1. Obtain approval from the project owner and an authorized adult/operator for the production change window. A separate staging project/branch is not required; no paid branch or plan upgrade will be requested. This does not waive backup, rollback, or acceptance testing.
+2. Take and verify the normal Supabase database backup/restore checkpoint. Confirm project IDs and re-check that the recovery migrations and functions are not already deployed.
+3. Generate and configure independent `RECOVERY_CODE_PEPPER` and `RECOVERY_PROXY_HMAC_SECRET` values through approved Supabase/Cloudflare secret-management interfaces. Never paste secret values into code, tickets, logs, chat, or CI.
+4. Apply both recovery migrations to the intended Supabase project and verify RLS, grants/revokes, and the service-role nonce RPC.
+5. Deploy both Edge Functions with the matching `supabase/config.toml` settings and HMAC enforcement. Verify the real Edge Runtime pathname, gateway JWT behavior, Origin forwarding, body bytes, bearer-token binding, and nonce RPC.
+6. Deploy the Worker with its SQLite Durable Object migration and secrets. Verify the stable workers.dev URL, Cloudflare ingress IP, shared IP bucket, strict 20/hour behavior, and fail-closed handling.
+7. Complete hosted enrollment/reset acceptance tests using an authorized disposable account: current-password verification, one-time display, regeneration confirmation, valid/invalid/reused codes, concurrent reuse, wrong password, unknown username, Origin/body restrictions, direct-call rejection, replay, rate limits, proxy outage, and Auth password-update failure.
+8. Verify post-reset session behavior, including refresh-token reuse and residual access-token lifetime. Do not claim immediate global logout without evidence.
+9. Define and verify an audited support process for a code consumed when the Auth password update fails. No support-assisted re-enrollment procedure is implemented.
+10. Re-run Supabase security checks and verify both recovery tables and every privileged function are inaccessible to anon/authenticated roles.
+11. Set `ACCOUNT_RECOVERY_PROXY_BASE_URL` to the verified Worker origin, run the endpoint-selection tests, then mark PR #143 ready and merge/deploy the frontend. Do not merge the UI while the proxy URL remains empty. Follow the coordinated rollout and rollback in `cloudflare/account-recovery-proxy/ROLLOUT.md`.
 
 ## Known limitations
 
