@@ -109,6 +109,21 @@ try {
   assert.equal((await worker.fetch(makeRequest(), { ...env, SUPABASE_URL: "https://example.supabase.co/functions/v1" })).status, 503, "upstream URLs with a path must be rejected");
   assert.equal(captured, undefined, "path-bearing upstream URLs must never be contacted");
 
+  for (const unsafeUrl of [
+    "not-a-url",
+    "https://user:pass@example.supabase.co",
+    "https://example.supabase.co?apikey=unexpected",
+    "https://example.supabase.co#unexpected",
+  ]) {
+    captured = undefined;
+    assert.equal(
+      (await worker.fetch(makeRequest(), { ...env, SUPABASE_URL: unsafeUrl })).status,
+      503,
+      "malformed, credential-bearing, query-bearing, and fragment-bearing upstream URLs must be rejected",
+    );
+    assert.equal(captured, undefined, "unsafe upstream URLs must never be contacted");
+  }
+
   const huge = new Request("https://proxy.example/recovery/reset", {
     method: "POST",
     headers: { Origin: origin, "Content-Type": "application/json", "CF-Connecting-IP": "203.0.113.8" },
