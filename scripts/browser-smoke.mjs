@@ -301,6 +301,8 @@ try {
   await page.locator("#menuBtn").click();
   assert.equal(await page.locator("#app").evaluate(el => el.classList.contains("menu-open")), true,
     "Mobile navigation drawer should open before using its chat controls");
+  await page.waitForFunction(() => document.querySelector(".sidebar").getBoundingClientRect().left >= -1,
+    null, { timeout: 5000 });
   await page.locator(".sidebar").evaluate(el => { el.scrollTop = 0; });
   const renamePosition = await page.locator("#mobileRenameChat").evaluate(el => {
     const rect = el.getBoundingClientRect();
