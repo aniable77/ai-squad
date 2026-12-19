@@ -47,18 +47,15 @@ async function verifyRecoveryProxy(req: Request, rawBody: string): Promise<{ ip:
   const signature = req.headers.get("x-recovery-proxy-signature") || "";
   const seconds = Number(timestamp);
   const path = new URL(req.url).pathname;
-  const allowedPaths = new Set([
-    "/functions/v1/account-recovery-enroll",
-    "/functions/v1/account-recovery-reset",
-  ]);
+  const allowedPaths = new Set(["/functions/v1/account-recovery-enroll"]);
   if (!secret || new TextEncoder().encode(secret).length < 32 ||
-      !allowedPaths.has(path) || !/^\\d{10}$/.test(timestamp) ||
+      !allowedPaths.has(path) || !/^\d{10}$/.test(timestamp) ||
       !Number.isSafeInteger(seconds) || Math.abs(Math.floor(Date.now() / 1000) - seconds) > 60 ||
       !/^[0-9a-f]{48}$/.test(nonce) || !/^[0-9a-f]{64}$/.test(signature) ||
-      !ip || ip.length > 64 || /[ ,\\t\\r\\n\\u0000]/.test(ip)) return null;
+      !ip || ip.length > 64 || /[ ,\t\r\n\u0000]/.test(ip)) return null;
   const bodyHash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(rawBody)));
   const bodyHashHex = [...bodyHash].map(x => x.toString(16).padStart(2, "0")).join("");
-  const canonical = ["POST", path, timestamp, nonce, bodyHashHex, ip].join("\\n");
+  const canonical = ["POST", path, timestamp, nonce, bodyHashHex, ip].join("\n");
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret),
     { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
   const sigBytes = new Uint8Array(signature.match(/../g)!.map(x => parseInt(x, 16)));
@@ -120,8 +117,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Recovery codes are currently available for username/password accounts only." }, 403);
     }
 
-    // Hosted Supabase API Gateway exposes Cloudflare visitor-IP metadata.
-    // Missing or ambiguous visitor-IP metadata must not share a global bucket.
+    // The authenticated proxy supplies the only trusted visitor-IP value.
     const proxy = await verifyRecoveryProxy(req, raw);
     if (!proxy) return json({ error: "Recovery request could not be authenticated." }, 403);
     const ip = proxy.ip;
