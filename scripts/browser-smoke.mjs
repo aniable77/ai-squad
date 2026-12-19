@@ -1201,6 +1201,144 @@ try {
   assert.equal(mockedCloudConversationDeleteRequests, cloudDeletesBeforeClear,
     "Reloading a cleared guest conversation must not issue a cloud delete");
 
+  // Verify guest backup import cancellation, supported JSON restore, and cloud isolation.
+  await page.locator("#menuBtn").click();
+  await page.waitForFunction(() => document.querySelector(".sidebar").getBoundingClientRect().left >= -1,
+    null, { timeout: 5000 });
+  await page.locator('[data-view="settings"]').click();
+  await page.locator("#featureModal").waitFor({ state: "visible" });
+  await page.locator("#featureContent .feature-row").filter({ hasText: "Data controls" })
+    .getByRole("button", { name: "Open" }).click();
+  const backupInput = page.locator('#featureContent input[aria-label="Choose a Combinze backup JSON file"]');
+  await backupInput.waitFor({ state: "visible" });
+
+  const backupFixture = {
+    app: "Combinze",
+    schemaVersion: 1,
+    exportedAt: "2026-12-19T00:00:00.000Z",
+    conversations: [{
+      title: "Imported Browser Backup",
+      agent: "thinker",
+      messages: [
+        {
+          role: "user",
+          content: "Imported question",
+          image: "data:image/gif;base64,SHOULD_NOT_BE_IMPORTED",
+          attachmentData: "RAW_ATTACHMENT_PAYLOAD_SHOULD_NOT_BE_IMPORTED",
+          attachments: [{
+            name: "backup.txt",
+            type: "text/plain",
+            size: 12,
+            data: "RAW_NESTED_ATTACHMENT_DATA_SHOULD_NOT_BE_IMPORTED"
+          }]
+        },
+        { role: "assistant", content: "Imported answer" }
+      ]
+    }],
+    projects: [{
+      name: "Imported Browser Project",
+      description: "Synthetic backup project"
+    }]
+  };
+  const backupFile = {
+    name: "combinze-browser-backup.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(backupFixture))
+  };
+  const chatsBeforeImport = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]")
+  );
+  const projectsBeforeImport = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("combinze_projects") || "[]")
+  );
+  const requestsBeforeImport = mockedChatRequests.length;
+  const cloudDeletesBeforeImport = mockedCloudConversationDeleteRequests;
+  const cloudProjectsBeforeImport = mockedCloudProjectRequests;
+  const unexpectedRequestsBeforeImport = mockedUnexpectedWorkerRequests;
+
+  const cancelImportDialog = page.waitForEvent("dialog").then(async dialog => {
+    assert.equal(dialog.type(), "confirm", "Importing a backup should require confirmation");
+    assert.match(dialog.message(), /Import 1 conversation\(s\) and 1 project\(s\)/,
+      "The import confirmation should state the number of records");
+    await dialog.dismiss();
+  });
+  await backupInput.setInputFiles(backupFile);
+  await cancelImportDialog;
+  await page.waitForFunction(() =>
+    document.querySelector('#featureContent [role="status"]')?.textContent === "Import cancelled."
+  );
+  assert.deepEqual(await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]")
+  ), chatsBeforeImport, "Cancelling backup import should preserve existing conversations");
+  assert.deepEqual(await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("combinze_projects") || "[]")
+  ), projectsBeforeImport, "Cancelling backup import should preserve existing projects");
+
+  const acceptImportDialog = page.waitForEvent("dialog").then(async dialog => {
+    assert.equal(dialog.type(), "confirm", "Retrying backup import should require confirmation");
+    await dialog.accept();
+  });
+  await backupInput.setInputFiles(backupFile);
+  await acceptImportDialog;
+  await page.waitForFunction(() =>
+    document.querySelector('#featureContent [role="status"]')?.textContent === "Imported 1 conversation(s) and 1 project(s)."
+  );
+
+  const importedChatState = await page.evaluate(title => {
+    const chats = JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]");
+    return chats.find(chat => chat.title === title);
+  }, "Imported Browser Backup");
+  assert.ok(importedChatState, "A supported Combinze backup should restore its guest conversation");
+  assert.equal(importedChatState.messages.length, 2, "Both imported messages should be restored");
+  assert.deepEqual(importedChatState.messages[0].attachments, [
+    { name: "backup.txt", type: "text/plain", size: 12 }
+  ], "Imported attachment metadata should be retained without raw attachment data");
+  assert.equal(Object.hasOwn(importedChatState.messages[0], "image"), false,
+    "Import must omit generated image data");
+  assert.equal(Object.hasOwn(importedChatState.messages[0], "attachmentData"), false,
+    "Import must omit top-level attachmentData");
+  assert.equal(JSON.stringify(importedChatState).includes("SHOULD_NOT_BE_IMPORTED"), false,
+    "Import must not retain generated image payloads");
+  assert.equal(JSON.stringify(importedChatState).includes("RAW_"), false,
+    "Import must not retain raw attachment payloads");
+
+  const importedProjectState = await page.evaluate(name =>
+    JSON.parse(localStorage.getItem("combinze_projects") || "[]").find(project => project.name === name),
+    "Imported Browser Project"
+  );
+  assert.ok(importedProjectState, "The supported backup should restore the guest project");
+  assert.equal(importedProjectState.description, "Synthetic backup project",
+    "The imported project description should be preserved");
+  assert.equal(mockedChatRequests.length, requestsBeforeImport,
+    "Import must not submit a chat request");
+  assert.equal(mockedCloudConversationDeleteRequests, cloudDeletesBeforeImport,
+    "Guest backup import must not issue a cloud conversation DELETE");
+  assert.equal(mockedCloudProjectRequests, cloudProjectsBeforeImport,
+    "Guest backup import must not call the Supabase projects endpoint");
+  assert.equal(mockedUnexpectedWorkerRequests, unexpectedRequestsBeforeImport,
+    "Guest backup import must not make an unexpected Worker request");
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#app").waitFor({ state: "visible", timeout: 15000 });
+  const importedAfterReload = await page.evaluate(() => ({
+    chats: JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]"),
+    projects: JSON.parse(localStorage.getItem("combinze_projects") || "[]")
+  }));
+  const restoredImportedChat = importedAfterReload.chats.find(chat => chat.title === "Imported Browser Backup");
+  assert.ok(restoredImportedChat, "The imported conversation should survive reload");
+  assert.equal(restoredImportedChat.id, importedChatState.id,
+    "The imported conversation ID should remain stable after reload");
+  assert.equal(restoredImportedChat.messages[0].attachments[0].name, "backup.txt",
+    "The imported attachment metadata should survive reload");
+  assert.ok(importedAfterReload.projects.some(project => project.name === "Imported Browser Project"),
+    "The imported project should survive reload");
+  assert.equal(mockedChatRequests.length, requestsBeforeImport,
+    "Reloading imported backup data must not submit a chat request");
+  assert.equal(mockedUnexpectedWorkerRequests, unexpectedRequestsBeforeImport,
+    "Reloading imported guest data must not make an unexpected Worker request");
+  assert.equal(await page.locator("#featureModal").isVisible(), false,
+    "The data-controls modal should remain closed after a page reload");
+
   // Sweep real phone widths, including narrow devices and the wider modern phones.
   for (const width of [320, 360, 375, 390, 430]) {
     await page.setViewportSize({ width, height: 844 });
