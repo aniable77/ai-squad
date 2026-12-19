@@ -105,7 +105,9 @@ Deno.serve(async (req: Request) => {
     if (lookupError || typeof userId !== "string") return json(generic);
 
     const { data: lookup, error: userError } = await admin.auth.admin.getUserById(userId);
-    if (userError || !lookup.user?.id || lookup.user.user_metadata?.auth_method !== "username") return json(generic);
+    // The service-only lookup resolved this exact synthetic alias; avoid
+    // relying on user-editable user_metadata for recovery eligibility.
+    if (userError || lookup.user?.id !== userId || lookup.user.email !== internalEmail) return json(generic);
     const user = lookup.user;
     const codeHash = await hmacHex(pepper, "code:" + user.id + ":" + code);
     const { data: consumed, error: consumeError } = await admin
