@@ -301,6 +301,14 @@ try {
   await page.locator("#menuBtn").click();
   assert.equal(await page.locator("#app").evaluate(el => el.classList.contains("menu-open")), true,
     "Mobile navigation drawer should open before using its chat controls");
+  await page.locator(".sidebar").evaluate(el => { el.scrollTop = 0; });
+  const renamePosition = await page.locator("#mobileRenameChat").evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right };
+  });
+  assert.ok(renamePosition.top >= 0 && renamePosition.bottom <= window.innerHeight &&
+    renamePosition.left >= 0 && renamePosition.right <= window.innerWidth,
+    `Mobile Rename control should be inside the open drawer viewport: ${JSON.stringify(renamePosition)}`);
   const renameDialog = page.waitForEvent("dialog");
   await page.locator("#mobileRenameChat").click();
   const prompt = await renameDialog;
