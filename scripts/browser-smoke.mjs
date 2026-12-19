@@ -298,6 +298,9 @@ try {
   // Verify local chat management through the actual mobile UI.
   // This changes only the isolated guest browser context; no cloud account is used.
   const renamedTitle = "Renamed All Four Discussion";
+  await page.locator("#menuBtn").click();
+  assert.equal(await page.locator("#app").evaluate(el => el.classList.contains("menu-open")), true,
+    "Mobile navigation drawer should open before using its chat controls");
   const renameDialog = page.waitForEvent("dialog");
   await page.locator("#mobileRenameChat").click();
   const prompt = await renameDialog;
@@ -325,6 +328,7 @@ try {
   await page.locator("#messages .turn.assistant-turn .turn-text")
     .filter({ hasText: MOCK_CHAT_REPLY })
     .waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#menuBtn").click();
   await page.locator("#chatList .chat-item").filter({ hasText: renamedTitle }).click();
   assert.equal((await page.locator("#currentTitle").textContent()).trim(), renamedTitle,
     "The renamed All Four conversation should remain selectable");
