@@ -66,7 +66,7 @@ fi
 # Finally race two independent proxy requests using the same signed nonce.
 # The unique nonce constraint plus INSERT ... ON CONFLICT must accept exactly one.
 nonce="$(printf 'c%.0s' {1..48})"
-nonce_sql="SELECT public.consume_account_recovery_proxy_nonce('$nonce', now() + interval '2 minutes')"
+nonce_sql="SET ROLE service_role; SELECT public.consume_account_recovery_proxy_nonce('$nonce', now() + interval '2 minutes')"
 psql -h "$host" -p "$port" -U "$user" -d "$database" -v ON_ERROR_STOP=1 -At -c "$nonce_sql" >"$tmp/nonce-one" &
 nonce_one=$!
 psql -h "$host" -p "$port" -U "$user" -d "$database" -v ON_ERROR_STOP=1 -At -c "$nonce_sql" >"$tmp/nonce-two" &
