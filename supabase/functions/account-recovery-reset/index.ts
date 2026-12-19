@@ -39,6 +39,18 @@ async function hmacHex(secret: string, value: string) {
   const signed = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value));
   return [...new Uint8Array(signed)].map(x => x.toString(16).padStart(2, "0")).join("");
 }
+
+async function verifyRecoveryProxy(req: Request, rawBody: string): Promise<{ ip: string } | null> {
+ const secret=Deno.env.get("RECOVERY_PROXY_HMAC_SECRET"),timestamp=req.headers.get("x-recovery-proxy-timestamp")||"",nonce=req.headers.get("x-recovery-proxy-nonce")||"",ip=req.headers.get("x-recovery-proxy-ip")||"",signature=req.headers.get("x-recovery-proxy-signature")||"",seconds=Number(timestamp),path=new URL(req.url).pathname;
+ if(!secret||new TextEncoder().encode(secret).length<32||path!=="/functions/v1/account-recovery-reset"||!/^\\d{10}$/.test(timestamp)||!Number.isSafeInteger(seconds)||Math.abs(Math.floor(Date.now()/1000)-seconds)>60||!/^[0-9a-f]{48}$/.test(nonce)||!/^[0-9a-f]{64}$/.test(signature)||!ip||ip.length>64||/[ ,\\t\\r\\n\\u0000]/.test(ip))return null;
+ const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(rawBody))),bodyHash=[...digest].map(x=>x.toString(16).padStart(2,"0")).join(""),canonical=["POST",path,timestamp,nonce,bodyHash,ip].join("\\n");
+ const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),{name:"HMAC",hash:"SHA-256"},false,["verify"]),sig=new Uint8Array(signature.match(/../g)!.map(x=>parseInt(x,16)));
+ if(!await crypto.subtle.verify("HMAC",key,sig,new TextEncoder().encode(canonical)))return null;
+ const url=Deno.env.get("SUPABASE_URL"),service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");if(!url||!service)return null;
+ const admin=createClient(url,service,{auth:{autoRefreshToken:false,persistSession:false}});
+ const {data,error}=await admin.rpc("consume_account_recovery_proxy_nonce",{p_nonce:nonce,p_expires_at:new Date((seconds+120)*1000).toISOString()});
+ return !error&&data===true?{ip}:null;
+}
 Deno.serve(async (req: Request) => {
   if (req.headers.get("origin") !== ORIGIN) return json({ error: "Origin not allowed" }, 403);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -70,10 +82,9 @@ Deno.serve(async (req: Request) => {
   try {
     // Hosted Supabase API Gateway exposes Cloudflare visitor-IP metadata.
     // Missing or ambiguous visitor-IP metadata must not share a global bucket.
-    const ip = req.headers.get("cf-connecting-ip")?.trim();
-    if (!ip || ip.length > 64 || ip.includes(",") || ip.includes(" ") || ip.includes("\t")) {
-      return json({ error: "Recovery is temporarily unavailable." }, 503);
-    }
+    const proxy = await verifyRecoveryProxy(req, raw);
+    if (!proxy) return json({ error: "Recovery request could not be authenticated." }, 403);
+    const ip = proxy.ip;
     const usernameDigest = await sha256(username);
     const internalEmail = "u-" + usernameDigest + "@users.combinze.invalid";
     const [ipHash, accountHash] = await Promise.all([
