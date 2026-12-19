@@ -332,7 +332,7 @@ This checkpoint supersedes the current-main reference in the preceding Saved Pro
 - Current main commit: `11111bc7a241360633aabf72b10e48a496cadca1`.
 - Frontend validation run `50543085364` completed successfully.
 - GitHub Pages deployment run `50543085377` completed successfully.
-- Post-deployment Chromium browser smoke run `50543142701` is running at the time of this documentation update; do not report it as passed until its completion is confirmed.
+- Post-deployment Chromium browser smoke run `50543142701` completed successfully against the deployed main revision.
 - The Pages artifact continues to be generated from the explicit public-file allowlist. `LAUNCH_READINESS.md` remains excluded.
 
 ### Newly merged guest/browser coverage
