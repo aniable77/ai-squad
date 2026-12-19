@@ -236,3 +236,88 @@ This checkpoint supersedes the earlier browser-coverage statements above for the
 The Pages build script continues to publish only its explicit nine-file allowlist. `LAUNCH_READINESS.md` remains internal and is not part of the public Pages artifact.
 
 No production Supabase settings, secrets, migrations, Auth users, Cloudflare Worker routes, paid AI requests, Stripe configuration, or billing state were changed by this checkpoint.
+
+
+## Expanded guest-feature smoke verification (2026-12-19)
+
+This checkpoint supersedes earlier statements above about the scope of the current guest browser suite.
+
+### Main branch and deployed site
+
+- Current main commit: `87ad2134a3a4a96a26cf5709f72e0224c44b1f19`.
+- Frontend validation run `50542325390` completed successfully.
+- GitHub Pages deployment run `50542325211` completed successfully.
+- Post-deployment Chromium browser smoke run `50542364544` completed successfully against the deployed main revision.
+- The deployed browser log confirms the combined test suite passed, including the new local attachment validation cases, guest memory workflows, and feedback persistence.
+
+### Newly merged test coverage
+
+- PR #154, merge commit `dcce581db4f9c90b8147f3f9e2928d6c0fcdcd22`: validates local text and GIF attachment preview/removal and fixes the empty preview container so its `hidden` attribute is respected after the final selection is removed. PR validation/browser runs `50541696001` and `50541696069` passed; main validation/deployment/post-deploy smoke runs `50541770366`, `50541770437`, and `50541834887` passed.
+- PR #156, merge commit `216bee55ff3f77958fb9fb6a1818efae4e03eb79`: validates guest Squad memory toggle off/on, add, edit, reload persistence, and delete. The Supabase `squad_memories` endpoint is intercepted fail-closed, with an assertion that no guest cloud request occurs. PR validation/browser runs `50541882139` and `50541882154` passed; main validation/deployment/post-deploy smoke runs `50542002592`, `50542002645`, and `50542043487` passed.
+- PR #159, merge commit `fe0076dcc41eea9b5e7e085083104f74c2c37b8a`: validates Helpful/Not helpful feedback selection, switching between choices, guest-local persistence, and restoration after reload without another chat request. PR validation/browser runs `50542057712` and `50542057702` passed; main validation/deployment/post-deploy smoke runs `50542177966`, `50542177947`, and `50542225801` passed.
+- PR #158, merge commit `87ad2134a3a4a96a26cf5709f72e0224c44b1f19`: validates unsupported attachment type rejection, the 2 MB size limit, acceptance of four files, rejection of a fifth while preserving the accepted previews, and removal of all accepted previews. All test files are generated in memory. PR validation/browser runs `50542236190` and `50542236231` passed; main validation/deployment/post-deploy smoke runs `50542325390`, `50542325211`, and `50542364544` passed.
+
+### Current automated guest/UI suite
+
+The current deployed Chromium suite verifies:
+
+- Intro stacking, auth UI state without submitting credentials, guest entry, onboarding, and composer shell.
+- Mocked single-specialist chat and All Four collaboration, including four specialists, peer review, attribution, local persistence, and reload.
+- Guest conversation rename, sidebar search, switching, deletion confirmation, fallback to the remaining chat, and transcript preservation.
+- Empty image-prompt rejection and successful mocked image generation, accessible output, local persistence, reload, and no duplicate image request.
+- Guest memory toggle, add, edit, delete, and reload persistence, with all cloud memory requests intercepted.
+- Local text/GIF attachment preview and removal; unsupported file type and oversized file rejection; the four-file cap and fifth-file rejection.
+- Helpful/Not helpful feedback selection and persistence across reload.
+- Phone widths 320, 360, 375, 390, and 430 pixels; tablet widths 768 and 1024 pixels; desktop layout separation; status/support routes; no horizontal overflow; and no uncaught page errors.
+
+### Isolation boundaries and what these tests do not prove
+
+- All Combinze AI Worker calls in the smoke suite are intercepted by Playwright. The image success path returns a fixed tiny test image; it does not call a live image service or consume AI credits.
+- The Supabase conversations and Squad-memory REST endpoints are intercepted fail-closed in guest-mode tests. Assertions verify that guest deletion and memory operations do not issue cloud writes.
+- Attachment files are generated in memory. Selection, validation, and removal tests do not upload user files or submit a chat.
+- Guest conversation deletion is not account deletion. It does not remove Supabase Auth users, account records, project data, or other cross-service data.
+- The suite does not prove OAuth, authenticated signup/login, real model responses, live image generation, attachment processing by an AI model, authenticated cloud sync, recovery, account deletion, admin authorization, or billing. Those remain separate controlled acceptance tests.
+
+### Unchanged release gates
+
+- PR #143 account recovery remains a draft and is not production-ready. The hosted runtime, ingress/WAF, secrets, replay protection, disposable-account, and post-reset session gates described above remain required. No recovery migrations or Edge Functions have been deployed to production, and no eligible non-production Supabase environment has been established.
+- PR #144 privacy/terms material remains internal draft content. Operator details, age/guardian disclosures, retention/provider handling, and qualified legal review remain unresolved. Do not publish unreviewed drafts as effective legal terms.
+- PR #145 remains an account-deletion runbook only. The implementation and staging acceptance suite are still outstanding.
+- Older recovery drafts #116 and #125 remain duplicate work and must not be merged independently.
+- PR #1 remains an incomplete Stripe billing scaffold. Pricing, subscription lifecycle, webhook security/idempotency, and server-side entitlements remain outstanding; billing is not active.
+
+The GitHub Pages workflow still publishes only its explicit nine-file allowlist. `LAUNCH_READINESS.md` remains excluded from the public artifact and internal.
+
+No production Supabase settings, migrations, Auth users, Cloudflare Worker routes or secrets, paid AI requests, or Stripe billing configuration were changed by these tests or this documentation checkpoint.
+
+
+## Verified guest Saved Prompts workflow and deployment (2026-12-19)
+
+This checkpoint supersedes the main-commit reference above for the latest deployed revision.
+
+### Main branch and deployed app
+
+- Current main commit: `a60463245a7560503bb68c2fe1cf70393baadead`.
+- Frontend validation on this commit completed successfully (Actions run `50542508423`).
+- GitHub Pages deployment on this commit completed successfully (Actions run `50542508425`).
+- Post-deployment Chromium browser smoke on this exact deployed main revision completed successfully (Actions run `50542546726`).
+- PR #160, merged as commit `a60463245a7560503bb68c2fe1cf70393baadead`, adds guest Saved Prompts lifecycle coverage. Its PR frontend validation and Chromium runs (`50542432291` and `50542432312`) both passed.
+- The Saved Prompts test verifies a guest can save a named prompt, restore it after reload, use it to populate the composer without submitting a chat request, and delete it. The test uses only guest local storage and the existing mocked Worker route.
+
+### Current automated guest/UI coverage addition
+
+- Saved Prompts can be created, retained across reload, placed into the composer without auto-send, and deleted. The test checks that using a saved prompt does not increase the intercepted chat-request count.
+- This is guest/local behavior only. It does not verify signed-in cross-device prompt synchronization.
+
+### Isolation and unchanged release gates
+
+- Saved Prompt test content is synthetic and stored in the isolated guest browser context; no cloud account or real user data is used.
+- The deployed suite continues to intercept Combinze AI Worker calls. Image generation remains a fixed mock in the smoke test; attachment tests create in-memory files and do not upload them.
+- These additions do not change the separate requirements for real OAuth, authenticated signup/login, live model/image requests, authenticated cloud sync, attachment upload/processing, account recovery/deletion, admin authorization, or billing.
+- PR #143 account recovery remains a draft and is not production-ready; hosted staging, ingress/replay, secrets, disposable-account, and session gates remain outstanding.
+- PR #144 privacy/terms content remains internal draft material requiring responsible operator and qualified legal review. PR #145 remains a runbook only; account deletion implementation and staging acceptance remain outstanding.
+- Older recovery drafts #116 and #125 remain duplicate work and should not be merged independently. PR #1 remains an incomplete Stripe scaffold; checkout, subscription lifecycle, webhook idempotency, and server-side entitlements are not active.
+
+The GitHub Pages workflow continues to publish only its explicit nine-file allowlist. `LAUNCH_READINESS.md` remains internal and is not part of the public Pages artifact.
+
+No production Supabase settings, secrets, migrations, Auth users, Cloudflare Worker routes, paid AI requests, Stripe configuration, or billing state were changed by this documentation checkpoint.
