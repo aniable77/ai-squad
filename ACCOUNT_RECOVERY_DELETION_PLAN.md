@@ -1,42 +1,58 @@
 # Account recovery and deletion — current implementation plan
 
-Updated: 2026-12-16
-Status: recovery code flow is drafted in PR #116 but is not deployed. Account deletion is design-only. This document records a read-only production schema audit; no account data was changed.
+Updated: 2026-12-19
+Status: account-recovery implementation is drafted in PR #143 and includes a separate authenticated Cloudflare proxy design, but it is not deployed. Account deletion remains design-only. This document records earlier read-only Supabase and Cloudflare D1 audits; no account data was changed.
 
 ## Recovery
 
 ### Current draft
 
-PR #116 contains:
+PR #143 contains:
 - Eight independently generated 128-bit recovery codes for username/password accounts.
 - HMAC-SHA256 keyed hashes only in the database; raw codes are returned once for display.
 - Authenticated enrollment from account settings, requiring a valid session and a fresh current-password check.
 - A sign-in recovery screen accepting username, one-time code, and a new password.
 - Service-role-only SQL functions for code replacement, internal username-alias lookup, and rate-limit reservation.
 - Per-IP and per-account rate limits, exact-origin checks, bounded request bodies, generic responses for unknown usernames/invalid codes, and no-store responses.
-- Static CI checks; the PR's validation job passed.
+- A dedicated Cloudflare Worker, separate from the production AI router. It accepts only the recovery enrollment/reset routes, validates Origin/method/content type/body size and upstream configuration, forwards the validated Origin and (for enrollment) bearer token, and has a bounded upstream timeout.
+- A shared Supabase HMAC verifier that binds method, function-relative path, timestamp, unique nonce, body digest, the SHA-256 digest of the exact Authorization header, and visitor-IP value.
+- Atomic, one-time proxy nonce consumption through a service-role-only SQL RPC, with a unique nonce constraint and no direct service-role table access.
+- A frontend endpoint selector that intentionally remains on the existing direct Supabase endpoints until the proxy route is deployed and verified.
+- A rollout/rollback runbook that requires an upstream Cloudflare edge rate-limit rule before the Worker route becomes public.
 
 ### Not production-ready
 
-- PR #116 is a draft and is not merged or deployed.
-- The migration and both Edge Functions are absent from the production project. Only `username-signup` is currently deployed.
-- `RECOVERY_CODE_PEPPER` is not configured. It must be generated and stored as an Edge Function secret, never in Git, frontend code, SQL, or chat.
+- PR #143 remains a draft and is not merged or deployed.
+- The recovery-code and proxy-nonce migrations have only been applied to isolated PostgreSQL CI. Neither migration has been applied to the production Supabase project.
+- The two Edge Functions and shared verifier are source-controlled but have not been deployed to a hosted Supabase project.
+- The Worker scaffold explicitly has `workers_dev = false` and `preview_urls = false`, with no custom route. No recovery hostname or Cloudflare route has been selected/deployed. Check the dashboard for any alternate preview/version/deployment URL before release.
+- The frontend proxy base URL remains empty, so the browser still uses the existing direct Supabase recovery endpoints.
+- Neither `RECOVERY_CODE_PEPPER` nor the separate `RECOVERY_PROXY_HMAC_SECRET` is configured. These must be generated and stored only through approved secret-management interfaces; never put secret values in Git, frontend code, SQL, logs, or chat.
+- A Cloudflare WAF/edge rate-limit rule has not been configured. Before exposing the Worker route, both recovery paths must share one per-source-IP counter so abusive traffic is rejected before the Worker signs requests or creates nonce rows. Target the application's 20-per-hour IP ceiling where the account plan supports that period; otherwise use an equivalent upstream control. Start in Log mode, review normal traffic, then enforce an appropriate action. WAF features and supported periods vary by plan.
+- Verify that the custom route is served only through the intended Cloudflare edge, that `CF-Connecting-IP` is platform-supplied at Worker ingress, and that no workers.dev or alternate path bypasses the route. Origin/CORS is not caller authentication.
+- The shared verifier accepts both function-relative and public gateway pathname forms, but the actual managed Supabase Edge Runtime pathname has not been verified. Test it in an eligible non-production Supabase project before release.
+- A temporary Supabase hosted branch could not be created because database branching requires Pro or above; no branch was created and no branch charge started. The earlier hourly branch-cost approval did not authorize a Pro plan upgrade. Continue with isolated CI until an eligible non-production environment is available and properly approved.
 - Enrollment is opt-in for existing username/password accounts; signup does not automatically issue codes.
 - Codes do not expire automatically. Each is single-use; generating a replacement set invalidates every prior code.
-- The reset endpoint consumes the code before calling the Auth Admin password-update API. If that API fails, the code remains consumed. This is fail-closed but creates a support/re-enrollment requirement; test and document this failure path.
-- Session behavior requires disposable-account verification. Supabase's Sessions guide says a password change terminates a session, but the Admin `updateUserById` reference does not specify every existing-session effect. Verify refresh-token reuse and the residual lifetime of already-issued access JWTs after recovery; do not claim immediate global logout without evidence. If necessary, check JWT `session_id` against `auth.sessions` on sensitive routes.
-- Google OAuth accounts are not covered.
+- The reset endpoint consumes the code before calling the Auth Admin password-update API. If that API fails, the code remains consumed. This is fail-closed, but no support-assisted re-enrollment procedure is implemented or verified. Define an audited identity-verification and re-enrollment process before release; do not promise an unsupported support recovery path.
+- Session behavior requires disposable-account verification. Verify refresh-token reuse and the residual lifetime of already-issued access JWTs after recovery. Do not claim immediate global logout without evidence. If necessary, check JWT `session_id` against `auth.sessions` on sensitive routes.
+- Google OAuth accounts are not covered by this username/password recovery flow.
 
 ### Required gates before production
 
-1. Verify post-reset session behavior using disposable accounts, including refresh-token reuse and the residual lifetime of already-issued access JWTs. If immediate invalidation is required, design and test `session_id` checks on sensitive routes.
-2. Review the consumed-code/password-update failure path and define a safe recovery support process.
-3. Configure a strong random pepper through Supabase Edge Function secrets, with a secure backup/rotation plan.
-4. Apply the migration only to a non-production project first.
-5. Deploy functions only to a test project. Keep JWT verification enabled for enrollment; reset must perform its own validation and rate limiting.
-6. Test enrollment, one-time display, regeneration confirmation, valid/invalid/reused codes, concurrent reuse, wrong password, unknown username, rate limits, wrong origin, oversized bodies, and Auth update failure.
-7. Test on disposable accounts. Do not enroll or change production users as part of validation.
-8. Re-run Supabase security checks and verify both recovery tables and all privileged functions are inaccessible to anon/authenticated roles.
+1. Obtain approval for an eligible non-production environment and any plan/resource changes. Do not upgrade Supabase or create paid resources without separate approval.
+2. Configure a strong random `RECOVERY_CODE_PEPPER` and a separate random `RECOVERY_PROXY_HMAC_SECRET` through the appropriate secret-management interfaces. Do not reuse the pepper as the HMAC secret.
+3. Apply both migrations to the non-production Supabase project and verify RLS, grants/revokes, and the service-role nonce RPC.
+4. Configure the upstream Cloudflare edge/WAF rate limit across both recovery paths, select the dedicated hostname, deploy the Worker with no workers.dev route, and verify that the ingress IP is platform-supplied.
+5. Deploy the Edge Functions from the same reviewed revision and verify the actual Supabase Edge Runtime pathname, gateway JWT behavior, Origin forwarding, body bytes, bearer-token binding, and nonce RPC.
+6. Test normal Worker-proxied enrollment/reset and confirm direct calls without a valid signed envelope are rejected before sensitive operations.
+7. Test enrollment, one-time display, regeneration confirmation, valid/invalid/reused codes, concurrent reuse, wrong password, unknown username, rate limits, wrong origin, oversized bodies, proxy outage, forged/stale/tampered/replayed signatures, and Auth password-update failure using disposable accounts.
+8. Verify post-reset session behavior, including refresh-token reuse and residual access-token lifetime.
+9. Define and test the safe support process for a code consumed when the Auth password update fails.
+10. Re-run Supabase security checks and verify both recovery tables and every privileged function are inaccessible to anon/authenticated roles.
+11. Complete the coordinated Worker/frontend/Edge Function rollout and rollback in `cloudflare/account-recovery-proxy/ROLLOUT.md`. Do not merge or deploy until all gates pass.
+
+The implementation, security review, Worker guide, and operator runbook are maintained in PR #143. Passing isolated CI is not hosted acceptance testing.
 
 ## Account deletion
 
@@ -53,7 +69,7 @@ The application-owned schema currently has six tables, all with RLS enabled:
 | `app_control` | Global emergency-control record; never delete for one user |
 | `username_signup_attempts` | IP-based rate-limit ledger without user FK; define short retention/cleanup separately |
 
-No custom non-system schema or Supabase Storage buckets were found in the Supabase inventory. A separate Cloudflare D1 audit found the `combinze-usage-ledger` database with `account_daily_messages`, `feedback_submissions`, `usage_daily`, `budget_settings`, and `analytics_errors`. Per-user deletion must remove only the verified user's `user:<Auth user ID>` usage rows and `feedback_submissions` rows. Preserve global aggregates/configuration and handle guest-hash usage rows and identity-free operational logs under explicit retention policies. The deployed Router currently has no per-user D1 deletion operation or scheduled retention cleanup. Supabase-managed Auth tables have their own relationships; do not directly modify them. Re-run both inventories immediately before implementation.
+No custom non-system schema or Supabase Storage buckets were found in the Supabase inventory. A separate Cloudflare D1 audit found the `combinze-usage-ledger` database with `account_daily_messages`, `feedback_submissions`, `usage_daily`, `budget_settings`, and `analytics_errors`. Per-user deletion must remove only the verified user's `user:<Auth user ID>` usage rows and `feedback_submissions` rows. Preserve global aggregates/configuration and handle guest-hash usage rows and identity-free operational logs under explicit retention policies. The deployed Router currently has no per-user D1 deletion operation or scheduled retention cleanup. Re-run both inventories immediately before implementation.
 
 A separate read-only Cloudflare D1 audit found the `combinze-usage-ledger` database with five application tables:
 
@@ -83,6 +99,6 @@ The current Supabase deletion design alone is therefore incomplete: before delet
 
 ## Launch status
 
-Account recovery and account deletion remain production launch blockers. Recovery PR #116 is a static-CI-passing draft, not a live feature. The latest branch-head documentation update is awaiting its own CI result. Deletion has not been implemented. The Cloudflare D1 audit is documented in the merged account-lifecycle audit. No production users, accounts, Auth settings, or recovery data have been changed.
+Account recovery and account deletion remain production launch blockers. Recovery PR #143 is a draft and is not a live feature. The source includes a dedicated Cloudflare proxy, shared HMAC verification, bearer-token binding, one-time nonce replay protection, and CI coverage for database concurrency, Worker/verifier integration, and browser recovery UI behavior. The Worker route, edge rate limit, secrets, migrations, and Edge Function deployment remain unconfigured. Latest PR workflow results must be checked against the current head before release; CI does not replace hosted Supabase acceptance testing. Deletion has not been implemented. The Cloudflare D1 audit is documented in the merged account-lifecycle audit. No production users, accounts, Auth settings, or recovery data have been changed.
 
-The deployed Router source currently contains no D1 deletion statements for `account_daily_messages` or `feedback_submissions`, and no `scheduled()` cleanup handler was found. Therefore neither per-user deletion nor age-based cleanup of guest usage rows, feedback, analytics errors, or daily aggregates is currently automated. Define retention periods and implement verified cleanup before treating account deletion or data minimization as complete.
+The deployed Router source previously audited contains no D1 deletion statements for `account_daily_messages` or `feedback_submissions`, and no `scheduled()` cleanup handler was found. Therefore neither per-user deletion nor age-based cleanup of guest usage rows, feedback, analytics errors, or daily aggregates is currently automated. Re-run the live inventories and define retention periods before treating account deletion or data minimization as complete.

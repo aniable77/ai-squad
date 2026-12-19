@@ -1,0 +1,12 @@
+name = "combinze-account-recovery-proxy"
+main = "src/index.ts"
+compatibility_date = "2026-12-19"
+workers_dev = false
+preview_urls = false
+
+# Add a production route only after selecting and verifying the recovery hostname.
+# Example (replace with an approved hostname and zone):
+# routes = [{ pattern = "recovery.example.com/*", zone_name = "example.com" }]
+
+[vars]
+ALLOWED_ORIGIN = "https://aniable77.github.io"
