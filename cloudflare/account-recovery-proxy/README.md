@@ -1,6 +1,6 @@
 # Combinze account-recovery proxy
 
-This Worker is intentionally separate from the production AI router. It signs bounded recovery requests and forwards only the two allowlisted paths to Supabase Edge Functions. After validating the browser Origin against the configured allowlist, it forwards that exact Origin to the Edge Functions, which enforce the same site-origin check.
+This Worker is intentionally separate from the production AI router. It signs bounded recovery requests and forwards only the two allowlisted paths to Supabase Edge Functions. Signatures bind to the function-relative runtime path (`/account-recovery-enroll` or `/account-recovery-reset`), while the upstream HTTP request still uses the public `/functions/v1/<function>` URL. The verifier also normalizes that public prefix if it is present in the runtime request URL, consistent with Supabase routing guidance. After validating the browser Origin against the configured allowlist, it forwards that exact Origin to the Edge Functions, which enforce the same site-origin check.
 
 ## Local validation
 
