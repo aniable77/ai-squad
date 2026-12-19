@@ -100,6 +100,7 @@ has(proxyVerifier, /req\.method !== "POST"/i, "shared verifier must reject non-P
 has(proxyMigration, /account_recovery_proxy_nonces[\s\S]*primary key[\s\S]*expires_at/i, "proxy nonce storage must enforce unique one-time nonces");
 has(proxyMigration, /alter table public\.account_recovery_proxy_nonces enable row level security/i, "proxy nonce storage must enable RLS");
 has(proxyMigration, /revoke all on table public\.account_recovery_proxy_nonces from public, anon, authenticated/i, "client roles must not access proxy nonce storage");
+has(proxyMigration, /revoke all on table public\.account_recovery_proxy_nonces from public, anon, authenticated, service_role/i, "service_role must use only the nonce-consumption RPC, not direct table privileges");
 has(proxyMigration, /consume_account_recovery_proxy_nonce[\s\S]*on conflict\(nonce\) do nothing[\s\S]*return found/i, "nonce consumption must be atomic and reject replays");
 has(proxy, /CF-Connecting-IP/i, "proxy must use the Cloudflare edge visitor-IP header");
 has(proxy, /"Origin":origin/i, "proxy must forward the validated site origin to Supabase");
