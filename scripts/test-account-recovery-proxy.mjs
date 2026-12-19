@@ -27,6 +27,7 @@ try {
   assert.equal(good.status, 200, "valid request should be forwarded");
   assert.equal(captured.url, "https://example.supabase.co/functions/v1/account-recovery-reset");
   const sent = captured.init.headers;
+  assert.equal(sent.get("Origin"), origin, "validated site origin must be forwarded to Supabase");
   const timestamp = sent.get("X-Recovery-Proxy-Timestamp");
   const nonce = sent.get("X-Recovery-Proxy-Nonce");
   const ip = sent.get("X-Recovery-Proxy-IP");
@@ -50,6 +51,7 @@ try {
   assert.equal(enrolled.status, 200, "authenticated enrollment should be forwarded");
   assert.equal(captured.url, "https://example.supabase.co/functions/v1/account-recovery-enroll");
   assert.equal(captured.init.headers.get("Authorization"), "Bearer test-session-token");
+  assert.equal(captured.init.headers.get("Origin"), origin);
   assert.equal((await worker.fetch(new Request("https://proxy.example/recovery/reset", { method: "OPTIONS", headers: { Origin: origin } }), env)).status, 204);
   assert.equal((await worker.fetch(makeRequest("/recovery/reset", { Origin: "" }), env)).status, 403);
 
