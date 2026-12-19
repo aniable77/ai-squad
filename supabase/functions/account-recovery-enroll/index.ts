@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { verifyRecoveryProxySignature } from "../_shared/recovery-proxy.ts";
 
 const ORIGIN = "https://aniable77.github.io";
 const cors = {
@@ -40,37 +41,19 @@ async function hmacHex(secret: string, value: string) {
 }
 
 async function verifyRecoveryProxy(req: Request, rawBody: string): Promise<{ ip: string } | null> {
-  const secret = Deno.env.get("RECOVERY_PROXY_HMAC_SECRET");
-  const timestamp = req.headers.get("x-recovery-proxy-timestamp") || "";
-  const nonce = req.headers.get("x-recovery-proxy-nonce") || "";
-  const ip = req.headers.get("x-recovery-proxy-ip") || "";
-  const signature = req.headers.get("x-recovery-proxy-signature") || "";
-  const seconds = Number(timestamp);
-  const path = new URL(req.url).pathname;
-  const allowedPaths = new Set(["/functions/v1/account-recovery-enroll"]);
-  if (!secret || new TextEncoder().encode(secret).length < 32 ||
-      !allowedPaths.has(path) || !/^\d{10}$/.test(timestamp) ||
-      !Number.isSafeInteger(seconds) || Math.abs(Math.floor(Date.now() / 1000) - seconds) > 60 ||
-      !/^[0-9a-f]{48}$/.test(nonce) || !/^[0-9a-f]{64}$/.test(signature) ||
-      !ip || ip.length > 64 || /[ ,\t\r\n\u0000]/.test(ip)) return null;
-  const bodyHash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(rawBody)));
-  const bodyHashHex = [...bodyHash].map(x => x.toString(16).padStart(2, "0")).join("");
-  const canonical = ["POST", path, timestamp, nonce, bodyHashHex, ip].join("\n");
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
-  const sigBytes = new Uint8Array(signature.match(/../g)!.map(x => parseInt(x, 16)));
-  const valid = await crypto.subtle.verify("HMAC", key, sigBytes, new TextEncoder().encode(canonical));
-  if (!valid) return null;
+  const verified = await verifyRecoveryProxySignature(
+    req, rawBody, "/functions/v1/account-recovery-enroll", Deno.env.get("RECOVERY_PROXY_HMAC_SECRET"),
+  );
+  if (!verified) return null;
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !serviceKey) return null;
   const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
-  const { data: consumed, error } = await admin.rpc("consume_account_recovery_proxy_nonce", {
-    p_nonce: nonce,
-    p_expires_at: new Date((seconds + 120) * 1000).toISOString(),
+  const { data, error } = await admin.rpc("consume_account_recovery_proxy_nonce", {
+    p_nonce: verified.nonce,
+    p_expires_at: verified.expiresAt,
   });
-  if (error || consumed !== true) return null;
-  return { ip };
+  return !error && data === true ? { ip: verified.ip } : null;
 }
 
 function makeCodes() {
