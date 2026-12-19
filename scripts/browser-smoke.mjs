@@ -1444,7 +1444,7 @@ try {
   } finally {
     await desktopPage.close();
   }
-  console.log("Browser smoke checks passed: mobile intro/auth/guest entry; mocked specialist and All Four collaboration; chat rename/search/switch/delete; image validation and mocked generation persistence; guest memory toggle/add/edit/delete/reload; local text/GIF attachment previews and type/size/count limits; feedback persistence; phone/tablet/desktop layouts; status/support routes; no uncaught page errors.");
+  console.log("Browser smoke checks passed: intro/auth/guest entry; mocked specialist and All Four collaboration; chat rename/search/switch/clear/delete; Enter/Shift+Enter and multiline persistence; mocked image validation/generation/retry; guest memory and Saved Prompts; feedback and Projects CRUD; attachment preview/validation/send/persistence; guest backup export/import/cancel/unsupported/size-limit handling; phone/tablet/desktop layouts; status/support routes; no uncaught page errors.");
 } finally {
   await browser.close();
 }
