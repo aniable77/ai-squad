@@ -1131,6 +1131,76 @@ try {
   await page.waitForFunction(() => !document.getElementById("app").classList.contains("menu-open"),
     null, { timeout: 5000 });
 
+  // Verify Clear messages is cancellable and preserves the conversation record.
+  const chatRequestsBeforeClear = mockedChatRequests.length;
+  const cloudDeletesBeforeClear = mockedCloudConversationDeleteRequests;
+  const chatBeforeClear = await page.evaluate(title => {
+    const chats = JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]");
+    const chat = chats.find(item => item.title === title);
+    return chat ? { id: chat.id, title: chat.title, messageCount: chat.messages.length } : null;
+  }, testPrompt);
+  assert.ok(chatBeforeClear && chatBeforeClear.messageCount > 0,
+    "The guest conversation should contain messages before using Clear messages");
+
+  await page.locator("#menuBtn").click();
+  await page.waitForFunction(() => document.querySelector(".sidebar").getBoundingClientRect().left >= -1,
+    null, { timeout: 5000 });
+  const cancelClearDialog = page.waitForEvent("dialog").then(async confirmation => {
+    assert.equal(confirmation.type(), "confirm", "Clear messages should require confirmation");
+    await confirmation.dismiss();
+  });
+  await page.locator("#mobileClearChat").click();
+  await cancelClearDialog;
+  const chatAfterCancel = await page.evaluate(title => {
+    const chats = JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]");
+    const chat = chats.find(item => item.title === title);
+    return chat ? { id: chat.id, title: chat.title, messageCount: chat.messages.length } : null;
+  }, testPrompt);
+  assert.deepEqual(chatAfterCancel, chatBeforeClear,
+    "Dismissing Clear messages should preserve the title and all existing messages");
+
+  const confirmClearDialog = page.waitForEvent("dialog").then(async confirmation => {
+    assert.equal(confirmation.type(), "confirm", "Clear messages should require confirmation");
+    await confirmation.accept();
+  });
+  await page.locator("#mobileClearChat").click();
+  await confirmClearDialog;
+  await page.waitForFunction(() => {
+    const chats = JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]");
+    return chats.length === 1 && chats[0].title === "New chat" && chats[0].messages.length === 0;
+  });
+  assert.equal(await page.locator("#chatCount").textContent(), "1",
+    "Clearing messages should keep the conversation in the sidebar");
+  assert.equal((await page.locator("#currentTitle").textContent()).trim(), "New chat",
+    "Clearing messages should reset the visible conversation title");
+  assert.equal(await page.locator("#messages .turn").count(), 0,
+    "Clearing messages should remove the transcript turns");
+  assert.equal(await page.locator("#chatList .chat-item").count(), 1,
+    "Clearing messages should retain one empty conversation record");
+  assert.equal(mockedChatRequests.length, chatRequestsBeforeClear,
+    "Clearing messages must not submit another chat request");
+  assert.equal(mockedCloudConversationDeleteRequests, cloudDeletesBeforeClear,
+    "Guest Clear messages must not issue a cloud conversation DELETE");
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#app").waitFor({ state: "visible", timeout: 15000 });
+  await page.waitForFunction(() => document.getElementById("chatCount")?.textContent === "1");
+  const clearedChatAfterReload = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]")
+  );
+  assert.equal(clearedChatAfterReload.length, 1,
+    "Reload should retain the cleared conversation record");
+  assert.equal(clearedChatAfterReload[0].id, chatBeforeClear.id,
+    "Reload should preserve the same conversation ID after clearing messages");
+  assert.equal(clearedChatAfterReload[0].title, "New chat",
+    "Reload should preserve the reset conversation title");
+  assert.equal(clearedChatAfterReload[0].messages.length, 0,
+    "Reload should preserve the empty transcript");
+  assert.equal(mockedChatRequests.length, chatRequestsBeforeClear,
+    "Reloading a cleared conversation must not resend a chat request");
+  assert.equal(mockedCloudConversationDeleteRequests, cloudDeletesBeforeClear,
+    "Reloading a cleared guest conversation must not issue a cloud delete");
+
   // Sweep real phone widths, including narrow devices and the wider modern phones.
   for (const width of [320, 360, 375, 390, 430]) {
     await page.setViewportSize({ width, height: 844 });
