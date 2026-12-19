@@ -1,40 +1,67 @@
 # Username account recovery — implementation notes
 
-Status: implementation draft in PR #143 (`port/account-recovery-onto-current-main`) against current `main`. On PR head `dcae9089e6337a33857e7ad05c9010b994ce9a0f`, frontend validation, isolated PostgreSQL migration/security assertions, concurrent rate-limit reservation and one-time-code consumption race tests, and Chromium browser smoke tests all passed. These checks do not constitute disposable-Supabase-account end-to-end testing or verification of the managed IP-header trust boundary. The migration and Edge Functions are not deployed and the feature is not live.
+Status: implementation draft in PR #143 (port/account-recovery-onto-current-main) against current main. The latest checked PR revision passed frontend/security validation, isolated PostgreSQL migration and privilege assertions, concurrent rate-limit/code/nonce race tests, and Chromium browser smoke tests. This is still source-level and isolated-CI verification: no Supabase migration or Edge Function is deployed, no Worker route or secrets are configured, and the browser recovery submission is mocked. The feature is not live.
 
 ## What is included
 
-- A private `account_recovery_codes` table. It stores only HMAC-SHA256 hashes, never raw recovery codes.
+- A private account_recovery_codes table. It stores only HMAC-SHA256 hashes, never raw recovery codes.
 - A private attempt ledger with separate per-IP and per-account hourly limits keyed by the immutable internal Auth alias.
 - Service-role-only SQL functions for atomic code replacement, safe username-alias lookup, and rate-limit reservation.
-- `account-recovery-enroll`: requires a valid bearer session, a username/password account, and a fresh current-password check. It returns eight 128-bit one-time codes exactly once. Replacing existing codes requires an explicit confirmation flag. The SQL replacement routine takes a per-user advisory lock, so two simultaneous enrollments cannot silently invalidate one another; replacement of an existing set is rejected unless explicitly confirmed.
-- `account-recovery-reset`: accepts username, one recovery code, and a new password. It uses generic responses for unknown usernames/invalid codes, consumes a matching code with an atomic conditional update, then updates only the matching Auth user.
-- Request body limits, exact-origin checks, JSON content-type checks, no-store response headers, and fail-closed secret/config checks.
-- A static CI validator for the important security invariants.
-- Isolated PostgreSQL CI that executes both concurrency race tests as an explicit workflow step.
+- account-recovery-enroll: requires a valid bearer session, a username/password account, and a fresh current-password check. It returns eight 128-bit one-time codes exactly once. Replacing existing codes requires explicit confirmation. The SQL replacement routine takes a per-user advisory lock, so two simultaneous enrollments cannot silently invalidate one another.
+- account-recovery-reset: accepts username, one recovery code, and a new password. It uses generic responses for unknown usernames/invalid codes, consumes a matching code with an atomic conditional update, then updates only the matching Auth user.
+- A dedicated Cloudflare Worker in cloudflare/account-recovery-proxy, separate from the production AI router. It accepts only two recovery routes, checks the exact configured Origin, POST, JSON content type, a 4 KiB streamed body limit, Cloudflare's ingress visitor-IP header, HTTPS-only Supabase origin configuration, and a 10-second upstream timeout. It forwards the validated Origin and, for enrollment, the caller's bearer token.
+- A shared Supabase HMAC verifier. The signed envelope binds method, function-relative path, timestamp, unique nonce, body digest, SHA-256 digest of the exact Authorization header, and visitor-IP value. The verifier accepts either the function-relative pathname or the public /functions/v1 prefix, checks a 60-second timestamp window, validates header formats, and uses Web Crypto HMAC verification.
+- One-time proxy nonce storage protected by RLS, unique nonce constraint, and a SECURITY DEFINER RPC. The service role can execute the RPC but has no direct nonce-table privileges. Nonces are consumed atomically before sensitive recovery work.
+- Explicit Supabase gateway settings: enrollment requires a JWT; reset allows the recovery-code credential to reach the handler; existing username-signup behavior remains unchanged.
+- A frontend endpoint selector. Its proxy base URL is intentionally empty, so the live browser continues to call the existing Supabase recovery functions until a reviewed Worker route is deployed and tested.
+- A proxy README and rollout/rollback runbook. The runbook makes a pre-Worker, shared per-IP edge rate limit a deployment gate.
 
-## Required secret
+## CI and test coverage
 
-Before either Edge Function can run, configure `RECOVERY_CODE_PEPPER` as an Edge Function secret. Use a cryptographically random value with at least 32 bytes of entropy. Keep it out of Git, browser code, SQL, logs, and chat. If the pepper is lost, previously issued recovery codes cannot be verified; plan secure backup/rotation before production enrollment.
+The PR workflows cover:
+- Frontend syntax, source-level recovery security invariants, endpoint selection, Worker request/response behavior, and shared HMAC verification.
+- Cloudflare Worker output checked directly against the shared Supabase verifier, including the forwarded bearer-token hash.
+- Forged signatures, body and header tampering, altered IP/nonce/timestamp, wrong path/method, missing or malformed signature, stale/future timestamps, and bearer-token substitution.
+- Isolated PostgreSQL application of both recovery migrations, role grants/revokes, RLS, malformed/expired/replayed nonce checks, and concurrent rate-limit, one-time-code, and nonce consumption races. The nonce concurrency test runs under service_role.
+- Chromium browser coverage for recovery link/panel hidden-state behavior, client-side invalid-input rejection without network traffic, and a valid-shaped recovery submission intercepted with a fake response. It does not contact the real Supabase recovery endpoint or change a real account.
 
-The functions also use Supabase's standard `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` environment values. The service-role key must remain server-side.
+These checks do not constitute hosted Supabase Edge Runtime verification or disposable-account end-to-end testing.
 
-## Deployment order (not performed)
+## Required secrets (not configured)
 
-1. Configure the pepper using the Supabase Edge Function secrets interface.
-2. Apply `20261216213000_account_recovery_codes.sql` to a non-production project.
-3. Deploy both Edge Functions with JWT verification enabled for `account-recovery-enroll`; deploy `account-recovery-reset` without requiring a caller JWT because it authenticates via one-time codes and performs its own rate limiting. Do not disable JWT verification for enrollment.
-4. Test on disposable username accounts: enrollment, one-time display, explicit regeneration, valid reset, invalid code, reused code, wrong password, unknown username, concurrent code reuse, rate limits, and wrong-origin rejection.
-5. The sign-in and account-settings UI are already wired in this draft PR, but must remain unreleased until the backend is configured and all disposable-account tests pass. The UI must never save codes in browser storage, analytics, URLs, or logs; show them once with a clear copy action and a save acknowledgement.
-6. Re-run Supabase security issues and verify the table is invisible to anon/authenticated roles.
+Before either Edge Function can run, configure RECOVERY_CODE_PEPPER as an Edge Function secret. Use a cryptographically random value with at least 32 bytes of entropy. Keep it out of Git, browser code, SQL, logs, and chat. If the pepper is lost, previously issued recovery codes cannot be verified; plan secure backup and rotation before production enrollment.
 
-## Known follow-ups
+The functions also use Supabase's standard SUPABASE_URL, SUPABASE_ANON_KEY, and SUPABASE_SERVICE_ROLE_KEY environment values. The service-role key must remain server-side.
 
-- The frontend recovery UI is integrated but remains unreleased until the backend is configured, deployed, and tested.
-- Session behavior remains a release gate. Verify refresh-token reuse and the residual lifetime of already-issued access JWTs after recovery using disposable accounts; do not claim immediate global logout without evidence. If necessary, design and test JWT `session_id` checks against `auth.sessions` on sensitive routes.
-- The reset endpoint consumes a code before calling the Auth Admin password-update API. If the password update fails, the code remains consumed. This is fail-closed, but **no support-assisted re-enrollment procedure is implemented or verified**. Do not promise a support recovery path until an authorized support identity-verification process, operator permissions, audit trail, and safe re-enrollment steps are documented and tested. Never restore a consumed code or bypass the recovery checks manually.
-- Signup does not automatically issue recovery codes. Existing username/password users must opt in through authenticated settings after the feature is released.
+The proxy requires a separate, independently generated RECOVERY_PROXY_HMAC_SECRET with at least 32 random bytes. Do not reuse RECOVERY_CODE_PEPPER. It must be configured only through the Cloudflare and Supabase secret-management interfaces.
+
+## Current rollout state
+
+- Wrangler sets workers_dev = false and contains no custom route. No recovery hostname has been selected or deployed.
+- The frontend proxy base URL remains empty. Direct Supabase calls remain in use until a coordinated cutover.
+- The nonce migration has not been applied to any live Supabase project.
+- The Edge Functions have not been deployed with HMAC enforcement.
+- No recovery secrets have been configured.
+- A Cloudflare WAF/edge rate-limit rule has not been configured. Before publishing the Worker route, both recovery paths must share a per-source-IP counter so abusive requests are blocked before the Worker creates signed nonces or invokes Supabase. Target the application's 20-per-hour IP ceiling where the plan supports it; otherwise configure an equivalent upstream control. Log first, then enforce after reviewing normal traffic. Availability and supported periods vary by plan.
+- The proxy route must be reachable only through the intended Cloudflare edge. Verify the platform-supplied CF-Connecting-IP value and prevent workers.dev or direct route bypass.
+- A Supabase staging branch could not be created because database branching requires Pro or above. The approved hourly branch estimate did not authorize a Pro plan upgrade; no branch was created and no branch charges started. Continue with isolated CI until an eligible non-production environment is available.
+
+## Required release gates
+
+1. Obtain approval from the project owner and an authorized adult/operator for a non-production environment and any plan changes or paid resources. Do not use production users for validation.
+2. Create or obtain an eligible non-production Supabase project, configure the two separate secrets, and apply both migrations there.
+3. Deploy the Worker only after selecting a recovery hostname, configuring the edge rate limit, adding the custom route, and confirming workers_dev remains disabled.
+4. Verify the real Supabase Edge Runtime pathname, gateway JWT behavior, Origin forwarding, signed bearer hash, and service-role nonce RPC using disposable accounts.
+5. Test enrollment and reset end-to-end: current-password verification, one-time display, explicit regeneration, valid/invalid/reused codes, wrong password, unknown username, wrong origin, oversized bodies, direct-call rejection, replay, concurrency, and rate limits.
+6. Verify post-reset session behavior using disposable accounts, including refresh-token reuse and residual lifetime of already-issued access JWTs. Do not claim immediate global logout without evidence.
+7. Define and verify an audited support process for the case where a recovery code is consumed but the Auth password update fails. No support-assisted re-enrollment procedure is implemented.
+8. Complete the coordinated Worker/frontend/Edge Function rollout and rollback steps in cloudflare/account-recovery-proxy/ROLLOUT.md. Do not merge or deploy this draft until all release gates pass.
+
+## Known limitations
+
+- Signup does not automatically issue recovery codes. Existing username/password users must opt in through authenticated settings after release.
 - Recovery codes do not expire automatically; each code is single-use and regeneration invalidates the old set.
 - Google OAuth accounts are intentionally excluded from this username-password recovery flow.
-- The Auth leaked-password protection project setting remains a separate dashboard/Management API task and has not been changed.
-- Current PR #143 CI: frontend validation passed; isolated PostgreSQL migration/security assertions passed; the workflow's concurrent rate-limit and one-time-code race test step passed; Chromium browser smoke tests passed. These are useful CI checks, not production acceptance. Do not deploy this draft until the secret is configured and all acceptance tests pass on disposable accounts. The separate `ACCOUNT_RECOVERY_SECURITY_REVIEW.md` records an additional release blocker: verify that the IP rate-limit header cannot be forged by direct callers of the Supabase Function URL.
+- The reset endpoint consumes a code before calling the Auth Admin password-update API. If that API fails, the code remains consumed. This is fail-closed, but the application has no support recovery workflow yet.
+- Auth session and access-token invalidation after recovery remains unverified.
+- Auth leaked-password protection is a separate dashboard/Management API task and has not been changed.
