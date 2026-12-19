@@ -312,11 +312,12 @@ try {
   assert.ok(renamePosition.top >= 0 && renamePosition.bottom <= mobileViewport.height &&
     renamePosition.left >= 0 && renamePosition.right <= mobileViewport.width,
     `Mobile Rename control should be inside the open drawer viewport: ${JSON.stringify(renamePosition)}`);
-  const renameDialog = page.waitForEvent("dialog");
+  const renameDialog = page.waitForEvent("dialog").then(async prompt => {
+    assert.equal(prompt.type(), "prompt", "Rename action should request a conversation title");
+    await prompt.accept(renamedTitle);
+  });
   await page.locator("#mobileRenameChat").click();
-  const prompt = await renameDialog;
-  assert.equal(prompt.type(), "prompt", "Rename action should request a conversation title");
-  await prompt.accept(renamedTitle);
+  await renameDialog;
   await page.waitForFunction(title => {
     const chats = JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]");
     return chats.some(chat => chat.title === title);
