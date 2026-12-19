@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { verifyRecoveryProxySignature } from "../supabase/functions/_shared/recovery-proxy.ts";
 
 const secret = "test-only-proxy-secret-with-at-least-32-bytes";
-const pathName = "/functions/v1/account-recovery-reset";
+const pathName = "/account-recovery-reset";
 const body = JSON.stringify({ username: "sample_user", recovery_code: "a".repeat(32), new_password: "new-test-password" });
 const now = 1_800_000_000;
 const nonce = "b".repeat(48);
@@ -11,7 +11,8 @@ const ip = "203.0.113.42";
 async function signedRequest({ route = pathName, method = "POST", raw = body, timestamp = String(now), nonceValue = nonce, ipValue = ip } = {}) {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw)));
   const bodyHash = [...digest].map(x => x.toString(16).padStart(2, "0")).join("");
-  const canonical = ["POST", route, timestamp, nonceValue, bodyHash, ipValue].join("\n");
+  const canonicalPath = route.startsWith("/functions/v1/") ? route.slice("/functions/v1".length) : route;
+  const canonical = ["POST", canonicalPath, timestamp, nonceValue, bodyHash, ipValue].join("\n");
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const signature = [...new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(canonical)))].map(x => x.toString(16).padStart(2, "0")).join("");
   return new Request("https://project.supabase.co" + route, {
@@ -30,8 +31,15 @@ const valid = await signedRequest();
 const accepted = await verifyRecoveryProxySignature(valid, body, pathName, secret, now);
 assert.deepEqual(accepted, { ip, nonce, expiresAt: new Date((now + 120) * 1000).toISOString() });
 
-const enrollPath = "/functions/v1/account-recovery-enroll";
-const enrollRequest = await signedRequest({ route: enrollPath });
+const publicGatewayPath = await signedRequest({ route: "/functions/v1/account-recovery-reset" });
+assert.deepEqual(
+  await verifyRecoveryProxySignature(publicGatewayPath, body, pathName, secret, now),
+  { ip, nonce, expiresAt: new Date((now + 120) * 1000).toISOString() },
+  "public gateway prefix must normalize to the function-relative path",
+);
+
+const enrollPath = "/account-recovery-enroll";
+const enrollRequest = await signedRequest({ route: "/functions/v1/account-recovery-enroll" });
 assert.deepEqual(
   await verifyRecoveryProxySignature(enrollRequest, body, enrollPath, secret, now),
   { ip, nonce, expiresAt: new Date((now + 120) * 1000).toISOString() },
