@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import worker from "../cloudflare/account-recovery-proxy/src/index.ts";
 import { verifyRecoveryProxySignature } from "../supabase/functions/_shared/recovery-proxy.ts";
-import { verifyRecoveryProxySignature } from "../supabase/functions/_shared/recovery-proxy.ts";
 
 const origin = "https://aniable77.github.io";
 const secret = "test-only-secret-that-is-at-least-32-bytes-long";
