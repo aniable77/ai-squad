@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import worker from "../cloudflare/account-recovery-proxy/src/index.ts";
+import { verifyRecoveryProxySignature } from "../supabase/functions/_shared/recovery-proxy.ts";
 
 const origin = "https://aniable77.github.io";
 const secret = "test-only-secret-that-is-at-least-32-bytes-long";
@@ -45,6 +46,15 @@ try {
   const sig = new Uint8Array(signature.match(/../g).map(x => parseInt(x, 16)));
   assert.equal(await crypto.subtle.verify("HMAC", key, sig, new TextEncoder().encode(canonical)), true, "proxy HMAC must match the canonical envelope");
 
+  const resetEnvelope = await verifyRecoveryProxySignature(
+    new Request(captured.url, captured.init),
+    body,
+    "/functions/v1/account-recovery-reset",
+    secret,
+  );
+  assert.equal(resetEnvelope?.ip, "203.0.113.8", "Supabase verifier must accept the exact Worker reset request");
+  assert.equal(resetEnvelope?.nonce, nonce, "Supabase verifier must return the exact Worker nonce");
+
   captured = undefined;
   assert.equal((await worker.fetch(makeRequest("/recovery/enroll"), env)).status, 401, "enrollment must require a bearer session");
   assert.equal(captured, undefined, "unauthenticated enrollment must not reach Supabase");
@@ -53,6 +63,13 @@ try {
   assert.equal(captured.url, "https://example.supabase.co/functions/v1/account-recovery-enroll");
   assert.equal(captured.init.headers.get("Authorization"), "Bearer test-session-token");
   assert.equal(captured.init.headers.get("Origin"), origin);
+  const enrollEnvelope = await verifyRecoveryProxySignature(
+    new Request(captured.url, captured.init),
+    body,
+    "/functions/v1/account-recovery-enroll",
+    secret,
+  );
+  assert.equal(enrollEnvelope?.ip, "203.0.113.8", "Supabase verifier must accept the exact Worker enrollment request");
   const preflight = await worker.fetch(new Request("https://proxy.example/recovery/reset", { method: "OPTIONS", headers: { Origin: origin, "Access-Control-Request-Headers": "authorization,content-type" } }), env);
   assert.equal(preflight.status, 204);
   assert.equal(preflight.headers.get("Access-Control-Allow-Headers"), "authorization, content-type");
