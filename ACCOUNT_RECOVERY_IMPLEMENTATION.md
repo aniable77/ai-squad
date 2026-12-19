@@ -38,7 +38,7 @@ The proxy requires a separate, independently generated RECOVERY_PROXY_HMAC_SECRE
 ## Current rollout state
 
 - The connected Cloudflare account has no DNS zones attached. Its verified workers.dev subdomain is `reedyjhaddon`; Wrangler now enables the stable Worker URL `https://combinze-account-recovery-proxy.reedyjhaddon.workers.dev` and disables Preview URLs.
-- The Worker uses a SQLite-backed Durable Object, keyed by a SHA-256 digest of the Cloudflare ingress IP, to enforce a shared strict rolling 20-request/hour limit for both routes. It fails closed if the Durable Object is unavailable. This is an application-layer limiter before HMAC signing, nonce consumption, and Supabase requests; it is not a WAF rule.
+- The Worker uses one fixed SQLite-backed Durable Object for every source IP. It stores per-IP SHA-256 digests and timestamps, and applies a strict rolling 20-request/hour window across both routes in a synchronous transaction. It does not create one Durable Object per source IP, avoiding unbounded namespace growth. The global object prunes expired rows on each request and fails closed if unavailable or over quota. This is an application-layer limiter before HMAC signing, nonce consumption, and Supabase requests; it is not a WAF rule.
 - The frontend proxy base URL remains empty and now fails closed instead of calling direct Supabase URLs. Do not merge the frontend while this value is empty.
 - The live Supabase project has only the existing `username-signup` Edge Function. Neither recovery Edge Function nor either recovery migration is deployed.
 - No recovery secrets have been configured. `RECOVERY_CODE_PEPPER` and `RECOVERY_PROXY_HMAC_SECRET` must be independently generated and set through approved secret-management interfaces.
