@@ -9,6 +9,7 @@ From the repository root, with Node.js 22:
 ```sh
 node --experimental-strip-types scripts/test-account-recovery-proxy.mjs
 node scripts/validate-account-recovery.mjs
+node scripts/test-account-recovery-endpoint-selection.mjs
 node --experimental-strip-types scripts/test-recovery-proxy-verifier.mjs
 ```
 
