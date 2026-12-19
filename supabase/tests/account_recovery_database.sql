@@ -189,7 +189,7 @@ END $$;
 
 
 -- Proxy nonce storage is private and consumes a nonce exactly once.
-DO $
+DO $nonce$
 DECLARE
   v_nonce text := repeat('d', 48);
   v_second text := repeat('e', 48);
@@ -219,6 +219,6 @@ BEGIN
   IF v_first IS DISTINCT FROM true OR v_replay IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'Proxy nonce replay protection failed (first %, replay %)', v_first, v_replay;
   END IF;
-END $;
+END $nonce$;
 
 SELECT 'account recovery database tests passed' AS result;
