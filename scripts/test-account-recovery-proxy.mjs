@@ -45,7 +45,7 @@ try {
 
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body)));
   const bodyHash = [...digest].map(x => x.toString(16).padStart(2, "0")).join("");
-  const canonical = ["POST", "/functions/v1/account-recovery-reset", timestamp, nonce, bodyHash, ip].join("\n");
+  const canonical = ["POST", "/account-recovery-reset", timestamp, nonce, bodyHash, ip].join("\n");
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
   const sig = new Uint8Array(signature.match(/../g).map(x => parseInt(x, 16)));
   assert.equal(await crypto.subtle.verify("HMAC", key, sig, new TextEncoder().encode(canonical)), true, "proxy HMAC must match the canonical envelope");
@@ -56,7 +56,7 @@ try {
     body: captured.init.body,
   });
   const edgeVerified = await verifyRecoveryProxySignature(
-    edgeRequest, body, "/functions/v1/account-recovery-reset", secret, Number(timestamp),
+    edgeRequest, body, "/account-recovery-reset", secret, Number(timestamp),
   );
   assert.deepEqual(edgeVerified, {
     ip,
@@ -67,7 +67,7 @@ try {
   const resetEnvelope = await verifyRecoveryProxySignature(
     new Request(captured.url, captured.init),
     body,
-    "/functions/v1/account-recovery-reset",
+    "/account-recovery-reset",
     secret,
   );
   assert.equal(resetEnvelope?.ip, "203.0.113.8", "Supabase verifier must accept the exact Worker reset request");
@@ -86,7 +86,7 @@ try {
   const enrollEnvelope = await verifyRecoveryProxySignature(
     new Request(captured.url, captured.init),
     body,
-    "/functions/v1/account-recovery-enroll",
+    "/account-recovery-enroll",
     secret,
   );
   assert.equal(enrollEnvelope?.ip, "203.0.113.8", "Supabase verifier must accept the exact Worker enrollment request");
