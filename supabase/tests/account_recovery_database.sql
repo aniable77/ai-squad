@@ -204,6 +204,9 @@ BEGIN
   END IF;
   IF has_table_privilege('anon', 'public.account_recovery_proxy_nonces', 'SELECT')
      OR has_table_privilege('authenticated', 'public.account_recovery_proxy_nonces', 'INSERT')
+     OR has_table_privilege('service_role', 'public.account_recovery_proxy_nonces', 'SELECT')
+     OR has_table_privilege('service_role', 'public.account_recovery_proxy_nonces', 'INSERT')
+     OR has_table_privilege('service_role', 'public.account_recovery_proxy_nonces', 'DELETE')
      OR has_function_privilege('anon', 'public.consume_account_recovery_proxy_nonce(text,timestamp with time zone)', 'EXECUTE')
      OR NOT has_function_privilege('service_role', 'public.consume_account_recovery_proxy_nonce(text,timestamp with time zone)', 'EXECUTE') THEN
     RAISE EXCEPTION 'Proxy nonce privileges are not restricted to service_role';
