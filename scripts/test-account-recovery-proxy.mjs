@@ -40,7 +40,7 @@ const makeRequest = (path = "/recovery/reset", headers = {}) => new Request("htt
 try {
   const good = await worker.fetch(makeRequest("/recovery/reset", { apikey: "untrusted-client-key", "X-Forwarded-For": "198.51.100.77" }), env);
   assert.equal(good.status, 200, "valid request should be forwarded");
-  assert.equal(limiterIds[0], "shared-recovery-ip-limiter", "all IPs must share one bounded Durable Object");
+  assert.match(limiterIds[0], /^recovery-ip-shard-[0-9a-f]{2}$/, "each visitor must map to one of 256 fixed Durable Object shards");
   assert.match(limiterKeys[0], /^[0-9a-f]{64}$/, "the per-IP database key must be SHA-256 hashed");
   assert.equal(captured.url, "https://example.supabase.co/functions/v1/account-recovery-reset");
   assert.equal(captured.init.redirect, "manual", "proxy must not follow upstream redirects");
@@ -98,7 +98,7 @@ try {
   assert.equal(enrolled.status, 200, "authenticated enrollment should be forwarded");
   assert.equal(captured.url, "https://example.supabase.co/functions/v1/account-recovery-enroll");
   assert.equal(captured.init.headers.get("Authorization"), "Bearer test-session-token");
-  assert.equal(limiterIds[1], limiterIds[0], "enroll and reset must share one Durable Object");
+  assert.equal(limiterIds[1], limiterIds[0], "enroll and reset from the same IP must share one deterministic Durable Object shard");
   assert.equal(limiterKeys[1], limiterKeys[0], "enroll and reset from the same IP must share one IP bucket");
   assert.equal(captured.init.headers.get("Origin"), origin);
   assert.equal(captured.init.redirect, "manual");
