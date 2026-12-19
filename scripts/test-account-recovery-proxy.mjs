@@ -45,7 +45,10 @@ try {
 
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body)));
   const bodyHash = [...digest].map(x => x.toString(16).padStart(2, "0")).join("");
-  const canonical = ["POST", "/account-recovery-reset", timestamp, nonce, bodyHash, ip].join("\n");
+  const authorization = sent.get("Authorization") || "";
+  const authorizationDigest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(authorization)));
+  const authorizationHash = [...authorizationDigest].map(x => x.toString(16).padStart(2, "0")).join("");
+  const canonical = ["POST", "/account-recovery-reset", timestamp, nonce, bodyHash, authorizationHash, ip].join("\n");
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
   const sig = new Uint8Array(signature.match(/../g).map(x => parseInt(x, 16)));
   assert.equal(await crypto.subtle.verify("HMAC", key, sig, new TextEncoder().encode(canonical)), true, "proxy HMAC must match the canonical envelope");
