@@ -15,6 +15,7 @@ export async function verifyRecoveryProxySignature(
   const timestamp = req.headers.get("x-recovery-proxy-timestamp") || "";
   const nonce = req.headers.get("x-recovery-proxy-nonce") || "";
   const ip = req.headers.get("x-recovery-proxy-ip") || "";
+  const authorization = req.headers.get("authorization") || "";
   const signature = req.headers.get("x-recovery-proxy-signature") || "";
   const seconds = Number(timestamp);
   // Supabase may expose the function-relative pathname inside Edge Runtime;
@@ -35,7 +36,11 @@ export async function verifyRecoveryProxySignature(
     "SHA-256", new TextEncoder().encode(rawBody),
   ));
   const bodyHash = [...digest].map(x => x.toString(16).padStart(2, "0")).join("");
-  const canonical = ["POST", path, timestamp, nonce, bodyHash, ip].join("\n");
+  const authorizationDigest = new Uint8Array(await crypto.subtle.digest(
+    "SHA-256", new TextEncoder().encode(authorization),
+  ));
+  const authorizationHash = [...authorizationDigest].map(x => x.toString(16).padStart(2, "0")).join("");
+  const canonical = ["POST", path, timestamp, nonce, bodyHash, authorizationHash, ip].join("\n");
   const key = await crypto.subtle.importKey(
     "raw", new TextEncoder().encode(secret),
     { name: "HMAC", hash: "SHA-256" }, false, ["verify"],
