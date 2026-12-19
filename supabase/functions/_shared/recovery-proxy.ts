@@ -19,7 +19,10 @@ export async function verifyRecoveryProxySignature(
   const seconds = Number(timestamp);
   // Supabase may expose the function-relative pathname inside Edge Runtime;
   // normalize the public gateway prefix when it is present.
-  const path = new URL(req.url).pathname.replace(/^\\/functions\\/v1(?=\\/)/, "");
+  const requestPath = new URL(req.url).pathname;
+  const path = requestPath.startsWith("/functions/v1/")
+    ? requestPath.slice("/functions/v1".length)
+    : requestPath;
 
   if (!secret || new TextEncoder().encode(secret).length < 32 ||
       path !== expectedPath || req.method !== "POST" ||
