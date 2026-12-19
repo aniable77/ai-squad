@@ -249,7 +249,7 @@ try {
   assert.deepEqual(selectedSpecialists, ["builder", "creator", "researcher", "thinker"],
     "All Four should select all four specialists");
 
-  const collaborationPrompt = "Compare four viewpoints on designing a helpful AI workspace.";
+  const collaborationPrompt = "Compare four AI workspace design ideas";
   await page.locator("#userInput").fill(collaborationPrompt);
   await page.locator("#sendBtn").click();
   await page.waitForFunction(() => document.getElementById("sendBtn")?.disabled === false, { timeout: 30000 });
@@ -270,7 +270,7 @@ try {
     "The UI should render four separate specialist responses");
   const collaborationState = await page.evaluate(() => {
     const chats = JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]");
-    return chats.find(chat => chat.title === "Compare four viewpoints on designing a helpful AI workspace.");
+    return chats.find(chat => chat.title === "Compare four AI workspace design ideas");
   });
   assert.ok(collaborationState, "The All Four conversation should be saved locally");
   assert.deepEqual(
@@ -289,7 +289,7 @@ try {
   await page.waitForFunction(() => document.getElementById("chatCount")?.textContent === "2");
   const restoredCollaboration = await page.evaluate(() => {
     const chats = JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]");
-    return chats.find(chat => chat.title === "Compare four viewpoints on designing a helpful AI workspace.");
+    return chats.find(chat => chat.title === "Compare four AI workspace design ideas");
   });
   assert.ok(restoredCollaboration, "The All Four chat should remain available after reload");
   assert.equal(restoredCollaboration.messages.filter(message => message.role === "assistant").length, 4,
