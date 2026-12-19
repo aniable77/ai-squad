@@ -867,11 +867,14 @@ try {
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.locator("#app").waitFor({ state: "visible", timeout: 15000 });
   await page.waitForFunction(() => document.getElementById("chatCount")?.textContent === "1");
-  const restoredAttachments = page.locator("#messages .turn.user-turn .turn-attachments .turn-attachment-file");
+  const restoredAttachmentTurn = page.locator("#messages .turn.user-turn")
+    .filter({ hasText: attachmentPrompt });
+  await restoredAttachmentTurn.waitFor({ state: "visible", timeout: 10000 });
+  const restoredAttachments = restoredAttachmentTurn.locator(".turn-attachments .turn-attachment-file");
   await restoredAttachments.filter({ hasText: "brief.txt" }).waitFor({ state: "visible", timeout: 10000 });
   await restoredAttachments.filter({ hasText: "pixel.gif" }).waitFor({ state: "visible", timeout: 10000 });
   assert.equal(await restoredAttachments.count(), 2,
-    "Both attachment names should be visible in the restored guest transcript");
+    "Both attachment names should be visible in the submitted message after reload");
   assert.equal(mockedChatRequests.length, chatRequestsBeforeSend + 1,
     "Reloading a saved attachment message must not resend the chat request");
 
