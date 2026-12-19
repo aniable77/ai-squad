@@ -29,4 +29,20 @@ assert.throws(() => createSelector(supabaseUrl, "https://user:pass@recovery.exam
 
 assert.match(html, /fetch\(accountRecoveryEndpoint\("reset"\)/, "reset must use the selector");
 assert.match(html, /fetch\(accountRecoveryEndpoint\("enroll"\)/, "enrollment must use the selector");
+
+const headersHelper = html.match(/function accountRecoveryHeaders\(extra\)\s*\{[\s\S]*?\n\}/);
+assert.ok(headersHelper, "recovery requests must centralize request headers");
+
+const createHeaders = new Function(
+  "SUPABASE_KEY",
+  "ACCOUNT_RECOVERY_PROXY_BASE_URL",
+  headersHelper[0] + "; return accountRecoveryHeaders;",
+);
+const directHeaders = createHeaders("test-public-key", "")();
+assert.equal(directHeaders["Content-Type"], "application/json");
+assert.equal(directHeaders.apikey, "test-public-key", "direct Supabase requests need the publishable key");
+const proxyHeaders = createHeaders("test-public-key", "https://recovery.example.com")({ Authorization: "Bearer sample-session" });
+assert.equal(proxyHeaders["Content-Type"], "application/json");
+assert.equal(proxyHeaders.Authorization, "Bearer sample-session");
+assert.equal("apikey" in proxyHeaders, false, "proxy requests must let the Worker supply its configured API key");
 console.log("Account recovery endpoint selection tests passed.");
