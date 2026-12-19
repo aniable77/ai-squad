@@ -103,6 +103,11 @@ try {
   assert.equal((await worker.fetch(makeRequest("/recovery/reset", { "Content-Type": "text/plain" }), env)).status, 415);
   assert.equal((await worker.fetch(makeRequest("/recovery/reset", { "CF-Connecting-IP": "", "X-Forwarded-For": "198.51.100.77" }), env)).status, 503);
   assert.equal((await worker.fetch(makeRequest(), { ...env, RECOVERY_PROXY_HMAC_SECRET: "short" })).status, 503);
+  captured = undefined;
+  assert.equal((await worker.fetch(makeRequest(), { ...env, SUPABASE_URL: "http://example.supabase.co" })).status, 503, "non-HTTPS upstream URLs must be rejected");
+  assert.equal(captured, undefined, "invalid upstream URLs must never be contacted");
+  assert.equal((await worker.fetch(makeRequest(), { ...env, SUPABASE_URL: "https://example.supabase.co/functions/v1" })).status, 503, "upstream URLs with a path must be rejected");
+  assert.equal(captured, undefined, "path-bearing upstream URLs must never be contacted");
 
   const huge = new Request("https://proxy.example/recovery/reset", {
     method: "POST",
