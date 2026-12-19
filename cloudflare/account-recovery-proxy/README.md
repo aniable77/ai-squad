@@ -1,6 +1,6 @@
 # Combinze account-recovery proxy
 
-This Worker is intentionally separate from the production AI router. It signs bounded recovery requests and forwards only the two allowlisted paths to Supabase Edge Functions.
+This Worker is intentionally separate from the production AI router. It signs bounded recovery requests and forwards only the two allowlisted paths to Supabase Edge Functions. After validating the browser Origin against the configured allowlist, it forwards that exact Origin to the Edge Functions, which enforce the same site-origin check.
 
 ## Local validation
 
@@ -8,6 +8,8 @@ From the repository root, with Node.js 22:
 
 ```sh
 node --experimental-strip-types scripts/test-account-recovery-proxy.mjs
+node scripts/validate-account-recovery.mjs
+node --experimental-strip-types scripts/test-recovery-proxy-verifier.mjs
 ```
 
 The test uses a fake Supabase endpoint and test-only credentials. It does not deploy or contact a real Supabase project.
