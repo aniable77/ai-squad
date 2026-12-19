@@ -72,38 +72,60 @@ function safeSupabaseOrigin(value: string): string | null {
  */
 export class RecoveryIpRateLimiter {
   private readonly ctx: DurableObjectState;
+
   constructor(ctx: DurableObjectState) {
     this.ctx = ctx;
-    this.ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS recovery_ip_events (created_at INTEGER NOT NULL)");
-    this.ctx.storage.sql.exec("CREATE INDEX IF NOT EXISTS recovery_ip_events_created_at_idx ON recovery_ip_events(created_at)");
+    this.ctx.storage.sql.exec(
+      "CREATE TABLE IF NOT EXISTS recovery_ip_events (ip_hash TEXT NOT NULL, created_at INTEGER NOT NULL)",
+    );
+    this.ctx.storage.sql.exec(
+      "CREATE INDEX IF NOT EXISTS recovery_ip_events_ip_time_idx ON recovery_ip_events(ip_hash, created_at)",
+    );
+    this.ctx.storage.sql.exec(
+      "CREATE INDEX IF NOT EXISTS recovery_ip_events_created_at_idx ON recovery_ip_events(created_at)",
+    );
   }
+
   async fetch(request: Request): Promise<Response> {
     if (request.method !== "POST" || new URL(request.url).pathname !== "/consume") {
       return new Response("Not found", { status: 404 });
     }
+
+    const ipHash = request.headers.get("X-Recovery-IP-Hash") || "";
+    if (!/^[0-9a-f]{64}$/.test(ipHash)) {
+      return Response.json({ error: "Invalid rate-limit key." }, { status: 400 });
+    }
+
     const now = Date.now();
     const allowed = this.ctx.storage.transactionSync(() => {
-      this.ctx.storage.sql.exec("DELETE FROM recovery_ip_events WHERE created_at <= ?", now - HOUR_MS);
+      // One shared Durable Object bounds namespace growth. Expired rows for
+      // every source IP are reaped before the per-IP count and insert.
+      this.ctx.storage.sql.exec(
+        "DELETE FROM recovery_ip_events WHERE created_at <= ?",
+        now - HOUR_MS,
+      );
       const count = this.ctx.storage.sql
-        .exec<{ count: number }>("SELECT COUNT(*) AS count FROM recovery_ip_events")
+        .exec<{ count: number }>(
+          "SELECT COUNT(*) AS count FROM recovery_ip_events WHERE ip_hash = ? AND created_at > ?",
+          ipHash,
+          now - HOUR_MS,
+        )
         .toArray()[0]?.count ?? 0;
+
       if (count >= IP_LIMIT) return false;
-      this.ctx.storage.sql.exec("INSERT INTO recovery_ip_events (created_at) VALUES (?)", now);
+
+      this.ctx.storage.sql.exec(
+        "INSERT INTO recovery_ip_events (ip_hash, created_at) VALUES (?, ?)",
+        ipHash,
+        now,
+      );
       return true;
     });
-    if (allowed) await this.ctx.storage.setAlarm(now + HOUR_MS);
+
     return Response.json({ allowed }, {
       status: allowed ? 200 : 429,
       headers: { "Cache-Control": "no-store" },
     });
-  }
-  async alarm(): Promise<void> {
-    const now = Date.now();
-    this.ctx.storage.sql.exec("DELETE FROM recovery_ip_events WHERE created_at <= ?", now - HOUR_MS);
-    const nextExpiry = this.ctx.storage.sql
-      .exec<{ next_expiry: number | null }>("SELECT MIN(created_at) AS next_expiry FROM recovery_ip_events")
-      .toArray()[0]?.next_expiry;
-    if (typeof nextExpiry === "number") await this.ctx.storage.setAlarm(nextExpiry + HOUR_MS);
   }
 }
 
@@ -147,13 +169,17 @@ export default {
       return json({ error: "Sign in again and enter your current password." }, 401, origin);
     }
 
-    // Fail closed if the global per-IP limiter is unavailable. One object per
-    // hashed ingress IP shares the rolling 20/hour count across both routes.
+    // Fail closed if the shared global limiter is unavailable. A single
+    // Durable Object stores per-IP hashes, avoiding unbounded object creation
+    // when requests arrive from many different source IPs.
     try {
       const ipKey = await sha(enc.encode(ip.trim().toLowerCase()));
-      const limiterId = env.RECOVERY_IP_LIMITER.idFromName(ipKey);
+      const limiterId = env.RECOVERY_IP_LIMITER.idFromName("shared-recovery-ip-limiter");
       const limiter = env.RECOVERY_IP_LIMITER.get(limiterId);
-      const limitResponse = await limiter.fetch("https://recovery-rate-limit.internal/consume", { method: "POST" });
+      const limitResponse = await limiter.fetch(
+        "https://recovery-rate-limit.internal/consume",
+        { method: "POST", headers: { "X-Recovery-IP-Hash": ipKey } },
+      );
       const decision = await limitResponse.json().catch(() => null) as { allowed?: boolean } | null;
       if (limitResponse.status === 429 || decision?.allowed === false) {
         return json({ error: "Too many recovery attempts. Try again later." }, 429, origin);
