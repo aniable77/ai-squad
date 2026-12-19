@@ -281,3 +281,33 @@ Attachment coverage includes local text/GIF preview and removal, unsupported typ
 The Pages workflow continues to publish only its explicit nine-file allowlist. `LAUNCH_READINESS.md` remains excluded from the public Pages artifact.
 
 No production Supabase settings, migrations, Auth users, Cloudflare Worker routes or secrets, paid AI requests, Stripe configuration, or billing state were changed by this documentation checkpoint.
+
+
+## Verified Image Creator retry and guest Projects CRUD (2026-12-19)
+
+This checkpoint records the additional guest workflows merged after the earlier release note and before the attachment-send checkpoint above.
+
+### Image Creator failure recovery
+
+- PR #164, merge commit `ad1ce2da5b7b3c4e0f8809c5181d9d7a24adeb0e`, added a mocked temporary-failure test to the Image Creator flow.
+- The deterministic mock returns HTTP 503 for a specific synthetic prompt. The test verifies that the app retries exactly once with the same prompt, shows an error, keeps the dialog and prompt available, re-enables Generate, and does not append a false assistant result or image to the conversation.
+- PR frontend validation and Chromium runs `50542570702` and `50542570664` passed.
+- Main frontend validation, Pages deployment, and post-deployment Chromium runs `50542724478`, `50542724526`, and `50542761397` passed.
+
+### Guest Projects CRUD
+
+- PR #165, merge commit `b30f7505d56d2630b7f082753c039bd1c539beec`, added guest Projects lifecycle coverage.
+- The test creates a project, renames it, reloads the page and verifies persistence, then deletes it and verifies the empty state returns.
+- The Supabase Projects endpoint is intercepted fail-closed; the test asserts guest create/rename/delete do not call the cloud endpoint.
+- PR frontend validation and Chromium runs `50542780639` and `50542780649` passed.
+- Main frontend validation, Pages deployment, and post-deployment Chromium runs `50542869180`, `50542869217`, and `50542905957` passed.
+
+### Isolation and unchanged launch gates
+
+- Both workflows run in the isolated guest browser context with synthetic test data. They do not use authenticated accounts, production rows, paid AI requests, or live image generation.
+- The Image Creator retry test uses a fixed mocked 503 response; it does not prove live provider availability or production retry behavior against real service outages.
+- Guest Projects CRUD proves only local browser storage behavior. It does not prove signed-in cross-device synchronization or authenticated cloud deletion.
+- Recovery (PR #143), account deletion implementation (PR #145), legal review/publication (PR #144), and billing (PR #1) remain separate launch gates. Older recovery drafts #116 and #125 remain duplicate work and must not be merged independently.
+- The Pages workflow publishes only its explicit nine-file allowlist; `LAUNCH_READINESS.md` remains internal.
+
+No production Supabase settings, migrations, Auth users, Cloudflare Worker routes or secrets, paid AI requests, Stripe configuration, or billing state were changed by these tests or this documentation checkpoint.
