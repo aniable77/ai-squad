@@ -11,6 +11,7 @@ const MOCK_CHAT_REPLY = "Mocked Thinker reply: the guest conversation flow compl
 const mockedChatRequests = [];
 let mockedUsageRequests = 0;
 let mockedImageRequests = 0;
+let mockedCloudConversationDeleteRequests = 0;
 
 // Keep every Combinze Worker call inside this test isolated. In particular,
 // never send a real AI request or touch production usage/account data.
@@ -69,6 +70,17 @@ await page.route("https://combinze-agent-router.reedyjhaddon.workers.dev/**", as
     status: 404,
     headers: { ...corsHeaders, "content-type": "application/json" },
     body: JSON.stringify({ error: `Unexpected mocked Worker request: ${request.method()} ${url.pathname}` })
+  });
+});
+
+// Fail closed on the conversation REST endpoint so guest-mode deletion can never
+// reach Supabase during this test. Count any attempted DELETE as a regression.
+await page.route("https://xijmhboevhtjqlirdsoc.supabase.co/rest/v1/conversations**", async route => {
+  if (route.request().method() === "DELETE") mockedCloudConversationDeleteRequests++;
+  await route.fulfill({
+    status: 503,
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ error: "Cloud conversation requests are blocked in this guest smoke test." })
   });
 });
 
@@ -378,6 +390,40 @@ try {
   await page.locator("#closeImageModal").click();
   assert.equal(await page.locator("#imageModal").isVisible(), false,
     "The image dialog should close from its close control");
+
+  // Verify guest-mode deletion removes only local conversation data.
+  // The Supabase conversations endpoint above fails closed for this entire browser run.
+  const deleteDialog = page.waitForEvent("dialog").then(async confirmation => {
+    assert.equal(confirmation.type(), "confirm", "Deleting a conversation should require confirmation");
+    await confirmation.accept();
+  });
+  await page.locator("#menuBtn").click();
+  await page.waitForFunction(() => document.querySelector(".sidebar").getBoundingClientRect().left >= -1,
+    null, { timeout: 5000 });
+  const deleteControl = page.locator('.delete-chat[aria-label="Delete Renamed All Four Discussion"]');
+  await deleteControl.scrollIntoViewIfNeeded();
+  await deleteControl.click();
+  await deleteDialog;
+  await page.waitForFunction(title => {
+    const chats = JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]");
+    return chats.length === 1 && !chats.some(chat => chat.title === title);
+  }, renamedTitle);
+  assert.equal(mockedCloudConversationDeleteRequests, 0,
+    "Guest-mode deletion must not attempt a Supabase conversation DELETE");
+  assert.equal(await page.locator("#chatCount").textContent(), "1",
+    "Deleting the active guest conversation should update the visible chat count");
+  assert.equal((await page.locator("#currentTitle").textContent()).trim(), testPrompt,
+    "Deleting the active chat should activate the remaining conversation");
+  const remainingGuestChat = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]")
+  );
+  assert.equal(remainingGuestChat[0].title, testPrompt,
+    "Only the remaining guest conversation should be retained locally");
+  assert.equal(remainingGuestChat[0].messages.length, 2,
+    "Deleting another chat must not alter the remaining transcript");
+  await page.locator("#menuBtn").click();
+  await page.waitForFunction(() => !document.getElementById("app").classList.contains("menu-open"),
+    null, { timeout: 5000 });
 
   // Sweep real phone widths, including narrow devices and the wider modern phones.
   for (const width of [320, 360, 375, 390, 430]) {
