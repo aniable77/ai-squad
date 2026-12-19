@@ -46,6 +46,7 @@ The proxy requires a separate, independently generated RECOVERY_PROXY_HMAC_SECRE
 - The actual managed Supabase Edge Runtime pathname and gateway behavior remain unverified. Because a separate staging environment has been waived, this must be verified against the intended project using an authorized disposable account after backup/restore readiness and operator approval.
 - No support-assisted re-enrollment procedure exists for the case where a recovery code is consumed but the Auth password update fails. This remains a release gate.
 - Auth leaked-password protection is disabled in the connected project's security inventory; it is a separate dashboard setting and has not been changed.
+- The Cloudflare account currently reports account-wide two-factor enforcement disabled. Individual operator MFA status is unknown; confirm MFA for every authorized Cloudflare/Supabase operator before configuring recovery secrets. Have the account owner coordinate account-wide enforcement only after all collaborators are ready.
 
 ## Required release gates
 
