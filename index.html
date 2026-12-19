@@ -1409,6 +1409,11 @@ function accountRecoveryEndpoint(action){
  if(proxy.protocol!=="https:"||proxy.pathname!=="/"||proxy.search||proxy.hash||proxy.username||proxy.password)throw new Error("The recovery proxy URL must be a secure origin.");
  return proxy.origin+"/recovery/"+action;
 }
+function accountRecoveryHeaders(extra){
+ const headers={"Content-Type":"application/json"};
+ if(!ACCOUNT_RECOVERY_PROXY_BASE_URL.trim())headers.apikey=SUPABASE_KEY;
+ return {...headers,...(extra||{})};
+}
 
 const authClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage}});
 if (window.posthog) {
@@ -1439,7 +1444,7 @@ document.getElementById("recoveryResetSubmit").addEventListener("click",async()=
  if(!/^[a-z0-9_]{3,20}$/.test(username)||!/^[0-9a-f]{32}$/.test(recovery_code)||new_password.length<8||new_password.length>72){status.textContent="Check the username, 32-character recovery code, and password length.";return;}
  button.disabled=true;button.textContent="Checking…";status.textContent="Checking your recovery details securely…";
  try{
-  const response=await fetch(accountRecoveryEndpoint("reset"),{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY},body:JSON.stringify({username,recovery_code,new_password})});
+  const response=await fetch(accountRecoveryEndpoint("reset"),{method:"POST",headers:accountRecoveryHeaders(),body:JSON.stringify({username,recovery_code,new_password})});
   const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Password recovery is temporarily unavailable.");
   document.getElementById("authEmail").value=username;document.getElementById("recoveryCode").value="";document.getElementById("recoveryNewPassword").value="";
   status.textContent="If the username and code were valid, your password has been updated. Return to sign in and use your new password.";
@@ -1959,7 +1964,7 @@ function openFeature(view){
     generate.addEventListener("click",async()=>{
      if(password.value.length<8||password.value.length>72){status.textContent="Enter your current password to continue.";return;}
      generate.disabled=true;generate.textContent="Verifying…";status.textContent="Verifying your password and preparing codes…";
-     const request=async(replace_existing=false)=>{const auth=await authHeaders();if(!auth.Authorization)throw new Error("Your session expired. Sign in again.");return await fetch(accountRecoveryEndpoint("enroll"),{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY,...auth},body:JSON.stringify({current_password:password.value,replace_existing})});};
+     const request=async(replace_existing=false)=>{const auth=await authHeaders();if(!auth.Authorization)throw new Error("Your session expired. Sign in again.");return await fetch(accountRecoveryEndpoint("enroll"),{method:"POST",headers:accountRecoveryHeaders(auth),body:JSON.stringify({current_password:password.value,replace_existing})});};
      try{
       let response=await request(false),data=await response.json().catch(()=>({}));
       if(response.status===409&&data.requires_confirmation){if(!confirm("Generating new recovery codes will immediately invalidate every previously issued code. Continue?")){status.textContent="No changes made. Your existing codes remain valid.";generate.textContent="Generate recovery codes";return;}response=await request(true);data=await response.json().catch(()=>({}));}
