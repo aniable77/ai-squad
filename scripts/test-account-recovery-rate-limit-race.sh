@@ -62,4 +62,24 @@ if [[ "$consumed" != "1" || "$rejected" != "1" ]]; then
   exit 1
 fi
 
-echo "Concurrent account recovery rate-limit and one-time-code consumption tests passed."
+
+# Finally race two independent proxy requests using the same signed nonce.
+# The unique nonce constraint plus INSERT ... ON CONFLICT must accept exactly one.
+nonce="$(printf 'c%.0s' {1..48})"
+nonce_sql="SELECT public.consume_account_recovery_proxy_nonce('$nonce', now() + interval '2 minutes')"
+psql -h "$host" -p "$port" -U "$user" -d "$database" -v ON_ERROR_STOP=1 -At -c "$nonce_sql" >"$tmp/nonce-one" &
+nonce_one=$!
+psql -h "$host" -p "$port" -U "$user" -d "$database" -v ON_ERROR_STOP=1 -At -c "$nonce_sql" >"$tmp/nonce-two" &
+nonce_two=$!
+wait "$nonce_one"
+wait "$nonce_two"
+
+nonce_accepted="$(cat "$tmp/nonce-one" "$tmp/nonce-two" | awk '$0 == "t" { n++ } END { print n+0 }')"
+nonce_replayed="$(cat "$tmp/nonce-one" "$tmp/nonce-two" | awk '$0 == "f" { n++ } END { print n+0 }')"
+if [[ "$nonce_accepted" != "1" || "$nonce_replayed" != "1" ]]; then
+  echo "Expected exactly one concurrent proxy nonce consumer; got accepted=$nonce_accepted replayed=$nonce_replayed"
+  cat "$tmp/nonce-one" "$tmp/nonce-two"
+  exit 1
+fi
+
+echo "Concurrent account recovery rate-limit, one-time-code, and proxy-nonce tests passed."
