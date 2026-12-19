@@ -306,8 +306,9 @@ try {
     const rect = el.getBoundingClientRect();
     return { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right };
   });
-  assert.ok(renamePosition.top >= 0 && renamePosition.bottom <= window.innerHeight &&
-    renamePosition.left >= 0 && renamePosition.right <= window.innerWidth,
+  const mobileViewport = page.viewportSize();
+  assert.ok(renamePosition.top >= 0 && renamePosition.bottom <= mobileViewport.height &&
+    renamePosition.left >= 0 && renamePosition.right <= mobileViewport.width,
     `Mobile Rename control should be inside the open drawer viewport: ${JSON.stringify(renamePosition)}`);
   const renameDialog = page.waitForEvent("dialog");
   await page.locator("#mobileRenameChat").click();
