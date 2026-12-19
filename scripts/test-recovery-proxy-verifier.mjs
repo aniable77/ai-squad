@@ -31,6 +31,17 @@ const valid = await signedRequest();
 const accepted = await verifyRecoveryProxySignature(valid, body, pathName, secret, now);
 assert.deepEqual(accepted, { ip, nonce, expiresAt: new Date((now + 120) * 1000).toISOString() });
 
+const functionRelativeRequest = new Request("http://edge-runtime.local" + pathName.replace("/functions/v1", ""), {
+  method: "POST",
+  headers: Object.fromEntries(valid.headers),
+  body,
+});
+assert.deepEqual(
+  await verifyRecoveryProxySignature(functionRelativeRequest, body, pathName.replace("/functions/v1", ""), secret, now),
+  accepted,
+  "the verifier must accept the function-relative pathname used inside Supabase Edge Runtime",
+);
+
 const publicGatewayPath = await signedRequest({ route: "/functions/v1/account-recovery-reset" });
 assert.deepEqual(
   await verifyRecoveryProxySignature(publicGatewayPath, body, pathName, secret, now),
