@@ -423,6 +423,11 @@ try {
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.locator("#app").waitFor({ state: "visible", timeout: 15000 });
   await page.waitForFunction(() => document.getElementById("chatCount")?.textContent === "2");
+  await page.locator("#menuBtn").click();
+  await page.waitForFunction(() => document.querySelector(".sidebar").getBoundingClientRect().left >= -1,
+    null, { timeout: 5000 });
+  await page.locator(".sidebar").evaluate(el => { el.scrollTop = 0; });
+  await page.locator("#chatList .chat-item").filter({ hasText: renamedTitle }).click();
   await page.locator("#messages img.generated-image").last().waitFor({ state: "visible", timeout: 10000 });
   assert.equal(await page.locator("#messages img.generated-image").last().getAttribute("src"), MOCK_IMAGE_DATA,
     "The mocked generated image should survive a reload");
