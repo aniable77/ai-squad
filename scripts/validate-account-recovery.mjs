@@ -126,9 +126,9 @@ has(proxyVerifier, /Math\.abs\(nowSeconds - seconds\) > 60/i, "shared verifier m
 has(proxyVerifier, /\.join\("\\n"\)/i, "shared verifier must use newline-delimited canonicalization");
 has(proxyVerifier, /path !== expectedPath/i, "shared verifier must bind the signature to the expected function path");
 has(proxyVerifier, /requestPath\.startsWith\("\/functions\/v1\/"\)[\s\S]*requestPath\.slice\("\/functions\/v1"\.length\)/i, "shared verifier must normalize the optional public gateway prefix");
-has(proxy, /const signaturePath=path\.startsWith/i, "proxy must derive a function-relative signature path");
-has(proxy, /\["POST",signaturePath,timestamp,nonce,bodyHash,authorizationHash,ip\]/i, "proxy must sign the normalized function-relative path and bearer-token digest");
-has(proxy, /authorizationHash=await sha\(enc\.encode\(auth\|\|""\)\)/i, "proxy must hash the exact forwarded authorization header");
+has(proxy, /const signaturePath\s*=\s*path\.startsWith/i, "proxy must derive a function-relative signature path");
+has(proxy, /\["POST",\s*signaturePath,\s*timestamp,\s*nonce,\s*bodyHash,\s*authorizationHash,\s*ip\]/i, "proxy must sign the normalized function-relative path and bearer-token digest");
+has(proxy, /authorizationHash\s*=\s*await sha\(enc\.encode\(auth\s*\|\|\s*""\)\)/i, "proxy must hash the exact forwarded authorization header");
 has(proxyVerifier, /const authorization = req\.headers\.get\("authorization"\) \|\| ""/i, "verifier must read the forwarded authorization header");
 has(proxyVerifier, /authorizationDigest[\s\S]*crypto\.subtle\.digest[\s\S]*authorization\)/i, "verifier must hash the exact forwarded authorization header");
 has(proxyVerifier, /bodyHash, authorizationHash, ip/i, "verifier canonical message must bind authorization hash");
