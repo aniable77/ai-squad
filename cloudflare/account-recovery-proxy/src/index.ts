@@ -25,7 +25,8 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
  const auth=req.headers.get("Authorization");
  if(path.endsWith("account-recovery-enroll")&&(!auth||!/^Bearer\s+\S+$/i.test(auth)))return json({error:"Sign in again and enter your current password."},401,origin);
  const timestamp=String(Math.floor(Date.now()/1000)),nonce=hex(crypto.getRandomValues(new Uint8Array(24))),bodyHash=await sha(body);
- const signature=await hmac(env.RECOVERY_PROXY_HMAC_SECRET,["POST",path,timestamp,nonce,bodyHash,ip].join("\n"));
+ const signaturePath=path.replace(/^\/functions\/v1(?=\/)/, "");
+ const signature=await hmac(env.RECOVERY_PROXY_HMAC_SECRET,["POST",signaturePath,timestamp,nonce,bodyHash,ip].join("\n"));
  const headers=new Headers({"Content-Type":"application/json","Origin":origin,"apikey":env.SUPABASE_ANON_KEY,"X-Recovery-Proxy-Timestamp":timestamp,"X-Recovery-Proxy-Nonce":nonce,"X-Recovery-Proxy-IP":ip,"X-Recovery-Proxy-Signature":signature});
  if(auth)headers.set("Authorization",auth);
  try{const upstream=await fetch(env.SUPABASE_URL.replace(/\/$/,"")+path,{method:"POST",headers,body,redirect:"manual",signal:AbortSignal.timeout(10_000)});return new Response(upstream.body,{status:upstream.status,headers:{"Content-Type":upstream.headers.get("Content-Type")||"application/json","Cache-Control":"no-store","Access-Control-Allow-Origin":origin,"Vary":"Origin"}})}
