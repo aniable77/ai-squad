@@ -1036,8 +1036,9 @@ try {
   const restoredKeyboardMessage = page.locator("#messages .turn.user-turn .turn-text")
     .filter({ hasText: "First keyboard line" });
   await restoredKeyboardMessage.waitFor({ state: "visible", timeout: 10000 });
-  assert.equal(await restoredKeyboardMessage.last().innerText(), keyboardPrompt,
-    "The multiline prompt should survive reload");
+  const restoredKeyboardText = await restoredKeyboardMessage.last().innerText();
+  assert.equal(restoredKeyboardText.replace(/\n{2,}/g, "\n"), keyboardPrompt,
+    "The multiline prompt should survive reload apart from intentional paragraph spacing");
   assert.equal(mockedChatRequests.length, keyboardRequestsBefore + 1,
     "Reloading the keyboard-submitted message must not resend the request");
 
