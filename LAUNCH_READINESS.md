@@ -379,3 +379,57 @@ The current deployed suite includes the previously documented guest export and k
 All existing mock boundaries remain in effect. This browser suite does not establish authenticated cloud export, real model or image processing, live attachment handling, recovery, account deletion, admin authorization, or payment behavior. Existing account recovery, deletion, privacy/terms, and Stripe release gates above remain unchanged.
 
 This remains an internal-only documentation update. `LAUNCH_READINESS.md` stays outside the explicit GitHub Pages public-file allowlist. No production service settings, secrets, user accounts, cloud records, or billing were changed.
+
+
+## Verified guest backup import and rejection limits (2026-12-19)
+
+This checkpoint records the guest backup-import behavior merged after the Clear messages, keyboard, and export-privacy checkpoints above.
+
+### Latest main and deployed verification
+
+- Current main commit: `589d7f39e5812e18bec574e25b3e3b8048a65a8b`.
+- Frontend validation completed successfully (Actions run `50545051421`).
+- GitHub Pages deployment completed successfully (Actions run `50545051431`).
+- Post-deployment Chromium browser smoke on this exact main revision completed successfully (Actions run `50545106476`).
+- PR #179, merged as commit `bc61e9b1d0d4d6a1007542019b3d3a8b7847811c`, added guest backup import behavior and the explicit cancelled-import status. Its final PR frontend validation and Chromium runs (`50544576536` and `50544576500`) passed.
+- PR #180, merged as commit `589d7f39e5812e18bec574e25b3e3b8048a65a8b`, added rejection checks for unsupported, empty, and oversized guest backups. Its final PR frontend validation and Chromium runs (`50544952996` and `50544953021`) passed.
+
+### Guest backup import and privacy behavior
+
+- The browser test opens the actual guest Data controls flow and supplies a synthetic Combinze JSON backup containing one conversation, attachment metadata, and one project.
+- Dismissing the import confirmation shows “Import cancelled.” and preserves all existing guest conversations and projects.
+- Accepting a supported backup restores the conversation and project, keeps attachment name/type/size metadata, and preserves the imported records after reload.
+- The importer discards generated image data, top-level `attachmentData`, and raw nested attachment payload data when constructing imported message records.
+- The test verifies that successful import makes no chat request, unexpected Worker request, or guest cloud-project call.
+- Unsupported backup schemas and a valid but empty backup are rejected with clear statuses and leave existing local records unchanged.
+- Backups larger than 5 MB are rejected before parsing; the test uses an in-memory 5 MB + 1 byte fixture and verifies existing data remains unchanged.
+- The test fixtures are synthetic and created in the isolated guest browser context. No real user backup, file upload, production row, paid request, or cloud write is involved.
+
+### Current deployed guest-suite coverage
+
+The deployed suite now combines the earlier checks with guest backup import and rejection cases:
+
+- Guest single-specialist and All Four collaboration, chat rename/search/switch/clear/delete, and local transcript persistence.
+- Enter/Shift+Enter behavior and multiline prompt persistence.
+- Image prompt validation, fixed mocked image generation, retry after a temporary 503, and no false image persistence.
+- Guest Squad memory and Saved Prompts lifecycles, feedback persistence, and Projects CRUD.
+- Attachment preview, type/size/count limits, mocked send, metadata-only local transcript persistence, and reload.
+- Guest JSON export and import, including binary-payload omission on export and import, confirmation cancellation, supported restore, unsupported/empty rejection, and the 5 MB size limit.
+- Responsive phone/tablet/desktop layouts, status/support routes, and no uncaught browser errors.
+
+### Isolation boundaries and unchanged release gates
+
+- The AI Worker remains intercepted in Playwright. Image generation uses fixed mock responses, and file fixtures are in-memory only.
+- Supabase conversations, memory, and project endpoints remain intercepted fail-closed in guest tests. The browser tests verify that guest-only operations do not issue cloud writes.
+- Guest export/import tests validate local browser data portability only. They do not establish authenticated cloud export/import, signed-in cross-device synchronization, server-side data retention, or deletion of server copies.
+- Real OAuth, authenticated signup/login, live model/image behavior, actual attachment processing, account recovery, account deletion, admin authorization, and billing remain separate controlled acceptance requirements.
+- PR #143 account recovery remains a draft and is not production-ready. It still requires a real eligible non-production environment, hosted Supabase/Edge Runtime acceptance, Cloudflare ingress/WAF/rate-limit and secret configuration, replay protection, disposable-account tests, and post-reset session verification.
+- The recovery draft branch also contains a proposed bounded nonce-expiry cleanup (at most 100 indexed rows per consume using `FOR UPDATE SKIP LOCKED`) and a PostgreSQL test for a 250-row 100/100/50 cleanup sequence. No fresh CI run is visible for that latest recovery head (`d4fd7f9ece833d1aaf355e53d493c3d5e4b2a464`), so this added cleanup is not being counted as verified yet.
+- PR #144 Privacy/Terms remain internal drafts pending accurate operator/contact, age/guardian, retention/provider disclosures, responsible operator approval, and qualified legal review.
+- PR #145 remains an account-deletion runbook only; implementation and non-production acceptance remain outstanding.
+- Older recovery drafts #116 and #125 remain duplicate work and should not be merged independently.
+- PR #1 remains an incomplete Stripe scaffold; pricing, subscription lifecycle, webhook validation/idempotency, and server-side entitlements are not complete; billing is not active.
+
+The Pages workflow continues to publish only its explicit nine-file allowlist. `LAUNCH_READINESS.md` remains excluded from the public Pages artifact and internal.
+
+No production Supabase settings, migrations, Auth users, Cloudflare Worker routes or secrets, paid AI requests, real file uploads, Stripe configuration, or billing state were changed by these tests or this documentation checkpoint.
