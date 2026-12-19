@@ -1,6 +1,6 @@
 # Username account recovery — implementation notes
 
-Status: implementation draft in PR #143 (port/account-recovery-onto-current-main), rebased onto main at commit 58c06d7a7fb5d699f53d93aa764bcfd8a9885815. The previous tested revision b2c4e5c769152a09faea0e51e68cbee645654900 passed frontend/security validation, isolated PostgreSQL migration and privilege assertions, and Chromium browser smoke tests on 2026-12-19. The current rebase head d0a1d14533f3505224b81047bd7beec82ebe8c75 has not yet received a fresh CI run; in particular, the later bounded nonce-cleanup SQL/test changes were not covered by that prior run. This remains source-level and isolated-CI verification only: no Supabase migration or Edge Function is deployed, no Worker route or secrets are configured, and the browser recovery submission is mocked. The feature is not live.
+Status: implementation draft in PR #143 (port/account-recovery-onto-current-main), rebased onto main at commit 58c06d7a7fb5d699f53d93aa764bcfd8a9885815. The latest PR head ba3200a6d8a375a1fcb35da52b63e78fa45493c1 passed all three GitHub Actions workflows on 2026-12-19: frontend/security validation, isolated PostgreSQL migrations/privilege and concurrency tests, and Chromium browser smoke tests. This remains source-level and isolated-CI verification only: no Supabase migration or Edge Function is deployed, no Worker route or secrets are configured, and the browser recovery submission is mocked. The feature is not live.
 
 ## What is included
 
