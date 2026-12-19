@@ -173,7 +173,7 @@ export default {
     try {
       const ipKey = await hmac(
         env.RECOVERY_PROXY_HMAC_SECRET,
-        "recovery-ip-rate-limit\\n" + ip.trim().toLowerCase(),
+        "recovery-ip-rate-limit:" + ip.trim().toLowerCase(),
       );
       // Route each keyed IP digest deterministically into one of 256 shards.
       const shardId = "recovery-ip-shard-" + ipKey.slice(0, 2);
