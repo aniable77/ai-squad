@@ -139,9 +139,9 @@ has(proxyMigration, /revoke all on table public\.account_recovery_proxy_nonces f
 has(proxyMigration, /revoke all on table public\.account_recovery_proxy_nonces from public, anon, authenticated, service_role/i, "service_role must use only the nonce-consumption RPC, not direct table privileges");
 has(proxyMigration, /consume_account_recovery_proxy_nonce[\s\S]*on conflict\(nonce\) do nothing[\s\S]*return found/i, "nonce consumption must be atomic and reject replays");
 has(proxy, /CF-Connecting-IP/i, "proxy must use the Cloudflare edge visitor-IP header");
-has(proxy, /"Origin":origin/i, "proxy must forward the validated site origin to Supabase");
+has(proxy, /"Origin"\s*:\s*origin/i, "proxy must forward the validated site origin to Supabase");
 has(proxy, /RECOVERY_PROXY_HMAC_SECRET/i, "proxy must require a dedicated signing secret");
-has(proxy, /redirect:"manual"/i, "proxy must not follow upstream redirects");
+has(proxy, /redirect\s*:\s*"manual"/i, "proxy must not follow upstream redirects");
 has(proxy, /AbortSignal\.timeout\(10_000\)/i, "proxy must bound its upstream request duration");
 has(wrangler, /^workers_dev\s*=\s*true$/m, "recovery Worker must expose a stable workers.dev API origin because this account has no DNS zone");
 has(wrangler, /class_name\s*=\s*"RecoveryIpRateLimiter"/, "recovery Worker must bind the strict Durable Object IP limiter");
@@ -152,6 +152,6 @@ has(rollout, /Durable Object/i, "rollout must require the globally shared Durabl
 has(rollout, /20 requests per hour/i, "rollout must specify the shared 20-per-hour source-IP ceiling");
 has(rollout, /audited support-recovery procedure/i, "rollout must require an approved support path for consumed-code password-update failures");
 has(proxyReadme, /Durable Object/i, "deployment guide must describe the strict shared Durable Object rate limiter");
-has(proxy, /function safeSupabaseOrigin[\s\S]*url\.protocol!=="https:"[\s\S]*url\.pathname!=="\/"/i, "proxy must reject non-HTTPS or path-bearing upstream URLs");
+has(proxy, /function safeSupabaseOrigin[\s\S]*url\.protocol\s*!==\s*"https:"[\s\S]*url\.pathname\s*!==\s*"\\/"/i, "proxy must reject non-HTTPS or path-bearing upstream URLs");
 
 console.log("Account recovery security checks passed.");
