@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "migrations/20261216213000_account_recovery_codes.sql"
+      - "migrations/20261218120000_account_recovery_proxy_nonces.sql"
       - "supabase/tests/account_recovery_database.sql"
       - "scripts/test-account-recovery-rate-limit-race.sh"
       - ".github/workflows/account-recovery-database.yml"
@@ -53,6 +54,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d combinze_test -v ON_ERROR_STOP=1 -f migrations/20261216213000_account_recovery_codes.sql
+      - name: Apply recovery proxy nonce migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d combinze_test -v ON_ERROR_STOP=1 -f migrations/20261218120000_account_recovery_proxy_nonces.sql
       - name: Run recovery database assertions
         env:
           PGPASSWORD: postgres
