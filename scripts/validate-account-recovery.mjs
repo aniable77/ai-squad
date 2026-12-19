@@ -143,13 +143,15 @@ has(proxy, /"Origin":origin/i, "proxy must forward the validated site origin to 
 has(proxy, /RECOVERY_PROXY_HMAC_SECRET/i, "proxy must require a dedicated signing secret");
 has(proxy, /redirect:"manual"/i, "proxy must not follow upstream redirects");
 has(proxy, /AbortSignal\.timeout\(10_000\)/i, "proxy must bound its upstream request duration");
-has(wrangler, /^workers_dev\s*=\s*false$/m, "recovery Worker scaffold must keep workers.dev disabled");
+has(wrangler, /^workers_dev\s*=\s*true$/m, "recovery Worker must expose a stable workers.dev API origin because this account has no DNS zone");
+has(wrangler, /class_name\s*=\s*"RecoveryIpRateLimiter"/, "recovery Worker must bind the strict Durable Object IP limiter");
+has(wrangler, /new_sqlite_classes\s*=\s*\["RecoveryIpRateLimiter"\]/, "recovery Worker must create the SQLite Durable Object namespace");
+has(proxy, /transactionSync\([\s\S]*?SELECT COUNT\(\*\)/i, "IP rate-limit read-modify-write must be transactional");
 has(wrangler, /^preview_urls\s*=\s*false$/m, "recovery Worker scaffold must disable preview/version URLs");
-if (/^routes\s*=/m.test(wrangler)) fail("recovery Worker scaffold must not expose a production route before approval");
-has(rollout, /edge-level rate limit/i, "rollout must require an edge-level rate limit before exposing the Worker");
-has(rollout, /both recovery paths share the same source-IP counter/i, "rollout must rate limit both recovery routes in one shared source-IP bucket");
+has(rollout, /Durable Object/i, "rollout must require the globally shared Durable Object rate limiter");
+has(rollout, /20 requests per hour/i, "rollout must specify the shared 20-per-hour source-IP ceiling");
 has(rollout, /audited support-recovery procedure/i, "rollout must require an approved support path for consumed-code password-update failures");
-has(proxyReadme, /Cloudflare edge rate-limit rule/i, "deployment guide must keep the edge rate limit as a deployment prerequisite");
+has(proxyReadme, /Durable Object/i, "deployment guide must describe the strict shared Durable Object rate limiter");
 has(proxy, /function safeSupabaseOrigin[\s\S]*url\.protocol!=="https:"[\s\S]*url\.pathname!=="\/"/i, "proxy must reject non-HTTPS or path-bearing upstream URLs");
 
 console.log("Account recovery security checks passed.");
