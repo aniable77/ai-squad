@@ -146,7 +146,8 @@ has(proxy, /AbortSignal\.timeout\(10_000\)/i, "proxy must bound its upstream req
 has(wrangler, /^workers_dev\s*=\s*true$/m, "recovery Worker must expose a stable workers.dev API origin because this account has no DNS zone");
 has(wrangler, /class_name\s*=\s*"RecoveryIpRateLimiter"/, "recovery Worker must bind the strict Durable Object IP limiter");
 has(wrangler, /new_sqlite_classes\s*=\s*\["RecoveryIpRateLimiter"\]/, "recovery Worker must create the SQLite Durable Object namespace");
-has(proxy, /idFromName\("recovery-ip-shard-" \+ ipKey\.slice\(0, 2\)\)/i, "hashed source IPs must map deterministically into the fixed 256-shard Durable Object pool");
+has(proxy, /const shardId = "recovery-ip-shard-" \+ ipKey\.slice\(0, 2\)/i, "hashed source IPs must map deterministically into the fixed 256-shard Durable Object pool");
+has(proxy, /idFromName\(shardId\)/i, "the derived fixed shard ID must select the Durable Object");
 has(proxy, /X-Recovery-IP-Hash/i, "Worker must pass only a hashed source-IP rate-limit key");
 has(proxy, /await hmac\([\s\S]*?recovery-ip-rate-limit:/i, "source-IP rate-limit identifiers must use a domain-separated HMAC pseudonym");
 has(proxy, /ip_hash TEXT NOT NULL[\s\S]*created_at INTEGER NOT NULL/i, "shared limiter storage must partition event rows by hashed IP");
