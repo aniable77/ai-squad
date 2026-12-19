@@ -21,6 +21,7 @@ Do not deploy until all of the following have been reviewed and approved:
 
 - A dedicated recovery hostname and Cloudflare zone/route have been selected.
 - The deployed Worker is reachable only through Cloudflare's edge, so `CF-Connecting-IP` is platform-supplied rather than client-controlled.
+- A Cloudflare edge rate-limit rule (or equivalent upstream control) is configured before the Worker route is public. It must count both `/recovery/enroll` and `/recovery/reset` in one shared per-source-IP bucket so abusive traffic is rejected before it creates signed nonce rows or invokes Supabase. Target the same ceiling as the application IP limiter (20 requests per hour) when the account's WAF plan supports that period; otherwise use an equivalent pre-Worker control and verify its behavior. Start in Log mode, review normal traffic, then enforce Block/Challenge as appropriate. Rate-limit periods and rule availability vary by Cloudflare plan; see https://developers.cloudflare.com/waf/rate-limiting-rules/ and https://developers.cloudflare.com/waf/rate-limiting-rules/best-practices/.
 - Both Supabase Edge Functions have `RECOVERY_PROXY_HMAC_SECRET` set to the same independently generated secret (at least 32 random bytes).
 - The Worker has `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and the same `RECOVERY_PROXY_HMAC_SECRET` configured as secrets.
 - The nonce migration has been applied to the intended Supabase project and the service-role RPC privileges have been verified.
