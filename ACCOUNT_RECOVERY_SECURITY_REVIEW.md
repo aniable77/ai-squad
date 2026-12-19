@@ -38,6 +38,10 @@ This fixed global object is unlike Cloudflare's ordinary Workers Rate Limiting b
 
 ## Remaining security gates
 
+### 0. Secure operator access before handling recovery secrets
+
+The connected Cloudflare account reports account-wide two-factor enforcement disabled; this does not reveal whether individual members have enabled MFA. Before configuring the recovery HMAC secret or deploying the Worker, verify that every authorized Cloudflare and Supabase operator has MFA enabled and can access their recovery method. An account owner should coordinate account-wide enforcement only after all collaborators are prepared, to avoid accidental lockout. Do not change this account-wide setting as part of an automated recovery deployment.
+
 ### 1. Verify the actual Worker ingress and route
 
 The design trusts CF-Connecting-IP only at the ordinary incoming Cloudflare Worker request boundary. This is not a credential by itself. Before release:
