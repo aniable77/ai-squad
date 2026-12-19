@@ -26,7 +26,7 @@ const makeRequest = (path = "/recovery/reset", headers = {}) => new Request("htt
 });
 
 try {
-  const good = await worker.fetch(makeRequest("/recovery/reset", { apikey: "untrusted-client-key" }), env);
+  const good = await worker.fetch(makeRequest("/recovery/reset", { apikey: "untrusted-client-key", "X-Forwarded-For": "198.51.100.77" }), env);
   assert.equal(good.status, 200, "valid request should be forwarded");
   assert.equal(captured.url, "https://example.supabase.co/functions/v1/account-recovery-reset");
   assert.equal(captured.init.redirect, "manual", "proxy must not follow upstream redirects");
@@ -101,7 +101,7 @@ try {
   assert.equal((await worker.fetch(makeRequest("/recovery/reset", { Origin: "https://evil.example" }), env)).status, 403);
   assert.equal((await worker.fetch(new Request("https://proxy.example/recovery/reset", { method: "GET", headers: { Origin: origin } }), env)).status, 405);
   assert.equal((await worker.fetch(makeRequest("/recovery/reset", { "Content-Type": "text/plain" }), env)).status, 415);
-  assert.equal((await worker.fetch(makeRequest("/recovery/reset", { "CF-Connecting-IP": "" }), env)).status, 503);
+  assert.equal((await worker.fetch(makeRequest("/recovery/reset", { "CF-Connecting-IP": "", "X-Forwarded-For": "198.51.100.77" }), env)).status, 503);
   assert.equal((await worker.fetch(makeRequest(), { ...env, RECOVERY_PROXY_HMAC_SECRET: "short" })).status, 503);
 
   const huge = new Request("https://proxy.example/recovery/reset", {
