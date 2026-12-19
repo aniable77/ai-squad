@@ -911,6 +911,94 @@ try {
   await page.waitForFunction(() => !document.getElementById("app").classList.contains("menu-open"),
     null, { timeout: 5000 });
 
+  // Send a guest message with text + image attachments through the mocked Worker.
+  const attachmentPrompt = "Summarize these attached test files.";
+  const attachmentContent = "Local attachment send payload.";
+  const attachmentImageData = "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
+  const chatRequestsBeforeSend = mockedChatRequests.length;
+  const assistantRepliesBeforeSend = await page.locator("#messages .turn.assistant-turn .turn-text")
+    .filter({ hasText: MOCK_CHAT_REPLY }).count();
+  const textAttachmentChooserPromise = page.waitForEvent("filechooser");
+  await page.locator("#attachFilesBtn").click();
+  const textAttachmentChooser = await textAttachmentChooserPromise;
+  await textAttachmentChooser.setFiles([
+    {
+      name: "brief.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from(attachmentContent)
+    },
+    {
+      name: "pixel.gif",
+      mimeType: "image/gif",
+      buffer: Buffer.from(attachmentImageData.split(",")[1], "base64")
+    }
+  ]);
+  await page.waitForFunction(() => document.querySelectorAll("#attachmentPreview .attachment-chip").length === 2,
+    null, { timeout: 5000 });
+  await page.locator("#userInput").fill(attachmentPrompt);
+  await page.locator("#sendBtn").click();
+  await page.locator("#messages .turn.assistant-turn .turn-text")
+    .filter({ hasText: MOCK_CHAT_REPLY })
+    .nth(assistantRepliesBeforeSend)
+    .waitFor({ state: "visible", timeout: 20000 });
+  await page.waitForFunction(() => document.getElementById("sendBtn")?.disabled === false);
+  assert.equal(await page.locator("#attachmentPreview").isVisible(), false,
+    "Sending a message should clear the selected attachment preview");
+  assert.equal(await page.locator("#attachmentPreview .attachment-chip").count(), 0,
+    "Sent attachments should no longer remain in the composer");
+
+  assert.equal(mockedChatRequests.length, chatRequestsBeforeSend + 1,
+    "Sending one message with attachments should make one intercepted chat request");
+  const attachmentRequest = mockedChatRequests.at(-1);
+  assert.equal(attachmentRequest.agent, "thinker", "The attachment request should use the selected Thinker specialist");
+  assert.equal(attachmentRequest.message, attachmentPrompt, "The attachment request should include the typed prompt");
+  assert.deepEqual(attachmentRequest.attachments, [
+    {
+      name: "brief.txt",
+      type: "text/plain",
+      data: attachmentContent,
+      kind: "text"
+    },
+    {
+      name: "pixel.gif",
+      type: "image/gif",
+      data: attachmentImageData,
+      kind: "image"
+    }
+  ], "The mocked Worker request should contain both prepared attachment payloads");
+
+  const attachmentChat = await page.evaluate(title => {
+    const chats = JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]");
+    return chats.find(chat => chat.title === title);
+  }, testPrompt);
+  assert.ok(attachmentChat, "The guest conversation should remain locally persisted");
+  const savedAttachmentMessage = attachmentChat.messages.find(message =>
+    message.role === "user" && message.content === attachmentPrompt
+  );
+  assert.ok(savedAttachmentMessage, "The attachment prompt should be saved as a user message");
+  assert.deepEqual(savedAttachmentMessage.attachments, [
+    { name: "brief.txt", type: "text/plain", size: Buffer.byteLength(attachmentContent) },
+    { name: "pixel.gif", type: "image/gif", size: Buffer.from(attachmentImageData.split(",")[1], "base64").length }
+  ], "The local conversation should persist attachment metadata without raw file contents");
+  assert.equal(JSON.stringify(savedAttachmentMessage).includes(attachmentContent), false,
+    "Raw text attachment contents should not be stored in the guest transcript");
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#app").waitFor({ state: "visible", timeout: 15000 });
+  await page.waitForFunction(() => document.getElementById("chatCount")?.textContent === "1");
+  const restoredAttachmentTurn = page.locator("#messages .turn.user-turn")
+    .filter({ hasText: attachmentPrompt });
+  await restoredAttachmentTurn.waitFor({ state: "visible", timeout: 10000 });
+  const restoredAttachments = restoredAttachmentTurn.locator(".turn-attachments .turn-attachment-file");
+  assert.equal(await restoredAttachments.filter({ hasText: "brief.txt" }).count(), 1,
+    "The restored guest transcript should render the text attachment name exactly once");
+  assert.equal(await restoredAttachments.filter({ hasText: "pixel.gif" }).count(), 1,
+    "The restored guest transcript should render the image attachment name exactly once");
+  assert.equal(await restoredAttachments.count(), 2,
+    "Both attachment names should be visible exactly once after reload");
+  assert.equal(mockedChatRequests.length, chatRequestsBeforeSend + 1,
+    "Reloading a saved attachment message must not resend the chat request");
+
   // Sweep real phone widths, including narrow devices and the wider modern phones.
   for (const width of [320, 360, 375, 390, 430]) {
     await page.setViewportSize({ width, height: 844 });
