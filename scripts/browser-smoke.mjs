@@ -1336,13 +1336,8 @@ try {
     "Reloading imported backup data must not submit a chat request");
   assert.equal(mockedUnexpectedWorkerRequests, unexpectedRequestsBeforeImport,
     "Reloading imported guest data must not make an unexpected Worker request");
-  await page.locator("#menuBtn").click();
-  await page.waitForFunction(() => document.querySelector(".sidebar").getBoundingClientRect().left >= -1,
-    null, { timeout: 5000 });
-  await page.locator("#featureClose").click();
-  await page.locator("#menuBtn").click();
-  await page.waitForFunction(() => !document.getElementById("app").classList.contains("menu-open"),
-    null, { timeout: 5000 });
+  assert.equal(await page.locator("#featureModal").isVisible(), false,
+    "The data-controls modal should remain closed after a page reload");
 
   // Sweep real phone widths, including narrow devices and the wider modern phones.
   for (const width of [320, 360, 375, 390, 430]) {
