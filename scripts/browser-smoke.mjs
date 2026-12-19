@@ -36,6 +36,8 @@ try {
   // Exercise the login/signup UI without creating an account or sending credentials.
   await page.locator("#authHeading").waitFor({ state: "visible" });
   assert.equal((await page.locator("#authHeading").textContent()).trim(), "Choose your username");
+  assert.equal(await page.locator("#forgotPasswordLink").isVisible(), false, "Forgot-password link must stay hidden during signup");
+  assert.equal(await page.locator("#recoveryResetPanel").isVisible(), false, "Recovery panel must start hidden");
   assert.equal(await page.locator("#authEmail").getAttribute("placeholder"), "Choose a username");
   await page.locator("#togglePasswordVisibility").click();
   assert.equal(await page.locator("#authPassword").getAttribute("type"), "text");
@@ -44,6 +46,8 @@ try {
   await page.locator("#authSwitch").click();
   assert.equal((await page.locator("#authHeading").textContent()).trim(), "Welcome back");
   assert.equal(await page.locator("#authEmail").getAttribute("placeholder"), "Username (or email)");
+  assert.equal(await page.locator("#forgotPasswordLink").isVisible(), true, "Forgot-password link must appear in login mode");
+  assert.equal(await page.locator("#recoveryResetPanel").isVisible(), false, "Recovery panel must remain collapsed in login mode");
 
   // Exercise the recovery screen and its client-side guard without sending
   // a recovery request or touching a real account.
@@ -53,6 +57,8 @@ try {
   });
   await page.locator("#forgotPasswordLink").click();
   await page.locator("#recoveryResetPanel").waitFor({ state: "visible" });
+  assert.equal(await page.locator("#authForm").isVisible(), false, "Recovery view must replace the login form");
+  assert.equal(await page.locator("#forgotPasswordLink").isVisible(), false, "Forgot-password link must hide while recovery is open");
   for (const [selector, accessibleName] of [
     ["#recoveryUsername", "Username"],
     ["#recoveryCode", "Recovery code"],
@@ -104,6 +110,7 @@ try {
   await page.locator("#recoveryResetCancel").click();
   assert.equal(await page.locator("#recoveryResetPanel").isVisible(), false);
   assert.equal(await page.locator("#authForm").isVisible(), true);
+  assert.equal(await page.locator("#forgotPasswordLink").isVisible(), true, "Back to sign-in must restore the forgot-password link");
 
   await page.locator("#authSwitch").click();
   assert.equal((await page.locator("#authHeading").textContent()).trim(), "Choose your username");
