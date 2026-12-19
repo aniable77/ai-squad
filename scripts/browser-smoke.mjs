@@ -8,7 +8,10 @@ const page = await browser.newPage({ viewport: { width: 390, height: 844 }, devi
 page.on("pageerror", error => failures.push(error.message));
 
 const MOCK_CHAT_REPLY = "Mocked Thinker reply: the guest conversation flow completed.";
+const MOCK_IMAGE_PROMPT = "A blue test flower";
+const MOCK_IMAGE_DATA = "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
 const mockedChatRequests = [];
+const mockedImagePrompts = [];
 let mockedUsageRequests = 0;
 let mockedImageRequests = 0;
 
@@ -47,10 +50,20 @@ await page.route("https://combinze-agent-router.reedyjhaddon.workers.dev/**", as
 
   if (url.pathname === "/image" && request.method() === "POST") {
     mockedImageRequests++;
+    const payload = request.postDataJSON();
+    mockedImagePrompts.push(payload.prompt);
+    if (payload.prompt !== MOCK_IMAGE_PROMPT) {
+      await route.fulfill({
+        status: 400,
+        headers: { ...corsHeaders, "content-type": "application/json" },
+        body: JSON.stringify({ error: "Unexpected image prompt in smoke test." })
+      });
+      return;
+    }
     await route.fulfill({
-      status: 404,
+      status: 200,
       headers: { ...corsHeaders, "content-type": "application/json" },
-      body: JSON.stringify({ error: "Image requests are not enabled in this smoke test." })
+      body: JSON.stringify({ image: MOCK_IMAGE_DATA })
     });
     return;
   }
@@ -378,6 +391,42 @@ try {
   await page.locator("#closeImageModal").click();
   assert.equal(await page.locator("#imageModal").isVisible(), false,
     "The image dialog should close from its close control");
+
+  // Exercise a successful Image Creator response using a fully intercepted mock.
+  await page.locator("#toolsTrigger").click();
+  await page.locator("#createImageTool").click();
+  await page.locator("#imageModal").waitFor({ state: "visible" });
+  await page.locator("#imagePrompt").fill(MOCK_IMAGE_PROMPT);
+  await page.locator("#generateImageBtn").click();
+  await page.locator("#imageModal").waitFor({ state: "hidden", timeout: 10000 });
+  const generatedImage = page.locator("#messages img.generated-image").last();
+  await generatedImage.waitFor({ state: "visible", timeout: 10000 });
+  assert.equal(await generatedImage.getAttribute("alt"), "AI-generated image",
+    "The mocked image response should render with an accessible description");
+  assert.equal(await generatedImage.getAttribute("src"), MOCK_IMAGE_DATA,
+    "The UI should render the image returned by the mocked Worker");
+  assert.equal(mockedImageRequests, 1, "One valid image prompt should make one intercepted Worker request");
+  assert.deepEqual(mockedImagePrompts, [MOCK_IMAGE_PROMPT],
+    "The image request should contain the exact submitted prompt");
+
+  const imageChatState = await page.evaluate(title => {
+    const chats = JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]");
+    return chats.find(chat => chat.title === title);
+  }, renamedTitle);
+  assert.ok(imageChatState, "The image should be stored in the active guest conversation");
+  const savedImageMessage = imageChatState.messages.at(-1);
+  assert.equal(savedImageMessage.agent, "creator", "Generated image message should be attributed to Creator");
+  assert.equal(savedImageMessage.content, "Created an image for: " + MOCK_IMAGE_PROMPT,
+    "Generated image caption should be persisted");
+  assert.equal(savedImageMessage.image, MOCK_IMAGE_DATA, "Generated image data should be persisted locally");
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#app").waitFor({ state: "visible", timeout: 15000 });
+  await page.waitForFunction(() => document.getElementById("chatCount")?.textContent === "2");
+  await page.locator("#messages img.generated-image").last().waitFor({ state: "visible", timeout: 10000 });
+  assert.equal(await page.locator("#messages img.generated-image").last().getAttribute("src"), MOCK_IMAGE_DATA,
+    "The mocked generated image should survive a reload");
+  assert.equal(mockedImageRequests, 1, "Reloading a saved image must not resend the image request");
 
   // Sweep real phone widths, including narrow devices and the wider modern phones.
   for (const width of [320, 360, 375, 390, 430]) {
