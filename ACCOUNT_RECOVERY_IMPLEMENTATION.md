@@ -14,7 +14,7 @@ Status: source implementation remains a draft in PR #143. The current revision c
 - One-time proxy nonce storage protected by RLS, unique nonce constraint, and a SECURITY DEFINER RPC. The service role can execute the RPC but has no direct nonce-table privileges. Nonces are consumed atomically before sensitive recovery work.
 - Explicit Supabase gateway settings: enrollment requires a JWT; reset allows the recovery-code credential to reach the handler; existing username-signup behavior remains unchanged.
 - A frontend endpoint selector that fails closed while its proxy base URL is empty. It does not send direct requests to Supabase; the live project currently has no account-recovery Edge Functions deployed. Set the URL only after the Worker and Edge Functions are deployed and acceptance-tested.
-- A proxy README and rollout/rollback runbook. The Worker uses a globally addressed SQLite Durable Object to enforce a strict rolling 20-per-hour per-IP count across both recovery paths before signing or forwarding.
+- A proxy README and rollout/rollback runbook. The Worker uses a fixed 256-shard SQLite Durable Object pool to enforce a strict rolling 20-per-hour per-IP count across both recovery paths before signing or forwarding.
 
 ## CI and test coverage
 
@@ -38,7 +38,7 @@ The proxy requires a separate, independently generated RECOVERY_PROXY_HMAC_SECRE
 ## Current rollout state
 
 - The connected Cloudflare account has no DNS zones attached. Its verified workers.dev subdomain is `reedyjhaddon`; Wrangler now enables the stable Worker URL `https://combinze-account-recovery-proxy.reedyjhaddon.workers.dev` and disables Preview URLs.
-- The Worker uses one fixed SQLite-backed Durable Object for every source IP. It stores per-IP SHA-256 digests and timestamps, and applies a strict rolling 20-request/hour window across both routes in a synchronous transaction. It does not create one Durable Object per source IP, avoiding unbounded namespace growth. The global object prunes expired rows on each request and fails closed if unavailable or over quota. This is an application-layer limiter before HMAC signing, nonce consumption, and Supabase requests; it is not a WAF rule.
+- The Worker uses a fixed pool of 256 SQLite-backed Durable Object shards. The Worker routes each SHA-256 source-IP digest by its first two hex characters; the full digest and timestamps are stored in the selected shard. A synchronous transaction prunes expired rows, counts that IP's active events, and inserts accepted requests. This avoids both per-IP namespace growth and a single global hot object. Each IP maps to one shard across both routes, and each shard fails closed if unavailable or over quota. This is an application-layer limiter before HMAC signing, nonce consumption, and Supabase requests; it is not a WAF rule.
 - The frontend proxy base URL remains empty and now fails closed instead of calling direct Supabase URLs. Do not merge the frontend while this value is empty.
 - The live Supabase project has only the existing `username-signup` Edge Function. Neither recovery Edge Function nor either recovery migration is deployed.
 - No recovery secrets have been configured. `RECOVERY_CODE_PEPPER` and `RECOVERY_PROXY_HMAC_SECRET` must be independently generated and set through approved secret-management interfaces.
@@ -55,7 +55,7 @@ The proxy requires a separate, independently generated RECOVERY_PROXY_HMAC_SECRE
 3. Generate and configure independent `RECOVERY_CODE_PEPPER` and `RECOVERY_PROXY_HMAC_SECRET` values through approved Supabase/Cloudflare secret-management interfaces. Never paste secret values into code, tickets, logs, chat, or CI.
 4. Apply both recovery migrations to the intended Supabase project and verify RLS, grants/revokes, and the service-role nonce RPC.
 5. Deploy both Edge Functions with the matching `supabase/config.toml` settings and HMAC enforcement. Verify the real Edge Runtime pathname, gateway JWT behavior, Origin forwarding, body bytes, bearer-token binding, and nonce RPC.
-6. Deploy the Worker with its SQLite Durable Object migration and secrets. Verify the stable workers.dev URL, Cloudflare ingress IP, shared IP bucket, strict 20/hour behavior, and fail-closed handling.
+6. Deploy the Worker with its SQLite Durable Object migration and secrets. Verify the stable workers.dev URL, Cloudflare ingress IP, deterministic per-IP shard bucket, strict 20/hour behavior, and fail-closed handling.
 7. Complete hosted enrollment/reset acceptance tests using an authorized disposable account: current-password verification, one-time display, regeneration confirmation, valid/invalid/reused codes, concurrent reuse, wrong password, unknown username, Origin/body restrictions, direct-call rejection, replay, rate limits, proxy outage, and Auth password-update failure.
 8. Verify post-reset session behavior, including refresh-token reuse and residual access-token lifetime. Do not claim immediate global logout without evidence.
 9. Define and verify an audited support process for a code consumed when the Auth password update fails. No support-assisted re-enrollment procedure is implemented.
