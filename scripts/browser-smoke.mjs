@@ -49,7 +49,7 @@ try {
   // a recovery request or touching a real account.
   const recoveryRequests = [];
   page.on("request", request => {
-    if (/account-recovery-reset|\\/recovery\\/reset/.test(request.url())) recoveryRequests.push(request.url());
+    if (request.url().includes("account-recovery-reset") || request.url().includes("/recovery/reset")) recoveryRequests.push(request.url());
   });
   await page.locator("#forgotPasswordLink").click();
   await page.locator("#recoveryResetPanel").waitFor({ state: "visible" });
