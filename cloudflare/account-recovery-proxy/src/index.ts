@@ -28,6 +28,6 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
  const signature=await hmac(env.RECOVERY_PROXY_HMAC_SECRET,["POST",path,timestamp,nonce,bodyHash,ip].join("\n"));
  const headers=new Headers({"Content-Type":"application/json","Origin":origin,"apikey":env.SUPABASE_ANON_KEY,"X-Recovery-Proxy-Timestamp":timestamp,"X-Recovery-Proxy-Nonce":nonce,"X-Recovery-Proxy-IP":ip,"X-Recovery-Proxy-Signature":signature});
  if(auth)headers.set("Authorization",auth);
- try{const upstream=await fetch(env.SUPABASE_URL.replace(/\/$/,"")+path,{method:"POST",headers,body,redirect:"manual"});return new Response(upstream.body,{status:upstream.status,headers:{"Content-Type":upstream.headers.get("Content-Type")||"application/json","Cache-Control":"no-store","Access-Control-Allow-Origin":origin,"Vary":"Origin"}})}
+ try{const upstream=await fetch(env.SUPABASE_URL.replace(/\/$/,"")+path,{method:"POST",headers,body,redirect:"manual",signal:AbortSignal.timeout(10_000)});return new Response(upstream.body,{status:upstream.status,headers:{"Content-Type":upstream.headers.get("Content-Type")||"application/json","Cache-Control":"no-store","Access-Control-Allow-Origin":origin,"Vary":"Origin"}})}
  catch{return json({error:"Recovery is temporarily unavailable."},503,origin)}
 }};
