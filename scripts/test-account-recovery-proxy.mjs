@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import worker from "../cloudflare/account-recovery-proxy/src/index.ts";
 import { verifyRecoveryProxySignature } from "../supabase/functions/_shared/recovery-proxy.ts";
+import { verifyRecoveryProxySignature } from "../supabase/functions/_shared/recovery-proxy.ts";
 
 const origin = "https://aniable77.github.io";
 const secret = "test-only-secret-that-is-at-least-32-bytes-long";
@@ -49,6 +50,20 @@ try {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
   const sig = new Uint8Array(signature.match(/../g).map(x => parseInt(x, 16)));
   assert.equal(await crypto.subtle.verify("HMAC", key, sig, new TextEncoder().encode(canonical)), true, "proxy HMAC must match the canonical envelope");
+
+  const edgeRequest = new Request(captured.url, {
+    method: captured.init.method,
+    headers: captured.init.headers,
+    body: captured.init.body,
+  });
+  const edgeVerified = await verifyRecoveryProxySignature(
+    edgeRequest, body, "/functions/v1/account-recovery-reset", secret, Number(timestamp),
+  );
+  assert.deepEqual(edgeVerified, {
+    ip,
+    nonce,
+    expiresAt: new Date((Number(timestamp) + 120) * 1000).toISOString(),
+  }, "the Supabase verifier must accept the exact envelope produced by the Cloudflare Worker");
 
   const resetEnvelope = await verifyRecoveryProxySignature(
     new Request(captured.url, captured.init),
