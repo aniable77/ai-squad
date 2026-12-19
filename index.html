@@ -1404,14 +1404,14 @@ const ACCOUNT_RECOVERY_PROXY_BASE_URL=""; // Set only after the dedicated recove
 function accountRecoveryEndpoint(action){
  if(action!=="enroll"&&action!=="reset")throw new Error("Unsupported account recovery action.");
  const base=ACCOUNT_RECOVERY_PROXY_BASE_URL.trim().replace(/\/+$/,"");
- if(!base)return SUPABASE_URL+"/functions/v1/account-recovery-"+action;
+ if(!base)throw new Error("Account recovery is not available yet.");
  const proxy=new URL(base);
  if(proxy.protocol!=="https:"||proxy.pathname!=="/"||proxy.search||proxy.hash||proxy.username||proxy.password)throw new Error("The recovery proxy URL must be a secure origin.");
  return proxy.origin+"/recovery/"+action;
 }
 function accountRecoveryHeaders(extra){
  const headers={"Content-Type":"application/json"};
- if(!ACCOUNT_RECOVERY_PROXY_BASE_URL.trim())headers.apikey=SUPABASE_KEY;
+ if(!ACCOUNT_RECOVERY_PROXY_BASE_URL.trim())throw new Error("Account recovery is not available yet.");
  return {...headers,...(extra||{})};
 }
 
