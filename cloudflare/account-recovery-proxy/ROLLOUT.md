@@ -1,54 +1,54 @@
 # Account-recovery proxy rollout and rollback
 
-This is an operator runbook, not authorization to change production. The recovery proxy, migrations, Supabase function updates, and frontend cutover are separate operations. Do not start until the project owner and an authorized adult/operator approve the change window.
+This is an operator runbook, not authorization to change production. The separate Supabase staging requirement has been waived; no paid branch or plan upgrade will be requested. That does not waive backups, owner/operator approval, disposable-account acceptance tests, secret handling, rollback, or the support-failure gate.
 
 ## Preconditions
 
-- Confirm the intended Supabase project and Cloudflare account/zone.
-- Take and verify the normal database backup/restore checkpoint.
-- Confirm the account-recovery-code migration (`migrations/20261216213000_account_recovery_codes.sql`) is already applied, or apply it before enabling these functions.
-- Generate a dedicated random HMAC secret with at least 32 random bytes. It must be separate from `RECOVERY_CODE_PEPPER`.
-- Store the same HMAC secret in the Cloudflare Worker and Supabase Edge Function secrets. Never paste secret values into source control, this runbook, tickets, or CI output.
-- Approve and test an audited support-recovery procedure for the failure case where a valid code is consumed but the Auth password update fails. The current app does not implement this procedure; keep live recovery disabled until an authorized operator has one.
-- Configure the Worker with `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `RECOVERY_PROXY_HMAC_SECRET`. Configure both Supabase Edge Functions with `RECOVERY_PROXY_HMAC_SECRET`; preserve their existing Supabase environment variables and recovery-code pepper.
-- Confirm the dedicated hostname resolves through the intended Cloudflare zone. Keep both `workers_dev = false` and `preview_urls = false`; check the dashboard for Version URLs, Preview URLs, Deployment URLs, or any alternate host that could bypass the reviewed route. Cloudflare notes that disabling `workers.dev` does not, by itself, disable all URL types ([official routing guidance](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/)). Attach only the reviewed custom route.
-- Configure an edge-level rate limit before exposing the route. One per-source-IP counter must cover both recovery paths together, so requests are filtered before Worker signing and nonce insertion. Target 20 requests per hour to match the application-wide IP ceiling where the WAF plan supports a one-hour period. If not supported, use an equivalent upstream/edge control; do not expose an unthrottled public proxy. Start in Log mode to validate normal traffic, then enforce a suitable blocking/challenge action. Cloudflare rule availability and periods vary by plan (https://developers.cloudflare.com/waf/rate-limiting-rules/).
+- Confirm the intended production Supabase project and Cloudflare account. The connected Supabase project is `xijmhboevhtjqlirdsoc`; the Cloudflare account has no DNS zones attached.
+- Take and verify the normal database backup/restore checkpoint before applying additive migrations.
+- Confirm neither recovery migration is already applied, then apply `migrations/20261216213000_account_recovery_codes.sql` followed by `migrations/20261218120000_account_recovery_proxy_nonces.sql`.
+- Generate independent random values for `RECOVERY_CODE_PEPPER` and `RECOVERY_PROXY_HMAC_SECRET`, each with at least 32 bytes of entropy. Keep them out of source control, logs, CI, tickets, and chat.
+- Configure `RECOVERY_CODE_PEPPER` and `RECOVERY_PROXY_HMAC_SECRET` as Supabase Edge Function secrets. Configure the same HMAC secret plus `SUPABASE_URL` and `SUPABASE_ANON_KEY` as Cloudflare Worker secrets. Never expose the Supabase service-role key to Cloudflare or the browser.
+- An authorized project owner/operator must approve the production change window. Use a dedicated disposable username/password test account on the intended project; do not use a real user's password or recovery codes.
+- The stable Worker origin for this account is `https://combinze-account-recovery-proxy.reedyjhaddon.workers.dev`. Wrangler enables that stable workers.dev route and disables preview URLs. Do not enable alternate Preview, Version, or Deployment URLs. If a Cloudflare DNS zone is later attached, consider moving to a custom recovery hostname.
+- The Worker uses a SQLite-backed Durable Object keyed by a SHA-256 digest of the platform-supplied `CF-Connecting-IP`. It provides a strict rolling 20-requests-per-hour counter shared by both recovery routes and blocks before HMAC signing, nonce insertion, or Supabase calls. Do not replace it with the ordinary Workers Rate Limiting binding: that binding is approximate and limited to 10/60-second periods. Verify the Durable Object binding and storage migration are live before exposing the frontend.
+- Resolve and approve an audited support process for a recovery code consumed when the Auth password-update API fails. The app does not re-activate consumed codes or implement staff re-enrollment. Do not release the user-facing feature while this remains unresolved.
 
 ## Forward rollout
 
-The order below avoids interrupting recovery while switching callers to the proxy. The brief compatibility phase before Edge Function enforcement is **not** the completed security posture and must not be left running unattended.
+The production frontend currently has no recovery UI, and the live Supabase inventory has no recovery Edge Functions. Therefore, deploy the complete server path first and merge the frontend last. There is no existing direct recovery endpoint to preserve.
 
-1. **Prepare Supabase first.** Apply `migrations/20261218120000_account_recovery_proxy_nonces.sql` to the intended project. Verify the service-role-only RPC permissions and replay behavior. Confirm the same dedicated HMAC secret is configured on both Edge Functions and the Worker. Do not proceed against an unverified project.
-2. **Enable the edge rate limit, then deploy the Worker route.** Verify that both recovery paths share the same source-IP counter and that the rate-limit action occurs before the Worker executes. Add the reviewed custom route and configure its secrets. The Worker must be reachable through Cloudflare's edge so `CF-Connecting-IP` is platform-supplied. Keep `workers_dev = false` and `preview_urls = false`. Leave the frontend proxy base URL empty for this stage.
-3. **Smoke-test the Worker against the current Edge Functions.** Use disposable test accounts. Verify the validated Origin, enrollment bearer token, exact JSON body, and upstream response are forwarded correctly, and redirects are not followed. Do not use a real user's recovery code.
-4. **Cut the frontend over to the Worker.** Set `ACCOUNT_RECOVERY_PROXY_BASE_URL` in `index.html` to the dedicated HTTPS origin (no path, query, or fragment). Deploy the frontend and verify enrollment and reset through the Worker while the existing Edge Functions remain compatible.
-5. **Immediately enable Edge Function enforcement.** Deploy `account-recovery-enroll`, `account-recovery-reset`, and the matching `supabase/config.toml` from the same reviewed revision. Confirm valid Worker-originated requests still work and calls that bypass the Worker are rejected. Do not pause the rollout before this step.
-6. **Run the disposable-account acceptance checks below.** Verify valid enrollment and reset, one-time code consumption, invalid-code non-disclosure, stale/forged/mismatched/replayed proxy-envelope rejection, and concurrent nonce behavior.
-7. **Observe and record.** Check Edge Function errors and proxy responses for unexpected 4xx/5xx changes without logging request bodies, passwords, recovery codes, session tokens, or secret values.
-
-During steps 2–4, existing direct Edge Function recovery requests remain accepted for compatibility. The edge rate limit must already be active before step 2 exposes the Worker. That temporary window is a deliberate trade-off to avoid locking users out during cutover; schedule the steps as one coordinated change and do not leave the rollout paused before step 5.
+1. **Prepare and back up.** Obtain the authorized operator's approval and verify restore readiness. Confirm the project/account IDs and current migration/function inventory.
+2. **Apply the two migrations.** Apply the recovery-code migration first, then the proxy-nonce migration. Verify both recovery tables have RLS enabled, client roles have no access, and the service role has only the intended privileged RPC grants.
+3. **Configure secrets.** Set the separate recovery-code pepper and HMAC secret on Supabase. Configure the matching HMAC secret and Supabase URL/publishable key on Cloudflare. Never echo secret values in command output.
+4. **Deploy the Edge Functions.** Deploy `account-recovery-enroll` with JWT verification enabled and `account-recovery-reset` using the reviewed `verify_jwt = false` gateway setting, both from the same reviewed commit as `supabase/config.toml`. Confirm direct calls without a valid signed envelope fail before account lookup, rate reservation, or code consumption.
+5. **Deploy the Worker.** Deploy `combinze-account-recovery-proxy` with the SQLite Durable Object migration and its secrets. Confirm the stable workers.dev URL is live, preview URLs remain disabled, and Cloudflare supplies the ingress visitor IP. Check that a denied IP request is rejected before a signed envelope or upstream call is created.
+6. **Run hosted disposable-account acceptance tests.** Verify the actual Supabase Edge Runtime pathname, request body/Origin forwarding, enrollment bearer-token binding, one-time nonce consumption, one-time code enrollment/reset, rate limits, invalid-code non-disclosure, replay/concurrency, and post-reset refresh/access-token behavior. Record the results without recording secrets, passwords, session tokens, or recovery codes.
+7. **Enable the frontend last.** Set `ACCOUNT_RECOVERY_PROXY_BASE_URL` to `https://combinze-account-recovery-proxy.reedyjhaddon.workers.dev` in `index.html`. Confirm the endpoint-selection tests pass and that the selector cannot fall back to direct Supabase URLs. Only then mark PR #143 ready, merge it, and verify the GitHub Pages deployment.
+8. **Observe.** Monitor Worker and Edge Function error rates and test results. Do not log request bodies or credential material.
 
 ## Acceptance checks
 
-- A disposable username account can enroll exactly eight recovery codes after current-password verification.
-- The user can reset that disposable account with one valid code through the proxy.
-- The same code cannot reset the password a second time.
-- Invalid usernames/codes do not disclose whether an account exists.
-- Missing, forged, stale, path-mismatched, body-modified, bearer-token-substituted, and replayed proxy envelopes are rejected.
-- Two concurrent requests carrying one nonce produce exactly one successful nonce consumption while running with the service-role permissions used by Edge Functions.
-- Enrollment still requires a valid signed-in session and current password.
-- Google-authenticated accounts are not offered username recovery codes.
-- The site works from its exact allowed Origin, and an unapproved Origin is rejected.
-- Direct calls that bypass the Worker fail proxy authentication after Edge Function enforcement is enabled.
-- Password update failure after code consumption is treated as a recovery incident; do not tell the user the reset succeeded.
+- A disposable username/password account can enroll exactly eight codes only after a fresh current-password check.
+- The eight codes display once; regeneration requires explicit confirmation and invalidates the old set.
+- One valid code resets the disposable account; reusing it fails.
+- Unknown usernames and invalid codes have indistinguishable public responses.
+- Missing, forged, stale, wrong-path, modified-body, substituted-bearer, and replayed proxy envelopes are rejected.
+- Simultaneous requests with the same nonce permit at most one nonce consumption.
+- Requests from one source IP share a single rolling count across both Worker routes; the first 20 in an hour are allowed and the 21st is denied. Worker/DO errors fail closed.
+- Enrollment requires a valid signed-in session and the current password. Google OAuth accounts are not offered this username/password recovery path.
+- Requests from the exact site Origin succeed; unapproved origins, methods, content types, and oversized bodies are rejected.
+- Direct Supabase calls that bypass the Worker fail proxy authentication.
+- Password-update failure after code consumption is handled through the approved incident/support procedure; never report the reset as successful or restore a consumed code without the approved audited process.
+- Refresh-token reuse and residual access-JWT behavior after password reset are documented from hosted tests; do not claim immediate global logout without evidence.
 
 ## Rollback
 
-- **Before Edge Function enforcement:** revert the frontend proxy base URL to the empty string and redeploy the frontend. The current direct Supabase handler path remains available.
-- **After Edge Function enforcement:** do not simply point the frontend back to direct Supabase URLs. First restore the previous Edge Function revisions/configuration that accepted direct recovery requests, verify them, and only then revert the frontend proxy base URL. Keep the Worker route available until both Edge Functions and frontend are confirmed back on the previous compatible path.
-- Never delete nonce or recovery-code rows as a rollback shortcut. Keep the HMAC secret protected until rollback is complete; rotate it if compromise is suspected.
-- If the password update fails after a recovery code is consumed, use an audited, separately authorized account-support procedure. The current application does not implement self-service reactivation of a consumed code.
+- **Before the frontend merge:** keep the frontend unchanged. Disable the Worker endpoint if needed. The deployed Edge Functions require valid HMAC envelopes and therefore remain fail-closed when the Worker is unavailable.
+- **After the frontend merge:** revert the frontend release to the previous revision or disable the recovery UI, then disable the Worker endpoint. Do not set the proxy base URL back to an empty string to resume direct calls; the Edge Functions intentionally reject unsigned direct requests, and no older direct recovery handlers exist.
+- Keep the additive migrations and recovery secrets in place during rollback unless a separate reviewed removal plan is approved. Do not delete nonce or recovery-code rows as a rollback shortcut.
+- If a valid recovery code is consumed but the Auth password update fails, do not reactivate the code. Use only the separately approved and audited support procedure; if it has not been approved, escalate and do not promise recovery.
 
-## Current repository-only state
+## Current state
 
-The Worker scaffold has no route configured, its `workers_dev` and `preview_urls` endpoints are explicitly disabled, the frontend proxy base URL is empty, and no production deployment, secret configuration, or migration application is performed by this repository change. The runbook does not assert that any live environment is ready.
+This repository contains the draft implementation only. No production migrations, Edge Functions, Worker, secrets, or frontend cutover have been deployed by this work. The frontend selector now fails closed while the proxy URL is blank. The feature must remain in draft until hosted acceptance tests and the support-failure gate are complete.
