@@ -607,6 +607,9 @@ try {
     "Guest memory add, edit, and delete must not call the Supabase squad_memories endpoint");
   await page.locator("#featureClose").click();
   assert.equal(await page.locator("#featureModal").isVisible(), false, "The memory settings modal should close normally");
+  await page.locator("#menuBtn").click();
+  await page.waitForFunction(() => !document.getElementById("app").classList.contains("menu-open"),
+    null, { timeout: 5000 });
 
   // Sweep real phone widths, including narrow devices and the wider modern phones.
   for (const width of [320, 360, 375, 390, 430]) {
