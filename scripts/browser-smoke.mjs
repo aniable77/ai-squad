@@ -253,6 +253,29 @@ try {
     .waitFor({ state: "visible", timeout: 20000 });
   await page.waitForFunction(() => document.getElementById("sendBtn")?.disabled === false);
 
+  // Verify assistant feedback toggles are stored with the guest conversation.
+  const feedbackRow = page.locator("#messages .turn.assistant-turn .turn-action-row").last();
+  const feedbackButtons = feedbackRow.locator("button[aria-pressed]");
+  assert.equal(await feedbackButtons.count(), 2, "Assistant replies should expose Helpful and Not helpful controls");
+  await feedbackButtons.nth(0).click();
+  assert.equal(await feedbackButtons.nth(0).getAttribute("aria-pressed"), "true",
+    "Choosing Helpful should mark that feedback control as selected");
+  assert.equal(await feedbackButtons.nth(1).getAttribute("aria-pressed"), "false",
+    "Helpful feedback should clear the Not helpful selection");
+  await feedbackButtons.nth(1).click();
+  assert.equal(await feedbackButtons.nth(0).getAttribute("aria-pressed"), "false",
+    "Changing feedback should clear the previous Helpful selection");
+  assert.equal(await feedbackButtons.nth(1).getAttribute("aria-pressed"), "true",
+    "Choosing Not helpful should mark that feedback control as selected");
+  const feedbackState = await page.evaluate(title => {
+    const chats = JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]");
+    return chats.find(chat => chat.title === title);
+  }, testPrompt);
+  assert.equal(feedbackState.messages[1].feedback, "not_helpful",
+    "The selected assistant feedback should be persisted in the guest chat");
+  assert.equal(mockedChatRequests.length, 1,
+    "Changing assistant feedback must not submit another chat request");
+
   assert.equal(mockedChatRequests.length, 1, "One specialist chat request should be intercepted");
   assert.equal(mockedChatRequests[0].agent, "thinker", "The default single-specialist mode should use Thinker");
   assert.equal(mockedChatRequests[0].message, testPrompt, "The intercepted request should contain the submitted prompt");
@@ -281,6 +304,12 @@ try {
   await page.locator("#messages .turn.assistant-turn .turn-text")
     .filter({ hasText: MOCK_CHAT_REPLY })
     .waitFor({ state: "visible", timeout: 15000 });
+  const restoredFeedbackButtons = page.locator("#messages .turn.assistant-turn .turn-action-row").last()
+    .locator("button[aria-pressed]");
+  assert.equal(await restoredFeedbackButtons.nth(0).getAttribute("aria-pressed"), "false",
+    "Reload should restore the unselected Helpful state");
+  assert.equal(await restoredFeedbackButtons.nth(1).getAttribute("aria-pressed"), "true",
+    "Reload should restore the saved Not helpful state");
   assert.equal(mockedChatRequests.length, 1, "Reloading the conversation must not resend a chat request");
 
   // Exercise the All Four collaboration path, including the peer-review round.
