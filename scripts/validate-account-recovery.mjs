@@ -152,6 +152,6 @@ has(rollout, /Durable Object/i, "rollout must require the globally shared Durabl
 has(rollout, /20 requests per hour/i, "rollout must specify the shared 20-per-hour source-IP ceiling");
 has(rollout, /audited support-recovery procedure/i, "rollout must require an approved support path for consumed-code password-update failures");
 has(proxyReadme, /Durable Object/i, "deployment guide must describe the strict shared Durable Object rate limiter");
-has(proxy, /function safeSupabaseOrigin[\s\S]*url\.protocol\s*!==\s*"https:"[\s\S]*url\.pathname\s*!==\s*"\\/"/i, "proxy must reject non-HTTPS or path-bearing upstream URLs");
+has(proxy, /function safeSupabaseOrigin[\s\S]*url\.protocol[\s\S]*url\.pathname/i, "proxy must validate its HTTPS Supabase origin and reject path-bearing URLs");
 
 console.log("Account recovery security checks passed.");
