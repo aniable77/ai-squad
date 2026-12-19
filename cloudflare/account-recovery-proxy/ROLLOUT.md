@@ -32,7 +32,7 @@ During steps 2–4, existing direct Edge Function recovery requests remain accep
 - The user can reset that disposable account with one valid code through the proxy.
 - The same code cannot reset the password a second time.
 - Invalid usernames/codes do not disclose whether an account exists.
-- Missing, forged, stale, path-mismatched, body-modified, and replayed proxy envelopes are rejected.
+- Missing, forged, stale, path-mismatched, body-modified, bearer-token-substituted, and replayed proxy envelopes are rejected.
 - Two concurrent requests carrying one nonce produce exactly one successful nonce consumption while running with the service-role permissions used by Edge Functions.
 - Enrollment still requires a valid signed-in session and current password.
 - Google-authenticated accounts are not offered username recovery codes.
