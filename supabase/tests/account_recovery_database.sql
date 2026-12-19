@@ -186,4 +186,39 @@ BEGIN
   END IF;
 END $$;
 
+
+
+-- Proxy nonce storage is private and consumes a nonce exactly once.
+DO $
+DECLARE
+  v_nonce text := repeat('d', 48);
+  v_second text := repeat('e', 48);
+  v_first boolean;
+  v_replay boolean;
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_class
+    WHERE oid = 'public.account_recovery_proxy_nonces'::regclass AND relrowsecurity
+  ) THEN
+    RAISE EXCEPTION 'Proxy nonce table must have RLS enabled';
+  END IF;
+  IF has_table_privilege('anon', 'public.account_recovery_proxy_nonces', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.account_recovery_proxy_nonces', 'INSERT')
+     OR has_function_privilege('anon', 'public.consume_account_recovery_proxy_nonce(text,timestamp with time zone)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.consume_account_recovery_proxy_nonce(text,timestamp with time zone)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Proxy nonce privileges are not restricted to service_role';
+  END IF;
+  IF public.consume_account_recovery_proxy_nonce('invalid', now() + interval '2 minutes') THEN
+    RAISE EXCEPTION 'Malformed nonce was accepted';
+  END IF;
+  IF public.consume_account_recovery_proxy_nonce(v_second, now() - interval '1 second') THEN
+    RAISE EXCEPTION 'Expired nonce was accepted';
+  END IF;
+  v_first := public.consume_account_recovery_proxy_nonce(v_nonce, now() + interval '2 minutes');
+  v_replay := public.consume_account_recovery_proxy_nonce(v_nonce, now() + interval '2 minutes');
+  IF v_first IS DISTINCT FROM true OR v_replay IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'Proxy nonce replay protection failed (first %, replay %)', v_first, v_replay;
+  END IF;
+END $;
+
 SELECT 'account recovery database tests passed' AS result;
