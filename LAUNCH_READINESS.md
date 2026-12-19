@@ -236,3 +236,52 @@ This checkpoint supersedes the earlier browser-coverage statements above for the
 The Pages build script continues to publish only its explicit nine-file allowlist. `LAUNCH_READINESS.md` remains internal and is not part of the public Pages artifact.
 
 No production Supabase settings, secrets, migrations, Auth users, Cloudflare Worker routes, paid AI requests, Stripe configuration, or billing state were changed by this checkpoint.
+
+
+## Verified expanded guest and attachment-validation suite (2026-12-19)
+
+This checkpoint supersedes the earlier browser-coverage statements above for the current main revision.
+
+### Main branch and deployed app
+
+- Current main commit: `87ad2134a3a4a96a26cf5709f72e0224c44b1f19`.
+- Frontend validation on this commit completed successfully (Actions run `50542325390`).
+- GitHub Pages deployment on this commit completed successfully (Actions run `50542325211`).
+- Post-deployment Chromium browser smoke on this exact deployed main revision completed successfully (Actions run `50542364544`).
+- The deployed browser log confirms the expanded suite passed, including guest memory, feedback persistence, and attachment validation limits.
+- PR #154 added local text/GIF attachment preview and removal checks, plus a CSS rule that respects the preview container's `hidden` state. The test verifies selection/removal makes no chat or image request.
+- PR #156 added guest Squad memory controls coverage: toggle off/on, add, edit, reload persistence, and delete. A fail-closed Supabase memory route verifies these guest actions make no cloud memory request.
+- PR #159 added guest assistant feedback coverage: Helpful/Not helpful selection, switching the selected value, persistence in the local conversation, and restoration after reload without another chat request.
+- PR #158 added guest attachment validation coverage: unsupported file type rejection, the 2 MB per-file boundary, the four-file selection limit, rejection of a fifth file while preserving the accepted four, and local cleanup. Its alert handlers accept browser dialogs immediately to avoid blocking the test runner.
+- Earlier merged PRs #149, #150, and #151 continue to cover chat rename/search/switch, empty and successful mocked image generation with guest persistence, and guest-only local conversation deletion.
+
+### Current automated guest/UI coverage
+
+- Intro stacking, signup/login UI toggles without credential submission, guest entry, onboarding skip, and composer availability.
+- Single-specialist mocked chat and All Four collaboration, including four specialist replies, peer-review requests, attribution, local persistence, and reload.
+- Mobile chat rename, sidebar search, switching between saved chats, and guest-mode deletion with confirmation and correct fallback to the remaining conversation.
+- Image Creator blank-prompt validation with no Worker request, plus a successful fixed mock response that verifies the submitted prompt, accessible image output, local persistence, and reload without a second image request.
+- Guest Squad memory enable/disable, add, edit, reload persistence, and delete; guest memory actions are checked not to call the Supabase memory endpoint.
+- Guest assistant Helpful/Not helpful feedback changes, local persistence, and reload restoration without sending another chat request.
+- Local text and GIF attachment previews, removal, unsupported-type and oversized-file rejection, and the four-file limit. These checks use generated in-memory files and do not send files to a backend.
+- Responsive layout checks across phone widths 320, 360, 375, 390, and 430 pixels; tablet widths 768 and 1024 pixels; desktop separation; status/support routes; and uncaught browser errors.
+
+### Test isolation and limitations
+
+- All Combinze Worker calls in the browser smoke suite are intercepted by Playwright. Unexpected Worker paths fail closed.
+- The Supabase conversations and Squad-memory REST endpoints are intercepted in guest tests. The tests assert that guest conversation deletion and guest memory management do not issue cloud writes.
+- The image-success test uses a fixed tiny test image returned by a mock; it does not call the live image Worker or consume image-generation credits.
+- Attachment tests create their files in memory. They cover browser selection, local previews, validation, and removal only; they do not establish successful attachment upload, parsing, or model-side file processing.
+- These checks do not establish successful real OAuth, authenticated username signup/login, live model responses, live image generation, authenticated cloud sync, signed-in account deletion, account recovery, admin authorization, or billing. Those remain separate controlled acceptance tests.
+
+### Unchanged launch gates
+
+- PR #143 (account recovery) remains a draft and is not production-ready. No recovery migration or Edge Function has been applied to production, no recovery Worker route or secrets are configured, and no eligible non-production Supabase environment is available. The hosted runtime, replay, ingress, session, and disposable-account gates described above remain required.
+- PR #144 contains internal Privacy Notice and Terms drafts only. Responsible operator details, age/guardian disclosures, retention/provider handling, and qualified review remain open. Do not publish these drafts as effective legal terms.
+- PR #145 is an internal account-deletion runbook only. Account deletion implementation and staging acceptance remain outstanding.
+- Older recovery drafts #116 and #125 remain duplicate review work and must not be merged independently.
+- PR #1 remains an incomplete Stripe billing scaffold. Pricing, end-to-end subscription lifecycle, webhook validation/idempotency, and server-side entitlement enforcement remain unimplemented; billing is not active.
+
+The Pages build script continues to publish only its explicit nine-file allowlist. `LAUNCH_READINESS.md` remains internal and is not part of the public Pages artifact.
+
+No production Supabase settings, secrets, migrations, Auth users, Cloudflare Worker routes, paid AI requests, Stripe configuration, or billing state were changed by this checkpoint.
