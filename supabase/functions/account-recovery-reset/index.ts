@@ -43,7 +43,7 @@ async function hmacHex(secret: string, value: string) {
 
 async function verifyRecoveryProxy(req: Request, rawBody: string): Promise<{ ip: string } | null> {
   const verified = await verifyRecoveryProxySignature(
-    req, rawBody, "/functions/v1/account-recovery-reset", Deno.env.get("RECOVERY_PROXY_HMAC_SECRET"),
+    req, rawBody, "/account-recovery-reset", Deno.env.get("RECOVERY_PROXY_HMAC_SECRET"),
   );
   if (!verified) return null;
   const url = Deno.env.get("SUPABASE_URL");
