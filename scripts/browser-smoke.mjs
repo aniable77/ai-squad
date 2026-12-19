@@ -871,10 +871,12 @@ try {
     .filter({ hasText: attachmentPrompt });
   await restoredAttachmentTurn.waitFor({ state: "visible", timeout: 10000 });
   const restoredAttachments = restoredAttachmentTurn.locator(".turn-attachments .turn-attachment-file");
-  await restoredAttachments.filter({ hasText: "brief.txt" }).waitFor({ state: "visible", timeout: 10000 });
-  await restoredAttachments.filter({ hasText: "pixel.gif" }).waitFor({ state: "visible", timeout: 10000 });
+  assert.equal(await restoredAttachments.filter({ hasText: "brief.txt" }).count(), 1,
+    "The restored guest transcript should render the text attachment name exactly once");
+  assert.equal(await restoredAttachments.filter({ hasText: "pixel.gif" }).count(), 1,
+    "The restored guest transcript should render the image attachment name exactly once");
   assert.equal(await restoredAttachments.count(), 2,
-    "Both attachment names should be visible in the submitted message after reload");
+    "Both attachment names should be visible exactly once after reload");
   assert.equal(mockedChatRequests.length, chatRequestsBeforeSend + 1,
     "Reloading a saved attachment message must not resend the chat request");
 
