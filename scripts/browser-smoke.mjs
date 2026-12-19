@@ -15,6 +15,7 @@ const mockedImagePrompts = [];
 let mockedUsageRequests = 0;
 let mockedImageRequests = 0;
 let mockedCloudConversationDeleteRequests = 0;
+let mockedUnexpectedWorkerRequests = 0;
 
 // Keep every Combinze Worker call inside this test isolated. In particular,
 // never send a real AI request or touch production usage/account data.
@@ -79,6 +80,7 @@ await page.route("https://combinze-agent-router.reedyjhaddon.workers.dev/**", as
     return;
   }
 
+  mockedUnexpectedWorkerRequests++;
   await route.fulfill({
     status: 404,
     headers: { ...corsHeaders, "content-type": "application/json" },
@@ -521,6 +523,80 @@ try {
     "Selecting and removing attachments must not submit a chat request");
   assert.equal(mockedImageRequests, imageRequestsBeforeAttachments,
     "Selecting and removing attachments must not submit an image request");
+
+  // Validate unsupported and oversized local files are rejected with a useful alert.
+  const unexpectedRequestsBeforeValidation = mockedUnexpectedWorkerRequests;
+  const unsupportedDialogPromise = page.waitForEvent("dialog");
+  const unsupportedChooserPromise = page.waitForEvent("filechooser");
+  await page.locator("#attachFilesBtn").click();
+  const unsupportedChooser = await unsupportedChooserPromise;
+  await unsupportedChooser.setFiles({
+    name: "unsupported.bin",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from("not an accepted attachment")
+  });
+  const unsupportedDialog = await unsupportedDialogPromise;
+  assert.equal(unsupportedDialog.type(), "alert", "Unsupported file types should show a validation alert");
+  assert.match(unsupportedDialog.message(), /use an image, PDF, or text\/code document/i,
+    "Unsupported file alert should explain accepted file categories");
+  await unsupportedDialog.accept();
+  await page.locator("#attachmentPreview").waitFor({ state: "hidden", timeout: 5000 });
+  assert.equal(await page.locator("#attachmentPreview .attachment-chip").count(), 0,
+    "Unsupported files must not leave a preview chip");
+
+  const oversizedDialogPromise = page.waitForEvent("dialog");
+  const oversizedChooserPromise = page.waitForEvent("filechooser");
+  await page.locator("#attachFilesBtn").click();
+  const oversizedChooser = await oversizedChooserPromise;
+  await oversizedChooser.setFiles({
+    name: "too-large.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.alloc(2 * 1024 * 1024 + 1, "x")
+  });
+  const oversizedDialog = await oversizedDialogPromise;
+  assert.equal(oversizedDialog.type(), "alert", "Files above 2 MB should show a validation alert");
+  assert.match(oversizedDialog.message(), /2 MB or smaller/i,
+    "Oversized-file alert should state the 2 MB limit");
+  await oversizedDialog.accept();
+  await page.locator("#attachmentPreview").waitFor({ state: "hidden", timeout: 5000 });
+  assert.equal(await page.locator("#attachmentPreview .attachment-chip").count(), 0,
+    "Oversized files must not leave a preview chip");
+
+  // Four files are allowed, while a fifth is rejected and leaves existing selections intact.
+  const fourFileChooserPromise = page.waitForEvent("filechooser");
+  await page.locator("#attachFilesBtn").click();
+  const fourFileChooser = await fourFileChooserPromise;
+  await fourFileChooser.setFiles([1, 2, 3, 4].map(index => ({
+    name: `note-${index}.txt`,
+    mimeType: "text/plain",
+    buffer: Buffer.from(`Local note ${index}`)
+  })));
+  await page.waitForFunction(() => document.querySelectorAll("#attachmentPreview .attachment-chip").length === 4,
+    null, { timeout: 5000 });
+  const fifthFileDialogPromise = page.waitForEvent("dialog");
+  const fifthFileChooserPromise = page.waitForEvent("filechooser");
+  await page.locator("#attachFilesBtn").click();
+  const fifthFileChooser = await fifthFileChooserPromise;
+  await fifthFileChooser.setFiles({
+    name: "note-5.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Fifth local note")
+  });
+  const fifthFileDialog = await fifthFileDialogPromise;
+  assert.equal(fifthFileDialog.type(), "alert", "A fifth attachment should trigger the max-files alert");
+  assert.match(fifthFileDialog.message(), /up to 4 files per message/i,
+    "Max-files alert should state the four-file limit");
+  await fifthFileDialog.accept();
+  assert.equal(await page.locator("#attachmentPreview .attachment-chip").count(), 4,
+    "Rejecting a fifth file should preserve the four accepted previews");
+  for (let i = 0; i < 4; i++) {
+    await page.locator("#attachmentPreview .attachment-chip").first().locator("button").click();
+  }
+  await page.locator("#attachmentPreview").waitFor({ state: "hidden", timeout: 5000 });
+  assert.equal(await page.locator("#attachmentPreview .attachment-chip").count(), 0,
+    "Removing all accepted files should clear every preview chip");
+  assert.equal(mockedUnexpectedWorkerRequests, unexpectedRequestsBeforeValidation,
+    "Local attachment validation must not send any unexpected Worker request");
 
   // Sweep real phone widths, including narrow devices and the wider modern phones.
   for (const width of [320, 360, 375, 390, 430]) {
