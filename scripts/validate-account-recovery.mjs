@@ -52,7 +52,7 @@ for (const [name, source] of [["enrollment", enroll], ["reset", reset]]) {
   has(source, /reserve_account_recovery_attempt/i, name + " must enforce the database-backed rate limit");
   has(source, /async function verifyRecoveryProxy[\s\S]*crypto\.subtle\.verify\("HMAC"/i, name + " must verify the authenticated proxy HMAC");
   has(source, /consume_account_recovery_proxy_nonce/i, name + " must atomically consume a one-time proxy nonce");
-  has(source.replace(/\s+/g, ""), /Math\.abs\(Math\.floor\(Date\.now\(\)\/1000\)-seconds\)>60/, name + " must reject stale proxy timestamps");
+  if (!source.replace(/\s/g, "").includes("Math.abs(Math.floor(Date.now()/1000)-seconds)>60")) fail(name + " must reject stale proxy timestamps");
   has(source, /\.join\("\\n"\)/i, name + " must use newline-delimited proxy canonicalization");
   if (/cf-connecting-ip|x-forwarded-for/i.test(source)) fail(name + " must not trust an unsigned client IP header");
   if (/x-forwarded-for/i.test(source)) fail(name + " must not trust a client-supplied forwarded-IP header for rate limiting");
