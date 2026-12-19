@@ -725,6 +725,73 @@ try {
   assert.equal(mockedUnexpectedWorkerRequests, unexpectedRequestsBeforeValidation,
     "Local attachment validation must not send any unexpected Worker request");
 
+  // Verify guest Saved Prompts can be added, restored, used without auto-send, and deleted.
+  await page.locator("#menuBtn").click();
+  await page.waitForFunction(() => document.querySelector(".sidebar").getBoundingClientRect().left >= -1,
+    null, { timeout: 5000 });
+  await page.locator('[data-view="settings"]').click();
+  await page.locator("#featureModal").waitFor({ state: "visible" });
+  await page.locator("#featureContent .feature-row").filter({ hasText: "Saved prompts" })
+    .getByRole("button", { name: "Open" }).click();
+  const savedPromptName = "Browser Smoke Prompt";
+  const savedPromptText = "Explain the next step clearly, then give one concise example.";
+  await page.locator('#featureContent input[aria-label="Saved prompt name"]').fill(savedPromptName);
+  await page.locator('#featureContent textarea[aria-label="Saved prompt text"]').fill(savedPromptText);
+  await page.locator("#featureContent button[type=submit]").click();
+  await page.waitForFunction(([name,text]) => {
+    const prompts = JSON.parse(localStorage.getItem("combinze_saved_prompts_guest") || "[]");
+    return prompts.length === 1 && prompts[0].name === name && prompts[0].text === text;
+  }, [savedPromptName, savedPromptText]);
+  assert.equal(await page.locator('#featureContent [role="status"]').textContent(),
+    "Prompt saved on this account or device.",
+    "Saving a guest prompt should show a local-save status");
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#app").waitFor({ state: "visible", timeout: 15000 });
+  const restoredSavedPrompt = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("combinze_saved_prompts_guest") || "[]")
+  );
+  assert.equal(restoredSavedPrompt.length, 1, "The saved prompt should survive reload");
+  assert.equal(restoredSavedPrompt[0].text, savedPromptText, "The saved prompt text should survive reload");
+
+  await page.locator("#menuBtn").click();
+  await page.waitForFunction(() => document.querySelector(".sidebar").getBoundingClientRect().left >= -1,
+    null, { timeout: 5000 });
+  await page.locator('[data-view="settings"]').click();
+  await page.locator("#featureModal").waitFor({ state: "visible" });
+  await page.locator("#featureContent .feature-row").filter({ hasText: "Saved prompts" })
+    .getByRole("button", { name: "Open" }).click();
+  const savedPromptRow = page.locator("#featureContent .feature-row").filter({ hasText: savedPromptName });
+  await savedPromptRow.waitFor({ state: "visible" });
+  const chatRequestsBeforeSavedPromptUse = mockedChatRequests.length;
+  await savedPromptRow.getByRole("button", { name: "Use" }).click();
+  assert.equal(await page.locator("#featureModal").isVisible(), false,
+    "Using a saved prompt should close the prompt manager");
+  assert.equal(await page.locator("#userInput").inputValue(), savedPromptText,
+    "Using a saved prompt should place its text in the composer");
+  assert.equal(mockedChatRequests.length, chatRequestsBeforeSavedPromptUse,
+    "Using a saved prompt must not submit a chat request automatically");
+
+  await page.locator('[data-view="settings"]').click();
+  await page.locator("#featureModal").waitFor({ state: "visible" });
+  await page.locator("#featureContent .feature-row").filter({ hasText: "Saved prompts" })
+    .getByRole("button", { name: "Open" }).click();
+  const promptDeleteRow = page.locator("#featureContent .feature-row").filter({ hasText: savedPromptName });
+  await promptDeleteRow.getByRole("button", { name: "Delete" }).click();
+  await page.waitForFunction(() =>
+    JSON.parse(localStorage.getItem("combinze_saved_prompts_guest") || "[]").length === 0
+  );
+  assert.equal(await page.locator('#featureContent [role="status"]').textContent(), "Prompt deleted.",
+    "Deleting a guest saved prompt should show a confirmation status");
+  await page.locator("#featureClose").click();
+  assert.equal(await page.locator("#featureModal").isVisible(), false, "The Saved Prompts modal should close normally");
+  await page.locator("#menuBtn").click();
+  await page.waitForFunction(() => !document.getElementById("app").classList.contains("menu-open"),
+    null, { timeout: 5000 });
+  await page.locator("#userInput").fill("");
+  assert.equal(mockedChatRequests.length, chatRequestsBeforeSavedPromptUse,
+    "Clearing the composer after using a prompt must not make a chat request");
+
   // Sweep real phone widths, including narrow devices and the wider modern phones.
   for (const width of [320, 360, 375, 390, 430]) {
     await page.setViewportSize({ width, height: 844 });
