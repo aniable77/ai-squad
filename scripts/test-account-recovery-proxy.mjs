@@ -44,6 +44,16 @@ try {
   assert.equal(await crypto.subtle.verify("HMAC", key, sig, new TextEncoder().encode(canonical)), true, "proxy HMAC must match the canonical envelope");
 
   captured = undefined;
+  assert.equal((await worker.fetch(makeRequest("/recovery/enroll"), env)).status, 401, "enrollment must require a bearer session");
+  assert.equal(captured, undefined, "unauthenticated enrollment must not reach Supabase");
+  const enrolled = await worker.fetch(makeRequest("/recovery/enroll", { Authorization: "Bearer test-session-token" }), env);
+  assert.equal(enrolled.status, 200, "authenticated enrollment should be forwarded");
+  assert.equal(captured.url, "https://example.supabase.co/functions/v1/account-recovery-enroll");
+  assert.equal(captured.init.headers.get("Authorization"), "Bearer test-session-token");
+  assert.equal((await worker.fetch(new Request("https://proxy.example/recovery/reset", { method: "OPTIONS", headers: { Origin: origin } }), env)).status, 204);
+  assert.equal((await worker.fetch(makeRequest("/recovery/reset", { Origin: "" }), env)).status, 403);
+
+  captured = undefined;
   assert.equal((await worker.fetch(makeRequest("/unknown"), env)).status, 404);
   assert.equal(captured, undefined, "unknown routes must never reach Supabase");
   assert.equal((await worker.fetch(makeRequest("/recovery/reset", { Origin: "https://evil.example" }), env)).status, 403);
