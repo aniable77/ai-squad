@@ -1,10 +1,10 @@
 # Combinze account-recovery proxy
 
-This Worker is intentionally separate from the production AI router. It signs bounded recovery requests and forwards only the two allowlisted paths to Supabase Edge Functions. Signatures bind to the function-relative runtime path (`/account-recovery-enroll` or `/account-recovery-reset`), the exact body bytes, timestamp, one-use nonce, IP, and SHA-256 digest of the forwarded Authorization header (empty for reset requests without a bearer token), while the upstream HTTP request still uses the public `/functions/v1/<function>` URL. The verifier also normalizes that public prefix if it is present in the runtime request URL, consistent with Supabase routing guidance. After validating the browser Origin against the configured allowlist, it forwards that exact Origin to the Edge Functions, which enforce the same site-origin check.
+This Worker is separate from the production AI router. It signs bounded recovery requests and forwards only the two allowlisted paths to Supabase Edge Functions. Signatures bind the function-relative path, exact body bytes, timestamp, one-use nonce, source IP, and SHA-256 digest of the forwarded Authorization header. The Edge Functions verify the same canonical envelope and consume the nonce once.
 
 ## Local validation
 
-From the repository root, with Node.js 22:
+From the repository root with Node.js 22:
 
 ```sh
 node --experimental-strip-types scripts/test-account-recovery-proxy.mjs
@@ -13,24 +13,38 @@ node scripts/test-account-recovery-endpoint-selection.mjs
 node --experimental-strip-types scripts/test-recovery-proxy-verifier.mjs
 ```
 
-The test uses a fake Supabase endpoint and test-only credentials. It does not deploy or contact a real Supabase project.
+The tests use fake upstream responses and test-only values. They do not deploy or contact a real Supabase project.
 
-## Deployment prerequisites
+## Stable endpoint and routing
 
-Do not deploy until all of the following have been reviewed and approved:
+The connected Cloudflare account currently has no DNS zones attached. Its workers.dev subdomain is `reedyjhaddon`, so the Worker is configured with one stable API origin:
 
-- A dedicated recovery hostname and Cloudflare zone/route have been selected.
-- The deployed Worker is reachable only through Cloudflare's edge, so `CF-Connecting-IP` is platform-supplied rather than client-controlled.
-- A Cloudflare edge rate-limit rule (or equivalent upstream control) is configured before the Worker route is public. It must count both `/recovery/enroll` and `/recovery/reset` in one shared per-source-IP bucket so abusive traffic is rejected before it creates signed nonce rows or invokes Supabase. Target the same ceiling as the application IP limiter (20 requests per hour) when the account's WAF plan supports that period; otherwise use an equivalent pre-Worker control and verify its behavior. Start in Log mode, review normal traffic, then enforce Block/Challenge as appropriate. Rate-limit periods and rule availability vary by Cloudflare plan; see https://developers.cloudflare.com/waf/rate-limiting-rules/ and https://developers.cloudflare.com/waf/rate-limiting-rules/best-practices/.
-- Both Supabase Edge Functions have `RECOVERY_PROXY_HMAC_SECRET` set to the same independently generated secret (at least 32 random bytes).
-- The Worker has `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and the same `RECOVERY_PROXY_HMAC_SECRET` configured as secrets.
-- The nonce migration has been applied to the intended Supabase project and the service-role RPC privileges have been verified.
-- A coordinated release plan is ready: deploying proxy enforcement to the Supabase functions before the browser uses the Worker will make existing direct recovery calls fail.
-- An audited support-recovery procedure is approved and tested for the case where a valid recovery code is consumed but Supabase Auth cannot complete the password update. This repository does not implement that support procedure; do not enable live recovery until an authorized operator has one.
+`https://combinze-account-recovery-proxy.reedyjhaddon.workers.dev`
 
-## Configure secrets (operator-run only)
+The Wrangler configuration enables `workers_dev` and disables `preview_urls`. Do not enable Preview, Version, or Deployment URLs as alternate entry points. Cloudflare recommends custom domains/routes rather than workers.dev for business-critical services; when a verified Cloudflare zone is available, a custom recovery hostname can replace this origin without changing the HMAC protocol. See [workers.dev routing guidance](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/).
 
-Use the Cloudflare dashboard or Wrangler secret prompts; never put secret values in this file, source control, shell history, or CI logs.
+## Shared strict IP rate limit
+
+Both `/recovery/enroll` and `/recovery/reset` use the same Cloudflare Durable Object for a given visitor IP. The Worker hashes the platform-supplied `CF-Connecting-IP` value before deriving the object ID. The SQLite-backed object stores request timestamps only and performs its read/cleanup/insert in a synchronous transaction, enforcing a strict rolling limit of 20 requests per source IP per hour across both paths. It runs before HMAC signing, nonce creation, and any Supabase request. If the Durable Object binding is unavailable or returns an invalid response, the Worker fails closed with 503; rate-limited requests receive 429.
+
+This is an application-layer global limiter, not a WAF rule: it protects Supabase and nonce storage after the Worker is invoked. Cloudflare's ordinary Workers Rate Limiting binding is not a substitute for this requirement because its windows are limited to 10 or 60 seconds and its counters are approximate and local to a Cloudflare location. Durable Objects provide a globally addressed, strongly consistent coordination point; see [Durable Objects](https://developers.cloudflare.com/durable-objects/concepts/what-are-durable-objects/) and [SQLite storage transactions](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/).
+
+## Required configuration
+
+Do not deploy until an authorized project owner/operator approves the change, confirms a database backup/restore checkpoint, and reviews the rollback plan.
+
+- Configure Supabase Edge Function secrets `RECOVERY_CODE_PEPPER` and `RECOVERY_PROXY_HMAC_SECRET` using separate random values with at least 32 bytes of entropy. Never reuse the pepper as the HMAC secret.
+- Configure Cloudflare Worker secrets `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and the same `RECOVERY_PROXY_HMAC_SECRET`. Keep service-role credentials only in Supabase.
+- Apply both recovery migrations to the intended Supabase project and verify the service-role-only RPC permissions.
+- Deploy both Edge Functions with the `supabase/config.toml` JWT settings from the same reviewed revision.
+- Verify the actual managed Supabase Edge Runtime pathname and gateway behavior, then test the Worker against the live functions using an authorized disposable username/password account.
+- Verify one-time enrollment/reset, invalid/reused codes, concurrent replay, the 20-per-hour edge bucket, per-account/IP database limits, Origin checks, body limits, and post-reset token/session behavior.
+- Keep the frontend proxy URL empty until the Worker and Edge Functions are deployed and the live acceptance test passes. With the URL empty, the frontend now fails closed instead of calling undeployed direct Supabase endpoints.
+- Resolve the consumed-code/Auth-update failure procedure before enabling recovery for users. The current app intentionally does not restore a consumed code and has no audited staff re-enrollment flow.
+
+## Secret setup
+
+Use the Cloudflare dashboard or Wrangler's interactive secret prompts. Never put secret values in this file, source control, shell history, tickets, chat, or CI logs.
 
 ```sh
 npx wrangler secret put SUPABASE_URL
@@ -38,20 +52,17 @@ npx wrangler secret put SUPABASE_ANON_KEY
 npx wrangler secret put RECOVERY_PROXY_HMAC_SECRET
 ```
 
-Set the matching `RECOVERY_PROXY_HMAC_SECRET`, plus existing recovery secrets, on the Supabase project using its approved secret-management process. Do not reuse `RECOVERY_CODE_PEPPER` as the proxy HMAC secret.
+Set matching Supabase function secrets through the project's approved secrets interface. Keep `RECOVERY_CODE_PEPPER` and `RECOVERY_PROXY_HMAC_SECRET` independent and securely backed up.
 
-## Route and rollout
+## Release order
 
-The Wrangler config intentionally has no route and explicitly disables both `workers_dev` and `preview_urls`, preventing the standard workers.dev hostname and preview/version URLs. Cloudflare documents that `workers_dev = false` by itself does not disable every version, preview, or deployment URL; keep `preview_urls = false` explicit and verify the dashboard has no alternate URL enabled ([workers.dev](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/), [Wrangler configuration](https://developers.cloudflare.com/workers/wrangler/configuration/)). An operator must add an approved custom route after validating the hostname and Cloudflare zone. Do not expose a public route before secrets and Supabase verification are complete.
+The live Supabase inventory currently contains only `username-signup`; neither account-recovery Edge Function exists yet. Do not use the previous "existing direct recovery functions" compatibility sequence. The correct order is:
 
-Use this no-downtime rollout order only after an isolated end-to-end test environment and an approved operator are available:
+1. Back up/verify restore, obtain operator approval, and set the separate secrets.
+2. Apply the recovery-code migration and proxy-nonce migration to the intended Supabase project.
+3. Deploy `account-recovery-enroll` and `account-recovery-reset` with the matching gateway configuration and HMAC enforcement. The current production frontend does not yet contain the recovery UI, so these new endpoints can remain fail-closed until the Worker is ready.
+4. Deploy this Worker with its Durable Object migration and Worker secrets. Verify the stable workers.dev origin and Cloudflare ingress IP behavior.
+5. Run full hosted acceptance tests with an authorized disposable account. Do not test on a real user's recovery codes.
+6. Only after all release gates pass, set `ACCOUNT_RECOVERY_PROXY_BASE_URL` in `index.html` to the stable Worker origin, mark PR #143 ready, merge, and verify the Pages deployment.
 
-1. Apply the nonce migration and configure the matching secrets on Supabase and the Worker.
-2. Deploy the Worker route and test its forwarding against disposable accounts while the Edge Functions still accept the existing direct requests.
-3. Switch the frontend to the Worker and verify enrollment and reset through the proxy with disposable accounts.
-4. Deploy the hardened Edge Functions and their config immediately afterward. Confirm that direct calls without a valid HMAC/nonce are rejected, while Worker-proxied calls continue to succeed.
-5. Monitor both successful and rejected recovery attempts, and keep the PR/deployment reversible until the acceptance checks pass.
-
-The interval before step 4 is a compatibility phase, not the completed security posture: the old direct Edge Function path remains available until signature enforcement is deployed. Do not leave the rollout paused in that state. Do not deploy function-side signature enforcement before the Worker route and frontend are ready, because existing direct recovery calls would fail.
-
-The frontend must not be switched until the proxy is deployed and tested end-to-end. This repository change does not deploy, configure secrets, apply migrations, or modify production.
+The PR remains a draft until the hosted checks and support-recovery gate are resolved. This repository change does not configure secrets, apply live migrations, deploy functions, or change production.
