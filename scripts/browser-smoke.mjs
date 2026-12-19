@@ -999,6 +999,49 @@ try {
   assert.equal(mockedChatRequests.length, chatRequestsBeforeSend + 1,
     "Reloading a saved attachment message must not resend the chat request");
 
+  // Verify Shift+Enter inserts a newline and Enter submits the message.
+  const keyboardPrompt = "First keyboard line\nSecond keyboard line";
+  const keyboardRequestsBefore = mockedChatRequests.length;
+  const assistantTurnsBeforeKeyboard = await page.locator("#messages .turn.assistant-turn").count();
+  await page.locator("#userInput").fill("First keyboard line");
+  await page.locator("#userInput").press("Shift+Enter");
+  await page.locator("#userInput").type("Second keyboard line");
+  assert.equal(await page.locator("#userInput").inputValue(), keyboardPrompt,
+    "Shift+Enter should insert a newline without sending the message");
+  assert.equal(mockedChatRequests.length, keyboardRequestsBefore,
+    "Shift+Enter must not submit a chat request");
+  await page.locator("#userInput").press("Enter");
+  await page.waitForFunction(({ count, reply }) => {
+    const rows = document.querySelectorAll("#messages .turn.assistant-turn");
+    return rows.length > count && [...rows].some(row =>
+      row.querySelector(".turn-text")?.textContent.includes(reply)
+    );
+  }, { count: assistantTurnsBeforeKeyboard, reply: MOCK_CHAT_REPLY }, { timeout: 20000 });
+  await page.waitForFunction(() => document.getElementById("sendBtn")?.disabled === false);
+  assert.equal(mockedChatRequests.length, keyboardRequestsBefore + 1,
+    "Enter should submit exactly one chat request");
+  assert.equal(mockedChatRequests.at(-1).message, keyboardPrompt,
+    "The Enter-submitted request should preserve the multiline prompt exactly");
+  const keyboardChat = await page.evaluate(title => {
+    const chats = JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]");
+    return chats.find(chat => chat.title === title);
+  }, testPrompt);
+  assert.ok(keyboardChat, "Keyboard-submitted message should remain in the guest conversation");
+  assert.ok(keyboardChat.messages.some(message =>
+    message.role === "user" && message.content === keyboardPrompt
+  ), "The full multiline user message should be persisted");
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#app").waitFor({ state: "visible", timeout: 15000 });
+  const restoredKeyboardMessage = page.locator("#messages .turn.user-turn .turn-text")
+    .filter({ hasText: "First keyboard line" });
+  await restoredKeyboardMessage.waitFor({ state: "visible", timeout: 10000 });
+  const restoredKeyboardText = await restoredKeyboardMessage.last().innerText();
+  assert.equal(restoredKeyboardText.replace(/\n{2,}/g, "\n"), keyboardPrompt,
+    "The multiline prompt should survive reload apart from intentional paragraph spacing");
+  assert.equal(mockedChatRequests.length, keyboardRequestsBefore + 1,
+    "Reloading the keyboard-submitted message must not resend the request");
+
   // Sweep real phone widths, including narrow devices and the wider modern phones.
   for (const width of [320, 360, 375, 390, 430]) {
     await page.setViewportSize({ width, height: 844 });
