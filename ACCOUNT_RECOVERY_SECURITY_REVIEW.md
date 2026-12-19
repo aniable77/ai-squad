@@ -1,46 +1,92 @@
 # Account recovery — security review
 
-Status: source-level review only. No migration or function is deployed. This document is not a substitute for runtime security testing.
+Status: source-level review of PR #143 only. The authenticated Cloudflare proxy and shared Supabase verifier are now present in source, but neither is deployed. No secret values have been configured, no migration has been applied to a live Supabase project, no Worker route is active, and no hosted disposable-account acceptance tests have run. This document is not a substitute for runtime security testing.
 
-## Findings
+## Current protection design in source
 
-### Release gate: verify the managed Supabase client-IP trust boundary
+### Browser and Worker boundary
 
-Both Edge Functions read `cf-connecting-ip` to form the per-IP HMAC rate-limit key. Cloudflare documents that, for ordinary incoming requests (not Worker subrequests), this header reflects the visitor IP and is overwritten by Cloudflare. Cloudflare also explicitly warns that visitor-IP headers are not authentication credentials: they are safe for rate limiting only when the Cloudflare-to-origin path is trusted and direct-origin bypass is prevented.
+- The frontend continues to use direct Supabase recovery endpoints because ACCOUNT_RECOVERY_PROXY_BASE_URL is intentionally empty. This avoids switching browsers to an undeployed Worker.
+- When configured, the browser calls only /recovery/enroll or /recovery/reset on a dedicated HTTPS Worker origin.
+- The Worker has an explicit route allowlist; it rejects other paths, non-POST methods, wrong Origin, non-JSON requests, oversized streamed bodies, invalid or missing Cloudflare ingress IP values, short/missing secrets, and unsafe Supabase upstream URLs.
+- It does not trust client-supplied X-Forwarded-For or caller-supplied apikey values. It sets the configured Supabase publishable key itself, forwards the validated Origin, and forwards Authorization only when supplied. Enrollment requires a bearer token.
+- The Worker does not follow upstream redirects and aborts upstream requests after 10 seconds.
+- Wrangler sets workers_dev = false and has no route. A reviewed custom route must be configured by an authorized operator; no production AI router is reused.
 
-This Combinze project invokes the Supabase-hosted Function URL directly from the browser. The expected architecture is that the managed Supabase hostname passes through Supabase's own edge gateway, which supplies the Cloudflare header. However, the project source and current account metadata do not independently prove the managed gateway's exact header sanitization and origin path. Do not label this a confirmed exploitable bypass, but do not mark it verified solely from the header name either.
+### Signed Worker-to-Edge Function envelope
 
-The current Supabase Edge Functions documentation describes requests passing through an edge gateway for routing, authentication, and traffic rules, but that description does not itself document whether a caller-supplied `cf-connecting-ip` value is overwritten before this function handler receives it. Cloudflare's current header guidance says visitor-IP headers are not credentials and must only be used for IP-based controls after the Cloudflare-to-origin connection is authenticated; merely observing a Cloudflare source address is not sufficient proof that traffic passed through the intended zone. Therefore, neither platform's general architecture description closes this project-specific trust question. See [Supabase Edge Functions](https://supabase.com/docs/guides/functions) and [Cloudflare HTTP headers — Trust visitor IP headers](https://developers.cloudflare.com/fundamentals/reference/http-headers/).
+The Worker signs a newline-delimited canonical message that binds:
+1. HTTP method (POST).
+2. Function-relative Edge Function path.
+3. Timestamp.
+4. 24-byte random nonce encoded as 48 lowercase hex characters.
+5. SHA-256 digest of the exact request-body bytes.
+6. SHA-256 digest of the exact forwarded Authorization header (empty string when absent).
+7. Visitor-IP value received at Worker ingress.
 
-Before release, verify the managed Supabase endpoint's behavior with a disposable staging project:
-- Send a normal request and record only whether the function receives a valid client-IP value (never log the raw IP).
-- Send a request containing a forged `CF-Connecting-IP` header and confirm the function receives the actual client address rather than the forged value.
-- Confirm the function endpoint cannot be reached through an alternate direct-origin path that bypasses the managed gateway.
-- Confirm the same behavior after any custom-domain, proxy, or Worker routing change.
+Both Edge Functions use a shared verifier. It accepts the function-relative runtime path and also normalizes the public /functions/v1 prefix if present in req.url. It rejects a non-POST request, missing/short HMAC secret, timestamps outside ±60 seconds, malformed nonce/signature, invalid IP string, or HMAC mismatch. It uses crypto.subtle.verify rather than a string comparison. The bearer-token digest prevents a captured enrollment envelope from being reused with a substituted Authorization header.
 
-If the trust boundary cannot be demonstrated, remove reliance on this IP value and place the recovery endpoint behind an authenticated proxy or another verified abuse-control mechanism. CORS and exact-Origin checks are browser protections, not caller authentication.
+After signature verification, each function consumes the nonce through a service-role RPC. The nonce table has RLS enabled, unique nonce constraint, and no direct privileges for anon, authenticated, or service_role; the service role receives only execute permission on the SECURITY DEFINER consume RPC. The RPC validates nonce/expiry and inserts with ON CONFLICT DO NOTHING so concurrent replay permits at most one consumer.
 
-### Proposed alternative: authenticated Cloudflare recovery proxy (not implemented)
+The Edge Functions still independently enforce the exact site Origin, JSON content type, bounded body reads, enrollment JWT/current-password checks, code validity, account/IP rate limits, atomic code consumption, and generic invalid-account responses. CORS and Origin checks are defense-in-depth, not authentication.
 
-A safer architecture is to make a dedicated Cloudflare Worker the only accepted caller of the two recovery handlers. This is a design proposal, not a deployed change, and it must be implemented and tested in a non-production environment before it can replace the current release gate.
+### Rate limiting
 
-1. The browser calls a dedicated recovery route on the Worker, not the Supabase Function URL. The Worker enforces the exact allowed origin, method, JSON content type, and a small request-body limit.
-2. At the Worker ingress, obtain the visitor address from the request's Cloudflare-provided `CF-Connecting-IP` value. Do not accept an IP value supplied in the JSON body or a client-controlled alternate header. This is specifically the ordinary incoming Worker request path; do not derive trust from a Worker subrequest header.
-3. Apply a dedicated Cloudflare Rate Limiting binding keyed by a normalized IP value (and route). This is a coarse edge abuse-control layer only: Cloudflare documents that Worker rate limits are approximate, location-local, and can temporarily exceed their configured threshold. Keep the existing database per-account rate limit as the authoritative strict control. Do not claim the Worker binding provides a global strict limit.
-4. The Worker forwards the original request body and, for enrollment, the caller's bearer session token to the Supabase Function. It signs a canonical request envelope with a high-entropy server-only HMAC secret shared only by the Worker and the Edge Functions. The signed fields must bind the HTTP method, exact function path, timestamp, unique nonce, body digest, and normalized visitor-IP value. Never put this secret in browser code, a public variable, logs, or Git.
-5. Each Edge Function verifies the HMAC with the Web Crypto API's signature-verification operation (not a hand-written string comparison), rejects stale timestamps, and atomically consumes the nonce through a service-role-only database RPC with a uniqueness constraint and short retention. Reject missing, invalid, expired, or reused signatures before rate-limit reservation, username lookup, code consumption, or other sensitive work. A timestamp alone is not replay protection.
-6. Only after the proxy signature is verified may the Edge Function use the signed visitor-IP value for its HMAC rate-limit key. Ignore any unsigned client-supplied visitor-IP header. Keep enrollment's user JWT and fresh-password verification, reset's one-time-code validation, atomic code consumption, and database account limits unchanged.
-7. The direct Supabase Function URL remains network-reachable, but direct requests without a valid proxy signature must fail closed. CORS and Origin checks remain defense-in-depth only; they are not the proxy authentication mechanism.
+The database per-IP and per-account checks remain the authoritative recovery-attempt limits. The new Worker itself has no in-process/global rate limiter. Because Origin is not authentication, an external caller can send a forged Origin header to a public Worker route. Therefore, a Cloudflare WAF/edge rate-limit rule or equivalent upstream limiter is a hard deployment gate: one shared per-source-IP counter must cover both recovery paths and reject abusive traffic before the Worker signs requests and inserts nonce rows. The target is the application's 20-request/hour IP ceiling where the account's plan supports that period. If not, an equivalent upstream control is required. Start in Log mode, review normal traffic, then enforce an appropriate block/challenge action. Cloudflare WAF rule availability and supported periods vary by plan; see https://developers.cloudflare.com/waf/rate-limiting-rules/ and https://developers.cloudflare.com/waf/rate-limiting-rules/best-practices/.
 
-Required implementation and acceptance tests:
-- Add the proxy Worker as source-controlled code and a separate non-production deployment configuration. Do not edit or redeploy the existing production AI router as a shortcut.
-- Store a new random proxy HMAC secret in both non-production services through their secret-management interfaces; never reuse the recovery-code pepper for this purpose.
-- Test normal proxied enrollment and reset with disposable accounts.
-- Test direct calls to both Supabase URLs with missing, forged, stale, malformed, and replayed signatures; every case must fail before sensitive operations.
-- Test tampered method, path, body, timestamp, nonce, and IP fields.
-- Test concurrent replay of the same signed request; exactly one nonce consumption may succeed.
-- Test Cloudflare per-IP rate limiting as a supplementary control and database per-account limits as the authoritative control.
-- Test that a proxy outage fails closed and does not silently fall back to direct Supabase calls.
-- Verify that logs never contain raw visitor IPs, bearer tokens, recovery codes, passwords, or signatures.
+## Remaining security gates
 
-This architecture reduces dependence on an undocumented Supabase header behavior because the Edge Function trusts only a cryptographically authenticated request envelope. It still requires secure management of the shared secret, correct canonicalization, nonce storage, source-controlled Worker code, and hosted end-to-end verification. Do not mark the IP trust boundary closed until all of these checks pass.
+### 1. Verify the actual Worker ingress and route
+
+The design trusts CF-Connecting-IP only at the ordinary incoming Cloudflare Worker request boundary. This is not a credential by itself. Before release:
+- Configure the custom hostname and route in the intended Cloudflare zone.
+- Keep workers_dev disabled and confirm there is no alternate hostname or direct route that bypasses the intended Cloudflare edge.
+- Send a request containing a forged CF-Connecting-IP and X-Forwarded-For value through a disposable test route; confirm the Worker sees the platform-supplied visitor IP and signs that value, not the forged header.
+- Verify the WAF rate-limit counter covers both /recovery/enroll and /recovery/reset together and triggers before Worker execution.
+- Confirm the deployed Worker uses the same reviewed source and only the intended environment secrets.
+
+### 2. Verify the real Supabase Edge Runtime
+
+The shared verifier is unit-tested with both possible pathname forms, but the actual managed Edge Runtime URL representation has not been verified. On a disposable Supabase project:
+- Deploy both Edge Functions with the shared verifier and nonce migration.
+- Confirm the real req.url pathname is accepted and the same canonical function-relative path is signed by the Worker.
+- Confirm enrollment gateway JWT verification still works and reset gateway JWT behavior matches supabase/config.toml.
+- Verify the function receives the forwarded Origin and unchanged body bytes.
+- Send direct calls with missing, forged, stale, wrong-path, tampered-body, substituted-bearer, and replayed signatures. Every direct bypass attempt must fail before rate-limit reservation, username lookup, or recovery-code consumption.
+- Confirm a valid Worker request succeeds and concurrent replays allow exactly one nonce consumer.
+
+### 3. Configure secrets only through approved interfaces
+
+- Generate a new random RECOVERY_CODE_PEPPER with at least 32 bytes of entropy.
+- Generate a separate random RECOVERY_PROXY_HMAC_SECRET with at least 32 random bytes. Never reuse the recovery-code pepper.
+- Configure the HMAC secret on both the Worker and both Edge Functions through secret-management interfaces. Do not commit values, expose them as public Worker vars, log them, or paste them into chat.
+- Preserve the existing Supabase service-role secret only in the Edge Function environment.
+
+### 4. Run disposable-account acceptance tests
+
+- Enroll eight codes after a fresh current-password check.
+- Verify one-time display, explicit replacement confirmation, and invalidation of the previous set.
+- Reset with one valid code; confirm a second attempt with the same code fails.
+- Test invalid username/code non-disclosure, wrong password, malformed values, wrong Origin, oversized bodies, per-IP/per-account limits, and concurrent replay.
+- Verify Google OAuth accounts remain outside the username/password recovery path.
+- Verify refresh-token reuse and the residual lifetime of existing access JWTs after recovery. Do not claim immediate global logout without evidence.
+
+### 5. Resolve the consumed-code/Auth-update failure path
+
+The reset endpoint consumes the recovery code before calling Supabase Auth Admin updateUserById. If that Auth call fails, the code remains consumed and cannot be retried. This prevents replay but can leave the user without a working reset.
+
+No support-assisted recovery or code reactivation workflow is implemented. Before release, an authorized support owner must define a safe identity-verification and audited re-enrollment procedure, including operator permissions, audit trail, and recovery steps. Never restore a consumed code or promise a support path that is not implemented and verified.
+
+## Test evidence and limits
+
+The PR CI currently includes:
+- Worker-to-shared-verifier integration tests for the exact generated request, including bearer-token binding.
+- Negative signature tests for body/header/path/method/timestamp/nonce/IP/secret tampering.
+- Isolated PostgreSQL tests for RLS, grants/revokes, expiry, replay, and concurrent nonce/rate/code consumption.
+- Chromium tests for the recovery panel's hidden states, client-side rejection of invalid input without a request, and a valid-shaped submission intercepted by a fake response.
+
+These are valuable source and isolated-CI checks. They do not prove Cloudflare WAF configuration, the actual Cloudflare route/IP behavior, real Supabase Edge Runtime path behavior, hosted Auth behavior, refresh-token invalidation, or full recovery against a disposable live account.
+
+## Current deployment state
+
+The frontend proxy URL is empty; the Worker has no custom route; workers_dev is false; edge rate limiting is not configured; no HMAC or recovery-code secret has been set; no nonce migration has been applied to a live project; and no Edge Function has been deployed from this PR. Production remains unchanged.
