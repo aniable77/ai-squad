@@ -102,6 +102,7 @@ has(proxyMigration, /alter table public\.account_recovery_proxy_nonces enable ro
 has(proxyMigration, /revoke all on table public\.account_recovery_proxy_nonces from public, anon, authenticated/i, "client roles must not access proxy nonce storage");
 has(proxyMigration, /consume_account_recovery_proxy_nonce[\s\S]*on conflict\(nonce\) do nothing[\s\S]*return found/i, "nonce consumption must be atomic and reject replays");
 has(proxy, /CF-Connecting-IP/i, "proxy must use the Cloudflare edge visitor-IP header");
+has(proxy, /"Origin":origin/i, "proxy must forward the validated site origin to Supabase");
 has(proxy, /RECOVERY_PROXY_HMAC_SECRET/i, "proxy must require a dedicated signing secret");
 has(proxy, /redirect:"manual"/i, "proxy must not follow upstream redirects");
 
