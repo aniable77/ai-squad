@@ -150,7 +150,7 @@ has(proxy, /transactionSync\([\s\S]*?SELECT COUNT\(\*\)/i, "IP rate-limit read-m
 has(wrangler, /^preview_urls\s*=\s*false$/m, "recovery Worker scaffold must disable preview/version URLs");
 has(rollout, /Durable Object/i, "rollout must require the globally shared Durable Object rate limiter");
 has(rollout, /20[- ]requests[- ]per[- ]hour/i, "rollout must specify the shared 20-per-hour source-IP ceiling");
-has(rollout, /audited support-recovery procedure/i, "rollout must require an approved support path for consumed-code password-update failures");
+has(rollout, /audited support process/i, "rollout must require an approved audited support process for consumed-code failures");
 has(proxyReadme, /Durable Object/i, "deployment guide must describe the strict shared Durable Object rate limiter");
 has(proxy, /function safeSupabaseOrigin[\s\S]*url\.protocol[\s\S]*url\.pathname/i, "proxy must validate its HTTPS Supabase origin and reject path-bearing URLs");
 
