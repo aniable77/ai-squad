@@ -1256,6 +1256,22 @@ try {
   const cloudProjectsBeforeImport = mockedCloudProjectRequests;
   const unexpectedRequestsBeforeImport = mockedUnexpectedWorkerRequests;
 
+  // Malformed JSON must show a useful error and preserve all local guest data.
+  await backupInput.setInputFiles({
+    name: "malformed-backup.json",
+    mimeType: "application/json",
+    buffer: Buffer.from('{"app":"Combinze","schemaVersion":1,"conversations": [}')
+  });
+  await page.waitForFunction(() =>
+    document.querySelector('#featureContent [role="status"]')?.textContent === "This backup file is not valid JSON."
+  );
+  assert.deepEqual(await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]")
+  ), chatsBeforeImport, "Rejecting malformed JSON must preserve existing conversations");
+  assert.deepEqual(await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("combinze_projects") || "[]")
+  ), projectsBeforeImport, "Rejecting malformed JSON must preserve existing projects");
+
   // Unsupported backup schemas and files larger than 5 MB must fail without changing local data.
   const unsupportedBackup = {
     name: "unsupported-backup.json",
