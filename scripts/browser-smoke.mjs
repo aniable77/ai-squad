@@ -1051,7 +1051,7 @@ try {
   await page.locator("#mobileExportAllData").click();
   const exportDownload = await exportDownloadPromise;
   assert.match(exportDownload.suggestedFilename(),
-    /^combinze-data-export-\\d{4}-\\d{2}-\\d{2}\\.json$/,
+    /^combinze-data-export-\d{4}-\d{2}-\d{2}\.json$/,
     "The combined export should download a dated JSON file");
   const exportStream = await exportDownload.createReadStream();
   assert.ok(exportStream, "The combined export download should expose its file stream");
