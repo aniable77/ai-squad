@@ -1273,6 +1273,24 @@ try {
     JSON.parse(localStorage.getItem("combinze_projects") || "[]")
   ), projectsBeforeImport, "Rejecting an unsupported backup must preserve existing projects");
 
+  const emptyBackup = {
+    name: "empty-backup.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({
+      app: "Combinze", schemaVersion: 1, conversations: [], projects: []
+    }))
+  };
+  await backupInput.setInputFiles(emptyBackup);
+  await page.waitForFunction(() =>
+    document.querySelector('#featureContent [role="status"]')?.textContent === "No valid conversations or projects were found in this backup."
+  );
+  assert.deepEqual(await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]")
+  ), chatsBeforeImport, "Rejecting an empty backup must preserve existing conversations");
+  assert.deepEqual(await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("combinze_projects") || "[]")
+  ), projectsBeforeImport, "Rejecting an empty backup must preserve existing projects");
+
   const oversizedBackup = {
     name: "oversized-backup.json",
     mimeType: "application/json",
