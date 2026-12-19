@@ -1339,6 +1339,79 @@ try {
   assert.equal(await page.locator("#featureModal").isVisible(), false,
     "The data-controls modal should remain closed after a page reload");
 
+  // Verify invalid, empty, and oversized guest backups are rejected without data changes.
+  await page.locator("#menuBtn").click();
+  await page.waitForFunction(() => document.querySelector(".sidebar").getBoundingClientRect().left >= -1,
+    null, { timeout: 5000 });
+  await page.locator('[data-view="settings"]').click();
+  await page.locator("#featureModal").waitFor({ state: "visible" });
+  await page.locator("#featureContent .feature-row").filter({ hasText: "Data controls" })
+    .getByRole("button", { name: "Open" }).click();
+  const validationBackupInput = page.locator('#featureContent input[aria-label="Choose a Combinze backup JSON file"]');
+  await validationBackupInput.waitFor({ state: "visible" });
+
+  const beforeRejectedImports = await page.evaluate(() => ({
+    chats: JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]"),
+    projects: JSON.parse(localStorage.getItem("combinze_projects") || "[]")
+  }));
+  const requestsBeforeRejectedImports = mockedChatRequests.length;
+  const cloudProjectCallsBeforeRejectedImports = mockedCloudProjectRequests;
+  const unexpectedCallsBeforeRejectedImports = mockedUnexpectedWorkerRequests;
+
+  const rejectedBackupCases = [
+    {
+      name: "unsupported-backup.json",
+      message: "This file is not a supported Combinze backup.",
+      contents: JSON.stringify({ app: "Other App", schemaVersion: 1 })
+    },
+    {
+      name: "empty-backup.json",
+      message: "No valid conversations or projects were found in this backup.",
+      contents: JSON.stringify({ app: "Combinze", schemaVersion: 1, conversations: [], projects: [] })
+    }
+  ];
+  for (const backupCase of rejectedBackupCases) {
+    await validationBackupInput.setInputFiles({
+      name: backupCase.name,
+      mimeType: "application/json",
+      buffer: Buffer.from(backupCase.contents)
+    });
+    await page.waitForFunction(expected => 
+      document.querySelector('#featureContent [role="status"]')?.textContent === expected,
+      backupCase.message,
+      { timeout: 5000 }
+    );
+    const afterRejectedCase = await page.evaluate(() => ({
+      chats: JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]"),
+      projects: JSON.parse(localStorage.getItem("combinze_projects") || "[]")
+    }));
+    assert.deepEqual(afterRejectedCase, beforeRejectedImports,
+      `Rejecting ${backupCase.name} should preserve all existing guest data`);
+  }
+
+  await validationBackupInput.setInputFiles({
+    name: "oversized-backup.json",
+    mimeType: "application/json",
+    buffer: Buffer.alloc(5 * 1024 * 1024 + 1, "x")
+  });
+  await page.waitForFunction(() =>
+    document.querySelector('#featureContent [role="status"]')?.textContent === "Backup files must be 5 MB or smaller.",
+    null,
+    { timeout: 10000 }
+  );
+  const afterOversizedBackup = await page.evaluate(() => ({
+    chats: JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]"),
+    projects: JSON.parse(localStorage.getItem("combinze_projects") || "[]")
+  }));
+  assert.deepEqual(afterOversizedBackup, beforeRejectedImports,
+    "Rejecting a backup over 5 MB should preserve all existing guest data");
+  assert.equal(mockedChatRequests.length, requestsBeforeRejectedImports,
+    "Rejected backups must not submit chat requests");
+  assert.equal(mockedCloudProjectRequests, cloudProjectCallsBeforeRejectedImports,
+    "Rejected guest backups must not call Supabase projects");
+  assert.equal(mockedUnexpectedWorkerRequests, unexpectedCallsBeforeRejectedImports,
+    "Rejected backups must not send unexpected Worker requests");
+
   // Sweep real phone widths, including narrow devices and the wider modern phones.
   for (const width of [320, 360, 375, 390, 430]) {
     await page.setViewportSize({ width, height: 844 });
