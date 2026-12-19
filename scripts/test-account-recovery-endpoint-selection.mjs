@@ -14,9 +14,9 @@ const createSelector = new Function(
 );
 
 const supabaseUrl = "https://project.supabase.co";
-const direct = createSelector(supabaseUrl, "");
-assert.equal(direct("reset"), supabaseUrl + "/functions/v1/account-recovery-reset");
-assert.equal(direct("enroll"), supabaseUrl + "/functions/v1/account-recovery-enroll");
+const disabled = createSelector(supabaseUrl, "");
+assert.throws(() => disabled("reset"), /not available yet/);
+assert.throws(() => disabled("enroll"), /not available yet/);
 
 const proxy = createSelector(supabaseUrl, "https://recovery.example.com/");
 assert.equal(proxy("reset"), "https://recovery.example.com/recovery/reset");
@@ -38,9 +38,8 @@ const createHeaders = new Function(
   "ACCOUNT_RECOVERY_PROXY_BASE_URL",
   headersHelper[0] + "; return accountRecoveryHeaders;",
 );
-const directHeaders = createHeaders("test-public-key", "")();
-assert.equal(directHeaders["Content-Type"], "application/json");
-assert.equal(directHeaders.apikey, "test-public-key", "direct Supabase requests need the publishable key");
+const disabledHeaders = createHeaders("test-public-key", "");
+assert.throws(() => disabledHeaders(), /not available yet/);
 const proxyHeaders = createHeaders("test-public-key", "https://recovery.example.com")({ Authorization: "Bearer sample-session" });
 assert.equal(proxyHeaders["Content-Type"], "application/json");
 assert.equal(proxyHeaders.Authorization, "Bearer sample-session");
