@@ -66,9 +66,8 @@ function safeSupabaseOrigin(value: string): string | null {
 }
 
 /**
- * One globally addressed object per source IP. It serializes a strict rolling
- * hour counter shared by both recovery paths. Only timestamps are stored;
- * the visitor IP is hashed before deriving this object's ID.
+ * Fixed 256-shard pool. A domain-separated HMAC of the source IP selects the
+ * shard and keys per-IP event rows. Both recovery paths share the same bucket.
  */
 export class RecoveryIpRateLimiter {
   private readonly ctx: DurableObjectState;
@@ -169,13 +168,14 @@ export default {
       return json({ error: "Sign in again and enter your current password." }, 401, origin);
     }
 
-    // Fail closed if the shared global limiter is unavailable. A single
-    // Durable Object stores per-IP hashes, avoiding unbounded object creation
-    // when requests arrive from many different source IPs.
+    // Fail closed if the selected limiter shard is unavailable. A keyed,
+    // domain-separated HMAC avoids storing a guessable plain IP hash.
     try {
-      const ipKey = await sha(enc.encode(ip.trim().toLowerCase()));
-      // Route each hashed IP deterministically into one of 256 fixed shards.
-// This avoids both per-IP namespace growth and a single global hot object.
+      const ipKey = await hmac(
+        env.RECOVERY_PROXY_HMAC_SECRET,
+        "recovery-ip-rate-limit\\n" + ip.trim().toLowerCase(),
+      );
+      // Route each keyed IP digest deterministically into one of 256 shards.
       const shardId = "recovery-ip-shard-" + ipKey.slice(0, 2);
       const limiterId = env.RECOVERY_IP_LIMITER.idFromName(shardId);
       const limiter = env.RECOVERY_IP_LIMITER.get(limiterId);
