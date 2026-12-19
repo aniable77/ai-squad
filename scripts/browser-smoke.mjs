@@ -44,6 +44,36 @@ try {
   await page.locator("#authSwitch").click();
   assert.equal((await page.locator("#authHeading").textContent()).trim(), "Welcome back");
   assert.equal(await page.locator("#authEmail").getAttribute("placeholder"), "Username (or email)");
+
+  // Exercise the recovery screen and its client-side guard without sending
+  // a recovery request or touching a real account.
+  const recoveryRequests = [];
+  page.on("request", request => {
+    if (/account-recovery-reset|\\/recovery\\/reset/.test(request.url())) recoveryRequests.push(request.url());
+  });
+  await page.locator("#forgotPasswordLink").click();
+  await page.locator("#recoveryResetPanel").waitFor({ state: "visible" });
+  for (const [selector, accessibleName] of [
+    ["#recoveryUsername", "Username"],
+    ["#recoveryCode", "Recovery code"],
+    ["#recoveryNewPassword", "New password"]
+  ]) {
+    assert.equal(await page.locator(selector).getAttribute("aria-label"), accessibleName);
+  }
+  await page.locator("#recoveryUsername").fill("test_user");
+  await page.locator("#recoveryCode").fill("too-short");
+  await page.locator("#recoveryNewPassword").fill("short");
+  await page.locator("#recoveryResetSubmit").click();
+  assert.equal(
+    (await page.locator("#recoveryResetStatus").textContent()).trim(),
+    "Check the username, 32-character recovery code, and password length.",
+    "Invalid recovery input must show local validation feedback"
+  );
+  assert.deepEqual(recoveryRequests, [], "Invalid recovery input must not send a network request");
+  await page.locator("#recoveryResetCancel").click();
+  assert.equal(await page.locator("#recoveryResetPanel").isVisible(), false);
+  assert.equal(await page.locator("#authForm").isVisible(), true);
+
   await page.locator("#authSwitch").click();
   assert.equal((await page.locator("#authHeading").textContent()).trim(), "Choose your username");
 
@@ -223,7 +253,7 @@ try {
   } finally {
     await desktopPage.close();
   }
-  console.log("Browser smoke checks passed: mobile intro stacking, auth/guest entry, chat persistence, phone viewport sweep, mobile drawer, desktop separation, no horizontal overflow, status/support routes, and no uncaught page errors.");
+  console.log("Browser smoke checks passed: mobile intro stacking, auth/recovery UI validation, auth/guest entry, chat persistence, phone viewport sweep, mobile drawer, desktop separation, no horizontal overflow, status/support routes, and no uncaught page errors.");
 } finally {
   await browser.close();
 }
