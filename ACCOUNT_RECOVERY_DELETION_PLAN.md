@@ -18,7 +18,7 @@ PR #143 contains:
 - A shared Supabase HMAC verifier that binds method, function-relative path, timestamp, unique nonce, body digest, the SHA-256 digest of the exact Authorization header, and visitor-IP value.
 - Atomic, one-time proxy nonce consumption through a service-role-only SQL RPC, with a unique nonce constraint and no direct service-role table access.
 - A frontend endpoint selector that fails closed until the reviewed proxy is deployed; it never falls back to direct Supabase endpoints.
-- A rollout/rollback runbook using one globally addressed SQLite Durable Object to enforce a strict rolling 20-request/hour per-IP limit across both recovery routes.
+- A rollout/rollback runbook using a fixed pool of 256 SQLite-backed Durable Object shards to enforce a strict rolling 20-request/hour per-IP limit across both recovery routes.
 
 ### Not production-ready
 
@@ -28,7 +28,7 @@ PR #143 contains:
 - Wrangler now enables the stable workers.dev endpoint `combinze-account-recovery-proxy.reedyjhaddon.workers.dev` and disables Preview URLs. The connected Cloudflare account has no DNS zones attached; an owner/operator should explicitly accept workers.dev or attach a suitable zone before release.
 - The frontend proxy base URL remains empty and fails closed, so the recovery UI cannot call undeployed endpoints.
 - Neither `RECOVERY_CODE_PEPPER` nor the separate `RECOVERY_PROXY_HMAC_SECRET` is configured. These must be generated and stored only through approved secret-management interfaces; never put secret values in Git, frontend code, SQL, logs, or chat.
-- The Worker source now uses one fixed shared SQLite-backed Durable Object. It stores SHA-256 IP digests and timestamps, enforcing a strict rolling 20-per-hour allowance shared by enroll and reset without creating one Durable Object per IP. It fails closed if unavailable or over quota and has not been deployed or runtime-tested yet.
+- The Worker source now uses a fixed pool of 256 SQLite-backed Durable Object shards. Each IP's SHA-256 digest deterministically selects a shard, and the full digest is the per-IP SQL key. The pool avoids per-IP object growth and a single global hot object while enforcing the strict shared 20-per-hour allowance across enroll and reset. It fails closed if the selected shard is unavailable or over quota and has not been deployed or runtime-tested yet.
 - Verify that workers.dev requests reach the intended Worker, that `CF-Connecting-IP` is platform-supplied at ingress, and that no alternate preview/version route bypasses the Worker. Origin/CORS is not caller authentication.
 - The shared verifier accepts both function-relative and public gateway pathname forms, but the actual managed Supabase Edge Runtime pathname has not been verified. Because a separate staging environment has been waived, verify it on the intended project with an authorized disposable account after backup/restore readiness and operator approval.
 - A separate Supabase staging branch is not a release requirement; the project owner waived staging. No paid branch or plan upgrade will be requested. Use a dedicated disposable test account on the intended project after backup and authorized operator approval.
