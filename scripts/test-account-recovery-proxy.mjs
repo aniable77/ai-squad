@@ -23,11 +23,12 @@ const makeRequest = (path = "/recovery/reset", headers = {}) => new Request("htt
 });
 
 try {
-  const good = await worker.fetch(makeRequest(), env);
+  const good = await worker.fetch(makeRequest("/recovery/reset", { apikey: "untrusted-client-key" }), env);
   assert.equal(good.status, 200, "valid request should be forwarded");
   assert.equal(captured.url, "https://example.supabase.co/functions/v1/account-recovery-reset");
   const sent = captured.init.headers;
   assert.equal(sent.get("Origin"), origin, "validated site origin must be forwarded to Supabase");
+  assert.equal(sent.get("apikey"), env.SUPABASE_ANON_KEY, "Worker must use its configured API key, never a client-supplied key");
   const timestamp = sent.get("X-Recovery-Proxy-Timestamp");
   const nonce = sent.get("X-Recovery-Proxy-Nonce");
   const ip = sent.get("X-Recovery-Proxy-IP");
@@ -52,7 +53,9 @@ try {
   assert.equal(captured.url, "https://example.supabase.co/functions/v1/account-recovery-enroll");
   assert.equal(captured.init.headers.get("Authorization"), "Bearer test-session-token");
   assert.equal(captured.init.headers.get("Origin"), origin);
-  assert.equal((await worker.fetch(new Request("https://proxy.example/recovery/reset", { method: "OPTIONS", headers: { Origin: origin } }), env)).status, 204);
+  const preflight = await worker.fetch(new Request("https://proxy.example/recovery/reset", { method: "OPTIONS", headers: { Origin: origin, "Access-Control-Request-Headers": "authorization,content-type" } }), env);
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get("Access-Control-Allow-Headers"), "authorization, content-type");
   assert.equal((await worker.fetch(makeRequest("/recovery/reset", { Origin: "" }), env)).status, 403);
 
   captured = undefined;
