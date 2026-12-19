@@ -311,3 +311,35 @@ This checkpoint records the additional guest workflows merged after the earlier 
 - The Pages workflow publishes only its explicit nine-file allowlist; `LAUNCH_READINESS.md` remains internal.
 
 No production Supabase settings, migrations, Auth users, Cloudflare Worker routes or secrets, paid AI requests, Stripe configuration, or billing state were changed by these tests or this documentation checkpoint.
+
+
+## Verified keyboard input and guest data export privacy (2026-12-19)
+
+This checkpoint records the additional guest browser workflows merged after the prior release note and verified on the latest deployed main revision.
+
+### Keyboard input and multiline messages
+
+- PR #173, merged as commit `2b522e7bd8b7749c7f927c9b7902c38c66e0d2b5`, added Playwright coverage for composer keyboard behavior.
+- The test verifies Shift+Enter inserts a newline without sending a request, Enter submits exactly one mocked chat request with the full multiline prompt, the exact raw message is persisted in the guest transcript, and the message restores after reload without another request.
+- The UI assertion accounts for intentional paragraph spacing in rich-text rendering while separately checking the exact message content in local storage and the request payload.
+- PR frontend validation and Chromium runs `50543709511` and `50543709466` passed.
+- Main frontend validation, Pages deployment, and post-deployment Chromium runs `50543802747`, `50543802770`, and `50543837984` passed.
+
+### Guest data export and binary-data privacy
+
+- PR #172, merged as commit `ce955d8d4692c67903ce9c0d8ed50ee9d8f99c27`, added an end-to-end guest export check using synthetic conversation, attachment metadata, generated-image, and project fixtures.
+- The browser test downloads the JSON export and verifies it identifies Combinze and schema version 1, contains conversation text and a guest project, preserves attachment name/type/size metadata, and includes the export note explaining excluded binary data.
+- The test also verifies the exported JSON omits generated image data URIs, raw text attachment contents, and `attachmentData` fields.
+- PR frontend validation and Chromium runs `50543848997` and `50543849003` passed.
+- Main frontend validation, Pages deployment, and post-deployment Chromium runs `50543946367`, `50543946305`, and `50544032485` passed.
+
+### Isolation and limitations
+
+- Both workflows use synthetic guest data and the fixed mocked AI Worker. They do not use real accounts, production records, live model/image requests, file uploads, paid usage, or cloud writes.
+- The export check validates the guest local export format only. It does not verify authenticated cloud data export, cross-device sync, deletion of server-side copies, or a production retention workflow.
+- The keyboard check validates browser input behavior and local guest persistence only; it does not establish live-model response quality or authenticated cloud synchronization.
+- Existing launch gates remain unchanged: account recovery (PR #143) needs a real eligible non-production environment and the documented security/operational acceptance suite; account deletion (PR #145) remains unimplemented; privacy/terms (PR #144) remain internal drafts pending responsible-operator details and qualified legal review; older recovery drafts #116/#125 must not be merged independently; Stripe billing (PR #1) remains an inactive scaffold.
+
+The Pages workflow still publishes only its explicit nine-file allowlist. `LAUNCH_READINESS.md` remains internal.
+
+No production Supabase settings, migrations, Auth users, Worker routes or secrets, paid AI requests, file uploads, Stripe configuration, or billing state were changed by these tests or this documentation checkpoint.
