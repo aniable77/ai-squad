@@ -65,8 +65,19 @@ fi
 
 # Finally race two independent proxy requests using the same signed nonce.
 # The unique nonce constraint plus INSERT ... ON CONFLICT must accept exactly one.
-# The database assertions already consumed the c... nonce; use a fresh value for this race.
-nonce="$(printf '9%.0s' {1..48})"
+# Generate a fresh 192-bit value so the race fixture cannot collide with the
+# deterministic nonce values used by the database assertions above.
+nonce="$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
+if [[ ! "$nonce" =~ ^[0-9a-f]{48}$ ]]; then
+  echo "Could not generate a valid 48-character nonce for the concurrency test."
+  exit 1
+fi
+nonce_exists="$(psql -h "$host" -p "$port" -U "$user" -d "$database" -v ON_ERROR_STOP=1 -At \
+  -c "SELECT EXISTS (SELECT 1 FROM public.account_recovery_proxy_nonces WHERE nonce = '$nonce')")"
+if [[ "$nonce_exists" != "f" ]]; then
+  echo "Fresh concurrency-test nonce unexpectedly already exists."
+  exit 1
+fi
 nonce_sql="SET ROLE service_role; SELECT public.consume_account_recovery_proxy_nonce('$nonce', now() + interval '2 minutes')"
 psql -h "$host" -p "$port" -U "$user" -d "$database" -v ON_ERROR_STOP=1 -At -c "$nonce_sql" >"$tmp/nonce-one" &
 nonce_one=$!
@@ -82,5 +93,6 @@ if [[ "$nonce_accepted" != "1" || "$nonce_replayed" != "1" ]]; then
   cat "$tmp/nonce-one" "$tmp/nonce-two"
   exit 1
 fi
+echo "Concurrent proxy nonce result: accepted=$nonce_accepted replayed=$nonce_replayed"
 
 echo "Concurrent account recovery rate-limit, one-time-code, and proxy-nonce tests passed."
