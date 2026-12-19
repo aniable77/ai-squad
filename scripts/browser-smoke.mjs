@@ -999,6 +999,95 @@ try {
   assert.equal(mockedChatRequests.length, chatRequestsBeforeSend + 1,
     "Reloading a saved attachment message must not resend the chat request");
 
+  // Verify the combined guest export includes useful records but excludes binary payloads.
+  const imageRequestsBeforeExportFixture = mockedImageRequests;
+  await page.locator("#toolsTrigger").click();
+  await page.locator("#createImageTool").click();
+  await page.locator("#imageModal").waitFor({ state: "visible" });
+  await page.locator("#imagePrompt").fill(MOCK_IMAGE_PROMPT);
+  await page.locator("#generateImageBtn").click();
+  await page.locator("#imageModal").waitFor({ state: "hidden", timeout: 10000 });
+  await page.locator("#messages img.generated-image").last().waitFor({ state: "visible", timeout: 10000 });
+  assert.equal(mockedImageRequests, imageRequestsBeforeExportFixture + 1,
+    "Creating the export fixture image should make one intercepted image request");
+
+  const localExportFixture = await page.evaluate(title => {
+    const chats = JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]");
+    const chat = chats.find(item => item.title === title);
+    const imageMessage = chat?.messages.find(message => message.content === "Created an image for: " + "A blue test flower");
+    return {
+      imageValue: imageMessage?.image,
+      attachments: chat?.messages.find(message => message.content === "Summarize these attached test files.")?.attachments
+    };
+  }, testPrompt);
+  assert.equal(localExportFixture.imageValue, MOCK_IMAGE_DATA,
+    "The current guest conversation should contain the generated-image fixture before export");
+  assert.deepEqual(localExportFixture.attachments, [
+    { name: "brief.txt", type: "text/plain", size: Buffer.byteLength("Local attachment send payload.") },
+    { name: "pixel.gif", type: "image/gif", size: Buffer.from("R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=", "base64").length }
+  ], "The local attachment fixture should contain metadata only");
+
+  await page.locator("#menuBtn").click();
+  await page.waitForFunction(() => document.querySelector(".sidebar").getBoundingClientRect().left >= -1,
+    null, { timeout: 5000 });
+  await page.locator('[data-view="projects"]').click();
+  await page.locator("#featureModal").waitFor({ state: "visible" });
+  const exportProjectName = "Guest Export Project";
+  await page.locator("#projectNameInput").fill(exportProjectName);
+  await page.locator("#featureContent button").filter({ hasText: "Create project" }).click();
+  await page.waitForFunction(name =>
+    JSON.parse(localStorage.getItem("combinze_projects") || "[]").some(project => project.name === name),
+    exportProjectName);
+  await page.locator("#featureClose").click();
+  await page.locator("#menuBtn").click();
+  await page.waitForFunction(() => !document.getElementById("app").classList.contains("menu-open"),
+    null, { timeout: 5000 });
+
+  await page.locator("#menuBtn").click();
+  await page.waitForFunction(() => document.querySelector(".sidebar").getBoundingClientRect().left >= -1,
+    null, { timeout: 5000 });
+  const exportDownloadPromise = page.waitForEvent("download");
+  await page.locator("#mobileExportAllData").scrollIntoViewIfNeeded();
+  await page.locator("#mobileExportAllData").click();
+  const exportDownload = await exportDownloadPromise;
+  assert.match(exportDownload.suggestedFilename(),
+    /^combinze-data-export-\\d{4}-\\d{2}-\\d{2}\\.json$/,
+    "The combined export should download a dated JSON file");
+  const exportStream = await exportDownload.createReadStream();
+  assert.ok(exportStream, "The combined export download should expose its file stream");
+  const exportChunks = [];
+  for await (const chunk of exportStream) exportChunks.push(chunk);
+  const exportBytes = Buffer.concat(exportChunks);
+  const exportedText = exportBytes.toString("utf8");
+  const exportedData = JSON.parse(exportedText);
+  assert.equal(exportedData.app, "Combinze", "The export should identify the Combinze app");
+  assert.equal(exportedData.schemaVersion, 1, "The export should declare its schema version");
+  assert.ok(Array.isArray(exportedData.conversations), "The export should include a conversations array");
+  assert.ok(exportedData.projects.some(project => project.name === exportProjectName),
+    "The export should include the guest project record");
+  const exportedChat = exportedData.conversations.find(chat => chat.title === testPrompt);
+  assert.ok(exportedChat, "The export should include the guest conversation");
+  const exportedAttachmentMessage = exportedChat.messages.find(message => message.content === "Summarize these attached test files.");
+  assert.deepEqual(exportedAttachmentMessage.attachments, localExportFixture.attachments,
+    "The export should preserve attachment names, MIME types, and sizes");
+  const exportedImageMessage = exportedChat.messages.find(message =>
+    message.content === "Created an image for: " + MOCK_IMAGE_PROMPT
+  );
+  assert.ok(exportedImageMessage, "The export should preserve the generated-image message text");
+  assert.equal(Object.hasOwn(exportedImageMessage, "image"), false,
+    "The combined export must omit generated image binary data");
+  assert.equal(exportedText.includes(MOCK_IMAGE_DATA), false,
+    "The export must not contain the generated image data URI");
+  assert.equal(exportedText.includes("Local attachment send payload."), false,
+    "The export must not contain raw text attachment contents");
+  assert.equal(exportedText.includes("attachmentData"), false,
+    "The export must not contain raw attachmentData fields");
+  assert.ok(exportedData.note.includes("Image and file attachment data are excluded"),
+    "The export should explain which binary data is omitted");
+  await page.locator("#menuBtn").click();
+  await page.waitForFunction(() => !document.getElementById("app").classList.contains("menu-open"),
+    null, { timeout: 5000 });
+
   // Sweep real phone widths, including narrow devices and the wider modern phones.
   for (const width of [320, 360, 375, 390, 430]) {
     await page.setViewportSize({ width, height: 844 });
