@@ -236,6 +236,65 @@ try {
     .waitFor({ state: "visible", timeout: 15000 });
   assert.equal(mockedChatRequests.length, 1, "Reloading the conversation must not resend a chat request");
 
+  // Exercise the All Four collaboration path, including the peer-review round.
+  // All eight specialist calls remain intercepted by the mock Worker route above.
+  await page.locator("#menuBtn").click();
+  await page.locator("#newChat").click();
+  await page.locator("#specialistTrigger").click();
+  await page.locator("#selectAllAgents").click();
+
+  const selectedSpecialists = await page.locator("#agentOptions input:checked").evaluateAll(nodes =>
+    nodes.map(node => node.value).sort()
+  );
+  assert.deepEqual(selectedSpecialists, ["builder", "creator", "researcher", "thinker"],
+    "All Four should select all four specialists");
+
+  const collaborationPrompt = "Compare four AI workspace design ideas";
+  await page.locator("#userInput").fill(collaborationPrompt);
+  await page.locator("#sendBtn").click();
+  await page.waitForFunction(() => document.getElementById("sendBtn")?.disabled === false, { timeout: 30000 });
+
+  const collaborationRequests = mockedChatRequests.slice(1);
+  assert.equal(collaborationRequests.length, 8,
+    "All Four should make four first-round requests and four peer-review requests");
+  const expectedSpecialists = ["builder", "creator", "researcher", "thinker"];
+  assert.deepEqual(collaborationRequests.slice(0, 4).map(request => request.agent).sort(), expectedSpecialists,
+    "The first round should call each selected specialist exactly once");
+  assert.deepEqual(collaborationRequests.slice(4).map(request => request.agent).sort(), expectedSpecialists,
+    "The peer-review round should call each selected specialist exactly once");
+  assert.ok(collaborationRequests.slice(4).every(request =>
+    typeof request.context === "string" && request.context.includes("team discussion")
+  ), "Peer-review requests should identify the shared team discussion context");
+
+  assert.equal(await page.locator("#messages .turn.assistant-turn").count(), 4,
+    "The UI should render four separate specialist responses");
+  const collaborationState = await page.evaluate(() => {
+    const chats = JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]");
+    return chats.find(chat => chat.title === "Compare four AI workspace design ideas");
+  });
+  assert.ok(collaborationState, "The All Four conversation should be saved locally");
+  assert.deepEqual(
+    collaborationState.messages.map(message => message.role),
+    ["user", "assistant", "assistant", "assistant", "assistant"],
+    "The collaborative conversation should persist the user message and four specialist replies"
+  );
+  assert.deepEqual(
+    collaborationState.messages.slice(1).map(message => message.agent).sort(),
+    expectedSpecialists,
+    "Each specialist contribution should retain its author"
+  );
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#app").waitFor({ state: "visible", timeout: 15000 });
+  await page.waitForFunction(() => document.getElementById("chatCount")?.textContent === "2");
+  const restoredCollaboration = await page.evaluate(() => {
+    const chats = JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]");
+    return chats.find(chat => chat.title === "Compare four AI workspace design ideas");
+  });
+  assert.ok(restoredCollaboration, "The All Four chat should remain available after reload");
+  assert.equal(restoredCollaboration.messages.filter(message => message.role === "assistant").length, 4,
+    "All four specialist replies should survive reload");
+
   // Sweep real phone widths, including narrow devices and the wider modern phones.
   for (const width of [320, 360, 375, 390, 430]) {
     await page.setViewportSize({ width, height: 844 });
@@ -302,7 +361,7 @@ try {
   } finally {
     await desktopPage.close();
   }
-  console.log("Browser smoke checks passed: mobile intro stacking, auth/guest entry, mocked single-specialist chat send/reply and persistence, phone viewport sweep, mobile drawer, desktop separation, no horizontal overflow, status/support routes, and no uncaught page errors.");
+  console.log("Browser smoke checks passed: mobile intro stacking, auth/guest entry, mocked single-specialist chat, All Four collaboration/peer review and persistence, phone viewport sweep, mobile drawer, desktop separation, no horizontal overflow, status/support routes, and no uncaught page errors.");
 } finally {
   await browser.close();
 }
