@@ -7,8 +7,10 @@ const secret = "test-only-secret-that-is-at-least-32-bytes-long";
 const body = JSON.stringify({ username: "test_user", recovery_code: "a".repeat(32), new_password: "test-password" });
 const originalFetch = globalThis.fetch;
 let captured;
+let simulateUpstreamFailure = false;
 globalThis.fetch = async (url, init) => {
   captured = { url, init };
+  if (simulateUpstreamFailure) throw new Error("simulated upstream outage");
   return new Response(JSON.stringify({ success: true }), { status: 200, headers: { "Content-Type": "application/json" } });
 };
 
@@ -27,6 +29,8 @@ try {
   const good = await worker.fetch(makeRequest("/recovery/reset", { apikey: "untrusted-client-key" }), env);
   assert.equal(good.status, 200, "valid request should be forwarded");
   assert.equal(captured.url, "https://example.supabase.co/functions/v1/account-recovery-reset");
+  assert.equal(captured.init.redirect, "manual", "proxy must not follow upstream redirects");
+  assert.ok(captured.init.signal, "upstream fetch must have a bounded abort signal");
   const sent = captured.init.headers;
   assert.equal(sent.get("Origin"), origin, "validated site origin must be forwarded to Supabase");
   assert.equal(sent.get("apikey"), env.SUPABASE_ANON_KEY, "Worker must use its configured API key, never a client-supplied key");
@@ -63,6 +67,8 @@ try {
   assert.equal(captured.url, "https://example.supabase.co/functions/v1/account-recovery-enroll");
   assert.equal(captured.init.headers.get("Authorization"), "Bearer test-session-token");
   assert.equal(captured.init.headers.get("Origin"), origin);
+  assert.equal(captured.init.redirect, "manual");
+  assert.ok(captured.init.signal);
   const enrollEnvelope = await verifyRecoveryProxySignature(
     new Request(captured.url, captured.init),
     body,
@@ -90,6 +96,10 @@ try {
     body: "x".repeat(4097),
   });
   assert.equal((await worker.fetch(huge, env)).status, 413, "oversized streamed bodies must be rejected");
+  simulateUpstreamFailure = true;
+  assert.equal((await worker.fetch(makeRequest(), env)).status, 503, "upstream failures must become a controlled unavailable response");
+  simulateUpstreamFailure = false;
+
   console.log("Account recovery proxy tests passed.");
 } finally {
   globalThis.fetch = originalFetch;
