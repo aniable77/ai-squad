@@ -1256,6 +1256,45 @@ try {
   const cloudProjectsBeforeImport = mockedCloudProjectRequests;
   const unexpectedRequestsBeforeImport = mockedUnexpectedWorkerRequests;
 
+  // Unsupported backup schemas and files larger than 5 MB must fail without changing local data.
+  const unsupportedBackup = {
+    name: "unsupported-backup.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ product: "Unrelated App", chats: [] }))
+  };
+  await backupInput.setInputFiles(unsupportedBackup);
+  await page.waitForFunction(() =>
+    document.querySelector('#featureContent [role="status"]')?.textContent === "This file is not a supported Combinze backup."
+  );
+  assert.deepEqual(await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]")
+  ), chatsBeforeImport, "Rejecting an unsupported backup must preserve existing conversations");
+  assert.deepEqual(await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("combinze_projects") || "[]")
+  ), projectsBeforeImport, "Rejecting an unsupported backup must preserve existing projects");
+
+  const oversizedBackup = {
+    name: "oversized-backup.json",
+    mimeType: "application/json",
+    buffer: Buffer.alloc(5 * 1024 * 1024 + 1, 0x78)
+  };
+  await backupInput.setInputFiles(oversizedBackup);
+  await page.waitForFunction(() =>
+    document.querySelector('#featureContent [role="status"]')?.textContent === "Backup files must be 5 MB or smaller."
+  );
+  assert.deepEqual(await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]")
+  ), chatsBeforeImport, "Rejecting an oversized backup must preserve existing conversations");
+  assert.deepEqual(await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("combinze_projects") || "[]")
+  ), projectsBeforeImport, "Rejecting an oversized backup must preserve existing projects");
+  assert.equal(mockedChatRequests.length, requestsBeforeImport,
+    "Rejected backup files must not submit chat requests");
+  assert.equal(mockedCloudProjectRequests, cloudProjectsBeforeImport,
+    "Rejected guest backup files must not contact the projects cloud endpoint");
+  assert.equal(mockedUnexpectedWorkerRequests, unexpectedRequestsBeforeImport,
+    "Rejected backup files must not make unexpected Worker requests");
+
   const cancelImportDialog = page.waitForEvent("dialog").then(async dialog => {
     assert.equal(dialog.type(), "confirm", "Importing a backup should require confirmation");
     assert.match(dialog.message(), /Import 1 conversation\(s\) and 1 project\(s\)/,
