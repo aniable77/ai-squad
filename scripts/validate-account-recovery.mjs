@@ -1,0 +1,130 @@
+import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+
+const migration = readFileSync("migrations/20261216213000_account_recovery_codes.sql", "utf8");
+const proxyMigration = readFileSync("migrations/20261218120000_account_recovery_proxy_nonces.sql", "utf8");
+const proxy = readFileSync("cloudflare/account-recovery-proxy/src/index.ts", "utf8");
+const proxyVerifier = readFileSync("supabase/functions/_shared/recovery-proxy.ts", "utf8");
+const enroll = readFileSync("supabase/functions/account-recovery-enroll/index.ts", "utf8");
+const reset = readFileSync("supabase/functions/account-recovery-reset/index.ts", "utf8");
+const signup = readFileSync("supabase/functions/username-signup/index.ts", "utf8");
+const frontend = readFileSync("index.html", "utf8");
+const config = readFileSync("supabase/config.toml", "utf8");
+const fail = (message) => { throw new Error("Account recovery validation failed: " + message); };
+for (const path of ["supabase/functions/account-recovery-enroll/index.ts", "supabase/functions/account-recovery-reset/index.ts"]) {
+  try {
+    execFileSync(process.execPath, ["--experimental-strip-types", "--check", path], { stdio: "pipe" });
+  } catch {
+    fail("TypeScript syntax check failed in " + path);
+  }
+}
+
+const has = (source, pattern, message) => { if (!pattern.test(source)) fail(message); };
+
+// Gateway JWT verification is part of the recovery authentication boundary.
+has(config, /\[functions\.account-recovery-enroll\][\s\S]*?verify_jwt\s*=\s*true/i, "enrollment must require a valid user JWT at the gateway");
+has(config, /\[functions\.account-recovery-reset\][\s\S]*?verify_jwt\s*=\s*false/i, "password reset must allow code-authenticated requests through the gateway");
+has(config, /\[functions\.username-signup\][\s\S]*?verify_jwt\s*=\s*false/i, "username signup gateway behavior must remain explicitly configured");
+
+has(migration, /create table if not exists public\.account_recovery_codes[\s\S]*references auth\.users\(id\) on delete cascade/i, "recovery codes must be scoped to Auth users and cascade on deletion");
+has(migration, /alter table public\.account_recovery_codes enable row level security/i, "recovery codes table must enable RLS");
+has(migration, /create table if not exists public\.account_recovery_attempts[\s\S]*alter table public\.account_recovery_attempts enable row level security/i, "recovery attempt ledger must exist with RLS enabled");
+has(migration, /revoke all on table public\.account_recovery_attempts from public, anon, authenticated/i, "recovery attempt ledger must be inaccessible to client roles");
+has(migration, /grant select, insert, delete on table public\.account_recovery_attempts to service_role/i, "only the service role may access the recovery attempt ledger");
+for (const signature of ["reserve_account_recovery_attempt(text, text)", "replace_account_recovery_codes(uuid, text[], boolean)", "lookup_username_auth_user(text)"]) {
+  if (!migration.includes("revoke all on function public." + signature + " from public, anon, authenticated;")) fail("privileged recovery function must revoke client execution: " + signature);
+  if (!migration.includes("grant execute on function public." + signature + " to service_role;")) fail("privileged recovery function must grant service-role execution: " + signature);
+}
+has(migration, /revoke all on table public\.account_recovery_codes from public, anon, authenticated/i, "recovery codes must not be accessible to client roles");
+has(migration, /cardinality\(p_code_hashes\) <> 8/i, "replacement must require exactly eight recovery codes");
+has(migration, /count\(distinct code_hash\)[\s\S]*<> 8/i, "replacement must reject duplicate recovery code hashes");
+if (!migration.includes("grant execute on function public.replace_account_recovery_codes(uuid, text[], boolean) to service_role;")) fail("only service_role may replace recovery codes");
+has(migration, /lookup_username_auth_user[\s\S]*auth\.users[\s\S]*u-\[0-9a-f\]\{64\}/i, "username lookup must be restricted to the internal alias format");
+has(migration, /grant execute on function public\.lookup_username_auth_user\(text\) to service_role/i, "only service_role may look up username Auth users");
+has(migration, /v_ip_count >= 20 or v_account_count >= 5/i, "recovery attempts must be rate limited by IP and account");
+has(migration, /pg_advisory_xact_lock/i, "recovery rate limits must serialize concurrent attempts");
+
+for (const [name, source] of [["enrollment", enroll], ["reset", reset]]) {
+  has(source, /const ORIGIN = "https:\/\/aniable77\.github\.io"/i, name + " must define the exact site origin");
+  has(source, /"Access-Control-Allow-Origin": ORIGIN/i, name + " must bind CORS to the exact site origin");
+  has(source, /req\.headers\.get\("origin"\) !== ORIGIN/i, name + " must reject unapproved origins");
+  has(source, /readLimited\(req/i, name + " must bound request-body reads");
+  has(source, /RECOVERY_CODE_PEPPER/i, name + " must require a server-side pepper");
+  has(source, /reserve_account_recovery_attempt/i, name + " must enforce the database-backed rate limit");
+  has(source, /verifyRecoveryProxySignature/i, name + " must use the shared authenticated proxy verifier");
+  const expectedRuntimePath = name === "enrollment" ? "/account-recovery-enroll" : "/account-recovery-reset";
+  if (!source.includes(expectedRuntimePath)) fail(name + " must bind verification to the function-relative runtime path");
+  has(source, /consume_account_recovery_proxy_nonce/i, name + " must atomically consume a one-time proxy nonce");
+  if (/cf-connecting-ip|x-forwarded-for/i.test(source)) fail(name + " must not trust an unsigned client IP header");
+  if (/x-forwarded-for/i.test(source)) fail(name + " must not trust a client-supplied forwarded-IP header for rate limiting");
+  if (/console\.(log|info|debug)\(/i.test(source)) fail(name + " must not log sensitive account data");
+}
+
+has(enroll, /auth\.getUser\(token\)/i, "enrollment must verify the caller's bearer token");
+has(enroll, /signInWithPassword\(\{ email: user\.email, password: currentPassword \}\)/i, "enrollment must reverify the current password");
+has(enroll, /endsWith\("@users\.combinze\.invalid"\)/i, "enrollment must restrict recovery codes to username accounts");
+has(enroll, /crypto\.getRandomValues/i, "recovery codes must use cryptographically secure randomness");
+has(enroll, /replace_account_recovery_codes/i, "enrollment must replace hashes atomically");
+has(migration, /pg_advisory_xact_lock[\s\S]*p_replace_existing/i, "concurrent recovery enrollments must require explicit replacement");
+has(enroll, /recovery_codes: codes/i, "raw codes must be returned for one-time display");
+
+
+has(signup, /const digest = await sha256\(username\)[\s\S]*"u-" \+ digest \+ "@users\.combinze\.invalid"/i, "recovery username resolution must match the signup alias format");
+has(reset, /const usernameDigest = await sha256\(username\)[\s\S]*"u-" \+ usernameDigest \+ "@users\.combinze\.invalid"/i, "reset must resolve the exact same username alias used at signup");
+has(signup, /user_metadata: \{ username, auth_method: "username" \}/i, "signup must mark username accounts for the recovery eligibility check");
+
+has(reset, /lookup_username_auth_user/i, "reset must use the service-only username lookup");
+has(reset, /reserve_account_recovery_attempt/i, "reset must rate limit attempts");
+has(enroll, /"account:" \+ user\.email/, "enrollment rate limit must use the immutable internal Auth alias");
+has(reset, /"account:" \+ internalEmail/, "reset rate limit must use the same internal Auth alias");
+has(reset, /\.is\("consumed_at", null\)/i, "reset must consume codes only once with an atomic conditional update");
+has(reset, /updateUserById\(user\.id, \{ password: newPassword \}\)/i, "reset must update only the resolved Auth user");
+has(reset, /if \(updateError\) return json\(\{ error:/i, "a failed Auth password update must not be reported as success");
+has(reset, /This code cannot be reused/i, "failed password updates must explain that the consumed code cannot be reused");
+if (/Contact support for safe re-enrollment/i.test(reset)) fail("reset must not promise an unimplemented support recovery path");
+
+has(reset, /const generic = \{ success: true/i, "invalid usernames and codes must not reveal account existence");
+has(reset, /Cache-Control.*no-store/i, "recovery responses must not be cached");
+if (!frontend.includes('id="forgotPasswordLink"')) fail("sign-in screen must expose the recovery path");
+if (!frontend.includes('id="recoveryResetPanel"')) fail("sign-in screen must provide the recovery reset panel");
+if (!frontend.includes('const ACCOUNT_RECOVERY_PROXY_BASE_URL=""')) fail("live recovery calls must remain on Supabase until the proxy is deployed");
+if (!frontend.includes("function accountRecoveryEndpoint(action)")) fail("frontend must centralize recovery endpoint selection");
+if (!frontend.includes('SUPABASE_URL+"/functions/v1/account-recovery-"+action')) fail("selector must preserve the existing direct recovery endpoint");
+if (!frontend.includes('proxy.origin+"/recovery/"+action')) fail("selector must construct the dedicated Worker route");
+if (!frontend.includes('fetch(accountRecoveryEndpoint("reset")')) fail("sign-in reset must use the centralized recovery endpoint selector");
+if (!frontend.includes('fetch(accountRecoveryEndpoint("enroll")')) fail("settings enrollment must use the centralized recovery endpoint selector");
+if (!frontend.includes("function accountRecoveryHeaders(extra)")) fail("recovery request headers must be centralized");
+if (!frontend.includes("if(!ACCOUNT_RECOVERY_PROXY_BASE_URL.trim())headers.apikey=SUPABASE_KEY;")) fail("only direct Supabase recovery requests may send the publishable API key");
+if (!frontend.includes("headers:accountRecoveryHeaders()")) fail("reset must use least-privilege recovery headers");
+if (!frontend.includes("headers:accountRecoveryHeaders(auth)")) fail("enrollment must use least-privilege recovery headers and preserve its bearer token");
+
+if (!frontend.includes('row("Security and login","Manage recovery codes for username accounts"')) fail("account settings must link to recovery controls");
+if (!frontend.includes('output.value=data.recovery_codes.join')) fail("recovery codes must be displayed as a one-time list");
+if (/(?:localStorage|sessionStorage)\.(?:setItem|getItem)\([^\n]*recovery/i.test(frontend)) fail("recovery codes or recovery credentials must never be stored in browser storage");
+
+
+has(proxyVerifier, /crypto\.subtle\.verify\("HMAC"/i, "shared verifier must authenticate the HMAC");
+has(proxyVerifier, /Math\.abs\(nowSeconds - seconds\) > 60/i, "shared verifier must reject stale timestamps");
+has(proxyVerifier, /\.join\("\\n"\)/i, "shared verifier must use newline-delimited canonicalization");
+has(proxyVerifier, /path !== expectedPath/i, "shared verifier must bind the signature to the expected function path");
+has(proxyVerifier, /requestPath\.startsWith\("\/functions\/v1\/"\)[\s\S]*requestPath\.slice\("\/functions\/v1"\.length\)/i, "shared verifier must normalize the optional public gateway prefix");
+has(proxy, /const signaturePath=path\.startsWith/i, "proxy must derive a function-relative signature path");
+has(proxy, /\["POST",signaturePath,timestamp,nonce,bodyHash,authorizationHash,ip\]/i, "proxy must sign the normalized function-relative path and bearer-token digest");
+has(proxy, /authorizationHash=await sha\(enc\.encode\(auth\|\|""\)\)/i, "proxy must hash the exact forwarded authorization header");
+has(proxyVerifier, /const authorization = req\.headers\.get\("authorization"\) \|\| ""/i, "verifier must read the forwarded authorization header");
+has(proxyVerifier, /authorizationDigest[\s\S]*crypto\.subtle\.digest[\s\S]*authorization\)/i, "verifier must hash the exact forwarded authorization header");
+has(proxyVerifier, /bodyHash, authorizationHash, ip/i, "verifier canonical message must bind authorization hash");
+has(proxyVerifier, /req\.method !== "POST"/i, "shared verifier must reject non-POST methods");
+has(proxyMigration, /account_recovery_proxy_nonces[\s\S]*primary key[\s\S]*expires_at/i, "proxy nonce storage must enforce unique one-time nonces");
+has(proxyMigration, /alter table public\.account_recovery_proxy_nonces enable row level security/i, "proxy nonce storage must enable RLS");
+has(proxyMigration, /revoke all on table public\.account_recovery_proxy_nonces from public, anon, authenticated/i, "client roles must not access proxy nonce storage");
+has(proxyMigration, /revoke all on table public\.account_recovery_proxy_nonces from public, anon, authenticated, service_role/i, "service_role must use only the nonce-consumption RPC, not direct table privileges");
+has(proxyMigration, /consume_account_recovery_proxy_nonce[\s\S]*on conflict\(nonce\) do nothing[\s\S]*return found/i, "nonce consumption must be atomic and reject replays");
+has(proxy, /CF-Connecting-IP/i, "proxy must use the Cloudflare edge visitor-IP header");
+has(proxy, /"Origin":origin/i, "proxy must forward the validated site origin to Supabase");
+has(proxy, /RECOVERY_PROXY_HMAC_SECRET/i, "proxy must require a dedicated signing secret");
+has(proxy, /redirect:"manual"/i, "proxy must not follow upstream redirects");
+has(proxy, /AbortSignal\.timeout\(10_000\)/i, "proxy must bound its upstream request duration");
+has(proxy, /function safeSupabaseOrigin[\s\S]*url\.protocol!=="https:"[\s\S]*url\.pathname!=="\/"/i, "proxy must reject non-HTTPS or path-bearing upstream URLs");
+
+console.log("Account recovery security checks passed.");

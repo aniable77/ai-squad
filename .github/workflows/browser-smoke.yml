@@ -5,10 +5,9 @@ on:
     workflows: ["Deploy Combinze to GitHub Pages"]
     types: [completed]
     branches: [main]
+  # Run the real browser suite for every PR, not only changes to the test itself.
   pull_request:
-    paths:
-      - ".github/workflows/browser-smoke.yml"
-      - "scripts/browser-smoke.mjs"
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -43,7 +42,7 @@ jobs:
         run: |
           npm install --no-save playwright@1.56.1
           npx playwright install --with-deps chromium
-      - name: Test deployed Combinze in Chromium
+      - name: Test Combinze in Chromium
         env:
           COMBINZE_BASE_URL: ${{ github.event_name == 'pull_request' && 'http://127.0.0.1:4173' || 'https://aniable77.github.io/ai-squad' }}
         run: node scripts/browser-smoke.mjs
