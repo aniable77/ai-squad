@@ -41,4 +41,14 @@ Set the matching `RECOVERY_PROXY_HMAC_SECRET`, plus existing recovery secrets, o
 
 The Wrangler config intentionally has no route and disables the workers.dev endpoint. An operator must add an approved custom route after validating the hostname and Cloudflare zone. Do not expose a public route before secrets and Supabase verification are complete.
 
-The frontend must not be switched until the proxy is deployed and tested end-to-end. Deploying function-side signature enforcement and the frontend change must be coordinated so that account recovery is never unintentionally left without a working path. This repository change does not deploy, configure secrets, apply migrations, or modify production.
+Use this no-downtime rollout order only after an isolated end-to-end test environment and an approved operator are available:
+
+1. Apply the nonce migration and configure the matching secrets on Supabase and the Worker.
+2. Deploy the Worker route and test its forwarding against disposable accounts while the Edge Functions still accept the existing direct requests.
+3. Switch the frontend to the Worker and verify enrollment and reset through the proxy with disposable accounts.
+4. Deploy the hardened Edge Functions and their config immediately afterward. Confirm that direct calls without a valid HMAC/nonce are rejected, while Worker-proxied calls continue to succeed.
+5. Monitor both successful and rejected recovery attempts, and keep the PR/deployment reversible until the acceptance checks pass.
+
+The interval before step 4 is a compatibility phase, not the completed security posture: the old direct Edge Function path remains available until signature enforcement is deployed. Do not leave the rollout paused in that state. Do not deploy function-side signature enforcement before the Worker route and frontend are ready, because existing direct recovery calls would fail.
+
+The frontend must not be switched until the proxy is deployed and tested end-to-end. This repository change does not deploy, configure secrets, apply migrations, or modify production.
