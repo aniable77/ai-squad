@@ -526,7 +526,11 @@ try {
 
   // Validate unsupported and oversized local files are rejected with a useful alert.
   const unexpectedRequestsBeforeValidation = mockedUnexpectedWorkerRequests;
-  const unsupportedDialogPromise = page.waitForEvent("dialog");
+  const unsupportedDialogPromise = page.waitForEvent("dialog").then(async dialog => {
+    const result = { type: dialog.type(), message: dialog.message() };
+    await dialog.accept();
+    return result;
+  });
   const unsupportedChooserPromise = page.waitForEvent("filechooser");
   await page.locator("#attachFilesBtn").click();
   const unsupportedChooser = await unsupportedChooserPromise;
@@ -536,15 +540,18 @@ try {
     buffer: Buffer.from("not an accepted bitmap attachment")
   });
   const unsupportedDialog = await unsupportedDialogPromise;
-  assert.equal(unsupportedDialog.type(), "alert", "Unsupported file types should show a validation alert");
-  assert.match(unsupportedDialog.message(), /use an image, PDF, or text\/code document/i,
+  assert.equal(unsupportedDialog.type, "alert", "Unsupported file types should show a validation alert");
+  assert.match(unsupportedDialog.message, /use an image, PDF, or text\/code document/i,
     "Unsupported file alert should explain accepted file categories");
-  await unsupportedDialog.accept();
   await page.locator("#attachmentPreview").waitFor({ state: "hidden", timeout: 5000 });
   assert.equal(await page.locator("#attachmentPreview .attachment-chip").count(), 0,
     "Unsupported files must not leave a preview chip");
 
-  const oversizedDialogPromise = page.waitForEvent("dialog");
+  const oversizedDialogPromise = page.waitForEvent("dialog").then(async dialog => {
+    const result = { type: dialog.type(), message: dialog.message() };
+    await dialog.accept();
+    return result;
+  });
   const oversizedChooserPromise = page.waitForEvent("filechooser");
   await page.locator("#attachFilesBtn").click();
   const oversizedChooser = await oversizedChooserPromise;
@@ -554,10 +561,9 @@ try {
     buffer: Buffer.alloc(2 * 1024 * 1024 + 1, "x")
   });
   const oversizedDialog = await oversizedDialogPromise;
-  assert.equal(oversizedDialog.type(), "alert", "Files above 2 MB should show a validation alert");
-  assert.match(oversizedDialog.message(), /2 MB or smaller/i,
+  assert.equal(oversizedDialog.type, "alert", "Files above 2 MB should show a validation alert");
+  assert.match(oversizedDialog.message, /2 MB or smaller/i,
     "Oversized-file alert should state the 2 MB limit");
-  await oversizedDialog.accept();
   await page.locator("#attachmentPreview").waitFor({ state: "hidden", timeout: 5000 });
   assert.equal(await page.locator("#attachmentPreview .attachment-chip").count(), 0,
     "Oversized files must not leave a preview chip");
@@ -573,7 +579,11 @@ try {
   })));
   await page.waitForFunction(() => document.querySelectorAll("#attachmentPreview .attachment-chip").length === 4,
     null, { timeout: 5000 });
-  const fifthFileDialogPromise = page.waitForEvent("dialog");
+  const fifthFileDialogPromise = page.waitForEvent("dialog").then(async dialog => {
+    const result = { type: dialog.type(), message: dialog.message() };
+    await dialog.accept();
+    return result;
+  });
   const fifthFileChooserPromise = page.waitForEvent("filechooser");
   await page.locator("#attachFilesBtn").click();
   const fifthFileChooser = await fifthFileChooserPromise;
@@ -583,10 +593,9 @@ try {
     buffer: Buffer.from("Fifth local note")
   });
   const fifthFileDialog = await fifthFileDialogPromise;
-  assert.equal(fifthFileDialog.type(), "alert", "A fifth attachment should trigger the max-files alert");
-  assert.match(fifthFileDialog.message(), /up to 4 files per message/i,
+  assert.equal(fifthFileDialog.type, "alert", "A fifth attachment should trigger the max-files alert");
+  assert.match(fifthFileDialog.message, /up to 4 files per message/i,
     "Max-files alert should state the four-file limit");
-  await fifthFileDialog.accept();
   assert.equal(await page.locator("#attachmentPreview .attachment-chip").count(), 4,
     "Rejecting a fifth file should preserve the four accepted previews");
   for (let i = 0; i < 4; i++) {
