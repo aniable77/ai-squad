@@ -479,6 +479,49 @@ try {
   await page.waitForFunction(() => !document.getElementById("app").classList.contains("menu-open"),
     null, { timeout: 5000 });
 
+  // Verify local attachment selection and removal without sending a message.
+  const chatRequestsBeforeAttachments = mockedChatRequests.length;
+  const imageRequestsBeforeAttachments = mockedImageRequests;
+
+  const textFileChooser = page.waitForEvent("filechooser");
+  await page.locator("#attachFilesBtn").click();
+  const textChooser = await textFileChooser;
+  await textChooser.setFiles({
+    name: "notes.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Local attachment preview test.")
+  });
+  const textChip = page.locator("#attachmentPreview .attachment-chip").filter({ hasText: "notes.txt" });
+  await textChip.waitFor({ state: "visible", timeout: 5000 });
+  assert.equal(await page.locator("#attachmentPreview").isVisible(), true,
+    "Selecting a text file should reveal the local attachment preview");
+  await textChip.locator("button").click();
+  await page.locator("#attachmentPreview").waitFor({ state: "hidden", timeout: 5000 });
+  assert.equal(await page.locator("#attachmentPreview .attachment-chip").count(), 0,
+    "Removing a text attachment should clear its preview chip");
+
+  const imageFileChooser = page.waitForEvent("filechooser");
+  await page.locator("#attachFilesBtn").click();
+  const imageChooser = await imageFileChooser;
+  await imageChooser.setFiles({
+    name: "tiny-preview.gif",
+    mimeType: "image/gif",
+    buffer: Buffer.from("R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=", "base64")
+  });
+  const imageChip = page.locator("#attachmentPreview .attachment-chip").filter({ hasText: "tiny-preview.gif" });
+  await imageChip.waitFor({ state: "visible", timeout: 5000 });
+  assert.ok((await imageChip.locator("img").getAttribute("src")).startsWith("data:image/gif;base64,"),
+    "Selecting a GIF should render a local thumbnail preview");
+  await imageChip.locator("button").click();
+  await page.locator("#attachmentPreview").waitFor({ state: "hidden", timeout: 5000 });
+  assert.equal(await page.locator("#attachmentPreview .attachment-chip").count(), 0,
+    "Removing an image attachment should clear its preview chip");
+
+  assert.equal(mockedChatRequests.length, chatRequestsBeforeAttachments,
+    "Selecting and removing attachments must not submit a chat request");
+  assert.equal(mockedImageRequests, imageRequestsBeforeAttachments,
+    "Selecting and removing attachments must not submit an image request");
+
   // Sweep real phone widths, including narrow devices and the wider modern phones.
   for (const width of [320, 360, 375, 390, 430]) {
     await page.setViewportSize({ width, height: 844 });
