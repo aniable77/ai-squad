@@ -148,12 +148,13 @@ has(wrangler, /class_name\s*=\s*"RecoveryIpRateLimiter"/, "recovery Worker must 
 has(wrangler, /new_sqlite_classes\s*=\s*\["RecoveryIpRateLimiter"\]/, "recovery Worker must create the SQLite Durable Object namespace");
 has(proxy, /idFromName\("recovery-ip-shard-" \+ ipKey\.slice\(0, 2\)\)/i, "hashed source IPs must map deterministically into the fixed 256-shard Durable Object pool");
 has(proxy, /X-Recovery-IP-Hash/i, "Worker must pass only a hashed source-IP rate-limit key");
+has(proxy, /await hmac\([\s\S]*?recovery-ip-rate-limit:/i, "source-IP rate-limit identifiers must use a domain-separated HMAC pseudonym");
 has(proxy, /ip_hash TEXT NOT NULL[\s\S]*created_at INTEGER NOT NULL/i, "shared limiter storage must partition event rows by hashed IP");
 has(proxy, /WHERE ip_hash = \? AND created_at > \?/i, "shared limiter must enforce a separate rolling-hour window per IP");
 has(proxy, /transactionSync\([\s\S]*?SELECT COUNT\(\*\)[\s\S]*?INSERT INTO recovery_ip_events/i, "IP rate-limit read-modify-write must be transactional");
 if (/idFromName\(ipKey\)/.test(proxy) || /idFromName\("shared-recovery-ip-limiter"\)/.test(proxy)) fail("rate-limit Durable Object namespace must remain fixed and sharded");
 has(wrangler, /^preview_urls\s*=\s*false$/m, "recovery Worker scaffold must disable preview/version URLs");
-has(rollout, /Durable Object/i, "rollout must require the globally shared Durable Object rate limiter");
+has(rollout, /Durable Object/i, "rollout must require the fixed sharded Durable Object rate limiter");
 has(rollout, /20[- ]requests[- ]per[- ]hour/i, "rollout must specify the shared 20-per-hour source-IP ceiling");
 has(rollout, /audited support process/i, "rollout must require an approved audited support process for consumed-code failures");
 has(rollout, /MFA is active/i, "rollout must require MFA on authorized operators before handling recovery secrets");
