@@ -295,6 +295,42 @@ try {
   assert.equal(restoredCollaboration.messages.filter(message => message.role === "assistant").length, 4,
     "All four specialist replies should survive reload");
 
+  // Verify local chat management through the actual mobile UI.
+  // This changes only the isolated guest browser context; no cloud account is used.
+  const renamedTitle = "Renamed All Four Discussion";
+  const renameDialog = page.waitForEvent("dialog");
+  await page.locator("#mobileRenameChat").click();
+  const prompt = await renameDialog;
+  assert.equal(prompt.type(), "prompt", "Rename action should request a conversation title");
+  await prompt.accept(renamedTitle);
+  await page.waitForFunction(title => {
+    const chats = JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]");
+    return chats.some(chat => chat.title === title);
+  }, renamedTitle);
+  assert.equal((await page.locator("#currentTitle").textContent()).trim(), renamedTitle,
+    "Renaming should update the current conversation title");
+
+  await page.locator("#chatSearch").fill("Renamed All Four");
+  assert.equal(await page.locator("#chatList .chat-item").count(), 1,
+    "Conversation search should filter the sidebar to the matching chat");
+  assert.equal((await page.locator("#chatList .chat-item .chat-title").first().textContent()).trim(), renamedTitle,
+    "Filtered chat result should show the renamed title");
+  await page.locator("#chatSearch").fill("");
+  assert.equal(await page.locator("#chatList .chat-item").count(), 2,
+    "Clearing conversation search should restore both chats");
+
+  await page.locator("#chatList .chat-item").filter({ hasText: testPrompt }).click();
+  assert.equal((await page.locator("#currentTitle").textContent()).trim(), testPrompt,
+    "Selecting a different conversation should change the active title");
+  await page.locator("#messages .turn.assistant-turn .turn-text")
+    .filter({ hasText: MOCK_CHAT_REPLY })
+    .waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#chatList .chat-item").filter({ hasText: renamedTitle }).click();
+  assert.equal((await page.locator("#currentTitle").textContent()).trim(), renamedTitle,
+    "The renamed All Four conversation should remain selectable");
+  assert.equal(await page.locator("#messages .turn.assistant-turn").count(), 4,
+    "Switching back should restore all four specialist responses");
+
   // Sweep real phone widths, including narrow devices and the wider modern phones.
   for (const width of [320, 360, 375, 390, 430]) {
     await page.setViewportSize({ width, height: 844 });
