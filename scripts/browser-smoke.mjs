@@ -70,6 +70,37 @@ try {
     "Invalid recovery input must show local validation feedback"
   );
   assert.deepEqual(recoveryRequests, [], "Invalid recovery input must not send a network request");
+
+  let interceptedRecovery;
+  await page.route("**/functions/v1/account-recovery-reset", async route => {
+    interceptedRecovery = {
+      url: route.request().url(),
+      method: route.request().method(),
+      payload: route.request().postDataJSON(),
+      hasApiKey: Boolean(route.request().headers()["apikey"])
+    };
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ success: true })
+    });
+  });
+  await page.locator("#recoveryCode").fill("a".repeat(32));
+  await page.locator("#recoveryNewPassword").fill("safe-test-password");
+  await page.locator("#recoveryResetSubmit").click();
+  await page.waitForFunction(() =>
+    document.getElementById("recoveryResetStatus")?.textContent.includes("Return to sign in")
+  );
+  assert.equal(interceptedRecovery?.method, "POST");
+  assert.ok(interceptedRecovery?.url.endsWith("/functions/v1/account-recovery-reset"));
+  assert.deepEqual(interceptedRecovery?.payload, {
+    username: "test_user",
+    recovery_code: "a".repeat(32),
+    new_password: "safe-test-password"
+  });
+  assert.equal(interceptedRecovery?.hasApiKey, true, "pre-proxy compatibility mode must include the public Supabase API key");
+  assert.equal(recoveryRequests.length, 1, "Valid input should issue exactly one intercepted recovery request");
+  await page.unroute("**/functions/v1/account-recovery-reset");
   await page.locator("#recoveryResetCancel").click();
   assert.equal(await page.locator("#recoveryResetPanel").isVisible(), false);
   assert.equal(await page.locator("#authForm").isVisible(), true);
