@@ -311,3 +311,39 @@ This checkpoint records the additional guest workflows merged after the earlier 
 - The Pages workflow publishes only its explicit nine-file allowlist; `LAUNCH_READINESS.md` remains internal.
 
 No production Supabase settings, migrations, Auth users, Cloudflare Worker routes or secrets, paid AI requests, Stripe configuration, or billing state were changed by these tests or this documentation checkpoint.
+
+## Verified guest export and composer keyboard checkpoint (2026-12-19)
+
+This checkpoint supersedes prior guest-browser-suite coverage notes where newer behavior is now included in the latest deployed main revision.
+
+### Main branch and deployed verification
+
+- Current main commit: `ce955d8d4692c67903ce9c0d8ed50ee9d8f99c27`.
+- Frontend validation run `50543946367` completed successfully.
+- GitHub Pages deployment run `50543946305` completed successfully.
+- Post-deployment Chromium browser smoke run `50544032485` completed successfully against that deployed revision.
+- PR #172 preview validation and browser runs `50543848997` and `50543849003` passed.
+- PR #173 preview validation and browser runs `50543709511` and `50543709466` passed.
+
+### Guest data export verification
+
+- The browser test invokes the actual guest “Export all chats & projects” action and reads the resulting JSON download.
+- It verifies conversation text, guest project records, and attachment metadata are preserved.
+- It verifies generated image data URIs, raw attachment text, and `attachmentData` fields are omitted from the exported JSON, and checks the export app/schema metadata and binary-omission notice.
+- The test uses synthetic guest data and intercepted AI routes only. It does not export any real user account or cloud data.
+
+### Composer keyboard verification
+
+- `Shift+Enter` inserts a newline and does not send a request.
+- `Enter` submits exactly one mocked chat request with the full multiline prompt.
+- The multiline user message is saved in the guest transcript and restored after reload; reloading does not send another request.
+- The test normalizes intentional paragraph spacing in the rendered rich-text display while separately asserting the exact saved prompt and request payload.
+
+### Isolation and remaining limits
+
+- The deployed browser suite continues to intercept AI Worker requests; no live model or image generation is used.
+- Export and keyboard tests use isolated guest browser state. No authenticated account or production cloud write is involved.
+- These checks do not establish authenticated cloud export, signed-in account data portability, OAuth/signup/login, live model/image service behavior, attachment processing on the real service, account recovery/deletion, admin authorization, or billing.
+- Existing recovery, deletion, privacy/terms, and Stripe release gates recorded above remain unchanged.
+
+This documentation update is internal-only. `LAUNCH_READINESS.md` remains outside the explicit GitHub Pages public-file allowlist. No production service settings, secrets, accounts, data, or billing state were changed.
