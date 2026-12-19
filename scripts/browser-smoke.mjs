@@ -772,6 +772,85 @@ try {
   assert.equal(mockedUnexpectedWorkerRequests, unexpectedRequestsBeforeValidation,
     "Local attachment validation must not send any unexpected Worker request");
 
+  // Send a guest message with text + image attachments through the mocked Worker.
+  const attachmentPrompt = "Summarize these attached test files.";
+  const attachmentContent = "Local attachment send payload.";
+  const attachmentImageData = "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
+  const chatRequestsBeforeSend = mockedChatRequests.length;
+  const textAttachmentChooserPromise = page.waitForEvent("filechooser");
+  await page.locator("#attachFilesBtn").click();
+  const textAttachmentChooser = await textAttachmentChooserPromise;
+  await textAttachmentChooser.setFiles([
+    {
+      name: "brief.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from(attachmentContent)
+    },
+    {
+      name: "pixel.gif",
+      mimeType: "image/gif",
+      buffer: Buffer.from(attachmentImageData.split(",")[1], "base64")
+    }
+  ]);
+  await page.waitForFunction(() => document.querySelectorAll("#attachmentPreview .attachment-chip").length === 2,
+    null, { timeout: 5000 });
+  await page.locator("#userInput").fill(attachmentPrompt);
+  await page.locator("#sendBtn").click();
+  await page.locator("#messages .turn.assistant-turn .turn-text")
+    .filter({ hasText: MOCK_CHAT_REPLY })
+    .last()
+    .waitFor({ state: "visible", timeout: 20000 });
+  await page.waitForFunction(() => document.getElementById("sendBtn")?.disabled === false);
+  assert.equal(await page.locator("#attachmentPreview").isVisible(), false,
+    "Sending a message should clear the selected attachment preview");
+  assert.equal(await page.locator("#attachmentPreview .attachment-chip").count(), 0,
+    "Sent attachments should no longer remain in the composer");
+
+  assert.equal(mockedChatRequests.length, chatRequestsBeforeSend + 1,
+    "Sending one message with attachments should make one intercepted chat request");
+  const attachmentRequest = mockedChatRequests.at(-1);
+  assert.equal(attachmentRequest.agent, "thinker", "The attachment request should use the selected Thinker specialist");
+  assert.equal(attachmentRequest.message, attachmentPrompt, "The attachment request should include the typed prompt");
+  assert.deepEqual(attachmentRequest.attachments, [
+    {
+      name: "brief.txt",
+      type: "text/plain",
+      data: attachmentContent,
+      kind: "text"
+    },
+    {
+      name: "pixel.gif",
+      type: "image/gif",
+      data: attachmentImageData,
+      kind: "image"
+    }
+  ], "The mocked Worker request should contain both prepared attachment payloads");
+
+  const attachmentChat = await page.evaluate(title => {
+    const chats = JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]");
+    return chats.find(chat => chat.title === title);
+  }, testPrompt);
+  assert.ok(attachmentChat, "The guest conversation should remain locally persisted");
+  const savedAttachmentMessage = attachmentChat.messages.find(message =>
+    message.role === "user" && message.content === attachmentPrompt
+  );
+  assert.ok(savedAttachmentMessage, "The attachment prompt should be saved as a user message");
+  assert.deepEqual(savedAttachmentMessage.attachments, [
+    { name: "brief.txt", type: "text/plain", size: Buffer.byteLength(attachmentContent) },
+    { name: "pixel.gif", type: "image/gif", size: Buffer.from(attachmentImageData.split(",")[1], "base64").length }
+  ], "The local conversation should persist attachment metadata without raw file contents");
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#app").waitFor({ state: "visible", timeout: 15000 });
+  await page.waitForFunction(() => document.getElementById("chatCount")?.textContent === "1");
+  const restoredAttachments = page.locator("#messages .turn.user-turn .turn-attachments .turn-attachment-file");
+  await restoredAttachments.filter({ hasText: "brief.txt" }).waitFor({ state: "visible", timeout: 10000 });
+  await restoredAttachments.filter({ hasText: "pixel.gif" }).waitFor({ state: "visible", timeout: 10000 });
+  assert.equal(await restoredAttachments.count(), 2,
+    "Both attachment names should be visible in the restored guest transcript");
+  assert.equal(mockedChatRequests.length, chatRequestsBeforeSend + 1,
+    "Reloading a saved attachment message must not resend the chat request");
+
   // Verify guest Saved Prompts can be added, restored, used without auto-send, and deleted.
   await page.locator("#menuBtn").click();
   await page.waitForFunction(() => document.querySelector(".sidebar").getBoundingClientRect().left >= -1,
