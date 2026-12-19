@@ -1,12 +1,18 @@
 name = "combinze-account-recovery-proxy"
 main = "src/index.ts"
 compatibility_date = "2026-12-19"
-workers_dev = false
+workers_dev = true
 preview_urls = false
 
-# Add a production route only after selecting and verifying the recovery hostname.
-# Example (replace with an approved hostname and zone):
-# routes = [{ pattern = "recovery.example.com/*", zone_name = "example.com" }]
+# This Cloudflare account has no DNS zone attached. Use the stable workers.dev
+# hostname, and keep preview/version URLs disabled.
+[[durable_objects.bindings]]
+name = "RECOVERY_IP_LIMITER"
+class_name = "RecoveryIpRateLimiter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RecoveryIpRateLimiter"]
 
 [vars]
 ALLOWED_ORIGIN = "https://aniable77.github.io"
