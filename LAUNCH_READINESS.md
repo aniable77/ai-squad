@@ -192,3 +192,47 @@ This section supersedes earlier recovery-PR and main-branch status statements ab
 - Account deletion remains unimplemented; privacy/terms drafts remain internal; Stripe billing remains an incomplete draft; and authenticated/live-feature acceptance testing remains a separate requirement.
 - Do not upgrade a paid plan, activate billing, publish legal terms, or expose a recovery Worker without the responsible account holder/operator's explicit approval and the required review.
 
+
+
+## Verified browser-smoke expansion and deployment (2026-12-19)
+
+This checkpoint supersedes the earlier browser-coverage statements above for the current main revision.
+
+### Main branch and deployed app
+
+- Current main commit: `66f1d53f85ce49dbc3c9d797cee20700aef2268f`.
+- Frontend validation run `50541455970` completed successfully.
+- GitHub Pages deployment run `50541455946` completed successfully.
+- Post-deployment Chromium browser smoke run `50541491018` completed successfully against the deployed main revision.
+- PR #149 added guest-chat rename, sidebar search, and conversation-switch/persistence coverage. Its preview validation and browser runs (`50540874611`, `50540874614`), main validation/deployment (`50540946092`, `50540946057`), and post-deployment smoke (`50540992501`) passed.
+- PR #150 added local empty-image-prompt validation. Its preview validation and browser runs (`50541037231`, `50541037233`), main validation/deployment (`50541105311`, `50541105406`), and post-deployment smoke (`50541147119`) passed.
+- PR #151 added guest-mode conversation deletion coverage. Its preview validation and browser runs (`50541230093`, `50541230199`), main validation/deployment (`50541316713`, `50541316613`), and post-deployment smoke (`50541391209`) passed.
+- The current main commit also contains a successful mocked Image Creator flow with guest-chat persistence and reload coverage. PR #152 was closed without merging; commit `66f1d53f85ce49dbc3c9d797cee20700aef2268f` is the current source of truth for those test additions.
+
+### Current automated guest/UI coverage
+
+- Intro stacking, signup/login UI toggles without credential submission, guest entry, onboarding skip, and composer availability.
+- Single-specialist mocked chat and All Four collaboration, including four specialist replies, peer-review requests, attribution, persistence, and reload.
+- Mobile chat rename, sidebar search, switching between saved chats, and guest-mode deletion with confirmation and correct fallback to the remaining conversation.
+- Image Creator blank-prompt validation with no Worker request, plus a successful fixed mock response that verifies the submitted prompt, accessible image output, local persistence, and reload without a second image request.
+- Responsive layout checks across phone widths 320, 360, 375, 390, and 430 pixels; tablet widths 768 and 1024 pixels; and desktop separation, along with status/support routes and uncaught browser errors.
+
+### Test isolation and limitations
+
+- All Combinze Worker calls in the browser smoke suite are intercepted by Playwright. Unexpected Worker paths fail closed.
+- The Supabase conversations REST endpoint is also intercepted. The guest-delete test asserts that no cloud DELETE is attempted.
+- Empty image prompts are rejected locally. The successful image test returns a fixed tiny test image from the mock; it does not call the live image Worker or consume AI image credits.
+- Guest-mode deletion verifies only local conversation deletion. It does not verify signed-in cloud deletion, account deletion, Auth account removal, or any cross-service retention process.
+- These checks do not establish successful real OAuth, authenticated username signup/login, real model responses, live image generation, attachment processing, authenticated cloud sync, recovery, account deletion, admin authorization, or billing. Those remain separate controlled acceptance tests.
+
+### Unchanged launch gates
+
+- PR #143 (account recovery) remains a draft and is not production-ready. No recovery migration or Edge Function has been applied to production, no recovery Worker route or secrets are configured, and no eligible non-production Supabase environment is available. The hosted runtime, replay, ingress, session, and disposable-account gates described above remain required.
+- PR #144 contains internal Privacy Notice and Terms drafts only. Responsible operator details, age/guardian disclosures, retention/provider handling, and qualified review remain open. Do not publish these drafts as effective legal terms.
+- PR #145 is an internal account-deletion runbook only. Account deletion implementation and staging acceptance remain outstanding.
+- Older recovery drafts #116 and #125 remain duplicate review work and must not be merged independently.
+- PR #1 remains an incomplete Stripe billing scaffold. Pricing, end-to-end subscription lifecycle, webhook validation/idempotency, and server-side entitlement enforcement remain unimplemented; billing is not active.
+
+The Pages build script continues to publish only its explicit nine-file allowlist. `LAUNCH_READINESS.md` remains internal and is not part of the public Pages artifact.
+
+No production Supabase settings, secrets, migrations, Auth users, Cloudflare Worker routes, paid AI requests, Stripe configuration, or billing state were changed by this checkpoint.
