@@ -15,6 +15,7 @@ const mockedImagePrompts = [];
 let mockedUsageRequests = 0;
 let mockedImageRequests = 0;
 let mockedCloudConversationDeleteRequests = 0;
+let mockedCloudMemoryRequests = 0;
 
 // Keep every Combinze Worker call inside this test isolated. In particular,
 // never send a real AI request or touch production usage/account data.
@@ -94,6 +95,16 @@ await page.route("https://xijmhboevhtjqlirdsoc.supabase.co/rest/v1/conversations
     status: 503,
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ error: "Cloud conversation requests are blocked in this guest smoke test." })
+  });
+});
+
+// Guest memory must remain device-local. Intercept any attempted cloud memory request.
+await page.route("https://xijmhboevhtjqlirdsoc.supabase.co/rest/v1/squad_memories**", async route => {
+  mockedCloudMemoryRequests++;
+  await route.fulfill({
+    status: 503,
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ error: "Cloud memory requests are blocked in this guest smoke test." })
   });
 });
 
@@ -521,6 +532,84 @@ try {
     "Selecting and removing attachments must not submit a chat request");
   assert.equal(mockedImageRequests, imageRequestsBeforeAttachments,
     "Selecting and removing attachments must not submit an image request");
+
+  // Verify guest Squad memory controls save, toggle, edit, and delete only local data.
+  // A fail-closed Supabase route above detects and blocks any accidental cloud request.
+  await page.locator("#menuBtn").click();
+  await page.waitForFunction(() => document.querySelector(".sidebar").getBoundingClientRect().left >= -1,
+    null, { timeout: 5000 });
+  await page.locator('[data-view="settings"]').click();
+  await page.locator("#featureModal").waitFor({ state: "visible" });
+  const memorySettingsRow = page.locator("#featureContent .feature-row").filter({ hasText: "Squad memory" });
+  await memorySettingsRow.getByRole("button", { name: "Manage" }).click();
+  const memoryToggle = page.locator('#featureContent input[type="checkbox"]');
+  await memoryToggle.waitFor({ state: "visible" });
+  assert.equal(await memoryToggle.isChecked(), true, "Guest Squad memory should start enabled by default");
+  await memoryToggle.uncheck();
+  assert.equal(await page.locator('#featureContent [role="status"]').textContent(),
+    "Memory is off; saved notes are kept but not used in replies.",
+    "Disabling Squad memory should explain that saved notes are retained");
+  assert.equal(await page.evaluate(() => localStorage.getItem("combinze_squad_memory_enabled_guest")), "0",
+    "Disabling Squad memory should persist the guest preference locally");
+  await memoryToggle.check();
+  assert.equal(await page.evaluate(() => localStorage.getItem("combinze_squad_memory_enabled_guest")), "1",
+    "Re-enabling Squad memory should persist the guest preference locally");
+
+  const memoryText = "Prefers clear, step-by-step coding explanations.";
+  const editedMemoryText = "Prefers concise, step-by-step coding explanations.";
+  const memoryInput = page.locator('#featureContent textarea[placeholder="Add a preference for the Squad to remember…"]');
+  await memoryInput.fill(memoryText);
+  await page.locator("#featureContent button").filter({ hasText: "Add memory" }).click();
+  await page.waitForFunction(text => {
+    const items = JSON.parse(localStorage.getItem("combinze_squad_memory_guest") || "[]");
+    return items.length === 1 && items[0].text === text;
+  }, memoryText);
+  assert.equal(await page.locator('#featureContent [role="status"]').textContent(), "Memory saved.",
+    "Adding a guest memory should show a saved status");
+  const memoryEdit = page.locator("#featureContent .feature-row textarea").first();
+  await memoryEdit.fill(editedMemoryText);
+  await page.locator("#featureContent .feature-row").getByRole("button", { name: "Save edit" }).click();
+  await page.waitForFunction(text => {
+    const items = JSON.parse(localStorage.getItem("combinze_squad_memory_guest") || "[]");
+    return items.length === 1 && items[0].text === text;
+  }, editedMemoryText);
+  assert.equal(await page.evaluate(() => localStorage.getItem("combinze_squad_memory_enabled_guest")), "1",
+    "Editing a memory should not change the enabled preference");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#app").waitFor({ state: "visible", timeout: 15000 });
+  const persistedGuestMemory = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("combinze_squad_memory_guest") || "[]")
+  );
+  assert.equal(persistedGuestMemory.length, 1, "The guest memory should survive a page reload");
+  assert.equal(persistedGuestMemory[0].text, editedMemoryText, "The edited guest memory should survive a page reload");
+
+  await page.locator("#menuBtn").click();
+  await page.waitForFunction(() => document.querySelector(".sidebar").getBoundingClientRect().left >= -1,
+    null, { timeout: 5000 });
+  await page.locator('[data-view="settings"]').click();
+  await page.locator("#featureModal").waitFor({ state: "visible" });
+  await page.locator("#featureContent .feature-row").filter({ hasText: "Squad memory" })
+    .getByRole("button", { name: "Manage" }).click();
+  assert.equal(await page.locator("#featureContent .feature-row textarea").first().inputValue(), editedMemoryText,
+    "The memory manager should render the saved edited note after reload");
+  const deleteMemoryDialog = page.waitForEvent("dialog").then(async confirmation => {
+    assert.equal(confirmation.type(), "confirm", "Deleting a memory should require confirmation");
+    await confirmation.accept();
+  });
+  await page.locator("#featureContent .feature-row").getByRole("button", { name: "Delete" }).click();
+  await deleteMemoryDialog;
+  await page.waitForFunction(() =>
+    JSON.parse(localStorage.getItem("combinze_squad_memory_guest") || "[]").length === 0
+  );
+  assert.equal(await page.locator('#featureContent [role="status"]').textContent(), "Memory deleted.",
+    "Deleting a guest memory should show a confirmation status");
+  assert.equal(mockedCloudMemoryRequests, 0,
+    "Guest memory add, edit, and delete must not call the Supabase squad_memories endpoint");
+  await page.locator("#featureClose").click();
+  assert.equal(await page.locator("#featureModal").isVisible(), false, "The memory settings modal should close normally");
+  await page.locator("#menuBtn").click();
+  await page.waitForFunction(() => !document.getElementById("app").classList.contains("menu-open"),
+    null, { timeout: 5000 });
 
   // Sweep real phone widths, including narrow devices and the wider modern phones.
   for (const width of [320, 360, 375, 390, 430]) {
