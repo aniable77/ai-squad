@@ -174,7 +174,10 @@ export default {
     // when requests arrive from many different source IPs.
     try {
       const ipKey = await sha(enc.encode(ip.trim().toLowerCase()));
-      const limiterId = env.RECOVERY_IP_LIMITER.idFromName("shared-recovery-ip-limiter");
+      // Route each hashed IP deterministically into one of 256 fixed shards.
+// This avoids both per-IP namespace growth and a single global hot object.
+      const shardId = "recovery-ip-shard-" + ipKey.slice(0, 2);
+      const limiterId = env.RECOVERY_IP_LIMITER.idFromName(shardId);
       const limiter = env.RECOVERY_IP_LIMITER.get(limiterId);
       const limitResponse = await limiter.fetch(
         "https://recovery-rate-limit.internal/consume",
