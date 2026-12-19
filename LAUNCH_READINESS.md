@@ -236,3 +236,48 @@ This checkpoint supersedes the earlier browser-coverage statements above for the
 The Pages build script continues to publish only its explicit nine-file allowlist. `LAUNCH_READINESS.md` remains internal and is not part of the public Pages artifact.
 
 No production Supabase settings, secrets, migrations, Auth users, Cloudflare Worker routes, paid AI requests, Stripe configuration, or billing state were changed by this checkpoint.
+
+## Verified attachment submission and deployment checkpoint (2026-12-19)
+
+This checkpoint supersedes earlier references above to the deployed guest browser suite and records the current `main` revision after PR #168.
+
+### Main branch and deployed site
+
+- Current main commit: `11111bc7a241360633aabf72b10e48a496cadca1`.
+- Frontend validation run `50543085364` completed successfully.
+- GitHub Pages deployment run `50543085377` completed successfully.
+- Post-deployment Chromium browser smoke run `50543142701` completed successfully against that deployed revision.
+- PR #168 preview validation and Chromium runs `50542980937` and `50542980948` passed before merge.
+
+### Newly verified attachment behavior
+
+- The attachment-send test selects a synthetic text file and GIF through the actual browser file chooser, then sends them with a guest chat prompt.
+- The Playwright mock verifies the exact prepared attachment payloads reach the intercepted `/chat` request. The real AI Worker is never contacted.
+- The guest conversation stores attachment name, MIME type, and byte size only. Raw text and image data are not persisted in the local transcript.
+- The composer preview clears after send. After reload, both attachment names return in the corresponding user message, exactly once each, and the chat request is not repeated.
+- The test exposed and fixed a duplicated attachment-render block in `index.html`; each saved attachment is now displayed once.
+
+### Current automated guest/UI coverage
+
+The deployed Chromium suite now exercises the guest/mobile shell, responsive layouts, single-specialist chat, All Four collaboration and peer review, chat rename/search/switch/delete, guest Projects CRUD, Squad Memory, Saved Prompts, assistant feedback, mocked image success and temporary failure/retry, empty image-prompt validation, and attachment workflows.
+
+Attachment coverage includes local text/GIF preview and removal, unsupported type rejection, the 2 MB per-file limit, the four-file maximum, rejection of a fifth file, and mocked chat submission with local metadata-only persistence.
+
+### Isolation boundaries and limitations
+
+- All Combinze AI Worker requests in the browser suite are intercepted by Playwright; unexpected Worker paths fail closed. Image success and failure are deterministic mock responses, not live model/image requests.
+- Guest conversation, Projects, and Squad Memory cloud endpoints are intercepted fail-closed; guest tests assert that no corresponding cloud writes occur.
+- All attachment fixtures are synthetic and generated in memory. No user files are uploaded, and no real AI request or paid usage is triggered.
+- This suite does not prove authenticated OAuth/signup/login, signed-in cross-device cloud sync, real model responses, live image generation, live attachment processing, account recovery, account deletion, admin authorization, or billing. Those remain separate controlled acceptance tests.
+
+### Unchanged launch gates
+
+- PR #143 account recovery remains a draft. No production recovery migration, Edge Function, Worker route, or recovery secret is configured. Hosted-runtime, ingress/WAF, replay, disposable-account, and post-reset session acceptance gates remain outstanding.
+- PR #144 privacy/terms material remains internal draft content pending accurate operator/contact, age/guardian, retention/provider disclosures, responsible adult/operator approval, and qualified legal review.
+- PR #145 remains an account-deletion runbook only; implementation and non-production acceptance remain outstanding.
+- Older recovery drafts #116 and #125 remain duplicate work and must not be merged independently.
+- PR #1 remains an incomplete Stripe billing scaffold. Pricing, lifecycle, webhook validation/idempotency, and server-side entitlement enforcement are not complete; billing is not active.
+
+The Pages workflow continues to publish only its explicit nine-file allowlist. `LAUNCH_READINESS.md` remains excluded from the public Pages artifact.
+
+No production Supabase settings, migrations, Auth users, Cloudflare Worker routes or secrets, paid AI requests, Stripe configuration, or billing state were changed by this documentation checkpoint.
