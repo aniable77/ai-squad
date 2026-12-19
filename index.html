@@ -1403,7 +1403,7 @@ const SUPABASE_KEY="sb_publishable_gIJWfjFpcTjwjDSmKiy3-Q_zqsMbJA-";
 const ACCOUNT_RECOVERY_PROXY_BASE_URL=""; // Set only after the dedicated recovery Worker route is deployed and verified.
 function accountRecoveryEndpoint(action){
  if(action!=="enroll"&&action!=="reset")throw new Error("Unsupported account recovery action.");
- const base=ACCOUNT_RECOVERY_PROXY_BASE_URL.trim().replace(/\\/+$/,"");
+ const base=ACCOUNT_RECOVERY_PROXY_BASE_URL.trim().replace(/\/+$/,"");
  if(!base)return SUPABASE_URL+"/functions/v1/account-recovery-"+action;
  const proxy=new URL(base);
  if(proxy.protocol!=="https:"||proxy.pathname!=="/"||proxy.search||proxy.hash||proxy.username||proxy.password)throw new Error("The recovery proxy URL must be a secure origin.");
