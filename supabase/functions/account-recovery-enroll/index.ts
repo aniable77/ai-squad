@@ -101,7 +101,12 @@ Deno.serve(async (req: Request) => {
     const caller = createClient(url, anonKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data: authData, error: authError } = await caller.auth.getUser(token);
     const user = authData.user;
-    if (authError || !user?.id || !user.email || !user.email.endsWith("@users.combinze.invalid") || user.user_metadata?.auth_method !== "username") {
+    // Eligibility comes from the exact server-generated username alias, not
+    // user-editable user_metadata.
+    const internalUsernameEmail =
+      typeof user?.email === "string" &&
+      /^u-[0-9a-f]{64}@users\.combinze\.invalid$/.test(user.email);
+    if (authError || !user?.id || !internalUsernameEmail) {
       return json({ error: "Recovery codes are currently available for username/password accounts only." }, 403);
     }
 
