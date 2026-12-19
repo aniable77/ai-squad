@@ -30,6 +30,14 @@ const valid = await signedRequest();
 const accepted = await verifyRecoveryProxySignature(valid, body, pathName, secret, now);
 assert.deepEqual(accepted, { ip, nonce, expiresAt: new Date((now + 120) * 1000).toISOString() });
 
+const enrollPath = "/functions/v1/account-recovery-enroll";
+const enrollRequest = await signedRequest({ route: enrollPath });
+assert.deepEqual(
+  await verifyRecoveryProxySignature(enrollRequest, body, enrollPath, secret, now),
+  { ip, nonce, expiresAt: new Date((now + 120) * 1000).toISOString() },
+  "enrollment route signature must verify independently",
+);
+
 assert.equal(await verifyRecoveryProxySignature(await signedRequest(), body + " ", pathName, secret, now), null, "body tampering rejected");
 assert.equal(await verifyRecoveryProxySignature(await signedRequest({ timestamp: String(now - 61) }), body, pathName, secret, now), null, "stale signature rejected");
 assert.equal(await verifyRecoveryProxySignature(await signedRequest({ route: "/functions/v1/account-recovery-enroll" }), body, pathName, secret, now), null, "wrong path rejected");
