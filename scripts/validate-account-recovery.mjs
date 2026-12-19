@@ -85,8 +85,11 @@ has(reset, /const generic = \{ success: true/i, "invalid usernames and codes mus
 has(reset, /Cache-Control.*no-store/i, "recovery responses must not be cached");
 if (!frontend.includes('id="forgotPasswordLink"')) fail("sign-in screen must expose the recovery path");
 if (!frontend.includes('id="recoveryResetPanel"')) fail("sign-in screen must provide the recovery reset panel");
-if (!frontend.includes('/functions/v1/account-recovery-reset')) fail("sign-in screen must call the recovery reset function");
-if (!frontend.includes('/functions/v1/account-recovery-enroll')) fail("settings screen must call the recovery enrollment function");
+has(frontend, /const ACCOUNT_RECOVERY_PROXY_BASE_URL=""/i, "live recovery calls must remain on Supabase until the proxy is deployed");
+has(frontend, /function accountRecoveryEndpoint\\(action\\)[\\s\\S]*?SUPABASE_URL+"\\/functions\\/v1\\/account-recovery-"+action[\\s\\S]*?proxy\\.origin+"\\/recovery\\/"+action/i, "endpoint selector must support direct and secure proxy routes");
+has(frontend, /fetch\\(accountRecoveryEndpoint\\("reset"\\)/i, "sign-in reset must use the centralized recovery endpoint selector");
+has(frontend, /fetch\\(accountRecoveryEndpoint\\("enroll"\\)/i, "settings enrollment must use the centralized recovery endpoint selector");
+
 if (!frontend.includes('row("Security and login","Manage recovery codes for username accounts"')) fail("account settings must link to recovery controls");
 if (!frontend.includes('output.value=data.recovery_codes.join')) fail("recovery codes must be displayed as a one-time list");
 if (/(?:localStorage|sessionStorage)\.(?:setItem|getItem)\([^\n]*recovery/i.test(frontend)) fail("recovery codes or recovery credentials must never be stored in browser storage");
