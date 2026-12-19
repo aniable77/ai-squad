@@ -15,6 +15,7 @@ const mockedImagePrompts = [];
 let mockedUsageRequests = 0;
 let mockedImageRequests = 0;
 let mockedCloudConversationDeleteRequests = 0;
+let mockedUnexpectedWorkerRequests = 0;
 let mockedCloudMemoryRequests = 0;
 
 // Keep every Combinze Worker call inside this test isolated. In particular,
@@ -80,6 +81,7 @@ await page.route("https://combinze-agent-router.reedyjhaddon.workers.dev/**", as
     return;
   }
 
+  mockedUnexpectedWorkerRequests++;
   await route.fulfill({
     status: 404,
     headers: { ...corsHeaders, "content-type": "application/json" },
@@ -640,6 +642,89 @@ try {
   await page.waitForFunction(() => !document.getElementById("app").classList.contains("menu-open"),
     null, { timeout: 5000 });
 
+  // Validate unsupported and oversized local files are rejected with a useful alert.
+  const unexpectedRequestsBeforeValidation = mockedUnexpectedWorkerRequests;
+  const unsupportedDialogPromise = page.waitForEvent("dialog").then(async dialog => {
+    const result = { type: dialog.type(), message: dialog.message() };
+    await dialog.accept();
+    return result;
+  });
+  const unsupportedChooserPromise = page.waitForEvent("filechooser");
+  await page.locator("#attachFilesBtn").click();
+  const unsupportedChooser = await unsupportedChooserPromise;
+  await unsupportedChooser.setFiles({
+    name: "unsupported.bmp",
+    mimeType: "image/bmp",
+    buffer: Buffer.from("not an accepted bitmap attachment")
+  });
+  const unsupportedDialog = await unsupportedDialogPromise;
+  assert.equal(unsupportedDialog.type, "alert", "Unsupported file types should show a validation alert");
+  assert.match(unsupportedDialog.message, /use an image, PDF, or text\/code document/i,
+    "Unsupported file alert should explain accepted file categories");
+  await page.locator("#attachmentPreview").waitFor({ state: "hidden", timeout: 5000 });
+  assert.equal(await page.locator("#attachmentPreview .attachment-chip").count(), 0,
+    "Unsupported files must not leave a preview chip");
+
+  const oversizedDialogPromise = page.waitForEvent("dialog").then(async dialog => {
+    const result = { type: dialog.type(), message: dialog.message() };
+    await dialog.accept();
+    return result;
+  });
+  const oversizedChooserPromise = page.waitForEvent("filechooser");
+  await page.locator("#attachFilesBtn").click();
+  const oversizedChooser = await oversizedChooserPromise;
+  await oversizedChooser.setFiles({
+    name: "too-large.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.alloc(2 * 1024 * 1024 + 1, "x")
+  });
+  const oversizedDialog = await oversizedDialogPromise;
+  assert.equal(oversizedDialog.type, "alert", "Files above 2 MB should show a validation alert");
+  assert.match(oversizedDialog.message, /2 MB or smaller/i,
+    "Oversized-file alert should state the 2 MB limit");
+  await page.locator("#attachmentPreview").waitFor({ state: "hidden", timeout: 5000 });
+  assert.equal(await page.locator("#attachmentPreview .attachment-chip").count(), 0,
+    "Oversized files must not leave a preview chip");
+
+  // Four files are allowed, while a fifth is rejected and leaves existing selections intact.
+  const fourFileChooserPromise = page.waitForEvent("filechooser");
+  await page.locator("#attachFilesBtn").click();
+  const fourFileChooser = await fourFileChooserPromise;
+  await fourFileChooser.setFiles([1, 2, 3, 4].map(index => ({
+    name: `note-${index}.txt`,
+    mimeType: "text/plain",
+    buffer: Buffer.from(`Local note ${index}`)
+  })));
+  await page.waitForFunction(() => document.querySelectorAll("#attachmentPreview .attachment-chip").length === 4,
+    null, { timeout: 5000 });
+  const fifthFileDialogPromise = page.waitForEvent("dialog").then(async dialog => {
+    const result = { type: dialog.type(), message: dialog.message() };
+    await dialog.accept();
+    return result;
+  });
+  const fifthFileChooserPromise = page.waitForEvent("filechooser");
+  await page.locator("#attachFilesBtn").click();
+  const fifthFileChooser = await fifthFileChooserPromise;
+  await fifthFileChooser.setFiles({
+    name: "note-5.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Fifth local note")
+  });
+  const fifthFileDialog = await fifthFileDialogPromise;
+  assert.equal(fifthFileDialog.type, "alert", "A fifth attachment should trigger the max-files alert");
+  assert.match(fifthFileDialog.message, /up to 4 files per message/i,
+    "Max-files alert should state the four-file limit");
+  assert.equal(await page.locator("#attachmentPreview .attachment-chip").count(), 4,
+    "Rejecting a fifth file should preserve the four accepted previews");
+  for (let i = 0; i < 4; i++) {
+    await page.locator("#attachmentPreview .attachment-chip").first().locator("button").click();
+  }
+  await page.locator("#attachmentPreview").waitFor({ state: "hidden", timeout: 5000 });
+  assert.equal(await page.locator("#attachmentPreview .attachment-chip").count(), 0,
+    "Removing all accepted files should clear every preview chip");
+  assert.equal(mockedUnexpectedWorkerRequests, unexpectedRequestsBeforeValidation,
+    "Local attachment validation must not send any unexpected Worker request");
+
   // Sweep real phone widths, including narrow devices and the wider modern phones.
   for (const width of [320, 360, 375, 390, 430]) {
     await page.setViewportSize({ width, height: 844 });
@@ -706,7 +791,7 @@ try {
   } finally {
     await desktopPage.close();
   }
-  console.log("Browser smoke checks passed: mobile intro stacking, auth/guest entry, mocked single-specialist chat, All Four collaboration/peer review and persistence, phone viewport sweep, mobile drawer, desktop separation, no horizontal overflow, status/support routes, and no uncaught page errors.");
+  console.log("Browser smoke checks passed: mobile intro/auth/guest entry; mocked specialist and All Four collaboration; chat rename/search/switch/delete; image validation and mocked generation persistence; guest memory toggle/add/edit/delete/reload; local text/GIF attachment previews and type/size/count limits; feedback persistence; phone/tablet/desktop layouts; status/support routes; no uncaught page errors.");
 } finally {
   await browser.close();
 }
