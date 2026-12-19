@@ -10,6 +10,7 @@ page.on("pageerror", error => failures.push(error.message));
 const MOCK_CHAT_REPLY = "Mocked Thinker reply: the guest conversation flow completed.";
 const mockedChatRequests = [];
 let mockedUsageRequests = 0;
+let mockedImageRequests = 0;
 
 // Keep every Combinze Worker call inside this test isolated. In particular,
 // never send a real AI request or touch production usage/account data.
@@ -40,6 +41,16 @@ await page.route("https://combinze-agent-router.reedyjhaddon.workers.dev/**", as
         limit: 20,
         resetAt: new Date(Date.now() + 60 * 60 * 1000).toISOString()
       })
+    });
+    return;
+  }
+
+  if (url.pathname === "/image" && request.method() === "POST") {
+    mockedImageRequests++;
+    await route.fulfill({
+      status: 404,
+      headers: { ...corsHeaders, "content-type": "application/json" },
+      body: JSON.stringify({ error: "Image requests are not enabled in this smoke test." })
     });
     return;
   }
@@ -349,6 +360,24 @@ try {
     "The renamed All Four conversation should remain selectable");
   assert.equal(await page.locator("#messages .turn.assistant-turn").count(), 4,
     "Switching back should restore all four specialist responses");
+
+  // Open Image Creator and verify an empty prompt is rejected locally.
+  // The existing Worker interception fails closed; a blank prompt must not reach /image.
+  await page.locator("#toolsTrigger").click();
+  await page.locator("#createImageTool").waitFor({ state: "visible" });
+  await page.locator("#createImageTool").click();
+  await page.locator("#imageModal").waitFor({ state: "visible" });
+  await page.locator("#imagePrompt").fill("");
+  await page.locator("#generateImageBtn").click();
+  await page.locator("#imageStatus").filter({ hasText: "Describe the image first." })
+    .waitFor({ state: "visible", timeout: 5000 });
+  assert.equal(mockedImageRequests, 0,
+    "An empty image prompt must be rejected without making a Worker request");
+  assert.equal(await page.locator("#imageModal").isVisible(), true,
+    "The image dialog should remain open after empty-prompt validation");
+  await page.locator("#closeImageModal").click();
+  assert.equal(await page.locator("#imageModal").isVisible(), false,
+    "The image dialog should close from its close control");
 
   // Sweep real phone widths, including narrow devices and the wider modern phones.
   for (const width of [320, 360, 375, 390, 430]) {
