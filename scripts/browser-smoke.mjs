@@ -18,6 +18,7 @@ let mockedImageRequests = 0;
 let mockedCloudConversationDeleteRequests = 0;
 let mockedUnexpectedWorkerRequests = 0;
 let mockedCloudMemoryRequests = 0;
+let mockedCloudProjectRequests = 0;
 
 // Keep every Combinze Worker call inside this test isolated. In particular,
 // never send a real AI request or touch production usage/account data.
@@ -116,6 +117,16 @@ await page.route("https://xijmhboevhtjqlirdsoc.supabase.co/rest/v1/squad_memorie
     status: 503,
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ error: "Cloud memory requests are blocked in this guest smoke test." })
+  });
+});
+
+// Fail closed on cloud project sync: guest project CRUD must remain local.
+await page.route("https://xijmhboevhtjqlirdsoc.supabase.co/rest/v1/projects**", async route => {
+  mockedCloudProjectRequests++;
+  await route.fulfill({
+    status: 503,
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ error: "Cloud project requests are blocked in this guest smoke test." })
   });
 });
 
@@ -838,6 +849,67 @@ try {
   await page.locator("#userInput").fill("");
   assert.equal(mockedChatRequests.length, chatRequestsBeforeSavedPromptUse,
     "Clearing the composer after using a prompt must not make a chat request");
+
+  // Verify guest Projects support create, rename, persistence, and delete without cloud sync.
+  await page.locator("#menuBtn").click();
+  await page.waitForFunction(() => document.querySelector(".sidebar").getBoundingClientRect().left >= -1,
+    null, { timeout: 5000 });
+  await page.locator('[data-view="projects"]').click();
+  await page.locator("#featureModal").waitFor({ state: "visible" });
+  const initialCloudProjectRequests = mockedCloudProjectRequests;
+  const projectName = "Browser Smoke Project";
+  const renamedProjectName = "Browser Smoke Project Updated";
+  await page.locator("#projectNameInput").fill(projectName);
+  await page.locator("#featureContent button").filter({ hasText: "Create project" }).click();
+  await page.waitForFunction(name => {
+    const projects = JSON.parse(localStorage.getItem("combinze_projects") || "[]");
+    return projects.length === 1 && projects[0].name === name;
+  }, projectName);
+  assert.equal(await page.locator("#featureContent .feature-row").filter({ hasText: projectName }).count(), 1,
+    "Creating a guest project should render it in the project list");
+
+  const renameProjectDialog = page.waitForEvent("dialog").then(async prompt => {
+    assert.equal(prompt.type(), "prompt", "Renaming a project should request a new name");
+    await prompt.accept(renamedProjectName);
+  });
+  await page.locator("#featureContent .feature-row").filter({ hasText: projectName })
+    .getByRole("button", { name: "Rename" }).click();
+  await renameProjectDialog;
+  await page.waitForFunction(name => {
+    const projects = JSON.parse(localStorage.getItem("combinze_projects") || "[]");
+    return projects.length === 1 && projects[0].name === name;
+  }, renamedProjectName);
+  assert.equal(await page.locator("#featureContent .feature-row").filter({ hasText: renamedProjectName }).count(), 1,
+    "Renaming a guest project should update the project list");
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#app").waitFor({ state: "visible", timeout: 15000 });
+  const restoredProjects = await page.evaluate(() => JSON.parse(localStorage.getItem("combinze_projects") || "[]"));
+  assert.equal(restoredProjects.length, 1, "The guest project should survive reload");
+  assert.equal(restoredProjects[0].name, renamedProjectName, "The renamed guest project should survive reload");
+
+  await page.locator("#menuBtn").click();
+  await page.waitForFunction(() => document.querySelector(".sidebar").getBoundingClientRect().left >= -1,
+    null, { timeout: 5000 });
+  await page.locator('[data-view="projects"]').click();
+  await page.locator("#featureModal").waitFor({ state: "visible" });
+  const deleteProjectDialog = page.waitForEvent("dialog").then(async confirmation => {
+    assert.equal(confirmation.type(), "confirm", "Deleting a project should require confirmation");
+    await confirmation.accept();
+  });
+  await page.locator("#featureContent .feature-row").filter({ hasText: renamedProjectName })
+    .getByRole("button", { name: "Delete" }).click();
+  await deleteProjectDialog;
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem("combinze_projects") || "[]").length === 0);
+  assert.equal(mockedCloudProjectRequests, initialCloudProjectRequests,
+    "Guest project create, rename, and delete must not contact the Supabase projects endpoint");
+  assert.equal(await page.locator("#featureContent .feature-note").filter({ hasText: "Your projects will appear here." }).count(), 1,
+    "Deleting the only guest project should return the empty project state");
+
+  await page.locator("#featureClose").click();
+  await page.locator("#menuBtn").click();
+  await page.waitForFunction(() => !document.getElementById("app").classList.contains("menu-open"),
+    null, { timeout: 5000 });
 
   // Sweep real phone widths, including narrow devices and the wider modern phones.
   for (const width of [320, 360, 375, 390, 430]) {
