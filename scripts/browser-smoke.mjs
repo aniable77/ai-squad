@@ -1011,12 +1011,12 @@ try {
   assert.equal(mockedChatRequests.length, keyboardRequestsBefore,
     "Shift+Enter must not submit a chat request");
   await page.locator("#userInput").press("Enter");
-  await page.waitForFunction((count) => {
+  await page.waitForFunction(({ count, reply }) => {
     const rows = document.querySelectorAll("#messages .turn.assistant-turn");
     return rows.length > count && [...rows].some(row =>
-      row.querySelector(".turn-text")?.textContent.includes(MOCK_CHAT_REPLY)
+      row.querySelector(".turn-text")?.textContent.includes(reply)
     );
-  }, assistantTurnsBeforeKeyboard, { timeout: 20000 });
+  }, { count: assistantTurnsBeforeKeyboard, reply: MOCK_CHAT_REPLY }, { timeout: 20000 });
   await page.waitForFunction(() => document.getElementById("sendBtn")?.disabled === false);
   assert.equal(mockedChatRequests.length, keyboardRequestsBefore + 1,
     "Enter should submit exactly one chat request");
@@ -1036,7 +1036,7 @@ try {
   const restoredKeyboardMessage = page.locator("#messages .turn.user-turn .turn-text")
     .filter({ hasText: "First keyboard line" });
   await restoredKeyboardMessage.waitFor({ state: "visible", timeout: 10000 });
-  assert.equal(await restoredKeyboardMessage.textContent(), keyboardPrompt,
+  assert.equal(await restoredKeyboardMessage.last().innerText(), keyboardPrompt,
     "The multiline prompt should survive reload");
   assert.equal(mockedChatRequests.length, keyboardRequestsBefore + 1,
     "Reloading the keyboard-submitted message must not resend the request");
