@@ -97,8 +97,8 @@ export class RecoveryIpRateLimiter {
 
     const now = Date.now();
     const allowed = this.ctx.storage.transactionSync(() => {
-      // One shared Durable Object bounds namespace growth. Expired rows for
-      // every source IP are reaped before the per-IP count and insert.
+      // This shard bounds namespace growth. Expired rows for all IP keys
+      // assigned to this shard are reaped before the per-IP count and insert.
       this.ctx.storage.sql.exec(
         "DELETE FROM recovery_ip_events WHERE created_at <= ?",
         now - HOUR_MS,
