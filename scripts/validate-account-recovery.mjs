@@ -72,7 +72,9 @@ if (enrollProxyVerification < 0 || enrollAuthLookup < 0 || enrollProxyVerificati
   fail("enrollment must authenticate the proxy envelope and consume its nonce before any Supabase Auth lookup");
 }
 has(enroll, /signInWithPassword\(\{ email: user\.email, password: currentPassword \}\)/i, "enrollment must reverify the current password");
-has(enroll, /endsWith\("@users\.combinze\.invalid"\)/i, "enrollment must restrict recovery codes to username accounts");
+if (!enroll.includes("const internalUsernameEmail =") || !enroll.includes("/^u-[0-9a-f]{64}@users\\.combinze\\.invalid$/")) fail("enrollment must allow only canonical internal username aliases");
+if (!reset.includes("lookup.user.email !== internalEmail")) fail("reset must require the exact internally derived username alias");
+if (enroll.includes("user.user_metadata?.auth_method") || reset.includes("lookup.user.user_metadata?.auth_method")) fail("recovery eligibility must not depend on user-editable user_metadata");
 has(enroll, /crypto\.getRandomValues/i, "recovery codes must use cryptographically secure randomness");
 has(enroll, /replace_account_recovery_codes/i, "enrollment must replace hashes atomically");
 has(migration, /pg_advisory_xact_lock[\s\S]*p_replace_existing/i, "concurrent recovery enrollments must require explicit replacement");
