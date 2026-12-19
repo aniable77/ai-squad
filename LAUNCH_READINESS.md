@@ -145,3 +145,50 @@ No Supabase settings, production secrets, Worker code, database rows, user accou
 ### Next release gate
 
 Proceed from the passing guest/mobile UI suite to controlled authenticated and live-feature tests. Use disposable test accounts and avoid production writes or paid AI requests unless the account owner has approved the test plan and any associated cost. Keep recovery, account deletion, public privacy/terms, and billing as explicit launch gates rather than silently treating a green deploy as full launch readiness.
+
+
+## Verified release checkpoint (2026-12-19)
+
+This section supersedes earlier recovery-PR and main-branch status statements above where they differ. It records a read-only verification of the repository and GitHub Actions state on 2026-12-19.
+
+### Main branch and deployed app
+
+- The latest main commit at this check is `f15aee0a17546f72c0cfcae3665a48214b5747fa` (the documentation-only merge of PR #142, “record Dec 18 launch verification”).
+- Frontend validation for that main commit completed successfully (Actions run `50356824175`).
+- GitHub Pages deployment for that main commit completed successfully (Actions run `50356824121`).
+- The latest recorded deployed-main Chromium smoke test remains run `50242130875`, which passed against the app revision `0111212e54427de2cf775117a7c2beaa6598c763`. The later PR #142 change was documentation-only; it did not change the tested app code.
+- The deployed smoke suite verifies the guest/mobile UI shell and responsive layout. It does not verify authenticated OAuth, real account recovery, live AI requests, image generation, attachment processing, cloud sync, admin actions, or billing.
+
+### Current account-recovery branch
+
+- PR #143, “Account recovery — safely ported onto current main,” is open and remains a draft. Its head is `b2c4e5c769152a09faea0e51e68cbee645654900` on `port/account-recovery-onto-current-main`.
+- All three latest PR-head workflows completed successfully:
+  - Frontend validation: run `50537836982`.
+  - Isolated PostgreSQL migration/security tests: run `50537836979`. The job bootstrapped isolated roles/Auth schema, applied both recovery migrations, ran database assertions, and ran concurrent rate-limit and one-time-code race tests.
+  - Chromium browser smoke: run `50537837037`. The PR workflow served the proposed branch locally and completed its Chromium test step.
+- The PR browser test is a branch-preview test with mocked/intercepted recovery submission. It is not a live Supabase recovery test and did not modify a real account. Passing CI does not establish hosted recovery correctness.
+- PR #143 explicitly remains blocked from production release: no recovery migration has been applied to the live Supabase project; no recovery Edge Function is deployed; no Worker route is exposed; no recovery secrets are configured; and the frontend proxy URL remains empty.
+- The connected Supabase account has only the Combinze project, with no separate staging project. A development database branch was not created because branching requires a higher plan; no plan upgrade or charge was authorized.
+
+### Remaining release gates
+
+1. Obtain responsible adult/operator approval and an eligible non-production Supabase environment before any hosted recovery deployment or account testing. Do not use production accounts as test accounts.
+2. Provision the recovery-code pepper and separate proxy HMAC secret only through an approved secret-management interface. Do not place secrets in source, commits, issue comments, or chat.
+3. Select a dedicated recovery hostname; configure an upstream Cloudflare WAF/edge rate limit for both recovery routes; and verify trusted Cloudflare ingress IP handling and the absence of alternate route bypasses.
+4. Verify the real Supabase Edge Runtime path, gateway JWT behavior, Origin/body/bearer forwarding, nonce RPC, direct-call rejection, and replay protection in non-production.
+5. Run the disposable-account enrollment/reset acceptance suite, including invalid and reused codes, rate limits, concurrent requests, wrong Origin, proxy failures, and Auth password-update failures.
+6. Resolve and test session behavior after reset, including refresh-token reuse and the residual lifetime of already-issued access JWTs. Define a reviewed support/re-enrollment path for the case where a code is consumed but the Auth password update fails.
+7. Keep the PR in draft until those gates pass; a green CI run is not a reason to merge or deploy it.
+
+### Other open launch-readiness drafts
+
+- PR #144 contains internal Privacy Notice and Terms of Service drafts. It is not a published policy. Operator/contact details, age/guardian disclosures, retention, provider handling, and qualified review remain unresolved; do not publish these drafts as effective legal terms.
+- PR #145 contains an internal account-deletion implementation runbook. It documents known data stores, last-admin protection, idempotency, partial-failure handling, retention decisions, and acceptance-test requirements. It does not implement account deletion or authorize production deletion.
+- Older recovery drafts #116 and #125 are also still open. Do not merge them independently or treat them as current; reconcile duplicate recovery work only after maintainer review.
+
+### Deployment and operational safety
+
+- No production Supabase settings, migrations, Edge Functions, user accounts, Cloudflare Worker routes, secrets, billing configuration, or database rows were changed by this checkpoint.
+- Account deletion remains unimplemented; privacy/terms drafts remain internal; Stripe billing remains an incomplete draft; and authenticated/live-feature acceptance testing remains a separate requirement.
+- Do not upgrade a paid plan, activate billing, publish legal terms, or expose a recovery Worker without the responsible account holder/operator's explicit approval and the required review.
+
