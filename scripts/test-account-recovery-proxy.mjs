@@ -41,7 +41,21 @@ try {
   const good = await worker.fetch(makeRequest("/recovery/reset", { apikey: "untrusted-client-key", "X-Forwarded-For": "198.51.100.77" }), env);
   assert.equal(good.status, 200, "valid request should be forwarded");
   assert.match(limiterIds[0], /^recovery-ip-shard-[0-9a-f]{2}$/, "each visitor must map to one of 256 fixed Durable Object shards");
-  assert.match(limiterKeys[0], /^[0-9a-f]{64}$/, "the per-IP database key must be SHA-256 hashed");
+  assert.match(limiterKeys[0], /^[0-9a-f]{64}$/, "the per-IP database key must be a 256-bit keyed digest");
+  const limiterKeyMaterial = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const expectedLimiterDigest = new Uint8Array(await crypto.subtle.sign(
+    "HMAC",
+    limiterKeyMaterial,
+    new TextEncoder().encode("recovery-ip-rate-limit:203.0.113.8"),
+  ));
+  const expectedLimiterKey = [...expectedLimiterDigest].map(value => value.toString(16).padStart(2, "0")).join("");
+  assert.equal(limiterKeys[0], expectedLimiterKey, "per-IP bucket keys must be domain-separated HMACs, not guessable plain IP hashes");
   assert.equal(captured.url, "https://example.supabase.co/functions/v1/account-recovery-reset");
   assert.equal(captured.init.redirect, "manual", "proxy must not follow upstream redirects");
   assert.ok(captured.init.signal, "upstream fetch must have a bounded abort signal");
