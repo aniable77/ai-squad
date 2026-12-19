@@ -108,7 +108,8 @@ has(proxyVerifier, /Math\.abs\(nowSeconds - seconds\) > 60/i, "shared verifier m
 has(proxyVerifier, /\.join\("\\n"\)/i, "shared verifier must use newline-delimited canonicalization");
 has(proxyVerifier, /path !== expectedPath/i, "shared verifier must bind the signature to the expected function path");
 has(proxyVerifier, /requestPath\.startsWith\("\/functions\/v1\/"\)[\s\S]*requestPath\.slice\("\/functions\/v1"\.length\)/i, "shared verifier must normalize the optional public gateway prefix");
-has(proxy, /path\.startsWith\("\/functions\/v1\/"\)[\s\S]*path\.slice\("\/functions\/v1"\.length\)/i, "proxy must sign the same function-relative path accepted by Edge Runtime");
+has(proxy, /const signaturePath=path\.replace/i, "proxy must derive a function-relative signature path");
+has(proxy, /\["POST",signaturePath,timestamp,nonce,bodyHash,ip\]/i, "proxy must sign the normalized function-relative path");
 has(proxyVerifier, /req\.method !== "POST"/i, "shared verifier must reject non-POST methods");
 has(proxyMigration, /account_recovery_proxy_nonces[\s\S]*primary key[\s\S]*expires_at/i, "proxy nonce storage must enforce unique one-time nonces");
 has(proxyMigration, /alter table public\.account_recovery_proxy_nonces enable row level security/i, "proxy nonce storage must enable RLS");
