@@ -56,6 +56,7 @@ try {
   ));
   const expectedLimiterKey = [...expectedLimiterDigest].map(value => value.toString(16).padStart(2, "0")).join("");
   assert.equal(limiterKeys[0], expectedLimiterKey, "per-IP bucket keys must be domain-separated HMACs, not guessable plain IP hashes");
+  assert.equal(limiterIds[0], "recovery-ip-shard-" + expectedLimiterKey.slice(0, 2), "the keyed digest prefix must deterministically select the shard");
   assert.equal(captured.url, "https://example.supabase.co/functions/v1/account-recovery-reset");
   assert.equal(captured.init.redirect, "manual", "proxy must not follow upstream redirects");
   assert.ok(captured.init.signal, "upstream fetch must have a bounded abort signal");
@@ -124,6 +125,22 @@ try {
     secret,
   );
   assert.equal(enrollEnvelope?.ip, "203.0.113.8", "Supabase verifier must accept the exact Worker enrollment request");
+
+  const secondVisitorIp = "198.51.100.44";
+  const secondVisitor = await worker.fetch(
+    makeRequest("/recovery/reset", { "CF-Connecting-IP": secondVisitorIp }),
+    env,
+  );
+  assert.equal(secondVisitor.status, 200, "a second source IP should receive its own bucket");
+  assert.notEqual(limiterKeys[2], limiterKeys[0], "different source IPs must get different keyed bucket digests");
+  const secondVisitorDigest = new Uint8Array(await crypto.subtle.sign(
+    "HMAC",
+    limiterKeyMaterial,
+    new TextEncoder().encode("recovery-ip-rate-limit:" + secondVisitorIp),
+  ));
+  const secondVisitorKey = [...secondVisitorDigest].map(value => value.toString(16).padStart(2, "0")).join("");
+  assert.equal(limiterKeys[2], secondVisitorKey, "the second source IP must be keyed independently");
+  assert.equal(limiterIds[2], "recovery-ip-shard-" + secondVisitorKey.slice(0, 2), "the second source IP must route by its own keyed digest");
   allowAtEdge = false;
   captured = undefined;
   const deniedByLimiter = await worker.fetch(makeRequest("/recovery/reset"), env);
