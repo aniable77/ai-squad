@@ -4,7 +4,7 @@ This is an operator runbook, not authorization to change production. The separat
 
 ## Preconditions
 
-- Confirm the intended production Supabase project and Cloudflare account. The connected Supabase project is `xijmhboevhtjqlirdsoc`; the Cloudflare account has no DNS zones attached.
+- Confirm the intended production Supabase project and Cloudflare account. The connected Supabase project is `xijmhboevhtjqlirdsoc`; the Cloudflare account has no DNS zones attached. The account currently reports account-wide two-factor enforcement disabled. Before configuring recovery secrets, verify MFA is active for the authorized Cloudflare and Supabase operators; an account owner should coordinate account-wide enforcement only after all members are ready, to avoid lockouts.
 - Take and verify the normal database backup/restore checkpoint before applying additive migrations.
 - Confirm neither recovery migration is already applied, then apply `migrations/20261216213000_account_recovery_codes.sql` followed by `migrations/20261218120000_account_recovery_proxy_nonces.sql`.
 - Generate independent random values for `RECOVERY_CODE_PEPPER` and `RECOVERY_PROXY_HMAC_SECRET`, each with at least 32 bytes of entropy. Keep them out of source control, logs, CI, tickets, and chat.
