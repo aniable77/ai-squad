@@ -1,6 +1,6 @@
 # Username account recovery — implementation notes
 
-Status: implementation draft in PR #143 (port/account-recovery-onto-current-main) against current main. The latest checked PR revision passed frontend/security validation, isolated PostgreSQL migration and privilege assertions, concurrent rate-limit/code/nonce race tests, and Chromium browser smoke tests. This is still source-level and isolated-CI verification: no Supabase migration or Edge Function is deployed, no Worker route or secrets are configured, and the browser recovery submission is mocked. The feature is not live.
+Status: implementation draft in PR #143 (port/account-recovery-onto-current-main), rebased onto main at commit 58c06d7a7fb5d699f53d93aa764bcfd8a9885815. The previous tested revision b2c4e5c769152a09faea0e51e68cbee645654900 passed frontend/security validation, isolated PostgreSQL migration and privilege assertions, and Chromium browser smoke tests on 2026-12-19. The current rebase head d0a1d14533f3505224b81047bd7beec82ebe8c75 has not yet received a fresh CI run; in particular, the later bounded nonce-cleanup SQL/test changes were not covered by that prior run. This remains source-level and isolated-CI verification only: no Supabase migration or Edge Function is deployed, no Worker route or secrets are configured, and the browser recovery submission is mocked. The feature is not live.
 
 ## What is included
 
@@ -44,7 +44,7 @@ The proxy requires a separate, independently generated RECOVERY_PROXY_HMAC_SECRE
 - No recovery secrets have been configured.
 - A Cloudflare WAF/edge rate-limit rule has not been configured. Before publishing the Worker route, both recovery paths must share a per-source-IP counter so abusive requests are blocked before the Worker creates signed nonces or invokes Supabase. Target the application's 20-per-hour IP ceiling where the plan supports it; otherwise configure an equivalent upstream control. Log first, then enforce after reviewing normal traffic. Availability and supported periods vary by plan.
 - The proxy route must be reachable only through the intended Cloudflare edge. Verify the platform-supplied CF-Connecting-IP value and prevent workers.dev or direct route bypass.
-- A Supabase staging branch could not be created because database branching requires Pro or above. The approved hourly branch estimate did not authorize a Pro plan upgrade; no branch was created and no branch charges started. Continue with isolated CI until an eligible non-production environment is available.
+- A Supabase staging branch could not be created because database branching requires Pro or above. The organization is currently on the Free plan; no upgrade or paid resource was authorized. Continue with isolated CI until an eligible non-production environment is available.
 
 ## Required release gates
 
@@ -53,9 +53,9 @@ The proxy requires a separate, independently generated RECOVERY_PROXY_HMAC_SECRE
 3. Deploy the Worker only after selecting a recovery hostname, configuring the edge rate limit, adding the custom route, and confirming workers_dev remains disabled.
 4. Verify the real Supabase Edge Runtime pathname, gateway JWT behavior, Origin forwarding, signed bearer hash, and service-role nonce RPC using disposable accounts.
 5. Test enrollment and reset end-to-end: current-password verification, one-time display, explicit regeneration, valid/invalid/reused codes, wrong password, unknown username, wrong origin, oversized bodies, direct-call rejection, replay, concurrency, and rate limits.
-6. Verify post-reset session behavior using disposable accounts, including refresh-token reuse and residual lifetime of already-issued access JWTs. Do not claim immediate global logout without evidence.
+6. Verify post-reset session behavior using disposable accounts, including refresh-token reuse and residual access-token lifetime of already-issued access JWTs. Do not claim immediate global logout without evidence.
 7. Define and verify an audited support process for the case where a recovery code is consumed but the Auth password update fails. No support-assisted re-enrollment procedure is implemented.
-8. Complete the coordinated Worker/frontend/Edge Function rollout and rollback steps in cloudflare/account-recovery-proxy/ROLLOUT.md. Do not merge or deploy this draft until all release gates pass.
+8. Complete the coordinated Worker/frontend/Edge Function rollout and rollback steps in cloudflare/account-recovery-proxy/ROLLOUT.md. Do not merge or deploy this draft until all gates pass.
 
 ## Known limitations
 
