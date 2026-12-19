@@ -206,7 +206,9 @@ try {
   const workspaceOverflow = await page.evaluate(() => {
     const viewport = document.documentElement.clientWidth;
     return [...document.querySelectorAll("#app *")].flatMap(el => {
-      if (el.closest(".sidebar") || el.id === "backdrop") return [];
+      // The squad wallpaper is decorative, clipped by its own overflow-hidden layer,
+      // and pointer-events:none; animated orbit icons may extend outside its box.
+      if (el.closest(".sidebar") || el.closest(".squad-wallpaper") || el.id === "backdrop") return [];
       const style = getComputedStyle(el);
       const rect = el.getBoundingClientRect();
       if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0) return [];
