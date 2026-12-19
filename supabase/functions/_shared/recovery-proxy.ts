@@ -17,7 +17,9 @@ export async function verifyRecoveryProxySignature(
   const ip = req.headers.get("x-recovery-proxy-ip") || "";
   const signature = req.headers.get("x-recovery-proxy-signature") || "";
   const seconds = Number(timestamp);
-  const path = new URL(req.url).pathname;
+  // Supabase may expose the function-relative pathname inside Edge Runtime;
+  // normalize the public gateway prefix when it is present.
+  const path = new URL(req.url).pathname.replace(/^\\/functions\\/v1(?=\\/)/, "");
 
   if (!secret || new TextEncoder().encode(secret).length < 32 ||
       path !== expectedPath || req.method !== "POST" ||
