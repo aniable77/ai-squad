@@ -22,6 +22,10 @@ A live Supabase catalog inspection confirmed that `conversations.user_id`, `proj
 
 This is a read-only schema/policy inspection, not an end-to-end deletion test. It does not prove backup/provider log erasure, D1 cleanup in production, immediate token revocation, or that a live Auth Admin DELETE succeeds. Recheck after any schema change and before enabling the endpoint.
 
+## Browser-local cleanup
+
+After the server confirms Auth deletion, the browser clears the account-scoped chat, project, saved-memory, memory-migration, and saved-prompt keys. It removes the deleted user's matching email/username from the remembered sign-in list and invalidates the active account scope before clearing storage, so background sync tasks that check the account scope can stop writing under the deleted account. The browser then signs out locally. This is client-side cleanup; it does not erase other browser profiles or devices.
+
 ## Failure handling
 
 - Origin, bearer, fresh-auth, administrator, rate-limit, body-size, and confirmation checks occur before destructive operations.
