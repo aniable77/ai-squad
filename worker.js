@@ -37,7 +37,7 @@ async function handleAccountDeletion(request,env,origin){
   try{body=await request.json();}catch{return json({error:"Request body must be valid JSON."},400,origin);}
   if(!body||typeof body!=="object"||Array.isArray(body)||body.confirmation!=="DELETE MY ACCOUNT")return json({error:"Type the exact confirmation phrase to continue."},400,origin);
   const authorization=request.headers.get("Authorization")||"";
-  const bearer=authorization.match(/^Bearer\\s+([^\\s]+)$/);
+  const bearer=authorization.match(/^Bearer\s+([^\s]+)$/);
   if(!bearer)return json({error:"Sign in to delete your account."},401,origin);
   const token=bearer[1];
   const supabaseUrl="https://xijmhboevhtjqlirdsoc.supabase.co";
@@ -65,10 +65,14 @@ async function handleAccountDeletion(request,env,origin){
     if(adminRows.length)return json({error:"Transfer administrator access before deleting this account."},409,origin);
   }catch(e){console.error("Account deletion administrator check failed",e);return json({error:"Administrator status could not be verified. No account data was deleted."},503,origin);}
   try{
-    await env.USAGE_DB.batch([
+    const cleanupResults=await env.USAGE_DB.batch([
       env.USAGE_DB.prepare("DELETE FROM account_daily_messages WHERE account_key = ?").bind("user:"+user.id),
       env.USAGE_DB.prepare("DELETE FROM feedback_submissions WHERE user_id = ?").bind(user.id)
     ]);
+    if(!Array.isArray(cleanupResults)||cleanupResults.length!==2||cleanupResults.some(result=>result?.success!==true)){
+      console.error("Account deletion D1 cleanup returned an unsuccessful result");
+      return json({error:"Account deletion could not confirm that linked usage and feedback records were removed. Your sign-in account was not deleted; please retry later."},503,origin);
+    }
   }catch(e){console.error("Account deletion D1 cleanup failed",e);return json({error:"Account deletion could not continue. Your sign-in account was not deleted; please try again later."},503,origin);}
   try{
     const deleted=await fetch(supabaseUrl+"/auth/v1/admin/users/"+encodeURIComponent(user.id),{method:"DELETE",headers:{apikey:serviceKey,Authorization:"Bearer "+serviceKey}});
