@@ -1501,7 +1501,7 @@ try {
   assert.ok(supportResponse && supportResponse.ok(), `Support page returned HTTP ${supportResponse?.status()}`);
   const supportPhone = await page.evaluate(() => ({
     title: document.title,
-    columns: getComputedStyle(document.querySelector(".grid")).gridTemplateColumns.trim().split(/\\s+/).length,
+    columns: getComputedStyle(document.querySelector(".grid")).gridTemplateColumns.trim().split(/\s+/).length,
     width: document.documentElement.scrollWidth,
     viewport: window.innerWidth,
     disclaimer: document.querySelector(".note")?.textContent || "",
@@ -1515,7 +1515,7 @@ try {
   assert.equal(supportPhone.reportHref, "https://github.com/aniable77/ai-squad/issues");
   assert.equal(supportPhone.workspaceHref, "./index.html");
   await page.setViewportSize({ width: 1440, height: 900 });
-  const supportDesktopColumns = await page.locator(".grid").evaluate(el => getComputedStyle(el).gridTemplateColumns.trim().split(/\\s+/).length);
+  const supportDesktopColumns = await page.locator(".grid").evaluate(el => getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length);
   assert.ok(supportDesktopColumns >= 2, "Support cards should use two columns on desktop");
 
   assert.deepEqual(failures, [], "Browser runtime errors were reported");
