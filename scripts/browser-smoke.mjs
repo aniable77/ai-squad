@@ -158,6 +158,8 @@ try {
 
   // Exercise the login/signup UI without creating an account or sending credentials.
   await page.locator("#authHeading").waitFor({ state: "visible" });
+  assert.equal(await page.locator("#accountRecoveryNotice").isVisible(), true, "The beta must disclose the missing username/password recovery path");
+  assert.match(await page.locator("#accountRecoveryNotice").innerText(), /cannot reset username\/password account passwords yet/i);
   assert.equal((await page.locator("#authHeading").textContent()).trim(), "Choose your username");
   assert.equal(await page.locator("#authEmail").getAttribute("placeholder"), "Choose a username");
   await page.locator("#togglePasswordVisibility").click();
