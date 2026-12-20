@@ -222,6 +222,7 @@ test("retains the operation reference when D1 committed but the batch response w
   try {
     const { response, payload } = await h.run();
     assert.equal(response.status, 503);
+    assert.match(payload.error, /Contact Combinze support before retrying/i);
     assert.equal(payload.reference, h.operation.operationId);
     assert.equal(h.operation.status, "auth_delete_pending");
     assert.equal(h.calls.some(c => c.url?.includes("/auth/v1/admin/users/")), false);
@@ -234,6 +235,7 @@ test("returns an operation reference when a failed D1 batch leaves its lock unre
     const { response, payload } = await h.run();
     assert.equal(response.status, 503);
     assert.match(payload.error, /sign-in account was not deleted/i);
+    assert.match(payload.error, /Contact Combinze support before retrying/i);
     assert.equal(payload.reference, h.operation.operationId);
     assert.equal(h.operation.status, "started");
     assert.equal(h.calls.some(c => c.url?.includes("/auth/v1/admin/users/")), false);

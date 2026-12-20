@@ -109,7 +109,9 @@ async function handleAccountDeletion(request,env,origin){
       if(!lockReleased)console.error("Account deletion pre-Auth lock release could not be confirmed; operator reconciliation is required");
     }catch(releaseError){console.error("Account deletion pre-Auth lock release failed; operator reconciliation is required",releaseError);}
     return json({
-      error:"Account deletion could not continue. Your sign-in account was not deleted; please try again later.",
+      error:lockReleased
+        ?"Account deletion could not continue. Your sign-in account was not deleted; please try again later."
+        :"Account deletion could not continue. Your sign-in account was not deleted. Contact Combinze support before retrying.",
       ...(!lockReleased?{reference:operationId}:{})
     },503,origin);
   }
