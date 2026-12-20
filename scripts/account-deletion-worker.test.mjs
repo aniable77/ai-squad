@@ -197,6 +197,7 @@ test("does not delete the Auth user when D1 cleanup fails", async () => {
     assert.equal(response.status, 503);
     assert.equal(h.batchCalls, 1);
     assert.equal(h.calls.some(c => c.url?.includes("/auth/v1/admin/users/")), false);
+    assert.equal(h.operation, null, "A rolled-back cleanup must release the pre-Auth operation lock");
   } finally { h.restore(); }
 });
 
