@@ -1518,6 +1518,68 @@ try {
   const supportDesktopColumns = await page.locator(".grid").evaluate(el => getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length);
   assert.ok(supportDesktopColumns >= 2, "Support cards should use two columns on desktop");
 
+  // Exercise the public status page using mocked health responses only.
+  const statusPage = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  const statusFailures = [];
+  let failRouterHealth = false;
+  statusPage.on("pageerror", error => statusFailures.push(error.message));
+  const statusOrigin = new URL(baseURL).origin;
+  const statusCors = {
+    "access-control-allow-origin": statusOrigin,
+    "access-control-allow-methods": "GET, HEAD, OPTIONS",
+    "access-control-allow-headers": "apikey, authorization, x-client-info",
+    "access-control-max-age": "86400",
+    "content-type": "application/json",
+    "vary": "Origin"
+  };
+  await statusPage.route("https://combinze-agent-router.reedyjhaddon.workers.dev/**", async route => {
+    await route.fulfill({
+      status: failRouterHealth ? 503 : 200,
+      headers: statusCors,
+      body: JSON.stringify({ ok: !failRouterHealth })
+    });
+  });
+  await statusPage.route("https://xijmhboevhtjqlirdsoc.supabase.co/auth/v1/health**", async route => {
+    if (route.request().method() === "OPTIONS") {
+      await route.fulfill({ status: 204, headers: statusCors, body: "" });
+      return;
+    }
+    await route.fulfill({ status: 200, headers: statusCors, body: JSON.stringify({ status: "ok" }) });
+  });
+  try {
+    const statusResponse = await statusPage.goto(baseURL + "/status.html", {
+      waitUntil: "domcontentloaded",
+      timeout: 60000
+    });
+    assert.ok(statusResponse && statusResponse.ok(), `Status page returned HTTP ${statusResponse?.status()}`);
+    await statusPage.locator("#headline").filter({ hasText: "All checked systems operational" }).waitFor({ timeout: 10000 });
+    const statusPhone = await statusPage.evaluate(() => ({
+      width: document.documentElement.scrollWidth,
+      viewport: window.innerWidth,
+      router: document.querySelector("#router").className,
+      auth: document.querySelector("#auth").className,
+      lastChecked: document.querySelector("#updated").textContent,
+      serviceLayout: getComputedStyle(document.querySelector("#router")).flexDirection
+    }));
+    assert.ok(statusPhone.width <= statusPhone.viewport + 1, `Status page has phone overflow: ${JSON.stringify(statusPhone)}`);
+    assert.match(statusPhone.router, /ok/);
+    assert.match(statusPhone.auth, /ok/);
+    assert.match(statusPhone.lastChecked, /Last checked:/);
+    assert.equal(statusPhone.serviceLayout, "column", "Phone status cards should stack their service state");
+
+    failRouterHealth = true;
+    await statusPage.locator("#refresh").click();
+    await statusPage.locator("#headline").filter({ hasText: "A service needs attention" }).waitFor({ timeout: 10000 });
+    assert.match(await statusPage.locator("#router").getAttribute("class"), /bad/);
+    assert.match(await statusPage.locator("#auth").getAttribute("class"), /ok/);
+    await statusPage.setViewportSize({ width: 1440, height: 900 });
+    const statusDesktopLayout = await statusPage.locator("#router").evaluate(el => getComputedStyle(el).flexDirection);
+    assert.equal(statusDesktopLayout, "row", "Desktop status cards should keep their horizontal service layout");
+    assert.deepEqual(statusFailures, [], "Status page browser runtime errors were reported");
+  } finally {
+    await statusPage.close();
+  }
+
   assert.deepEqual(failures, [], "Browser runtime errors were reported");
 
   // Confirm the desktop layout remains separate and is not forced into phone mode.
@@ -1546,7 +1608,7 @@ try {
   } finally {
     await desktopPage.close();
   }
-  console.log("Browser smoke checks passed: intro/auth/guest entry; mocked specialist and All Four collaboration; chat rename/search/switch/clear/delete; Enter/Shift+Enter and multiline persistence; mocked image validation/generation/retry; guest memory and Saved Prompts; feedback and Projects CRUD; attachment preview/validation/send/persistence; guest backup export/import/cancel/unsupported/size-limit handling; phone/tablet/desktop layouts; status route and responsive support page; no uncaught page errors.");
+  console.log("Browser smoke checks passed: intro/auth/guest entry; mocked specialist and All Four collaboration; chat rename/search/switch/clear/delete; Enter/Shift+Enter and multiline persistence; mocked image validation/generation/retry; guest memory and Saved Prompts; feedback and Projects CRUD; attachment preview/validation/send/persistence; guest backup export/import/cancel/unsupported/size-limit handling; phone/tablet/desktop layouts; mocked responsive status checks and responsive support page; no uncaught page errors.");
 } finally {
   await browser.close();
 }
