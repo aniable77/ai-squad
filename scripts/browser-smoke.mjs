@@ -1671,7 +1671,7 @@ try {
     localStorage.setItem("combinze_recent_accounts_v2", JSON.stringify([
       "smoke-delete-user",
       "smoke-delete@example.invalid",
-      "preserve-this-account"
+      "other-user"
     ]));
     localStorage.removeItem("combinze_guest_mode");
     localStorage.setItem("sb-xijmhboevhtjqlirdsoc-auth-token", JSON.stringify({
@@ -1832,7 +1832,7 @@ try {
     assert.equal(deletionLocalState.memoryMigrated, null, "Confirmed deletion should clear the memory migration marker");
     assert.equal(deletionLocalState.savedPrompts, null, "Confirmed deletion should clear account-scoped saved prompts");
     assert.equal(deletionLocalState.guestMode, null, "Confirmed deletion should clear the guest-mode flag");
-    assert.deepEqual(deletionLocalState.recentAccounts, ["preserve-this-account"],
+    assert.deepEqual(deletionLocalState.recentAccounts, ["other-user"],
       "Confirmed deletion should remove only the deleted user's remembered identifiers");
     assert.deepEqual(unexpectedDeletionSupabaseRequests, [], "Signed-in deletion smoke test must not contact unmocked Supabase endpoints");
     assert.equal(unexpectedDeletionWorkerRequests, 0, "Signed-in deletion smoke test must not contact unmocked Worker endpoints");
