@@ -18,15 +18,61 @@ function harness(options = {}) {
   const calls = [];
   const batchStatements = [];
   let batchCalls = 0;
+  let operation = options.existingOperation
+    ? { userKey: "a".repeat(64), operationId: "existing-operation", status: options.existingOperationStatus || "auth_delete_pending" }
+    : null;
+  const setOperationStatus = (sql, values) => {
+    const match = /SET status='([^']+)'/.exec(sql);
+    if (!match || !operation || operation.userKey !== values[1] || operation.operationId !== values[2]) return 0;
+    const allowed = sql.includes("status='started'") ? operation.status === "started"
+      : sql.includes("status='auth_delete_pending'") ? operation.status === "auth_delete_pending"
+      : sql.includes("status IN ('started','auth_delete_pending')") ? ["started", "auth_delete_pending"].includes(operation.status)
+      : false;
+    if (!allowed) return 0;
+    operation.status = match[1];
+    return 1;
+  };
   const db = {
     prepare(sql) {
-      return { bind(...values) { return { sql, values, async run() { return { success: true }; } }; } };
+      return {
+        bind(...values) {
+          return {
+            sql, values,
+            async first() {
+              if (!sql.startsWith("INSERT INTO account_deletion_operations")) throw new Error("Unexpected D1 first(): " + sql);
+              if (options.operationTableMissing) throw new Error("no such table: account_deletion_operations");
+              if (operation) return null;
+              operation = { userKey: values[0], operationId: values[1], status: "started" };
+              return { operation_id: values[1] };
+            },
+            async run() {
+              if (sql.startsWith("DELETE FROM account_deletion_operations")) {
+                const owned = operation && operation.userKey === values[0] && operation.operationId === values[1] && operation.status === "started";
+                if (owned) operation = null;
+                return { success: true, meta: { changes: owned ? 1 : 0 } };
+              }
+              if (sql.startsWith("UPDATE account_deletion_operations SET status=")) {
+                const changes = setOperationStatus(sql, values);
+                return { success: true, meta: { changes } };
+              }
+              return { success: true, meta: { changes: 1 } };
+            }
+          };
+        }
+      };
     },
     async batch(statements) {
       batchCalls++;
       batchStatements.push(...statements);
       if (options.d1Failure) throw new Error("simulated D1 failure");
-      return statements.map(() => ({ success: options.d1FailureResult !== true }));
+      if (options.d1FailureResult) return statements.map(() => ({ success: false, meta: { changes: 0 } }));
+      const transition = statements[2];
+      const changes = transition ? setOperationStatus(transition.sql, transition.values) : 0;
+      return [
+        { success: true, meta: { changes: 1 } },
+        { success: true, meta: { changes: 1 } },
+        { success: true, meta: { changes }, results: changes ? [{ operation_id: transition.values[2] }] : [] }
+      ];
     }
   };
   const env = {
@@ -48,6 +94,7 @@ function harness(options = {}) {
       return new Response(JSON.stringify(options.admin ? [{ user_id: USER_ID }] : []), { status: 200, headers: { "content-type": "application/json" } });
     }
     if (url.pathname === "/auth/v1/admin/users/" + USER_ID && method === "DELETE") {
+      if (options.authNetworkFailure) throw new Error("simulated Auth network timeout");
       if (options.authDeleteFailure) return new Response("no", { status: 503 });
       if (options.authAlreadyDeleted) return new Response("not found", { status: 404 });
       return new Response(null, { status: 204 });
@@ -71,7 +118,7 @@ function harness(options = {}) {
     return { response, payload };
   }
   return {
-    calls, batchStatements, get batchCalls() { return batchCalls; }, env, run,
+    calls, batchStatements, get batchCalls() { return batchCalls; }, get operation() { return operation && { ...operation }; }, env, run,
     restore() { globalThis.fetch = originalFetch; }
   };
 }
