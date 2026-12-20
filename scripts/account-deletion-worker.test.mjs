@@ -39,8 +39,11 @@ function harness(options = {}) {
           return {
             sql, values,
             async first() {
-              if (!sql.startsWith("INSERT INTO account_deletion_operations")) throw new Error("Unexpected D1 first(): " + sql);
               if (options.operationTableMissing) throw new Error("no such table: account_deletion_operations");
+              if (sql.startsWith("SELECT operation_id FROM account_deletion_operations")) {
+                return operation && operation.userKey === values[0] ? { operation_id: operation.operationId } : null;
+              }
+              if (!sql.startsWith("INSERT INTO account_deletion_operations")) throw new Error("Unexpected D1 first(): " + sql);
               if (operation) return null;
               operation = { userKey: values[0], operationId: values[1], status: "started" };
               return { operation_id: values[1] };
@@ -354,6 +357,7 @@ test("blocks a duplicate deletion while an earlier operation owns the account lo
     assert.equal(h.batchCalls, 0);
     assert.equal(h.calls.some(c => c.type === "fetch" && c.method === "DELETE"), false);
     assert.equal(h.operation.status, "auth_delete_pending");
+    assert.equal(response.reference, h.operation.operationId);
   } finally { h.restore(); }
 });
 
