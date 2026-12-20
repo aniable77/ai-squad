@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 const worker = readFileSync("worker.js", "utf8");
 const html = readFileSync("index.html", "utf8");
+const operationMigration = readFileSync("migrations/0005_account_deletion_operations.sql", "utf8");
 
 const projectSyncStart = html.indexOf("async function syncCloudProjects()");
 const projectSyncEnd = html.indexOf("async function saveProject", projectSyncStart);
@@ -35,6 +36,13 @@ const checks = [
   ["admin account protection", worker.includes("Transfer administrator access before deleting this account.")],
   ["D1 batch success validation", worker.includes("cleanupResults.some(result=>result?.success!==true)")],
   ["D1 cleanup precedes Auth deletion", worker.indexOf("cleanupResults.some") < worker.indexOf("/auth/v1/admin/users/")],
+  ["durable hashed account lock", worker.includes("accountDeletionUserKey(user.id)") && worker.includes("combinze-account-deletion:") && worker.includes("ON CONFLICT(user_key) DO NOTHING RETURNING operation_id")],
+  ["atomic D1 cleanup and Auth-pending state transition", worker.includes("UPDATE account_deletion_operations SET status='auth_delete_pending'") && worker.includes("cleanupResults[2]?.meta?.changes!==1")],
+  ["retain lock for uncertain Auth outcomes", worker.includes("status='needs_reconciliation'") && worker.includes("Account deletion outcome could not be confirmed")],
+  ["record completed operation after Auth deletion", worker.includes("SET status='complete'")],
+  ["D1 operation table migration defines unique account lock", /user_key TEXT PRIMARY KEY NOT NULL/.test(operationMigration) && /operation_id TEXT NOT NULL UNIQUE/.test(operationMigration)],
+  ["D1 operation state is constrained", /status IN \('started', 'auth_delete_pending', 'needs_reconciliation', 'complete'\)/.test(operationMigration)],
+  ["D1 operation table stores only the hashed user key", /SHA-256 digest of a purpose-prefixed verified Supabase user ID/.test(operationMigration) && !/user_id TEXT/i.test(operationMigration)],
   ["clear account-scoped conversations", html.includes('localStorage.removeItem(STORAGE_KEY+"_"+userId)')],
   ["clear account-scoped projects", html.includes('localStorage.removeItem("combinze_projects_"+userId)')],
   ["clear account-scoped saved memory", html.includes('localStorage.removeItem("combinze_squad_memory_"+userId)')],
@@ -58,16 +66,23 @@ for (const [name, passed] of checks) {
   assert.equal(passed, true, "Account-deletion guard missing: " + name);
 }
 const workerTests = readFileSync("scripts/account-deletion-worker.test.mjs", "utf8");
-for (const testName of [
+const requiredWorkerTests = [
   "rejects a bearer token that Supabase cannot verify",
   "rejects a future-dated authentication event before cleanup",
   "fails closed when administrator membership cannot be verified",
   "fails closed when the account-deletion rate limiter is missing or unavailable",
   "fails closed when the D1 cleanup binding is missing",
   "rejects a non-JSON request body before upstream calls or D1 writes",
-  "rejects malformed JSON before upstream calls or D1 writes"
-]) {
+  "rejects malformed JSON before upstream calls or D1 writes",
+  "fails closed when the durable operation table migration is absent",
+  "blocks a duplicate deletion while an earlier operation owns the account lock",
+  "records an uncertain Auth timeout for operator reconciliation",
+  "retains a durable completion record when Auth reports an already-absent user",
+  "holds the account lock for operator reconciliation if Auth deletion fails after D1 cleanup",
+  "does not delete the Auth user when D1 reports an unsuccessful batch result"
+];
+for (const testName of requiredWorkerTests) {
   assert.ok(workerTests.includes(testName), "Account-deletion regression test missing: " + testName);
 }
 
-console.log("Account deletion static safeguards passed (" + checks.length + " static checks + 7 regression-test presence guards).");
+console.log("Account deletion static safeguards passed (" + checks.length + " checks + " + requiredWorkerTests.length + " regression-test presence guards).");
