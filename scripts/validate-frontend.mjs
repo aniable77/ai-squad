@@ -346,3 +346,20 @@ if (cacheControlGuard.test("private") === false ||
     cacheControlGuard.test("public, max-age=3600") === true) {
   throw new Error("Cache-Control guard must reject private/no-store directives and allow public cache directives");
 }
+
+for (const unavailableView of [
+  'data-view="scheduled"',
+  'data-view="plugins"',
+  'data-view="remote"',
+  'data-view="health"',
+  'data-view="finances"',
+  'data-view="billing"'
+]) {
+  if (html.includes(unavailableView)) throw new Error("Unavailable beta feature must stay out of navigation: " + unavailableView);
+}
+if (html.includes('id="submissionBoostOpen"') ||
+    html.includes('id="submissionBoostModal"') ||
+    html.includes('row("Notifications"') ||
+    html.includes('row("Voice"')) {
+  throw new Error("Unconnected paid/notification/voice previews must not appear in the public beta UI");
+}
