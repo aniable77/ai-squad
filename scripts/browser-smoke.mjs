@@ -1461,6 +1461,11 @@ try {
     assert.ok(result.ok(), `${path} returned HTTP ${result.status()}`);
     const body = await result.text();
     assert.ok(body.includes("<title>"), `${path} is missing a document title`);
+    if (path === "/support.html") {
+      assert.ok(body.includes("No contributions, subscriptions, or paid upgrades are being accepted during this beta"), "Support page must clearly state that beta payments are unavailable");
+      assert.ok(body.includes("Report a bug or suggest an idea"), "Support page must direct testers to feedback");
+      assert.equal(/id="supportForm"|id="customAmount"|data-amount=|Preview contribution/i.test(body), false, "Support page must not show nonfunctional payment controls");
+    }
   }
 
   assert.deepEqual(failures, [], "Browser runtime errors were reported");
