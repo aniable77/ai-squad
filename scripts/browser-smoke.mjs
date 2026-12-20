@@ -845,6 +845,9 @@ try {
   assert.equal(mockedChatRequests.length, chatRequestsBeforeSavedPromptUse,
     "Using a saved prompt must not submit a chat request automatically");
 
+  await page.locator("#menuBtn").click();
+  await page.waitForFunction(() => document.querySelector(".sidebar").getBoundingClientRect().left >= -1,
+    null, { timeout: 5000 });
   await page.locator('[data-view="settings"]').click();
   await page.locator("#featureModal").waitFor({ state: "visible" });
   await page.locator("#featureContent .feature-row").filter({ hasText: "Saved prompts" })
@@ -858,9 +861,8 @@ try {
     "Deleting a guest saved prompt should show a confirmation status");
   await page.locator("#featureClose").click();
   assert.equal(await page.locator("#featureModal").isVisible(), false, "The Saved Prompts modal should close normally");
-  await page.locator("#menuBtn").click();
-  await page.waitForFunction(() => !document.getElementById("app").classList.contains("menu-open"),
-    null, { timeout: 5000 });
+  assert.equal(await page.locator("#app").evaluate(el => el.classList.contains("menu-open")), false,
+    "Closing the Saved Prompts modal should leave the sidebar closed");
   await page.locator("#userInput").fill("");
   assert.equal(mockedChatRequests.length, chatRequestsBeforeSavedPromptUse,
     "Clearing the composer after using a prompt must not make a chat request");
@@ -922,9 +924,8 @@ try {
     "Deleting the only guest project should return the empty project state");
 
   await page.locator("#featureClose").click();
-  await page.locator("#menuBtn").click();
-  await page.waitForFunction(() => !document.getElementById("app").classList.contains("menu-open"),
-    null, { timeout: 5000 });
+  assert.equal(await page.locator("#app").evaluate(el => el.classList.contains("menu-open")), false,
+    "Closing the Projects modal should leave the sidebar closed");
 
   // Send a guest message with text + image attachments through the mocked Worker.
   const attachmentPrompt = "Summarize these attached test files.";
@@ -1097,9 +1098,8 @@ try {
     JSON.parse(localStorage.getItem("combinze_projects") || "[]").some(project => project.name === name),
     exportProjectName);
   await page.locator("#featureClose").click();
-  await page.locator("#menuBtn").click();
-  await page.waitForFunction(() => !document.getElementById("app").classList.contains("menu-open"),
-    null, { timeout: 5000 });
+  assert.equal(await page.locator("#app").evaluate(el => el.classList.contains("menu-open")), false,
+    "Closing the export project modal should leave the sidebar closed");
 
   await page.locator("#menuBtn").click();
   await page.waitForFunction(() => document.querySelector(".sidebar").getBoundingClientRect().left >= -1,
