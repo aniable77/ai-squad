@@ -51,6 +51,7 @@ const checks = [
   ["clear account-scoped memory preference", html.includes('localStorage.removeItem("combinze_squad_memory_enabled_"+userId)')],
   ["clear guest mode flag after account deletion", html.includes('localStorage.removeItem("combinze_guest_mode")')],
   ["dedicated settings action", html.includes('row("Delete account"')],
+  ["verify confirmed deletion response before browser cleanup", html.includes("if(result.success!==true||result.deleted!==true)")],
   ["hide account deletion outside the matching signed-in account and prevent duplicate rows", html.includes('featureTitle.textContent!=="Settings"') && html.includes('some(item=>item.firstElementChild?.textContent==="Delete account")')],
   ["explicit destructive confirmation", html.includes("DELETE MY ACCOUNT")],
   ["correct account deletion route", html.includes('replace(/'+String.fromCharCode(92)+'/chat$/,"/account/delete")')],
