@@ -2,7 +2,7 @@ name: Frontend validation
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, polish/first-public-beta-ui]
   push:
     branches: [main]
 
@@ -21,3 +21,11 @@ jobs:
           node-version: 22
       - name: Validate frontend scripts and app assets
         run: node --check scripts/browser-smoke.mjs && node scripts/validate-frontend.mjs && node scripts/validate-admin-rpc-hardening.mjs && node scripts/validate-signup-rate-limit.mjs && if [ -f scripts/validate-account-recovery.mjs ]; then node scripts/validate-account-recovery.mjs; else echo 'Recovery validator not present on this revision; skipped.'; fi
+      - name: Validate account deletion safeguards and failure paths when present
+        run: |
+          if [ -f scripts/validate-account-deletion.mjs ] && [ -f scripts/account-deletion-worker.test.mjs ]; then
+            node scripts/validate-account-deletion.mjs
+            node --test scripts/account-deletion-worker.test.mjs
+          else
+            echo 'Account deletion tests are not part of this revision; skipped.'
+          fi
