@@ -1692,8 +1692,67 @@ function setSquadMemoryEnabled(v){localStorage.setItem("combinze_squad_memory_en
 function loadSquadMemory(){try{const v=JSON.parse(localStorage.getItem(squadMemoryKey())||"[]");return Array.isArray(v)?v.filter(x=>x&&typeof x.text==="string").slice(-50):[]}catch(e){return []}}
 function writeSquadMemory(v){try{localStorage.setItem(squadMemoryKey(),JSON.stringify(v.slice(-50)));return true}catch(e){showStorageNotice();return false}}
 function saveSquadMemory(text,agent){const clean=String(text||"").trim().slice(0,500);if(!clean)return false;const items=loadSquadMemory();if(items.some(x=>x.text.toLowerCase()===clean.toLowerCase()))return true;items.push({id:crypto.randomUUID(),text:clean,agent:agent||"squad",at:Date.now()});if(!writeSquadMemory(items))return false;syncSquadMemoryToCloud();return true}
-async function syncSquadMemoryToCloud(){if(accountStorageId==="guest"||localStorage.getItem("combinze_guest_mode")==="1")return;try{const {data}=await authClient.auth.getSession(),user=data.session?.user,token=data.session?.access_token;if(!user||user.id!==accountStorageId||!token)return;for(const item of loadSquadMemory()){if(!item.id||!/^[0-9a-f-]{36}$/i.test(item.id)){item.id=crypto.randomUUID();writeSquadMemory(loadSquadMemory().map(x=>x.text===item.text?item:x))}const rec={id:item.id,user_id:user.id,content:item.text,source:"user-approved",updated_at:new Date(item.at||Date.now()).toISOString()};const r=await fetch(SUPABASE_URL+"/rest/v1/squad_memories?on_conflict=id",{method:"POST",headers:{...cloudHeaders(token),Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(rec)});if(!r.ok)throw new Error("Memory sync failed ("+r.status+")")}}catch(e){console.warn("Squad memory sync paused",e)}}
-async function syncSquadMemory(){const scope=accountStorageId;if(scope==="guest"||localStorage.getItem("combinze_guest_mode")==="1")return;try{const {data}=await authClient.auth.getSession(),user=data.session?.user,token=data.session?.access_token;if(!user||user.id!==scope||!token)return;const r=await fetch(SUPABASE_URL+"/rest/v1/squad_memories?select=id,content,created_at,updated_at&order=updated_at.desc",{headers:cloudHeaders(token)});if(!r.ok)throw new Error("Memory load failed ("+r.status+")");if(accountStorageId!==scope)return;const remote=await r.json(),legacy=loadSquadMemory(),key="combinze_squad_memory_migrated_"+scope;if(!remote.length&&legacy.length&&localStorage.getItem(key)!=="1"){await syncSquadMemoryToCloud();localStorage.setItem(key,"1");return}writeSquadMemory(remote.map(x=>({id:x.id,text:x.content,agent:"squad",at:Date.parse(x.updated_at||x.created_at)||Date.now()})))}catch(e){console.warn("Squad memory load paused",e)}}
+let squadMemorySyncTask=null;
+let squadMemoryClearLock=false;
+async function syncSquadMemoryToCloud(){
+ const scope=accountStorageId;
+ if(scope==="guest"||localStorage.getItem("combinze_guest_mode")==="1"||squadMemoryClearLock)return;
+ if(squadMemorySyncTask){await squadMemorySyncTask;return;}
+ const task=(async()=>{
+  try{
+   const {data}=await authClient.auth.getSession(),user=data.session?.user,token=data.session?.access_token;
+   if(!user||user.id!==scope||accountStorageId!==scope||squadMemoryClearLock||!token)return;
+   for(const item of loadSquadMemory()){
+    if(accountStorageId!==scope||squadMemoryClearLock)return;
+    if(!item.id||!/^[0-9a-f-]{36}$/i.test(item.id)){
+     item.id=crypto.randomUUID();
+     writeSquadMemory(loadSquadMemory().map(x=>x.text===item.text?item:x));
+    }
+    const rec={id:item.id,user_id:user.id,content:item.text,source:"user-approved",updated_at:new Date(item.at||Date.now()).toISOString()};
+    const r=await fetch(SUPABASE_URL+"/rest/v1/squad_memories?on_conflict=id",{method:"POST",headers:{...cloudHeaders(token),Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(rec)});
+    if(!r.ok)throw new Error("Memory sync failed ("+r.status+")");
+   }
+  }catch(e){console.warn("Squad memory sync paused",e);}
+ })();
+ squadMemorySyncTask=task;
+ try{await task;}finally{if(squadMemorySyncTask===task)squadMemorySyncTask=null;}
+}
+async function syncSquadMemory(){
+ const scope=accountStorageId;
+ if(scope==="guest"||localStorage.getItem("combinze_guest_mode")==="1"||squadMemoryClearLock)return;
+ try{
+  const {data}=await authClient.auth.getSession(),user=data.session?.user,token=data.session?.access_token;
+  if(!user||user.id!==scope||!token)return;
+  const r=await fetch(SUPABASE_URL+"/rest/v1/squad_memories?select=id,content,created_at,updated_at&order=updated_at.desc",{headers:cloudHeaders(token)});
+  if(!r.ok)throw new Error("Memory load failed ("+r.status+")");
+  if(accountStorageId!==scope||squadMemoryClearLock)return;
+  const remote=await r.json(),legacy=loadSquadMemory(),key="combinze_squad_memory_migrated_"+scope;
+  if(!remote.length&&legacy.length&&localStorage.getItem(key)!=="1"){
+   await syncSquadMemoryToCloud();
+   if(accountStorageId===scope&&!squadMemoryClearLock)localStorage.setItem(key,"1");
+   return;
+  }
+  if(accountStorageId!==scope||squadMemoryClearLock)return;
+  writeSquadMemory(remote.map(x=>({id:x.id,text:x.content,agent:"squad",at:Date.parse(x.updated_at||x.created_at)||Date.now()})));
+ }catch(e){console.warn("Squad memory load paused",e);}
+}
+async function clearAllSquadMemory(){
+ const scope=accountStorageId;
+ if(squadMemoryClearLock)throw new Error("Squad memory cleanup is already in progress.");
+ squadMemoryClearLock=true;
+ try{
+  if(squadMemorySyncTask)await squadMemorySyncTask;
+  if(scope!=="guest"&&localStorage.getItem("combinze_guest_mode")!=="1"){
+   const {data,error}=await authClient.auth.getSession();
+   const session=data?.session;
+   if(error||!session?.access_token||session.user?.id!==scope)throw new Error("Your sign-in session changed. Refresh your session and try again.");
+   const response=await fetch(SUPABASE_URL+"/rest/v1/squad_memories?user_id=eq."+encodeURIComponent(scope),{method:"DELETE",headers:cloudHeaders(session.access_token)});
+   if(!response.ok)throw new Error("Cloud memory could not be cleared ("+response.status+"). Your saved notes were kept; please retry.");
+  }
+  localStorage.removeItem("combinze_squad_memory_"+scope);
+  localStorage.removeItem("combinze_squad_memory_migrated_"+scope);
+ }finally{squadMemoryClearLock=false;}
+}
 async function updateCloudSquadMemory(id,content){if(accountStorageId==="guest")return;const {data}=await authClient.auth.getSession(),user=data.session?.user,token=data.session?.access_token;if(!user||user.id!==accountStorageId||!token)return;const r=await fetch(SUPABASE_URL+"/rest/v1/squad_memories?id=eq."+encodeURIComponent(id),{method:"PATCH",headers:{...cloudHeaders(token),Prefer:"return=minimal"},body:JSON.stringify({content,source:"edited",updated_at:new Date().toISOString()})});if(!r.ok)throw new Error("Memory update failed ("+r.status+")")}
 async function deleteCloudSquadMemory(id){if(accountStorageId==="guest")return;const {data}=await authClient.auth.getSession(),user=data.session?.user,token=data.session?.access_token;if(!user||user.id!==accountStorageId||!token)return;const r=await fetch(SUPABASE_URL+"/rest/v1/squad_memories?id=eq."+encodeURIComponent(id),{method:"DELETE",headers:cloudHeaders(token)});if(!r.ok)throw new Error("Memory delete failed ("+r.status+")")}
 function suggestSquadMemory(text){if(!squadMemoryEnabled())return null;const v=String(text||"").trim();if(v.length<12||v.length>500||/password|passcode|credit card|bank account|social security|medical|diagnos|medication|my address|phone number|email is|i live at|my location/i.test(v))return null;return /\b(?:i prefer|i like|i love|i usually|i always|i want you to|please always|my favorite is|my favourite is|i'm interested in)\b/i.test(v)?v:null}
