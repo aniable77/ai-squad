@@ -1,0 +1,25 @@
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+
+const worker = readFileSync("worker.js", "utf8");
+const html = readFileSync("index.html", "utf8");
+
+const checks = [
+  ["dedicated account deletion route", worker.includes('url.pathname==="/account/delete"')],
+  ["strict account deletion origin", worker.includes('origin!=="https://aniable77.github.io"')],
+  ["verified Supabase session", worker.includes('supabaseUrl+"/auth/v1/user"')],
+  ["fresh authentication requirement", worker.includes("now-authTime>300")],
+  ["service-role secret guard", worker.includes("SUPABASE_SERVICE_ROLE_KEY")],
+  ["per-user request limiter", worker.includes('"account-delete:"+user.id')],
+  ["admin account protection", worker.includes("Transfer administrator access before deleting this account.")],
+  ["D1 batch success validation", worker.includes("cleanupResults.some(result=>result?.success!==true)")],
+  ["D1 cleanup precedes Auth deletion", worker.indexOf("cleanupResults.some") < worker.indexOf("/auth/v1/admin/users/")],
+  ["dedicated settings action", html.includes('row("Delete account"')],
+  ["explicit destructive confirmation", html.includes("DELETE MY ACCOUNT")],
+  ["correct account deletion route", html.includes('replace(/'+String.fromCharCode(92)+'/chat$/,"/account/delete")')]
+];
+
+for (const [name, passed] of checks) {
+  assert.equal(passed, true, "Account-deletion guard missing: " + name);
+}
+console.log("Account deletion static safeguards passed (" + checks.length + " checks).");
