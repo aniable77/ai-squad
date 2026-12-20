@@ -80,6 +80,7 @@ const requiredWorkerTests = [
   "rejects malformed JSON before upstream calls or D1 writes",
   "fails closed when the durable operation table migration is absent",
   "blocks a duplicate deletion while an earlier operation owns the account lock",
+  "serializes concurrent deletion requests to one cleanup and Auth DELETE",
   "records an uncertain Auth timeout for operator reconciliation",
   "retains a durable completion record when Auth reports an already-absent user",
   "reports reconciliation when Auth deletes the user but D1 completion bookkeeping fails",
