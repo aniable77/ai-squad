@@ -1883,7 +1883,7 @@ function openFeature(view){
     try{
      const {data,error}=await authClient.auth.getSession();
      const userId=data.session?.user?.id;
-     if(error||!userId||userId!==accountStorageId)return;
+     if(error||!userId||userId!==accountStorageId||featureModal.hidden||featureTitle.textContent!=="Settings")return;
      row("Delete account","Permanently delete this account and its linked cloud records",{label:"Delete",run:async()=>{
       if(!confirm("This permanently deletes your Combinze account and linked synced data. This cannot be undone. Continue?"))return;
       const phrase=prompt('Type DELETE MY ACCOUNT to confirm permanent deletion:');
