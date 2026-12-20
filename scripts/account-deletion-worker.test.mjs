@@ -51,6 +51,9 @@ function harness(options = {}) {
                 if (owned) operation = null;
                 return { success: true, meta: { changes: owned ? 1 : 0 } };
               }
+              if (sql.startsWith("UPDATE account_deletion_operations SET status='complete'") && options.operationCompleteFailure) {
+                throw new Error("simulated operation completion write failure");
+              }
               if (sql.startsWith("UPDATE account_deletion_operations SET status=")) {
                 const changes = setOperationStatus(sql, values);
                 return { success: true, meta: { changes } };
@@ -363,6 +366,19 @@ test("records an uncertain Auth timeout for operator reconciliation", async () =
     assert.equal(h.operation.status, "needs_reconciliation");
     assert.equal(payload.reference, h.operation.operationId);
     assert.equal(h.batchCalls, 1);
+  } finally { h.restore(); }
+});
+
+test("reports reconciliation when Auth deletes the user but D1 completion bookkeeping fails", async () => {
+  const h = harness({ operationCompleteFailure: true });
+  try {
+    const { response, payload } = await h.run();
+    assert.equal(response.status, 200);
+    assert.equal(payload.success, true);
+    assert.equal(payload.deleted, true);
+    assert.equal(payload.reconciliationRequired, true);
+    assert.equal(payload.reference, h.operation.operationId);
+    assert.equal(h.operation.status, "auth_delete_pending");
   } finally { h.restore(); }
 });
 
