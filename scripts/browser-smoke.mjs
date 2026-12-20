@@ -1608,6 +1608,133 @@ try {
   } finally {
     await desktopPage.close();
   }
+
+  // Verify an existing username/password account can still sign in. All Auth,
+  // REST, and Worker traffic is intercepted; the synthetic credentials never
+  // leave this browser test and no account is created.
+  const loginPage = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  const loginFailures = [];
+  const passwordLoginRequests = [];
+  const forbiddenSignupRequests = [];
+  const unexpectedAuthRequests = [];
+  const mockLoginUser = {
+    id: "11111111-1111-4111-8111-111111111111",
+    aud: "authenticated",
+    role: "authenticated",
+    email: "u-" + "a".repeat(64) + "@users.combinze.invalid",
+    email_confirmed_at: new Date().toISOString(),
+    app_metadata: { provider: "email", providers: ["email"] },
+    user_metadata: { username: "existingbetauser", auth_method: "username" },
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString()
+  };
+  loginPage.on("pageerror", error => loginFailures.push(error.message));
+  await loginPage.route("https://xijmhboevhtjqlirdsoc.supabase.co/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const corsHeaders = {
+      "access-control-allow-origin": new URL(baseURL).origin,
+      "access-control-allow-methods": "GET, POST, PATCH, DELETE, OPTIONS",
+      "access-control-allow-headers": "apikey, authorization, content-type, x-client-info, prefer",
+      "access-control-allow-credentials": "true",
+      "content-type": "application/json",
+      "vary": "Origin"
+    };
+    if (request.method() === "OPTIONS") {
+      await route.fulfill({ status: 204, headers: corsHeaders, body: "" });
+      return;
+    }
+    if (url.pathname === "/auth/v1/token" && url.searchParams.get("grant_type") === "password" && request.method() === "POST") {
+      passwordLoginRequests.push(request.postDataJSON());
+      const now = Math.floor(Date.now() / 1000);
+      const base64url = value => Buffer.from(JSON.stringify(value)).toString("base64url");
+      const accessToken = base64url({ alg: "HS256", typ: "JWT" }) + "." +
+        base64url({ sub: mockLoginUser.id, aud: "authenticated", role: "authenticated", exp: now + 3600, iat: now }) +
+        ".mock-signature";
+      await route.fulfill({
+        status: 200,
+        headers: corsHeaders,
+        body: JSON.stringify({
+          access_token: accessToken,
+          token_type: "bearer",
+          expires_in: 3600,
+          expires_at: now + 3600,
+          refresh_token: "mock-only-refresh-token",
+          user: mockLoginUser
+        })
+      });
+      return;
+    }
+    if (url.pathname === "/auth/v1/signup" || url.pathname === "/functions/v1/username-signup") {
+      forbiddenSignupRequests.push({ path: url.pathname, method: request.method() });
+      await route.fulfill({ status: 403, headers: corsHeaders, body: JSON.stringify({ error: "New account creation is disabled in this smoke test." }) });
+      return;
+    }
+    if (url.pathname === "/auth/v1/user") {
+      await route.fulfill({ status: 200, headers: corsHeaders, body: JSON.stringify(mockLoginUser) });
+      return;
+    }
+    if (url.pathname === "/auth/v1/logout") {
+      await route.fulfill({ status: 204, headers: corsHeaders, body: "" });
+      return;
+    }
+    if (url.pathname === "/rest/v1/rpc/combinze_is_admin") {
+      await route.fulfill({ status: 200, headers: corsHeaders, body: "false" });
+      return;
+    }
+    if (url.pathname.startsWith("/rest/v1/")) {
+      await route.fulfill({ status: 200, headers: corsHeaders, body: "[]" });
+      return;
+    }
+    if (url.pathname.startsWith("/auth/v1/")) {
+      await route.fulfill({ status: 200, headers: corsHeaders, body: "{}" });
+      return;
+    }
+    unexpectedAuthRequests.push({ path: url.pathname, method: request.method() });
+    await route.fulfill({ status: 404, headers: corsHeaders, body: JSON.stringify({ error: "Unexpected Supabase request in mocked login test." }) });
+  });
+  await loginPage.route("https://combinze-agent-router.reedyjhaddon.workers.dev/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const headers = {
+      "access-control-allow-origin": new URL(baseURL).origin,
+      "access-control-allow-methods": "GET, POST, OPTIONS",
+      "access-control-allow-headers": "Content-Type, Authorization",
+      "content-type": "application/json",
+      "vary": "Origin"
+    };
+    if (request.method() === "OPTIONS") {
+      await route.fulfill({ status: 200, headers, body: "" });
+      return;
+    }
+    if (url.pathname === "/usage" && request.method() === "GET") {
+      await route.fulfill({ status: 200, headers, body: JSON.stringify({ used: 0, limit: 20, resetAt: new Date(Date.now() + 3600000).toISOString() }) });
+      return;
+    }
+    await route.fulfill({ status: 404, headers, body: JSON.stringify({ error: "Unexpected Worker request in mocked login test." }) });
+  });
+  try {
+    const loginResponse = await loginPage.goto(baseURL + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
+    assert.ok(loginResponse && loginResponse.ok(), `Mocked-login workspace returned HTTP ${loginResponse?.status()}`);
+    await loginPage.locator("#introGetStarted").click();
+    await loginPage.locator("#authForm").waitFor({ state: "visible" });
+    await loginPage.locator("#authEmail").fill("existingbetauser");
+    await loginPage.locator("#authPassword").fill("mock-only-password");
+    await loginPage.locator("#authSubmit").click();
+    await loginPage.locator("#app").waitFor({ state: "visible", timeout: 15000 });
+    assert.equal(passwordLoginRequests.length, 1, "An existing username/password login should call the password-login endpoint once");
+    assert.match(passwordLoginRequests[0].email, /^u-[a-f0-9]{64}@users\\.combinze\\.invalid$/,
+      "Existing usernames should still map to their established internal login address");
+    assert.equal(passwordLoginRequests[0].password, "mock-only-password", "The mocked existing-account password should be submitted only to the intercepted endpoint");
+    assert.equal(await loginPage.locator("#rememberedAccountList").innerText().then(text => text.includes("existingbetauser")), true,
+      "A successful existing-account login should preserve the remembered username");
+    assert.equal(forbiddenSignupRequests.length, 0, "An existing-account login must not call either signup endpoint");
+    assert.deepEqual(unexpectedAuthRequests, [], "The mocked login test made an unexpected Supabase request");
+    assert.deepEqual(loginFailures, [], "The mocked existing-account login reported a browser runtime error");
+  } finally {
+    await loginPage.close();
+  }
+
   console.log("Browser smoke checks passed: intro/auth/guest entry; mocked specialist and All Four collaboration; chat rename/search/switch/clear/delete; Enter/Shift+Enter and multiline persistence; mocked image validation/generation/retry; guest memory and Saved Prompts; feedback and Projects CRUD; attachment preview/validation/send/persistence; guest backup export/import/cancel/unsupported/size-limit handling; phone/tablet/desktop layouts; mocked responsive status checks and responsive support page; no uncaught page errors.");
 } finally {
   await browser.close();
