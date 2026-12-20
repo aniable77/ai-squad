@@ -395,6 +395,12 @@ if (html.includes('id="submissionBoostOpen"') ||
   throw new Error("Unconnected paid/notification/voice previews must not appear in the public beta UI");
 }
 
+if (html.includes("Camera, Photos, Files and Plugins are next") ||
+    html.includes("class=\"tools-coming\"")) {
+  throw new Error("The Tools menu must not advertise unconnected coming-soon integrations");
+}
+
+
 if (/id="supportForm"|id="customAmount"|data-amount=|Preview contribution/i.test(supportHtml) ||
     !/No contributions, subscriptions, or paid upgrades are being accepted during this beta/.test(supportHtml) ||
     !/Report a bug or suggest an idea/.test(supportHtml)) {
