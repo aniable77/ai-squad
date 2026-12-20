@@ -1329,17 +1329,10 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
   </section>
   <nav class="workspace-nav" aria-label="Workspace">
    <div class="nav-caption">Workspace</div>
-   <button type="button" data-view="scheduled"><span class="nav-icon">◷</span> Scheduled</button>
    <button type="button" data-view="library"><span class="nav-icon">▤</span> Library</button>
    <button type="button" data-view="customize"><span class="nav-icon">☷</span> Customize</button>
    <button type="button" data-view="projects"><span class="nav-icon">▱</span> Projects</button>
-   <button type="button" data-view="billing"><span class="nav-icon">◇</span> Plans & billing</button>
    <a class="support-nav-link" href="./support.html"><span class="nav-icon">💜</span> Support Combinze</a>
-   <button type="button" data-view="plugins"><span class="nav-icon">⛭</span> Plugins</button>
-   <div class="nav-caption">More</div>
-   <button type="button" data-view="remote"><span class="nav-icon">▣</span> Remote</button>
-   <button type="button" data-view="health"><span class="nav-icon">♡</span> Health</button>
-   <button type="button" data-view="finances"><span class="nav-icon">$</span> Finances</button>
    <button type="button" data-view="images"><span class="nav-icon">◉</span> Images</button>
    <button type="button" data-view="account"><span class="nav-icon">◉</span> Account & usage</button>
    <button type="button" data-view="feedback"><span class="nav-icon">✉</span> Feedback</button>
@@ -1375,12 +1368,12 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
      <textarea id="userInput" rows="1" maxlength="6000" placeholder="Message your squad..." aria-label="Message your squad"></textarea>
      <button class="send-btn" id="sendBtn" type="submit" aria-label="Send message">➤</button>
     </form>
-    <div id="attachmentPreview" class="attachment-preview" hidden></div><div class="composer-note">Attach photos or documents to give your squad more context.</div><div id="usageMeter" class="usage-meter" role="status" aria-live="polite">Checking daily messages…</div><div class="submission-boost"><button type="button" class="boost-open" id="submissionBoostOpen">Need more submissions? Explore a 7-day boost ↗</button></div>
+    <div id="attachmentPreview" class="attachment-preview" hidden></div><div class="composer-note">Attach photos or documents to give your squad more context.</div><div id="usageMeter" class="usage-meter" role="status" aria-live="polite">Checking daily messages…</div>
    </div>
   </section>
  </main>
 </div>
-<div class="boost-modal" id="submissionBoostModal" hidden><section class="boost-card" role="dialog" aria-modal="true" aria-labelledby="submissionBoostTitle"><button class="boost-close" id="submissionBoostClose" type="button" aria-label="Close">×</button><h2 id="submissionBoostTitle">7-day submission boost</h2><p>Need more room to work? We’re planning a temporary add-on that gives your account extra chat submissions for seven days.</p><div class="boost-status">Coming soon · Price and extra submission amount not set · Checkout is not connected. No payment will be taken.</div></section></div><div class="feature-modal" id="featureModal" hidden><section class="feature-card" role="dialog" aria-modal="true" aria-labelledby="featureTitle"><div class="feature-head"><h2 id="featureTitle">Workspace</h2><button class="feature-close" id="featureClose" type="button" aria-label="Close">×</button></div><div class="feature-content" id="featureContent"></div></section></div>
+<div class="feature-modal" id="featureModal" hidden><section class="feature-card" role="dialog" aria-modal="true" aria-labelledby="featureTitle"><div class="feature-head"><h2 id="featureTitle">Workspace</h2><button class="feature-close" id="featureClose" type="button" aria-label="Close">×</button></div><div class="feature-content" id="featureContent"></div></section></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (function(){
@@ -1431,11 +1424,6 @@ async function authHeaders(){const {data,error}=await authClient.auth.getSession
 let dailyUsageState=null;
 let dailyUsageClock=null;
 let dailyUsageRefreshing=false;
-const submissionBoostModal=document.getElementById("submissionBoostModal");
-document.getElementById("submissionBoostOpen").addEventListener("click",()=>{submissionBoostModal.hidden=false;document.getElementById("submissionBoostClose").focus();});
-document.getElementById("submissionBoostClose").addEventListener("click",()=>{submissionBoostModal.hidden=true;});
-submissionBoostModal.addEventListener("click",e=>{if(e.target===submissionBoostModal)submissionBoostModal.hidden=true;});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!submissionBoostModal.hidden)submissionBoostModal.hidden=true;});
 function renderDailyUsage(){const el=document.getElementById("usageMeter");if(!el)return;if(!dailyUsageState){el.textContent="Daily message allowance: 20 messages";return;}const left=Math.max(0,Date.parse(dailyUsageState.resetAt)-Date.now());if(left<=0){refreshDailyUsage();return;}const h=Math.floor(left/3600000),m=Math.floor(left%3600000/60000),s=Math.floor(left%60000/1000);const timer=[h,m,s].map(x=>String(x).padStart(2,"0")).join(":");const reached=dailyUsageState.used>=dailyUsageState.limit;el.classList.toggle("at-limit",reached);el.textContent=reached?"Daily limit reached · You can message again in "+timer:"Daily messages: "+dailyUsageState.used+" / "+dailyUsageState.limit+" · Resets in "+timer;const locked=reached;sendBtn.disabled=busy||locked;input.disabled=busy||locked;if(locked)input.placeholder="Daily limit reached — come back after the reset";else if(input.disabled)input.placeholder="Message your squad…";}
 async function refreshDailyUsage(){if(dailyUsageRefreshing)return;dailyUsageRefreshing=true;try{const headers=await authHeaders();const response=await fetch(AGENT_API_URL.replace(/\/chat$/,"/usage"),{headers});if(!response.ok)throw new Error("Usage status unavailable");dailyUsageState=await response.json();renderDailyUsage();}catch(e){console.warn("Daily usage status unavailable",e);const el=document.getElementById("usageMeter");if(el)el.textContent="Daily allowance: 20 messages · Status temporarily unavailable";}finally{dailyUsageRefreshing=false;}}
 
@@ -1851,7 +1839,6 @@ function openFeature(view){
    const usageRemaining=document.createElement("div");usageRemaining.style.cssText="font-size:12px;color:#aab5ca";usageCard.appendChild(usageRemaining);
    const track=document.createElement("div");track.style.cssText="height:8px;border-radius:99px;background:#ffffff12;overflow:hidden;margin:14px 0 10px";const fill=document.createElement("div");fill.style.cssText="height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#9c83ff,#6aa9ff);transition:width .25s";track.appendChild(fill);usageCard.appendChild(track);
    const reset=document.createElement("div");reset.style.cssText="font-size:11px;color:#8996ad";usageCard.appendChild(reset);
-   const boost=document.createElement("div");boost.className="feature-note";boost.textContent="7-day submission boost: Not active · Planned feature · Checkout is not connected.";featureContent.appendChild(boost);
    const refresh=document.createElement("button");refresh.type="button";refresh.className="feature-primary";refresh.textContent="↻ Refresh usage";refresh.style.marginTop="10px";featureContent.appendChild(refresh);
    const renderAccountUsage=()=>{if(!dailyUsageState){usageCount.textContent="— / 20";usageRemaining.textContent="Usage information is temporarily unavailable.";fill.style.width="0%";reset.textContent="Try refreshing in a moment.";return;}const used=Math.max(0,Number(dailyUsageState.used)||0),limit=Math.max(1,Number(dailyUsageState.limit)||20),remaining=Math.max(0,limit-used);usageCount.textContent=used+" / "+limit;usageRemaining.textContent=remaining+" submission"+(remaining===1?"":"s")+" remaining today";fill.style.width=Math.min(100,used/limit*100)+"%";const when=new Date(dailyUsageState.resetAt);reset.textContent="Daily allowance resets "+(Number.isNaN(when.getTime())?"at the next UTC day":when.toLocaleString([], {weekday:"short",hour:"numeric",minute:"2-digit",timeZoneName:"short"}));};
    (async()=>{try{if(localStorage.getItem("combinze_guest_mode")==="1"){identity.textContent="Guest preview · Usage is tracked separately for this browser’s network.";}else{const {data,error}=await authClient.auth.getUser();if(error)throw error;const username=typeof data.user?.user_metadata?.username==="string"?data.user.user_metadata.username:"";const email=typeof data.user?.email==="string"&&!data.user.email.endsWith("@users.combinze.invalid")?data.user.email:"";identity.textContent=username?"Signed in as @"+username:email?"Signed in as "+email:"Account details unavailable.";}}catch(e){identity.textContent="Account details are temporarily unavailable.";}await refreshDailyUsage();renderAccountUsage();if(!dailyUsageState)note("Usage could not be loaded. Your chat allowance is still protected by the server.");})();
@@ -1885,13 +1872,11 @@ function openFeature(view){
     row("Squad memory","Review preferences the Squad can use to adapt to you",{label:"Manage",run:()=>openFeature("memory")});
    row("Replay quick tour","Take the four-step introduction again",{label:"Start",run:()=>{localStorage.removeItem(onboardingKey);onboardingIndex=0;renderOnboarding();featureModal.hidden=true;onboardingOverlay.hidden=false;onboardingOverlay.dataset.open="1";document.getElementById("onboardingNext").focus();}});
    row("Usage and limits","AI requests are protected by short-term limits",{label:"Details",run:()=>note("Chat: 60 requests per minute per IP and signed-in account. Images: 12 per minute per IP and signed-in account. These are not daily or monthly spending budgets.")});
-   row("Notifications","Not connected yet",{label:"Info",run:()=>note("Push and email notification preferences are planned, but not active yet.")});
-   row("Voice","Not connected yet",{label:"Info",run:()=>note("Voice is planned. This screen does not request microphone access.")});
    row("Safety & wellbeing","Use Combinze thoughtfully",{label:"Info",run:()=>note("Combinze is an AI tool. Check important information and take breaks when you need them.")});
    row("Security and login","Managed by Supabase Auth",{label:"Info",run:()=>note("Supabase handles sign-in. Signed-in session tokens are checked by the Combinze AI router.")});
    row("Storage","Local browser storage",{label:"Check",run:async()=>{let detail="Chats are saved in this browser on this device.";try{if(navigator.storage?.estimate){const x=await navigator.storage.estimate(),used=Number(x.usage||0);detail+=" Approximate site storage used: "+(used<1048576?Math.round(used/1024)+" KB":(used/1048576).toFixed(1)+" MB")+". This includes all site data.";}}catch(e){}note(detail)}});
    row("Data controls","Export or clear this browser's chats",{label:"Open",run:()=>openFeature("dataControls")});
-   note("Signed-in conversation text syncs through the private Cloud Library. Guest chats stay local. Push notifications and voice are still planned.");
+   note("Signed-in conversation text syncs through the private Cloud Library. Guest chats stay local.");
   }else if(view==="memory"){
    p("The Squad can use memories you approve to adapt its tone, explanations, and recommendations. Signed-in memories sync across devices; guest memories stay in this browser.");
    const status=document.createElement("div");status.className="feature-note";status.setAttribute("role","status");
