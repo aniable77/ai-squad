@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { chromium } from "playwright";
+
+// Keep account-deletion safety checks inside the PR browser-smoke workflow too.
+// This guarantees the current branch's deletion regressions run even when the
+// separate frontend-validation workflow definition is still sourced from main.
+execFileSync(process.execPath, ["scripts/validate-account-deletion.mjs"], { stdio: "inherit" });
+execFileSync(process.execPath, ["--test", "scripts/account-deletion-worker.test.mjs"], { stdio: "inherit" });
 
 const baseURL = (process.env.COMBINZE_BASE_URL || "https://aniable77.github.io/ai-squad/").replace(/\/$/, "");
 const browser = await chromium.launch({ headless: true });
