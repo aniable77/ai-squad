@@ -465,6 +465,10 @@ try {
   // Open Image Creator and verify an empty prompt is rejected locally.
   // The existing Worker interception fails closed; a blank prompt must not reach /image.
   await page.locator("#toolsTrigger").click();
+  assert.equal(await page.locator("#toolsMenu .tools-coming").count(), 0,
+    "Tools must not show stale coming-soon integration teasers");
+  assert.equal(await page.locator("#toolsMenu").getByText(/Plugins|Camera|Photos|Files are next/i).count(), 0,
+    "Tools should not advertise integrations that are not enabled");
   await page.locator("#createImageTool").waitFor({ state: "visible" });
   await page.locator("#createImageTool").click();
   await page.locator("#imageModal").waitFor({ state: "visible" });
