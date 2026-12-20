@@ -1900,7 +1900,20 @@ function openFeature(view){
        localStorage.removeItem("combinze_projects_"+userId);
        localStorage.removeItem("combinze_squad_memory_"+userId);
        localStorage.removeItem("combinze_squad_memory_enabled_"+userId);
+       localStorage.removeItem("combinze_saved_prompts_"+userId);
        localStorage.removeItem("combinze_guest_mode");
+       try{
+        const rememberedAccountKey="combinze_recent_accounts_v2";
+        const remembered=JSON.parse(localStorage.getItem(rememberedAccountKey)||"[]");
+        const deletedIdentifiers=[session.user?.email,session.user?.user_metadata?.username]
+         .filter(value=>typeof value==="string"&&value.trim())
+         .map(value=>value.trim().toLowerCase());
+        if(Array.isArray(remembered)){
+         const remaining=remembered.filter(value=>typeof value==="string"&&!deletedIdentifiers.includes(value.trim().toLowerCase()));
+         if(remaining.length)localStorage.setItem(rememberedAccountKey,JSON.stringify(remaining));
+         else localStorage.removeItem(rememberedAccountKey);
+        }
+       }catch(e){console.warn("Could not update remembered account list after deletion");}
        try{await authClient.auth.signOut({scope:"local"});}catch(e){}
        document.getElementById("app").style.display="none";
        introScreen.hidden=true;
