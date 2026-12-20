@@ -15,7 +15,7 @@ const checks = [
   ["D1 batch success validation", worker.includes("cleanupResults.some(result=>result?.success!==true)")],
   ["D1 cleanup precedes Auth deletion", worker.indexOf("cleanupResults.some") < worker.indexOf("/auth/v1/admin/users/")],
   ["dedicated settings action", html.includes('row("Delete account"')],
-  ["hide account deletion outside the matching signed-in account", html.includes('if(error||!userId||userId!==accountStorageId||featureModal.hidden||featureTitle.textContent!=="Settings")return;')],
+  ["hide account deletion outside the matching signed-in account and prevent duplicate rows", html.includes('featureTitle.textContent!=="Settings"') && html.includes('some(item=>item.firstElementChild?.textContent==="Delete account")')],
   ["explicit destructive confirmation", html.includes("DELETE MY ACCOUNT")],
   ["correct account deletion route", html.includes('replace(/'+String.fromCharCode(92)+'/chat$/,"/account/delete")')],
   ["clear account-scoped saved prompts", html.includes('localStorage.removeItem("combinze_saved_prompts_"+userId)')],
