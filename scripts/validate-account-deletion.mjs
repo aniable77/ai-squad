@@ -27,4 +27,13 @@ const checks = [
 for (const [name, passed] of checks) {
   assert.equal(passed, true, "Account-deletion guard missing: " + name);
 }
-console.log("Account deletion static safeguards passed (" + checks.length + " checks).");
+const workerTests = readFileSync("scripts/account-deletion-worker.test.mjs", "utf8");
+for (const testName of [
+  "rejects a bearer token that Supabase cannot verify",
+  "rejects a future-dated authentication event before cleanup",
+  "fails closed when administrator membership cannot be verified"
+]) {
+  assert.ok(workerTests.includes(testName), "Account-deletion regression test missing: " + testName);
+}
+
+console.log("Account deletion static safeguards passed (" + checks.length + " checks + 3 failure-path test guards).");
