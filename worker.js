@@ -94,7 +94,7 @@ async function handleAccountDeletion(request,env,origin){
         await env.USAGE_DB.prepare("UPDATE account_deletion_operations SET status='needs_reconciliation',updated_at=? WHERE user_key=? AND operation_id=? AND status IN ('started','auth_delete_pending')")
           .bind(Math.floor(Date.now()/1000),userKey,operationId).run();
       }catch(reconcileError){console.error("Account deletion operation state could not be reconciled",reconcileError);}
-      return json({error:"Account deletion could not confirm its cleanup state. Contact Combinze support before retrying."},503,origin);
+      return json({error:"Account deletion could not confirm its cleanup state. Contact Combinze support before retrying.",reference:operationId},503,origin);
     }
   }catch(e){
     console.error("Account deletion D1 cleanup failed",e);
@@ -113,14 +113,14 @@ async function handleAccountDeletion(request,env,origin){
       await env.USAGE_DB.prepare("UPDATE account_deletion_operations SET status='needs_reconciliation',updated_at=? WHERE user_key=? AND operation_id=? AND status='auth_delete_pending'")
         .bind(Math.floor(Date.now()/1000),userKey,operationId).run();
     }catch(reconcileError){console.error("Account deletion uncertain outcome could not be recorded",reconcileError);}
-    return json({error:"Account deletion outcome could not be confirmed. Contact Combinze support before retrying."},503,origin);
+    return json({error:"Account deletion outcome could not be confirmed. Contact Combinze support before retrying.",reference:operationId},503,origin);
   }
   if(!deleted.ok&&deleted.status!==404){
     try{
       await env.USAGE_DB.prepare("UPDATE account_deletion_operations SET status='needs_reconciliation',updated_at=? WHERE user_key=? AND operation_id=? AND status='auth_delete_pending'")
         .bind(Math.floor(Date.now()/1000),userKey,operationId).run();
     }catch(reconcileError){console.error("Account deletion failed outcome could not be recorded",reconcileError);}
-    return json({error:"Account deletion did not complete. Contact Combinze support before retrying."},503,origin);
+    return json({error:"Account deletion did not complete. Contact Combinze support before retrying.",reference:operationId},503,origin);
   }
   try{
     const completed=await env.USAGE_DB.prepare("UPDATE account_deletion_operations SET status='complete',updated_at=? WHERE user_key=? AND operation_id=? AND status='auth_delete_pending'")
