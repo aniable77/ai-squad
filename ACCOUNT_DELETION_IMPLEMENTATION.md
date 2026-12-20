@@ -30,8 +30,8 @@ After the server confirms Auth deletion, the browser clears the account-scoped c
 
 - Origin, bearer, fresh-auth, administrator, rate-limit, body-size, and confirmation checks occur before destructive operations.
 - If D1 cleanup fails, Auth deletion is not attempted.
-- If Auth deletion fails after D1 cleanup, the route returns a retryable error; the D1 statements are idempotent, so the user can retry while the account still exists.
-- If the Auth Admin request reports 404 after the user was verified and D1 cleanup succeeded, the route treats the already-absent account as idempotent success. If the request times out after the provider commits deletion, completion may still be uncertain; the UI tells the user to check whether sign-in still works before retrying. Operational reconciliation and support procedures remain required before production.
+- After the Auth DELETE is attempted, any non-success response other than the documented idempotent 404, or any network/timeout exception, is treated as an uncertain or unsuccessful cross-service outcome. The handler records `needs_reconciliation` where possible, keeps the durable per-account lock, returns a support reference, and does **not** invite an automatic user retry. An authorized operator must reconcile the Supabase Auth account and D1 state before a manual retry or lock release.
+- If the Auth Admin request reports 404 after the caller was verified and D1 cleanup committed, the route treats the already-absent Auth user as idempotent success and attempts to mark the operation `complete`. If Auth deletion returns success but the final D1 completion marker fails, the API still reports the confirmed account deletion with `reconciliationRequired` and a support reference; the browser clears local account data only after verifying both `success` and `deleted`, then displays the reconciliation warning.
 - No application-level transactional guarantee exists across D1 and Supabase.
 
 ## Configuration required before any non-production deployment
