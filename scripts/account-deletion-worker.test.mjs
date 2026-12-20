@@ -274,3 +274,27 @@ test("fails closed when administrator membership cannot be verified", async () =
     assert.equal(h.calls.some(c => c.type === "fetch" && c.method === "DELETE"), false);
   } finally { h.restore(); }
 });
+
+
+test("rejects a non-JSON request body before upstream calls or D1 writes", async () => {
+  const h = harness();
+  try {
+    const { response } = await h.run({
+      headers: { "Content-Type": "text/plain" },
+      bodyText: JSON.stringify({ confirmation: "DELETE MY ACCOUNT" })
+    });
+    assert.equal(response.status, 415);
+    assert.equal(h.batchCalls, 0);
+    assert.equal(h.calls.length, 0);
+  } finally { h.restore(); }
+});
+
+test("rejects malformed JSON before upstream calls or D1 writes", async () => {
+  const h = harness();
+  try {
+    const { response } = await h.run({ bodyText: "{" });
+    assert.equal(response.status, 400);
+    assert.equal(h.batchCalls, 0);
+    assert.equal(h.calls.length, 0);
+  } finally { h.restore(); }
+});
