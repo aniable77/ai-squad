@@ -1892,7 +1892,7 @@ function openFeature(view){
        const {data:current,error:sessionError}=await authClient.auth.getSession();
        const session=current?.session;
        if(sessionError||!session?.access_token||session.user?.id!==userId)throw new Error("Your sign-in session changed. Sign in again and retry.");
-       const response=await fetch(AGENT_API_URL.replace(/\\/chat$/,"/account/delete"),{method:"POST",headers:cloudHeaders(session.access_token),body:JSON.stringify({confirmation:phrase})});
+       const response=await fetch(AGENT_API_URL.replace(/\/chat$/,"/account/delete"),{method:"POST",headers:cloudHeaders(session.access_token),body:JSON.stringify({confirmation:phrase})});
        const result=await response.json().catch(()=>({}));
        if(response.status===428){note("For security, log out and sign in again, then return here and retry account deletion within five minutes.");return;}
        if(!response.ok)throw new Error(result.error||"Account deletion could not be completed.");
