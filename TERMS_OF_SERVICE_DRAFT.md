@@ -58,6 +58,9 @@ Use of the service is also subject to the approved Combinze Privacy Notice. That
 
 **[REQUIRED]** Define fair, proportionate suspension and termination rules, notice/appeal handling where appropriate, and what happens to user content and account data. Do not promise account deletion until the complete Supabase and Cloudflare data-deletion workflow is implemented and tested.
 
+
+**Current engineering status — reviewer note, not a user-facing commitment:** As of 2026-12-20, account deletion is only a guarded prototype in open draft PR #185. It is not deployed, the D1 operation-ledger migration is not applied, and live Supabase Auth/D1 acceptance has not passed. Do not describe account deletion as an available user right or operational capability until the final implementation, data inventory, retention process, support path, and qualified legal review are complete.
+
 ## 10. Disclaimers and liability
 
 **[REQUIRED LEGAL REVIEW]** Any warranty disclaimer, limitation of liability, indemnity, dispute-resolution, arbitration, class-action, and consumer-rights language must be drafted by a qualified reviewer for the actual operator and jurisdictions. Do not insert generic clauses or assume they are enforceable.
