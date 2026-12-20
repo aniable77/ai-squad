@@ -327,6 +327,17 @@ if (!html.includes("await clearAllSquadMemory()") ||
   throw new Error("Memory deletion UI must await cleanup and provide an honest success/failure state");
 }
 
+if (!/async function updateCloudSquadMemory\(id,content,scope=accountStorageId\)/.test(html) ||
+    !/async function deleteCloudSquadMemory\(id,scope=accountStorageId\)/.test(html) ||
+    !html.includes('if(error||!session?.access_token||session.user?.id!==scope)throw new Error("Your sign-in session changed.') ||
+    !html.includes('method:"PATCH"') ||
+    !html.includes('method:"DELETE"') ||
+    !html.includes('user_id=eq."+encodeURIComponent(scope)') ||
+    !html.includes('status.textContent="Memory deleted."')) {
+  throw new Error("Individual synced memory updates and deletions must verify the active owner and fail closed");
+}
+
+
 
 
 const literalIds = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]);
