@@ -65,6 +65,13 @@ Before publication, define and test:
 - retention periods for each database, abuse-prevention record, analytics event, log, and backup;
 - what cannot be deleted immediately and why.
 
+
+### Engineering status note for reviewers (not a public promise)
+
+As of 2026-12-20, a guarded account-deletion implementation exists only in open draft PR #185. It is not deployed, its D1 operation-ledger migration is not applied, and the service-role secret is not configured for the route. Automated tests use isolated mocks and do not establish live Supabase Auth or D1 deletion behavior. The prototype blocks all administrator accounts and leaves uncertain cross-service outcomes locked for operator reconciliation; it must not be described as a currently available deletion feature.
+
+A read-only Supabase inventory on 2026-12-20 found no configured Storage buckets and no current SCIM users or SSO providers. The managed `auth.scim_users.user_id` relationship uses `ON DELETE SET NULL`, so future SCIM provisioning may leave provider-managed metadata after Auth-user deletion. Recheck deployed services and provider lifecycle behavior before making a complete-erasure statement. This engineering snapshot is not a substitute for the final data inventory, vendor review, or retention decisions.
+
 ## 9. Children and teens
 
 **REQUIRED LEGAL/OPERATOR DECISION:** Set the minimum age and determine whether parental/guardian consent or additional protections are required. The service must not be marketed to children or teens under an age threshold that the responsible operator has not legally reviewed. Do not publish an age claim until the operator has confirmed applicable requirements and implemented the corresponding safeguards.
