@@ -55,3 +55,11 @@ After the server confirms Auth deletion, the browser clears the account-scoped c
 A read-only inspection of the deployed `combinze-usage-ledger` database confirmed that it contains both `account_daily_messages` and `feedback_submissions`. Its catalog definitions match the Worker cleanup statements: `account_daily_messages` is keyed by `(account_key, usage_day, request_id)`, and `feedback_submissions` has the expected `user_id`, `category`, `rating`, `message`, and `created_at` fields. The inspection queried SQLite catalog metadata only; it did not read or modify user rows and does not prove that a deployed Worker can execute the cleanup batch successfully.
 
 The deployed `combinze-agent-router` currently has no Cloudflare Worker secret bindings listed, so `SUPABASE_SERVICE_ROLE_KEY` is not configured there. This PR's account-deletion handler is not deployed. Keep the route fail-closed; only configure the privileged secret as part of an approved deployment after disposable-account acceptance and rollback readiness are verified.
+
+## Explicit remaining gaps against the deletion runbook
+
+This implementation draft does **not** yet persist a durable deletion-operation ID/state or use a per-user lock to serialize concurrent requests. The rate limiter reduces repeated attempts but is not a concurrency lock. The sequential D1 deletes are repeatable, but concurrent requests, an Auth timeout after provider-side completion, and cross-service reconciliation have not been proven safe by the current mocked tests.
+
+The current browser smoke coverage verifies that guest mode does not expose the delete-account action. It does not exercise the complete signed-in deletion UI against a disposable Supabase account. The 21 Worker tests are isolated mocks, not a live Auth/D1 acceptance suite.
+
+Before any release, either implement and test durable operation tracking plus per-user serialization, or have the responsible operator approve a reviewed alternative with equivalent duplicate-request and timeout-reconciliation guarantees. Also verify the five-minute `auth_time` rule with both supported sign-in methods and measure the residual lifetime of already-issued access tokens. Until those tests and approvals exist, keep the endpoint disabled and the PR in draft.
