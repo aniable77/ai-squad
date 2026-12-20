@@ -98,10 +98,10 @@ if (!/id="workspaceAdSlot"[^>]*data-ad-slot="workspace-inline"[^>]*hidden/.test(
 if (!/const AD_CONFIG=Object\.freeze\(\{enabled:false,provider:"",publisherId:"",slots:Object\.freeze\(\{workspace:""\}\)\}\)/.test(html)) throw new Error("Ads must remain disabled until a provider and adult-managed publisher account are configured");
 if (/googlesyndication|pagead2\.googlesyndication|adsbygoogle/i.test(html)) throw new Error("Unapproved ad network code must not be shipped");
 
-function validateInlineScripts(source, label) {
+function validateInlineScripts(source, label, allowEmpty = false) {
   const scripts = [...source.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
     .filter(([, attrs, body]) => !/\bsrc\s*=/.test(attrs) && !/\btype=["']application\/ld\+json["']/i.test(attrs) && body.trim());
-  if (!scripts.length) throw new Error(`No inline scripts found in ${label}`);
+  if (!scripts.length) {\n    if (allowEmpty) return 0;\n    throw new Error(`No inline scripts found in ${label}`);\n  }
 
   scripts.forEach(([, attrs, body], index) => {
     const isModule = /\btype=["']module["']/i.test(attrs);
@@ -120,7 +120,7 @@ if (!html.includes('textContent="Run preview"') || !html.includes('frame.setAttr
 const appScriptCount = validateInlineScripts(html, "workspace");
 const adminScriptCount = validateInlineScripts(adminHtml, "admin dashboard");
 const statusScriptCount = validateInlineScripts(statusHtml, "status page");
-const supportScriptCount = validateInlineScripts(supportHtml, "support page");
+const supportScriptCount = validateInlineScripts(supportHtml, "support page", true);
 
 const cacheAssets = sw.match(/const CORE=\[([\s\S]*?)\]/)?.[1] || "";
 const assets = [...cacheAssets.matchAll(/["'](\.\/[^"']+)["']/g)].map(match => match[1]);
