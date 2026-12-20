@@ -10,6 +10,7 @@ const checks = [
   ["verified Supabase session", worker.includes('supabaseUrl+"/auth/v1/user"')],
   ["fresh authentication requirement", worker.includes("now-authTime>300")],
   ["service-role secret guard", worker.includes("SUPABASE_SERVICE_ROLE_KEY")],
+  ["D1 cleanup binding guard", worker.includes('if(!env.USAGE_DB||typeof env.USAGE_DB.batch!=="function")return json({error:"Account deletion is temporarily unavailable."},503,origin)')],
   ["per-user request limiter", worker.includes('"account-delete:"+user.id')],
   ["account deletion fails closed when its rate limiter is missing", worker.includes("const limiter=env.CHAT_LIMITER") && worker.includes("if(!limiter)return json({error:\"Account deletion protection is temporarily unavailable.\"},503,origin)")],
   ["account deletion fails closed when rate limiting throws", worker.includes("catch(e){console.error(\"Account deletion rate limit unavailable\",e);return json({error:\"Account deletion protection is temporarily unavailable.\"},503,origin);")],
@@ -35,7 +36,8 @@ for (const testName of [
   "rejects a bearer token that Supabase cannot verify",
   "rejects a future-dated authentication event before cleanup",
   "fails closed when administrator membership cannot be verified",
-  "fails closed when the account-deletion rate limiter is missing or unavailable"
+  "fails closed when the account-deletion rate limiter is missing or unavailable",
+  "fails closed when the D1 cleanup binding is missing"
 ]) {
   assert.ok(workerTests.includes(testName), "Account-deletion regression test missing: " + testName);
 }
