@@ -2000,6 +2000,7 @@ function openFeature(view){
        const result=await response.json().catch(()=>({}));
        if(response.status===428){note("For security, log out and sign in again, then return here and retry account deletion within five minutes.");return;}
        if(!response.ok)throw new Error((result.error||"Account deletion could not be completed.")+(result.reference?" Reference: "+result.reference:""));
+       if(result.success!==true||result.deleted!==true)throw new Error("Account deletion response could not be verified. Contact Combinze support before retrying.");
        accountStorageId="deleted:"+userId;
        localStorage.removeItem(STORAGE_KEY+"_"+userId);
        localStorage.removeItem("combinze_projects_"+userId);
