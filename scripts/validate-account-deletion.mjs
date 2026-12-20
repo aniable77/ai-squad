@@ -4,6 +4,23 @@ import assert from "node:assert/strict";
 const worker = readFileSync("worker.js", "utf8");
 const html = readFileSync("index.html", "utf8");
 
+const projectSyncStart = html.indexOf("async function syncCloudProjects()");
+const projectSyncEnd = html.indexOf("async function saveProject", projectSyncStart);
+const projectSync = html.slice(projectSyncStart, projectSyncEnd);
+const projectRemoteRead = projectSync.indexOf("const remote=await r.json()");
+const projectReadScopeGuard = projectSync.indexOf("if(accountStorageId!==syncScope)return;", projectRemoteRead);
+const projectPersist = projectSync.indexOf("persistProjects()", projectRemoteRead);
+const projectUpload = projectSync.indexOf("const up=await fetch(", projectRemoteRead);
+const projectUploadScopeGuard = projectSync.indexOf("if(accountStorageId!==syncScope)return;", projectUpload);
+const librarySyncStart = html.indexOf("async function syncCloudLibrary()");
+const librarySyncEnd = html.indexOf("async function deleteCloudChat", librarySyncStart);
+const librarySync = html.slice(librarySyncStart, librarySyncEnd);
+const libraryRemoteRead = librarySync.indexOf("const remote=await response.json()");
+const libraryReadScopeGuard = librarySync.indexOf("if(accountStorageId!==syncScope)return;", libraryRemoteRead);
+const libraryStorageWrite = librarySync.indexOf("localStorage.setItem(chatStorageKey(),JSON.stringify(chats))", libraryRemoteRead);
+const libraryUpload = librarySync.indexOf('const up=await fetch(SUPABASE_URL+"/rest/v1/conversations?on_conflict=id"', libraryRemoteRead);
+const libraryUploadScopeGuard = librarySync.indexOf("if(accountStorageId!==syncScope)return;", libraryUpload);
+
 const checks = [
   ["dedicated account deletion route", worker.includes('url.pathname==="/account/delete"')],
   ["strict account deletion origin", worker.includes('origin!=="https://aniable77.github.io"')],
@@ -29,6 +46,10 @@ const checks = [
   ["correct account deletion route", html.includes('replace(/'+String.fromCharCode(92)+'/chat$/,"/account/delete")')],
   ["clear account-scoped saved prompts", html.includes('localStorage.removeItem("combinze_saved_prompts_"+userId)')],
   ["clear account-scoped memory migration marker", html.includes('localStorage.removeItem("combinze_squad_memory_migrated_"+userId)')],
+  ["Projects sync rechecks the account before persisting remote data", projectRemoteRead >= 0 && projectReadScopeGuard > projectRemoteRead && projectReadScopeGuard < projectPersist && projectPersist > projectRemoteRead],
+  ["Projects sync rechecks the account after cloud writes", projectUpload >= 0 && projectUploadScopeGuard > projectUpload],
+  ["Library sync rechecks the account before persisting remote data", libraryRemoteRead >= 0 && libraryReadScopeGuard > libraryRemoteRead && libraryReadScopeGuard < libraryStorageWrite && libraryStorageWrite > libraryRemoteRead],
+  ["Library sync rechecks the account after cloud writes", libraryUpload >= 0 && librarySync.indexOf("if(accountStorageId!==syncScope)return;", libraryUpload) > libraryUpload],
   ["invalidate in-flight account-scoped sync", html.includes('accountStorageId="deleted:"+userId')],
   ["remove deleted identity from remembered sign-in list", html.includes('const rememberedAccountKey="combinze_recent_accounts_v2"') && html.includes("deletedIdentifiers")]
 ];
