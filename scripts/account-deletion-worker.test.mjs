@@ -352,12 +352,12 @@ test("fails closed when the durable operation table migration is absent", async 
 test("blocks a duplicate deletion while an earlier operation owns the account lock", async () => {
   const h = harness({ existingOperation: true });
   try {
-    const { response } = await h.run();
+    const { response, payload } = await h.run();
     assert.equal(response.status, 409);
     assert.equal(h.batchCalls, 0);
     assert.equal(h.calls.some(c => c.type === "fetch" && c.method === "DELETE"), false);
     assert.equal(h.operation.status, "auth_delete_pending");
-    assert.equal(response.reference, h.operation.operationId);
+    assert.equal(payload.reference, h.operation.operationId);
   } finally { h.restore(); }
 });
 
