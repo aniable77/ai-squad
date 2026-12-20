@@ -76,7 +76,7 @@ async function handleAccountDeletion(request,env,origin){
   }catch(e){console.error("Account deletion D1 cleanup failed",e);return json({error:"Account deletion could not continue. Your sign-in account was not deleted; please try again later."},503,origin);}
   try{
     const deleted=await fetch(supabaseUrl+"/auth/v1/admin/users/"+encodeURIComponent(user.id),{method:"DELETE",headers:{apikey:serviceKey,Authorization:"Bearer "+serviceKey}});
-    if(!deleted.ok)return json({error:"Account deletion did not complete. Your sign-in account may still be active; retry while signed in or contact support."},503,origin);
+    if(!deleted.ok&&deleted.status!==404)return json({error:"Account deletion did not complete. Your sign-in account may still be active; retry while signed in or contact support."},503,origin);
   }catch(e){console.error("Account deletion Auth request failed",e);return json({error:"Account deletion could not be confirmed. Check whether you can still sign in before retrying."},503,origin);}
   return json({success:true,deleted:true},200,origin);
 }
