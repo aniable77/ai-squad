@@ -52,9 +52,10 @@ function harness(options = {}) {
             },
             async run() {
               if (sql.startsWith("DELETE FROM account_deletion_operations")) {
+                if (options.lockReleaseFailure) throw new Error("simulated operation lock release failure");
                 const owned = operation && operation.userKey === values[0] && operation.operationId === values[1] && operation.status === "started";
-                if (owned) operation = null;
-                return { success: true, meta: { changes: owned ? 1 : 0 } };
+                if (owned && !options.lockReleaseChangesZero) operation = null;
+                return { success: true, meta: { changes: owned && !options.lockReleaseChangesZero ? 1 : 0 } };
               }
               if (sql.startsWith("UPDATE account_deletion_operations SET status='complete'") && options.operationCompleteFailure) {
                 throw new Error("simulated operation completion write failure");
@@ -207,6 +208,28 @@ test("does not delete the Auth user when D1 cleanup fails", async () => {
     assert.equal(h.batchCalls, 1);
     assert.equal(h.calls.some(c => c.url?.includes("/auth/v1/admin/users/")), false);
     assert.equal(h.operation, null, "A rolled-back cleanup must release the pre-Auth operation lock");
+  } finally { h.restore(); }
+});
+
+test("returns an operation reference when a failed D1 batch leaves its lock unreleased", async () => {
+  const h = harness({ d1Failure: true, lockReleaseFailure: true });
+  try {
+    const { response, payload } = await h.run();
+    assert.equal(response.status, 503);
+    assert.match(payload.error, /sign-in account was not deleted/i);
+    assert.equal(payload.reference, h.operation.operationId);
+    assert.equal(h.operation.status, "started");
+    assert.equal(h.calls.some(c => c.url?.includes("/auth/v1/admin/users/")), false);
+  } finally { h.restore(); }
+});
+
+test("returns an operation reference when lock release reports zero changed rows", async () => {
+  const h = harness({ d1Failure: true, lockReleaseChangesZero: true });
+  try {
+    const { response, payload } = await h.run();
+    assert.equal(response.status, 503);
+    assert.equal(payload.reference, h.operation.operationId);
+    assert.equal(h.operation.status, "started");
   } finally { h.restore(); }
 });
 

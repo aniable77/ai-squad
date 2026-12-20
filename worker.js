@@ -101,11 +101,17 @@ async function handleAccountDeletion(request,env,origin){
     }
   }catch(e){
     console.error("Account deletion D1 cleanup failed",e);
+    let lockReleased=false;
     try{
-      await env.USAGE_DB.prepare("DELETE FROM account_deletion_operations WHERE user_key=? AND operation_id=? AND status='started'")
+      const released=await env.USAGE_DB.prepare("DELETE FROM account_deletion_operations WHERE user_key=? AND operation_id=? AND status='started'")
         .bind(userKey,operationId).run();
+      lockReleased=released?.success===true&&released?.meta?.changes===1;
+      if(!lockReleased)console.error("Account deletion pre-Auth lock release could not be confirmed; operator reconciliation is required");
     }catch(releaseError){console.error("Account deletion pre-Auth lock release failed; operator reconciliation is required",releaseError);}
-    return json({error:"Account deletion could not continue. Your sign-in account was not deleted; please try again later."},503,origin);
+    return json({
+      error:"Account deletion could not continue. Your sign-in account was not deleted; please try again later.",
+      ...(!lockReleased?{reference:operationId}:{})
+    },503,origin);
   }
   let deleted;
   try{

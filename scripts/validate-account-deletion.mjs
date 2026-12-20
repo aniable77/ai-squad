@@ -83,6 +83,8 @@ const requiredWorkerTests = [
   "blocks a duplicate deletion while an earlier operation owns the account lock",
   "serializes concurrent deletion requests to one cleanup and Auth DELETE",
   "does not treat an asynchronous Auth 202 response as confirmed deletion",
+  "returns an operation reference when a failed D1 batch leaves its lock unreleased",
+  "returns an operation reference when lock release reports zero changed rows",
   "records an uncertain Auth timeout for operator reconciliation",
   "retains a durable completion record when Auth reports an already-absent user",
   "reports reconciliation when Auth deletes the user but D1 completion bookkeeping fails",
