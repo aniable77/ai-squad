@@ -16,7 +16,9 @@ const checks = [
   ["D1 cleanup precedes Auth deletion", worker.indexOf("cleanupResults.some") < worker.indexOf("/auth/v1/admin/users/")],
   ["dedicated settings action", html.includes('row("Delete account"')],
   ["explicit destructive confirmation", html.includes("DELETE MY ACCOUNT")],
-  ["correct account deletion route", html.includes('replace(/'+String.fromCharCode(92)+'/chat$/,"/account/delete")')]
+  ["correct account deletion route", html.includes('replace(/'+String.fromCharCode(92)+'/chat$/,"/account/delete")')],
+  ["clear account-scoped saved prompts", html.includes('localStorage.removeItem("combinze_saved_prompts_"+userId)')],
+  ["remove deleted identity from remembered sign-in list", html.includes('const rememberedAccountKey="combinze_recent_accounts_v2"') && html.includes("deletedIdentifiers")]
 ];
 
 for (const [name, passed] of checks) {
