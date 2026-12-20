@@ -329,7 +329,7 @@ if (!html.includes("await clearAllSquadMemory()") ||
 
 if (!/async function updateCloudSquadMemory\(id,content,scope=accountStorageId\)/.test(html) ||
     !/async function deleteCloudSquadMemory\(id,scope=accountStorageId\)/.test(html) ||
-    !html.includes('if(error||!session?.access_token||session.user?.id!==scope)throw new Error("Your sign-in session changed.') ||
+    !html.includes('if(error||!session?.access_token||session.user?.id!==scope||accountStorageId!==scope||squadMemoryClearLock||revision!==squadMemoryRevision)throw new Error("Your sign-in session changed or memory cleanup started.') ||
     !html.includes('method:"PATCH"') ||
     !html.includes('method:"DELETE"') ||
     !html.includes('user_id=eq."+encodeURIComponent(scope)') ||
