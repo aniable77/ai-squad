@@ -37,6 +37,7 @@ const checks = [
   ["D1 batch success validation", worker.includes("cleanupResults.some(result=>result?.success!==true)")],
   ["D1 cleanup precedes Auth deletion", worker.indexOf("cleanupResults.some") < worker.indexOf("/auth/v1/admin/users/")],
   ["durable hashed account lock", worker.includes("accountDeletionUserKey(user.id)") && worker.includes("combinze-account-deletion:") && worker.includes("ON CONFLICT(user_key) DO NOTHING RETURNING operation_id")],
+  ["duplicate request returns the existing operation reference", worker.includes("existing?.operation_id||null")],
   ["atomic D1 cleanup and Auth-pending state transition", worker.includes("UPDATE account_deletion_operations SET status='auth_delete_pending'") && worker.includes("cleanupResults[2]?.meta?.changes!==1")],
   ["retain lock for uncertain Auth outcomes", worker.includes("status='needs_reconciliation'") && worker.includes("Account deletion outcome could not be confirmed")],
   ["record completed operation after Auth deletion", worker.includes("SET status='complete'")],
