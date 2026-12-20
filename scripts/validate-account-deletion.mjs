@@ -41,6 +41,7 @@ const checks = [
   ["retain lock for uncertain Auth outcomes", worker.includes("status='needs_reconciliation'") && worker.includes("Account deletion outcome could not be confirmed")],
   ["record completed operation after Auth deletion", worker.includes("SET status='complete'")],
   ["return non-secret operation reference for support", worker.includes("reference:operationId") && html.includes('(result.reference?" Reference: "+result.reference:"")')],
+  ["report successful deletion when operation bookkeeping needs reconciliation", worker.includes("reconciliationRequired:true") && html.includes("result.reconciliationRequired") && html.includes("operation record needs reconciliation")],
   ["D1 operation table migration defines unique account lock", /user_key TEXT PRIMARY KEY NOT NULL/.test(operationMigration) && /operation_id TEXT NOT NULL UNIQUE/.test(operationMigration)],
   ["D1 operation state is constrained", /status IN \('started', 'auth_delete_pending', 'needs_reconciliation', 'complete'\)/.test(operationMigration)],
   ["D1 operation table stores only the hashed user key", /SHA-256 digest of a purpose-prefixed verified Supabase user ID/.test(operationMigration) && !/user_id TEXT/i.test(operationMigration)],
@@ -79,6 +80,7 @@ const requiredWorkerTests = [
   "blocks a duplicate deletion while an earlier operation owns the account lock",
   "records an uncertain Auth timeout for operator reconciliation",
   "retains a durable completion record when Auth reports an already-absent user",
+  "reports reconciliation when Auth deletes the user but D1 completion bookkeeping fails",
   "holds the account lock for operator reconciliation if Auth deletion fails after D1 cleanup",
   "does not delete the Auth user when D1 reports an unsuccessful batch result"
 ];
