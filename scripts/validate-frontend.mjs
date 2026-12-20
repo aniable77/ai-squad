@@ -400,6 +400,11 @@ if (html.includes("Camera, Photos, Files and Plugins are next") ||
   throw new Error("The Tools menu must not advertise unconnected coming-soon integrations");
 }
 
+if (html.includes("Maker Pro")) {
+  throw new Error("The free beta must not display paid-plan Maker Pro branding");
+}
+
+
 
 if (/id="supportForm"|id="customAmount"|data-amount=|Preview contribution/i.test(supportHtml) ||
     !/No contributions, subscriptions, or paid upgrades are being accepted during this beta/.test(supportHtml) ||
