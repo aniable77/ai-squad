@@ -1826,6 +1826,7 @@ try {
       memoryEnabled: localStorage.getItem("combinze_squad_memory_enabled_" + userId),
       memoryMigrated: localStorage.getItem("combinze_squad_memory_migrated_" + userId),
       savedPrompts: localStorage.getItem("combinze_saved_prompts_" + userId),
+      authSession: localStorage.getItem("sb-xijmhboevhtjqlirdsoc-auth-token"),
       guestMode: localStorage.getItem("combinze_guest_mode"),
       recentAccounts: JSON.parse(localStorage.getItem("combinze_recent_accounts_v2") || "[]")
     }), syntheticUserId);
@@ -1836,6 +1837,7 @@ try {
     assert.equal(deletionLocalState.memoryMigrated, null, "Confirmed deletion should clear the memory migration marker");
     assert.equal(deletionLocalState.savedPrompts, null, "Confirmed deletion should clear account-scoped saved prompts");
     assert.equal(deletionLocalState.guestMode, null, "Confirmed deletion should clear the guest-mode flag");
+    assert.equal(deletionLocalState.authSession, null, "Confirmed deletion should clear the browser-local Supabase session");
     assert.deepEqual(deletionLocalState.recentAccounts, ["other_user"],
       "Confirmed deletion should remove only the deleted user's remembered identifiers");
     assert.deepEqual(unexpectedDeletionSupabaseRequests, [], "Signed-in deletion smoke test must not contact unmocked Supabase endpoints");
