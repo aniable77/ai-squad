@@ -1722,6 +1722,10 @@ try {
       await route.fulfill({ status: 200, headers: supabaseMockHeaders, body: JSON.stringify(syntheticUser) });
       return;
     }
+    if (url.pathname === "/auth/v1/logout" && request.method() === "POST") {
+      await route.fulfill({ status: 204, headers: supabaseMockHeaders, body: "" });
+      return;
+    }
     if (url.pathname === "/rest/v1/rpc/combinze_is_admin" && request.method() === "POST") {
       await route.fulfill({ status: 200, headers: supabaseMockHeaders, body: "false" });
       return;
