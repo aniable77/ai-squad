@@ -26,7 +26,7 @@ function harness(options = {}) {
       batchCalls++;
       batchStatements.push(...statements);
       if (options.d1Failure) throw new Error("simulated D1 failure");
-      return statements.map(() => ({ success: true }));
+      return statements.map(() => ({ success: options.d1FailureResult !== true }));
     }
   };
   const env = {
@@ -176,5 +176,35 @@ test("rejects an oversized deletion body before upstream calls or D1 writes", as
     assert.equal(response.status, 413);
     assert.equal(h.batchCalls, 0);
     assert.equal(h.calls.length, 0);
+  } finally { h.restore(); }
+});
+
+test("does not delete the Auth user when D1 reports an unsuccessful batch result", async () => {
+  const h = harness({ d1FailureResult: true });
+  try {
+    const { response } = await h.run();
+    assert.equal(response.status, 503);
+    assert.equal(h.batchCalls, 1);
+    assert.equal(h.calls.some(c => c.type === "fetch" && c.method === "DELETE"), false);
+  } finally { h.restore(); }
+});
+
+test("blocks an incorrect confirmation before any upstream calls or D1 writes", async () => {
+  const h = harness();
+  try {
+    const { response } = await h.run({ confirmation: "DELETE" });
+    assert.equal(response.status, 400);
+    assert.equal(h.batchCalls, 0);
+    assert.equal(h.calls.filter(c => c.type === "fetch").length, 0);
+  } finally { h.restore(); }
+});
+
+test("stops before cleanup when the per-user rate limit rejects the request", async () => {
+  const h = harness({ rateLimited: true });
+  try {
+    const { response } = await h.run();
+    assert.equal(response.status, 429);
+    assert.equal(h.batchCalls, 0);
+    assert.equal(h.calls.some(c => c.type === "fetch" && c.method === "DELETE"), false);
   } finally { h.restore(); }
 });
