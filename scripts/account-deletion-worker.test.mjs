@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { createHash } from "node:crypto";
 
 const workerSource = readFileSync(new URL("../worker.js", import.meta.url), "utf8");
 const workerModuleUrl = "data:text/javascript;base64," + Buffer.from(workerSource).toString("base64");
@@ -8,6 +9,7 @@ const { default: app } = await import(workerModuleUrl);
 
 const ORIGIN = "https://aniable77.github.io";
 const USER_ID = "verified-user-123";
+const USER_KEY = createHash("sha256").update("combinze-account-deletion:" + USER_ID).digest("hex");
 const SERVICE_KEY = "test-service-role-secret-never-return-this";
 const now = () => Math.floor(Date.now() / 1000);
 function token(authTime = now()) {
@@ -19,7 +21,7 @@ function harness(options = {}) {
   const batchStatements = [];
   let batchCalls = 0;
   let operation = options.existingOperation
-    ? { userKey: "a".repeat(64), operationId: "existing-operation", status: options.existingOperationStatus || "auth_delete_pending" }
+    ? { userKey: USER_KEY, operationId: "existing-operation", status: options.existingOperationStatus || "auth_delete_pending" }
     : null;
   const setOperationStatus = (sql, values) => {
     const match = /SET status='([^']+)'/.exec(sql);
@@ -41,7 +43,7 @@ function harness(options = {}) {
             async first() {
               if (options.operationTableMissing) throw new Error("no such table: account_deletion_operations");
               if (sql.startsWith("SELECT operation_id FROM account_deletion_operations")) {
-                return operation ? { operation_id: operation.operationId } : null;
+                return operation && operation.userKey === values[0] ? { operation_id: operation.operationId } : null;
               }
               if (!sql.startsWith("INSERT INTO account_deletion_operations")) throw new Error("Unexpected D1 first(): " + sql);
               if (operation) return null;
@@ -224,6 +226,7 @@ test("uses only the verified user ID and deletes only account-linked D1 rows", a
     assert.deepEqual(h.batchStatements[0].values, ["user:" + USER_ID]);
     assert.deepEqual(h.batchStatements[1].values, [USER_ID]);
     assert.match(h.batchStatements[2].values[1], /^[a-f0-9]{64}$/);
+    assert.equal(h.batchStatements[2].values[1], USER_KEY, "The lock key must match the purpose-prefixed SHA-256 digest");
     assert.notEqual(h.batchStatements[2].values[1], USER_ID);
     assert.equal(h.operation.status, "complete", "Successful Auth deletion must leave a durable completed operation");
     const adminDelete = h.calls.find(c => c.type === "fetch" && c.method === "DELETE");
