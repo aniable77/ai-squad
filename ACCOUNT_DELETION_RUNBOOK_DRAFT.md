@@ -1,8 +1,8 @@
 # Account deletion — implementation runbook draft
 
-**INTERNAL DESIGN ONLY — NOT IMPLEMENTED OR APPROVED FOR PRODUCTION**
+**INTERNAL DESIGN ONLY — IMPLEMENTATION IS DRAFTED IN PR #185; NOT DEPLOYED OR APPROVED FOR PRODUCTION**
 
-Prepared 2026-12-18 from the existing Supabase/D1 inventory and source review. This is a proposed engineering sequence, not a claim that deletion currently works. No user data, production configuration, database schema, or Worker was changed.
+Prepared 2026-12-18 and updated 2026-12-20 from the existing Supabase/D1 inventory, source review, and draft PR #185. The repository now contains a guarded prototype, but the Worker is not deployed and the D1 operation-ledger migration is not applied. No user data, production configuration, database schema, or Worker was changed.
 
 ## 1. Data inventory to cover
 
@@ -27,21 +27,24 @@ Recheck the deployed schema and every current data store (including any newly ad
 1. Require an authenticated Supabase bearer token. Validate it server-side and derive the user ID from the verified token. Never accept a user ID or account key supplied by the browser as authority.
 2. Require a fresh confirmation step appropriate to the account's sign-in method. Define a safe reauthentication policy for Google OAuth and username/password accounts.
 3. Check whether the user is the final administrator. If so, block deletion until admin ownership is transferred or another authorized administrator exists.
-4. Create or record an idempotent deletion request with a random operation ID and a non-sensitive state. Do not store passwords, access tokens, or recovery codes in the operation record.
-5. Delete D1 user-linked rows using parameterized statements and the verified user ID: account_daily_messages and feedback_submissions.
-6. Only after the D1 cleanup succeeds, call the Supabase Auth Admin API to delete the verified Auth user. Supabase foreign-key cascades should remove the inspected user-owned Supabase rows; verify the live foreign keys before relying on this.
-7. Record completion using the operation ID without retaining unnecessary personal data. Ensure retries are safe if D1 cleanup succeeded but Auth deletion failed.
+4. Acquire a per-account operation lock in D1 using a deterministic SHA-256 digest of a purpose-prefixed, server-verified Supabase user ID. Insert an operation row with a random operation ID and `started` state using `INSERT ... ON CONFLICT(user_key) DO NOTHING RETURNING operation_id`. The table primary key serializes concurrent requests. Store no passwords, access tokens, emails, or confirmation text.
+5. In one D1 `batch()` transaction, delete only the verified user's `account_daily_messages` and `feedback_submissions` rows and transition the same operation from `started` to `auth_delete_pending`. Require all three statement results and the state transition to be confirmed before calling Supabase.
+6. Only after the D1 batch succeeds, call the Supabase Auth Admin API to delete the verified Auth user. Supabase foreign-key cascades should remove the inspected user-owned Supabase rows; verify the live foreign keys before relying on this.
+7. Mark the operation `complete` after a confirmed Auth 204 or idempotent 404. If Auth returns an error or times out, mark `needs_reconciliation` and keep the lock. A successful Auth deletion followed by a failed completion-marker write must still report deletion success plus a reconciliation warning and reference.
 8. Revoke/expire sessions using supported Supabase behavior and document the residual lifetime of already-issued access JWTs. Do not claim instant global logout without testing.
-9. Return a generic completion response and provide a support path for partial failures. Never expose whether another user's account exists.
+9. Return a generic response and a random support reference for any unresolved operation. Duplicate requests return the existing operation's reference. Never expose another user's existence or raw user ID.
 
-A cross-service transaction is not available. The workflow must be designed as a retry-safe saga with explicit states and reconciliation.
+Supabase Auth and Cloudflare D1 do not share a transaction. D1 batches are transactional, but the cross-service sequence remains a saga with explicit state and operator reconciliation. The D1 operation table and handler are draft-only; the table migration is not deployed.
 
 ## 3. Failure and retry rules
 
-- D1 cleanup fails: do not delete the Auth user. Return a retryable failure and retain a minimal operation state.
-- D1 cleanup succeeds, Auth deletion fails: keep the operation in a retryable state. Repeating D1 deletes must be harmless. Do not report full deletion.
-- Auth deletion succeeds, final bookkeeping fails: reconcile from the operation ID without restoring the account or user data.
-- Concurrent requests: use an idempotency key and per-user lock/state so duplicate requests cannot race or produce misleading success.
+- D1 batch throws before Auth: rely on the D1 transaction rollback; release only the request's own operation row if it is still `started`. Do not call Auth.
+- D1 returns an ambiguous or unsuccessful result: mark `needs_reconciliation` where possible, keep the lock, and do not call Auth.
+- Auth DELETE returns 204 or 404 after the caller was verified and D1 cleanup committed: mark `complete`. A 404 is idempotent success only in this verified sequence.
+- Auth DELETE returns a non-success response or times out: mark `needs_reconciliation`, keep the lock, and return a support reference. Do not auto-retry because the provider may have committed before the timeout.
+- Auth succeeds but D1 cannot record `complete`: report the confirmed account deletion and return a support reference for the pending operation row.
+- Duplicate/concurrent request: reject it with 409 and return the existing operation's support reference. Do not auto-expire an old lock by age.
+- An operator must reconcile the Auth user's existence and D1 operation state before manually releasing or retaining a stuck row.
 - Last admin: block before any destructive step.
 - Unknown/guest caller: do not accept a browser-supplied account identifier to initiate deletion.
 
@@ -61,8 +64,11 @@ Use disposable accounts and non-production resources only:
 - D1 rows for the verified user are removed and unrelated users' rows remain;
 - Supabase user-owned rows cascade as expected;
 - failure before D1 deletion, during D1 deletion, and after D1 cleanup but before Auth deletion;
-- duplicate and concurrent deletion requests;
-- retry after partial failure;
+- apply the D1 operation-ledger migration in staging and test its primary-key uniqueness under concurrent inserts;
+- verify the D1 batch rolls back cleanup if its operation-state transition fails;
+- duplicate and concurrent deletion requests return 409 and the same support reference;
+- Auth success, 404, explicit failure, network timeout, and completion-marker failure each produce the documented durable state;
+- manual reconciliation safely resolves `started`, `auth_delete_pending`, and `needs_reconciliation` rows;
 - session revocation and residual access-token behavior;
 - generic responses and no sensitive identifiers in logs;
 - retention cleanup behavior for unlinked abuse/guest/operational records.
@@ -71,10 +77,10 @@ Use disposable accounts and non-production resources only:
 
 - [ ] Responsible adult/operator approves the deletion and retention policy.
 - [ ] Re-read live Supabase and D1 schemas and all deployed data stores.
-- [ ] Implement a server-side, authenticated, idempotent deletion operation.
-- [ ] Implement last-admin protection and retry/reconciliation states.
+- [ ] Apply `migrations/0005_account_deletion_operations.sql` to an approved non-production D1 database and verify uniqueness, transaction rollback, and state transitions.
+- [ ] Implement and verify the server-side, authenticated deletion operation, last-admin protection, duplicate lock, and manual reconciliation workflow.
 - [ ] Run the full disposable-account acceptance suite in staging.
 - [ ] Confirm privacy notice accurately describes deletion limits and retention.
 - [ ] Obtain explicit production-change approval before migrations, Worker deployment, or production deletion.
 
-**Current state:** account deletion remains unimplemented and must remain a launch blocker until all release gates pass.
+**Current state:** a guarded implementation prototype exists in draft PR #185 with 26 isolated Worker tests. The D1 operation-ledger migration is not applied, the privileged service secret is not configured, and the Worker is not deployed. Account deletion remains a launch blocker until the non-production migration and acceptance gates pass.
