@@ -49,3 +49,9 @@ After the server confirms Auth deletion, the browser clears the account-scoped c
 - No deletion of accounts with admin membership; an approved admin-transfer/removal workflow is still required.
 - No guarantee of immediate revocation of already-issued access JWTs or erasure from provider backups/logs.
 - Responsible adult/operator approval and a disposable-account end-to-end test in an eligible non-production environment are required before release.
+
+## Deployed D1 schema inspection (read-only, 2026-12-20)
+
+A read-only inspection of the deployed `combinze-usage-ledger` database confirmed that it contains both `account_daily_messages` and `feedback_submissions`. Its catalog definitions match the Worker cleanup statements: `account_daily_messages` is keyed by `(account_key, usage_day, request_id)`, and `feedback_submissions` has the expected `user_id`, `category`, `rating`, `message`, and `created_at` fields. The inspection queried SQLite catalog metadata only; it did not read or modify user rows and does not prove that a deployed Worker can execute the cleanup batch successfully.
+
+The deployed `combinze-agent-router` currently has no Cloudflare Worker secret bindings listed, so `SUPABASE_SERVICE_ROLE_KEY` is not configured there. This PR's account-deletion handler is not deployed. Keep the route fail-closed; only configure the privileged secret as part of an approved deployment after disposable-account acceptance and rollback readiness are verified.
