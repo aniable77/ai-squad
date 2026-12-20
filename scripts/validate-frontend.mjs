@@ -315,6 +315,19 @@ if (!/async function deleteCloudChat\(chatId,syncScope\)/.test(html) ||
   throw new Error("Chat deletion must verify the authenticated account and ignore stale results after account switches");
 }
 
+if (!/async function clearAllSquadMemory\(\)/.test(html) ||
+    !html.includes('"/rest/v1/squad_memories?user_id=eq."+encodeURIComponent(scope)') ||
+    !/method:"DELETE",headers:cloudHeaders\(session\.access_token\)/.test(html) ||
+    !html.includes("if(!response.ok)throw new Error(\"Cloud memory could not be cleared") ||
+    !html.includes("if(accountStorageId!==scope||squadMemoryClearLock)return")) {
+  throw new Error("Signed-in Squad memory clearing must delete the user's cloud rows and ignore stale sync responses");
+}
+if (!html.includes("await clearAllSquadMemory()") ||
+    !html.includes("finally{clearMemory.disabled=false;clearMemory.textContent=\"Clear saved squad memory\"}")) {
+  throw new Error("Memory deletion UI must await cleanup and provide an honest success/failure state");
+}
+
+
 
 const literalIds = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]);
 const duplicateLiteralIds = [...new Set(literalIds.filter((id, index) => literalIds.indexOf(id) !== index))];
