@@ -372,3 +372,9 @@ if (/id="supportForm"|id="customAmount"|data-amount=|Preview contribution/i.test
     !/Report a bug or suggest an idea/.test(supportHtml)) {
   throw new Error("Support page must remain a feedback-first beta page with no pretend payment controls");
 }
+
+if (!/id="accountRecoveryNotice"/.test(html) ||
+    !/cannot reset username\/password account passwords yet/.test(html) ||
+    !/manage account access and recovery through Google/.test(html)) {
+  throw new Error("Sign-in must disclose the beta's current username/password recovery limitation");
+}
