@@ -74,7 +74,10 @@ async function handleAccountDeletion(request,env,origin){
     operationId=crypto.randomUUID();
     const claimed=await env.USAGE_DB.prepare("INSERT INTO account_deletion_operations (user_key,operation_id,status,created_at,updated_at) VALUES (?,?,'started',?,?) ON CONFLICT(user_key) DO NOTHING RETURNING operation_id")
       .bind(userKey,operationId,now,now).first();
-    if(!claimed)return json({error:"An account deletion attempt is already recorded or requires support. Contact Combinze support before retrying."},409,origin);
+    if(!claimed){
+      const existing=await env.USAGE_DB.prepare("SELECT operation_id FROM account_deletion_operations WHERE user_key=?").bind(userKey).first();
+      return json({error:"An account deletion attempt is already recorded or requires support. Contact Combinze support before retrying.",reference:existing?.operation_id||null},409,origin);
+    }
   }catch(e){
     console.error("Account deletion operation lock unavailable",e);
     return json({error:"Account deletion is not ready. Its operation record could not be created."},503,origin);
