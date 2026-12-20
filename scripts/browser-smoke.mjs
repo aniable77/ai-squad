@@ -1493,6 +1493,31 @@ try {
     }
   }
 
+  // Render the public beta support page at phone and desktop widths, not just fetch its HTML.
+  const supportResponse = await page.goto(baseURL + "/support.html", {
+    waitUntil: "domcontentloaded",
+    timeout: 60000
+  });
+  assert.ok(supportResponse && supportResponse.ok(), `Support page returned HTTP ${supportResponse?.status()}`);
+  const supportPhone = await page.evaluate(() => ({
+    title: document.title,
+    columns: getComputedStyle(document.querySelector(".grid")).gridTemplateColumns.trim().split(/\\s+/).length,
+    width: document.documentElement.scrollWidth,
+    viewport: window.innerWidth,
+    disclaimer: document.querySelector(".note")?.textContent || "",
+    reportHref: document.querySelector('a[href*="github.com/aniable77/ai-squad/issues"]')?.getAttribute("href"),
+    workspaceHref: document.querySelector('a[href="./index.html"]')?.getAttribute("href")
+  }));
+  assert.match(supportPhone.title, /Support Combinze/);
+  assert.equal(supportPhone.columns, 1, "Support cards should stack on phone screens");
+  assert.ok(supportPhone.width <= supportPhone.viewport + 1, `Support page has phone overflow: ${JSON.stringify(supportPhone)}`);
+  assert.match(supportPhone.disclaimer, /No contributions, subscriptions, or paid upgrades/);
+  assert.equal(supportPhone.reportHref, "https://github.com/aniable77/ai-squad/issues");
+  assert.equal(supportPhone.workspaceHref, "./index.html");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const supportDesktopColumns = await page.locator(".grid").evaluate(el => getComputedStyle(el).gridTemplateColumns.trim().split(/\\s+/).length);
+  assert.ok(supportDesktopColumns >= 2, "Support cards should use two columns on desktop");
+
   assert.deepEqual(failures, [], "Browser runtime errors were reported");
 
   // Confirm the desktop layout remains separate and is not forced into phone mode.
@@ -1521,7 +1546,7 @@ try {
   } finally {
     await desktopPage.close();
   }
-  console.log("Browser smoke checks passed: intro/auth/guest entry; mocked specialist and All Four collaboration; chat rename/search/switch/clear/delete; Enter/Shift+Enter and multiline persistence; mocked image validation/generation/retry; guest memory and Saved Prompts; feedback and Projects CRUD; attachment preview/validation/send/persistence; guest backup export/import/cancel/unsupported/size-limit handling; phone/tablet/desktop layouts; status/support routes; no uncaught page errors.");
+  console.log("Browser smoke checks passed: intro/auth/guest entry; mocked specialist and All Four collaboration; chat rename/search/switch/clear/delete; Enter/Shift+Enter and multiline persistence; mocked image validation/generation/retry; guest memory and Saved Prompts; feedback and Projects CRUD; attachment preview/validation/send/persistence; guest backup export/import/cancel/unsupported/size-limit handling; phone/tablet/desktop layouts; status route and responsive support page; no uncaught page errors.");
 } finally {
   await browser.close();
 }
