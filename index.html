@@ -1837,7 +1837,7 @@ document.getElementById("newChatTop").addEventListener("click",makeChat);
 const featureModal=document.getElementById("featureModal"),featureTitle=document.getElementById("featureTitle"),featureContent=document.getElementById("featureContent");
 function openFeature(view){
  if(view==="admin"){window.location.href="./admin.html";return;}
- const names={scheduled:"Scheduled",library:"Library",customize:"Customize Combinze",projects:"Projects",billing:"Plans & billing",plugins:"Plugins",remote:"Remote control",health:"Health",finances:"Finances",images:"Images",account:"Account & usage",feedback:"Feedback",settings:"Settings",admin:"Admin Dashboard"};
+ const names={scheduled:"Scheduled",library:"Library",customize:"Customize Combinze",projects:"Projects",plugins:"Plugins",remote:"Remote control",health:"Health",finances:"Finances",images:"Images",account:"Account & usage",feedback:"Feedback",settings:"Settings",admin:"Admin Dashboard"};
  featureTitle.textContent=names[view]||"Workspace";featureContent.replaceChildren();
  const p=(t)=>{const el=document.createElement("p");el.textContent=t;featureContent.appendChild(el);return el};
  const note=(t)=>{const el=document.createElement("div");el.className="feature-note";el.textContent=t;featureContent.appendChild(el)};
@@ -1857,19 +1857,6 @@ function openFeature(view){
   const list=document.createElement("div");list.className="feature-list";projects.forEach(x=>{const el=document.createElement("div");el.className="feature-row";const label=document.createElement("span");label.textContent="📁 "+x.name;const rename=document.createElement("button");rename.type="button";rename.textContent="Rename";rename.addEventListener("click",async()=>{const next=prompt("Rename project",x.name);if(!next||!next.trim())return;x.name=next.trim().slice(0,60);x.updatedAt=Date.now();persistProjects();if(localStorage.getItem("combinze_guest_mode")!=="1")await syncCloudProjects();openFeature("projects")});const remove=document.createElement("button");remove.type="button";remove.textContent="Delete";remove.addEventListener("click",async()=>{if(!confirm('Delete "'+x.name+'"?'))return;projects=projects.filter(p=>p.id!==x.id);persistProjects();if(localStorage.getItem("combinze_guest_mode")!=="1"){const {data}=await authClient.auth.getSession();const token=data.session?.access_token;if(token){const r=await fetch(SUPABASE_URL+"/rest/v1/projects?id=eq."+encodeURIComponent(x.id),{method:"DELETE",headers:cloudHeaders(token)});if(!r.ok)projectSyncLabel="Cloud delete needs retry"}}openFeature("projects")});el.append(label,rename,remove);list.appendChild(el)});featureContent.appendChild(list);
   if(!projects.length)note("Your projects will appear here.");
   note("Guest projects stay on this device. Sign in to sync projects privately through your account.");
-  }else if(view==="billing"){
-   p("Choose how you want to use Combinze. Billing is not enabled yet, so this page is informational only. No payment details are collected.");
-   const planCard=(name,price,tag,features,featured)=>{
-    const card=document.createElement("section");card.style.cssText="border:1px solid "+(featured?"rgba(164,139,255,.55)":"var(--line)")+";border-radius:15px;padding:15px;margin:12px 0;background:"+(featured?"linear-gradient(135deg,rgba(119,91,205,.15),rgba(57,119,184,.09))":"#ffffff05");
-    const top=document.createElement("div");top.style.cssText="display:flex;justify-content:space-between;align-items:center;gap:8px";
-    const title=document.createElement("strong");title.textContent=name;const badge=document.createElement("span");badge.textContent=tag;badge.style.cssText="font-size:10px;color:"+(featured?"#cbbaff":"#9ba8bd")+";border:1px solid var(--line);padding:4px 7px;border-radius:20px";top.append(title,badge);card.appendChild(top);
-    const cost=document.createElement("div");cost.style.cssText="font-size:25px;font-weight:800;margin:12px 0 8px";cost.textContent=price;card.appendChild(cost);
-    features.forEach(t=>{const line=document.createElement("div");line.textContent="✓  "+t;line.style.cssText="font-size:12px;color:#b9c5d8;padding:4px 0";card.appendChild(line)});featureContent.appendChild(card);
-   };
-   planCard("Combinze Free","$0","Available",["Chat with individual specialists","Use All Four","Standard squad experience","Protected AI usage"],false);
-   planCard("Combinze Plus (Maker Pro)","Price not set","Coming soon",["Automatic team planning","Specialist collaboration and peer review","Synthesized final answers","Expanded project context"],true);
-   const status=document.createElement("div");status.className="feature-note";status.textContent="Combinze Plus is the paid tier powered by Maker Pro. Payments and subscriptions are not connected: there is no checkout, no card collection, and no active purchase. Pricing and included limits will be decided before launch.";featureContent.appendChild(status);
-   note("Never enter card details here. This section is a transparent plan preview, not a payment processor.");
   }else if(view==="account"){
    p("A live overview of your account and daily Combinze chat allowance.");
    const identity=document.createElement("div");identity.className="feature-note";identity.textContent="Checking your account…";featureContent.appendChild(identity);
