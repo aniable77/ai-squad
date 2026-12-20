@@ -38,7 +38,8 @@ After the server confirms Auth deletion, the browser clears the account-scoped c
 
 - Configure `SUPABASE_SERVICE_ROLE_KEY` as a Cloudflare Worker secret using the approved secret manager. Never put it in Git, browser code, or chat.
 - Verify the live `admin_members` self-select policy and the Supabase Auth Admin delete endpoint in a disposable non-production project.
-- Confirm that the deployed D1 binding includes the two inventoried tables.
+- Confirm that the deployed D1 binding includes the two inventoried cleanup tables and the operation-ledger table.
+- Apply `migrations/0005_account_deletion_operations.sql` only to an approved non-production D1 database first; this migration has not been applied to production.
 - Review the five-minute `auth_time` policy against the deployed Supabase Auth configuration and both Google OAuth and username/password sign-in.
 
 ## Not included / release blockers
@@ -56,10 +57,16 @@ A read-only inspection of the deployed `combinze-usage-ledger` database confirme
 
 The deployed `combinze-agent-router` currently has no Cloudflare Worker secret bindings listed, so `SUPABASE_SERVICE_ROLE_KEY` is not configured there. This PR's account-deletion handler is not deployed. Keep the route fail-closed; only configure the privileged secret as part of an approved deployment after disposable-account acceptance and rollback readiness are verified.
 
-## Explicit remaining gaps against the deletion runbook
+The new `migrations/0005_account_deletion_operations.sql` is a draft D1 migration and has **not** been applied to the deployed database. Until an operator approves and applies it in an eligible test environment, the updated handler fails closed when it cannot create an operation record. No production migration or setting was changed.
 
-This implementation draft does **not** yet persist a durable deletion-operation ID/state or use a per-user lock to serialize concurrent requests. The rate limiter reduces repeated attempts but is not a concurrency lock. The sequential D1 deletes are repeatable, but concurrent requests, an Auth timeout after provider-side completion, and cross-service reconciliation have not been proven safe by the current mocked tests.
+## Durable operation state and current acceptance gaps
 
-The current browser smoke coverage verifies that guest mode does not expose the delete-account action. It does not exercise the complete signed-in deletion UI against a disposable Supabase account. The 21 Worker tests are isolated mocks, not a live Auth/D1 acceptance suite.
+The handler now reserves one durable D1 operation row per purpose-prefixed SHA-256 digest of the verified Supabase user ID. The database primary key serializes competing requests: only the request whose `INSERT ... ON CONFLICT DO NOTHING RETURNING` creates the row may proceed. The browser-supplied user ID is never used as authority, and the operation table stores no email, bearer token, password, or confirmation text.
 
-Before any release, either implement and test durable operation tracking plus per-user serialization, or have the responsible operator approve a reviewed alternative with equivalent duplicate-request and timeout-reconciliation guarantees. Also verify the five-minute `auth_time` rule with both supported sign-in methods and measure the residual lifetime of already-issued access tokens. Until those tests and approvals exist, keep the endpoint disabled and the PR in draft.
+The D1 cleanup deletes and transition from `started` to `auth_delete_pending` run in one D1 `batch()` transaction. If that transaction throws before Auth deletion, the handler attempts to remove only its own still-`started` lock so a safe retry remains possible. After the Supabase Auth DELETE is attempted, an unsuccessful or uncertain result moves the operation to `needs_reconciliation` and leaves the lock in place. A confirmed 204 or idempotent 404 moves it to `complete`. A later duplicate request is rejected while any operation record exists.
+
+There is deliberately no automatic expiry for `auth_delete_pending` or `needs_reconciliation`: expiring a lock based only on age could allow a second destructive request while the first request is still completing. An authorized operator must reconcile the Supabase Auth account state and D1 operation row before any manual release or retention cleanup. Completed and unresolved rows contain a deterministic pseudonymous key and require an approved retention period; none has been invented.
+
+The new `migrations/0005_account_deletion_operations.sql` is not deployed. The updated route fails closed if that table is absent. The 25 Worker tests and static checks are isolated mocks/source checks; they do not replace a live D1 transaction/uniqueness test or disposable Supabase Auth acceptance.
+
+The current browser smoke coverage verifies that guest mode does not expose the delete-account action. It does not exercise the complete signed-in deletion UI against a disposable Supabase account. Before any release, verify D1 concurrent insert behavior and rollback in an approved non-production database; test Auth deletion timeouts and manual reconciliation; verify the five-minute `auth_time` rule with Google OAuth and username/password sessions; measure residual access-token lifetime; and approve operation-row retention. Keep the endpoint disabled and PR in draft until those gates are closed.
