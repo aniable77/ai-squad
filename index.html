@@ -1926,7 +1926,7 @@ function openFeature(view){
  }
  featureModal.hidden=false;
 }
-document.querySelectorAll(".workspace-nav [data-view]").forEach(b=>b.addEventListener("click",()=>openFeature(b.dataset.view)));
+document.querySelectorAll(".workspace-nav [data-view]").forEach(b=>b.addEventListener("click",()=>{openFeature(b.dataset.view);closeMenu()}));
 document.getElementById("generateImageBtn").addEventListener("click", () => {
   if (document.getElementById("imagePrompt").value.trim() && window.posthog) window.posthog.capture("combinze_image_generation_requested");
 });
