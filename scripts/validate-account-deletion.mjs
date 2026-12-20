@@ -42,9 +42,11 @@ for (const testName of [
   "rejects a future-dated authentication event before cleanup",
   "fails closed when administrator membership cannot be verified",
   "fails closed when the account-deletion rate limiter is missing or unavailable",
-  "fails closed when the D1 cleanup binding is missing"
+  "fails closed when the D1 cleanup binding is missing",
+  "rejects a non-JSON request body before upstream calls or D1 writes",
+  "rejects malformed JSON before upstream calls or D1 writes"
 ]) {
   assert.ok(workerTests.includes(testName), "Account-deletion regression test missing: " + testName);
 }
 
-console.log("Account deletion static safeguards passed (" + checks.length + " checks + 3 failure-path test guards).");
+console.log("Account deletion static safeguards passed (" + checks.length + " static checks + 7 regression-test presence guards).");
