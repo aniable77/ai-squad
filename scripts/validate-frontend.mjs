@@ -101,7 +101,10 @@ if (/googlesyndication|pagead2\.googlesyndication|adsbygoogle/i.test(html)) thro
 function validateInlineScripts(source, label, allowEmpty = false) {
   const scripts = [...source.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
     .filter(([, attrs, body]) => !/\bsrc\s*=/.test(attrs) && !/\btype=["']application\/ld\+json["']/i.test(attrs) && body.trim());
-  if (!scripts.length) {\n    if (allowEmpty) return 0;\n    throw new Error(`No inline scripts found in ${label}`);\n  }
+  if (!scripts.length) {
+    if (allowEmpty) return 0;
+    throw new Error(`No inline scripts found in ${label}`);
+  }
 
   scripts.forEach(([, attrs, body], index) => {
     const isModule = /\btype=["']module["']/i.test(attrs);
