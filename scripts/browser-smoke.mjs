@@ -629,6 +629,8 @@ try {
     null, { timeout: 5000 });
   await page.locator('[data-view="settings"]').click();
   await page.locator("#featureModal").waitFor({ state: "visible" });
+  assert.equal(await page.locator("#featureContent .feature-row").filter({ hasText: "Delete account" }).count(), 0,
+    "Guest mode must not expose the self-service account deletion action");
   const memorySettingsRow = page.locator("#featureContent .feature-row").filter({ hasText: "Squad memory" });
   await memorySettingsRow.getByRole("button", { name: "Manage" }).click();
   const memoryToggle = page.locator('#featureContent input[type="checkbox"]');
