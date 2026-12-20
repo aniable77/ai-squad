@@ -1725,7 +1725,7 @@ try {
     await loginPage.locator("#authSubmit").click();
     await loginPage.locator("#app").waitFor({ state: "visible", timeout: 15000 });
     assert.equal(passwordLoginRequests.length, 1, "An existing username/password login should call the password-login endpoint once");
-    assert.match(passwordLoginRequests[0].email, /^u-[a-f0-9]{64}@users\\.combinze\\.invalid$/,
+    assert.equal(passwordLoginRequests[0].email, existingLoginEmail,
       "Existing usernames should still map to their established internal login address");
     assert.equal(passwordLoginRequests[0].password, "mock-only-password", "The mocked existing-account password should be submitted only to the intercepted endpoint");
     assert.equal(await loginPage.locator("#rememberedAccountList").innerText().then(text => text.includes("existingbetauser")), true,
