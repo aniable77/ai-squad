@@ -48,6 +48,7 @@ function harness(options = {}) {
     }
     if (url.pathname === "/auth/v1/admin/users/" + USER_ID && method === "DELETE") {
       if (options.authDeleteFailure) return new Response("no", { status: 503 });
+      if (options.authAlreadyDeleted) return new Response("not found", { status: 404 });
       return new Response(null, { status: 204 });
     }
     throw new Error("Unexpected upstream request: " + method + " " + url.pathname);
@@ -206,5 +207,15 @@ test("stops before cleanup when the per-user rate limit rejects the request", as
     assert.equal(response.status, 429);
     assert.equal(h.batchCalls, 0);
     assert.equal(h.calls.some(c => c.type === "fetch" && c.method === "DELETE"), false);
+  } finally { h.restore(); }
+});
+
+test("treats an already-deleted Auth user as idempotent success after verified D1 cleanup", async () => {
+  const h = harness({ authAlreadyDeleted: true });
+  try {
+    const { response, payload } = await h.run();
+    assert.equal(response.status, 200);
+    assert.deepEqual(payload, { success: true, deleted: true });
+    assert.equal(h.batchCalls, 1);
   } finally { h.restore(); }
 });
