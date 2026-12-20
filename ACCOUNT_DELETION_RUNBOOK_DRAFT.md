@@ -48,13 +48,32 @@ Supabase Auth and Cloudflare D1 do not share a transaction. D1 batches are trans
 - Last admin: block before any destructive step.
 - Unknown/guest caller: do not accept a browser-supplied account identifier to initiate deletion.
 
-## 4. Retention and disclosure decisions required
+## 4. Operator reconciliation procedure (draft)
+
+The random operation ID returned by the UI is a correlation reference only. It is not proof of identity, permission to delete, or a substitute for the normal operator access controls. Keep the reference in the restricted support case; do not ask the user to send a bearer token, password, email address, or raw Supabase user ID in a public issue.
+
+An authorized adult/project operator should use the approved Cloudflare and Supabase admin consoles, with credentials held only in the designated secret manager:
+
+1. Look up the operation row by its exact random reference and inspect only `operation_id`, `status`, `created_at`, and `updated_at`. Do not include raw user identifiers in support notes.
+2. Establish the Auth account state through the approved Supabase administrative view. Treat this as a privileged check; do not infer Auth completion from the D1 status alone.
+3. Apply the state-specific handling below. Record who approved the reconciliation and the resulting state in the restricted operational case.
+
+| D1 state | Meaning at the handler boundary | Required operator handling |
+|---|---|---|
+| `started` | The D1 cleanup/state-transition batch did not confirm a commit. The handler has not proceeded to the Auth DELETE. | Confirm D1 transaction outcome and whether the handler could release its own lock. Do not assume cleanup happened. Reconcile the account and D1 state before an approved retry or manual lock release. |
+| `auth_delete_pending` | The D1 cleanup and pending transition committed. The Auth DELETE may not have started, may still be in flight, or may have completed before a worker interruption. | Treat Auth outcome as unknown. Check the Auth account state using the approved admin view. Do not start a second deletion until the account state and D1 cleanup are reconciled. |
+| `needs_reconciliation` | The handler recorded a non-success or uncertain Auth result, or an ambiguous cleanup result. | Check Auth account state and confirm the linked D1 cleanup. If Auth still exists, follow an explicitly approved admin-assisted retry procedure; if absent, verify cleanup and then record completion. Keep the lock until the case is resolved. |
+| `complete` | The handler confirmed Auth deletion (or verified idempotent absence after the signed-in request) and recorded completion. | Treat as complete. Retain the pseudonymous operation record only for the operator-approved retention period. |
+
+Never auto-expire `started`, `auth_delete_pending`, or `needs_reconciliation` records based only on age. Never release a lock solely because a user repeats the request. A support reference identifies the record; it does not authorize changing it. Do not claim total erasure from backups, provider logs, guest rows, or unlinked operational records.
+
+## 5. Retention and disclosure decisions required
 
 Before implementation, the operator must approve actual retention periods for signup abuse/rate-limit records, guest usage records, operational error/request logs, global aggregate usage/cost records, backups and provider-managed copies, and future analytics/support records.
 
 Define which records are deleted immediately, which expire on a schedule, and which may be retained for security, accounting, or legal reasons. Disclose those limits accurately in the approved Privacy Notice. Do not invent periods or promise total erasure from third-party backups/logs.
 
-## 5. Required acceptance tests
+## 6. Required acceptance tests
 
 Use disposable accounts and non-production resources only:
 - normal username/password deletion after reauthentication;
@@ -73,7 +92,7 @@ Use disposable accounts and non-production resources only:
 - generic responses and no sensitive identifiers in logs;
 - retention cleanup behavior for unlinked abuse/guest/operational records.
 
-## 6. Release gates
+## 7. Release gates
 
 - [ ] Responsible adult/operator approves the deletion and retention policy.
 - [ ] Re-read live Supabase and D1 schemas and all deployed data stores.
