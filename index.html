@@ -1896,9 +1896,9 @@ function openFeature(view){
        const result=await response.json().catch(()=>({}));
        if(response.status===428){note("For security, log out and sign in again, then return here and retry account deletion within five minutes.");return;}
        if(!response.ok)throw new Error(result.error||"Account deletion could not be completed.");
-       localStorage.removeItem(chatStorageKey());
-       localStorage.removeItem(projectsStorageKey());
-       localStorage.removeItem(squadMemoryKey());
+       localStorage.removeItem(STORAGE_KEY+"_"+userId);
+       localStorage.removeItem("combinze_projects_"+userId);
+       localStorage.removeItem("combinze_squad_memory_"+userId);
        localStorage.removeItem("combinze_squad_memory_enabled_"+userId);
        localStorage.removeItem("combinze_guest_mode");
        try{await authClient.auth.signOut({scope:"local"});}catch(e){}
