@@ -2026,7 +2026,7 @@ function openFeature(view){
        authScreen.hidden=false;
        setAuthMode("login");
        featureModal.hidden=true;
-       authError.textContent="Your Combinze account and linked account data have been deleted. Browser-local data for this account was cleared.";
+       authError.textContent=result.reconciliationRequired?"Your Combinze account and linked account data have been deleted, but the operation record needs reconciliation. Contact support with reference: "+result.reference+". Browser-local data for this account was cleared.":"Your Combinze account and linked account data have been deleted. Browser-local data for this account was cleared.";
       }catch(error){note(error?.message||"Account deletion could not be completed. Please try again.");}
      }});
      note("Account deletion removes your Supabase sign-in account and linked synced records, plus account-linked usage and feedback. Guest records, provider backups, and operational logs follow separate retention rules.");
