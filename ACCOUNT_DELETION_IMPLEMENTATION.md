@@ -16,6 +16,12 @@ This branch adds a fail-closed self-service account-deletion path. It is not liv
 
 The client cannot select a target user ID. Any extra `userId` body field is ignored. Guest-IP rows, global aggregate usage, global budget settings, unlinked operational errors, platform backups, and provider logs are not described as per-user erased.
 
+## Live schema/policy inspection (read-only, 2026-12-20)
+
+A live Supabase catalog inspection confirmed that `conversations.user_id`, `projects.user_id`, `squad_memories.user_id`, and `admin_members.user_id` each reference `auth.users.id` with `ON DELETE CASCADE`. The Auth user deletion is therefore expected to cascade through those four application tables in the current schema. The catalog also showed that `admin_members` has an authenticated SELECT policy restricted to `auth.uid() = user_id`, so the Worker’s membership lookup can inspect only the verified caller's own row. Conversations, Projects, and Squad Memories have authenticated per-user ownership policies for their normal client operations.
+
+This is a read-only schema/policy inspection, not an end-to-end deletion test. It does not prove backup/provider log erasure, D1 cleanup in production, immediate token revocation, or that a live Auth Admin DELETE succeeds. Recheck after any schema change and before enabling the endpoint.
+
 ## Failure handling
 
 - Origin, bearer, fresh-auth, administrator, rate-limit, body-size, and confirmation checks occur before destructive operations.
