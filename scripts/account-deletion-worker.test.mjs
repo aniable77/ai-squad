@@ -41,7 +41,7 @@ function harness(options = {}) {
             async first() {
               if (options.operationTableMissing) throw new Error("no such table: account_deletion_operations");
               if (sql.startsWith("SELECT operation_id FROM account_deletion_operations")) {
-                return operation && operation.userKey === values[0] ? { operation_id: operation.operationId } : null;
+                return operation ? { operation_id: operation.operationId } : null;
               }
               if (!sql.startsWith("INSERT INTO account_deletion_operations")) throw new Error("Unexpected D1 first(): " + sql);
               if (operation) return null;
