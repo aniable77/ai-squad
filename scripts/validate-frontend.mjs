@@ -360,6 +360,10 @@ for (const unavailableView of [
 ]) {
   if (html.includes(unavailableView)) throw new Error("Unavailable beta feature must stay out of navigation: " + unavailableView);
 }
+
+if (html.includes('view==="billing"') || html.includes('Plans & billing') || html.includes("planCard(")) {
+  throw new Error("Dormant billing and paid-plan preview code must stay out of the free beta UI");
+}
 if (html.includes('id="submissionBoostOpen"') ||
     html.includes('id="submissionBoostModal"') ||
     html.includes('row("Notifications"') ||
