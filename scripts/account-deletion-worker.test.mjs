@@ -211,9 +211,14 @@ test("uses only the verified user ID and deletes only account-linked D1 rows", a
     assert.deepEqual(limiterCall?.args, { key: "account-delete:" + USER_ID });
     assert.deepEqual(h.batchStatements.map(s => s.sql), [
       "DELETE FROM account_daily_messages WHERE account_key = ?",
-      "DELETE FROM feedback_submissions WHERE user_id = ?"
+      "DELETE FROM feedback_submissions WHERE user_id = ?",
+      "UPDATE account_deletion_operations SET status='auth_delete_pending',updated_at=? WHERE user_key=? AND operation_id=? AND status='started' RETURNING operation_id"
     ]);
-    assert.deepEqual(h.batchStatements.map(s => s.values[0]), ["user:" + USER_ID, USER_ID]);
+    assert.deepEqual(h.batchStatements[0].values, ["user:" + USER_ID]);
+    assert.deepEqual(h.batchStatements[1].values, [USER_ID]);
+    assert.match(h.batchStatements[2].values[1], /^[a-f0-9]{64}$/);
+    assert.notEqual(h.batchStatements[2].values[1], USER_ID);
+    assert.equal(h.operation.status, "complete", "Successful Auth deletion must leave a durable completed operation");
     const adminDelete = h.calls.find(c => c.type === "fetch" && c.method === "DELETE");
     assert.ok(adminDelete);
     assert.equal(adminDelete.url, "https://xijmhboevhtjqlirdsoc.supabase.co/auth/v1/admin/users/" + USER_ID);
@@ -221,12 +226,14 @@ test("uses only the verified user ID and deletes only account-linked D1 rows", a
   } finally { h.restore(); }
 });
 
-test("returns a retryable failure if Auth deletion fails after D1 cleanup", async () => {
+test("holds the account lock for operator reconciliation if Auth deletion fails after D1 cleanup", async () => {
   const h = harness({ authDeleteFailure: true });
   try {
-    const { response } = await h.run();
+    const { response, payload } = await h.run();
     assert.equal(response.status, 503);
     assert.equal(h.batchCalls, 1);
+    assert.equal(h.operation.status, "needs_reconciliation");
+    assert.match(payload.error, /Contact Combinze support before retrying/);
   } finally { h.restore(); }
 });
 
@@ -247,6 +254,7 @@ test("does not delete the Auth user when D1 reports an unsuccessful batch result
     assert.equal(response.status, 503);
     assert.equal(h.batchCalls, 1);
     assert.equal(h.calls.some(c => c.type === "fetch" && c.method === "DELETE"), false);
+    assert.equal(h.operation.status, "needs_reconciliation");
   } finally { h.restore(); }
 });
 
@@ -322,6 +330,47 @@ test("fails closed when administrator membership cannot be verified", async () =
   } finally { h.restore(); }
 });
 
+
+test("fails closed when the durable operation table migration is absent", async () => {
+  const h = harness({ operationTableMissing: true });
+  try {
+    const { response } = await h.run();
+    assert.equal(response.status, 503);
+    assert.equal(h.batchCalls, 0);
+    assert.equal(h.calls.some(c => c.type === "fetch" && c.method === "DELETE"), false);
+  } finally { h.restore(); }
+});
+
+test("blocks a duplicate deletion while an earlier operation owns the account lock", async () => {
+  const h = harness({ existingOperation: true });
+  try {
+    const { response } = await h.run();
+    assert.equal(response.status, 409);
+    assert.equal(h.batchCalls, 0);
+    assert.equal(h.calls.some(c => c.type === "fetch" && c.method === "DELETE"), false);
+    assert.equal(h.operation.status, "auth_delete_pending");
+  } finally { h.restore(); }
+});
+
+test("records an uncertain Auth timeout for operator reconciliation", async () => {
+  const h = harness({ authNetworkFailure: true });
+  try {
+    const { response, payload } = await h.run();
+    assert.equal(response.status, 503);
+    assert.match(payload.error, /Contact Combinze support before retrying/);
+    assert.equal(h.operation.status, "needs_reconciliation");
+    assert.equal(h.batchCalls, 1);
+  } finally { h.restore(); }
+});
+
+test("retains a durable completion record when Auth reports an already-absent user", async () => {
+  const h = harness({ authAlreadyDeleted: true });
+  try {
+    const { response } = await h.run();
+    assert.equal(response.status, 200);
+    assert.equal(h.operation.status, "complete");
+  } finally { h.restore(); }
+});
 
 test("rejects a non-JSON request body before upstream calls or D1 writes", async () => {
   const h = harness();
