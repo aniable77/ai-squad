@@ -44,6 +44,7 @@ function harness(options = {}) {
       return new Response(JSON.stringify({ id: USER_ID }), { status: 200, headers: { "content-type": "application/json" } });
     }
     if (url.pathname === "/rest/v1/admin_members") {
+      if (options.adminLookupFailure) return new Response("unavailable", { status: 503 });
       return new Response(JSON.stringify(options.admin ? [{ user_id: USER_ID }] : []), { status: 200, headers: { "content-type": "application/json" } });
     }
     if (url.pathname === "/auth/v1/admin/users/" + USER_ID && method === "DELETE") {
@@ -217,5 +218,35 @@ test("treats an already-deleted Auth user as idempotent success after verified D
     assert.equal(response.status, 200);
     assert.deepEqual(payload, { success: true, deleted: true });
     assert.equal(h.batchCalls, 1);
+  } finally { h.restore(); }
+});
+
+test("rejects a bearer token that Supabase cannot verify", async () => {
+  const h = harness({ invalidSession: true });
+  try {
+    const { response } = await h.run();
+    assert.equal(response.status, 401);
+    assert.equal(h.batchCalls, 0);
+    assert.equal(h.calls.some(c => c.type === "fetch" && c.method === "DELETE"), false);
+  } finally { h.restore(); }
+});
+
+test("rejects a future-dated authentication event before cleanup", async () => {
+  const h = harness();
+  try {
+    const { response } = await h.run({ authToken: token(now() + 31) });
+    assert.equal(response.status, 428);
+    assert.equal(h.batchCalls, 0);
+    assert.equal(h.calls.some(c => c.type === "fetch" && c.method === "DELETE"), false);
+  } finally { h.restore(); }
+});
+
+test("fails closed when administrator membership cannot be verified", async () => {
+  const h = harness({ adminLookupFailure: true });
+  try {
+    const { response } = await h.run();
+    assert.equal(response.status, 503);
+    assert.equal(h.batchCalls, 0);
+    assert.equal(h.calls.some(c => c.type === "fetch" && c.method === "DELETE"), false);
   } finally { h.restore(); }
 });
