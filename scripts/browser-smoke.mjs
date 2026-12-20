@@ -708,6 +708,27 @@ try {
     "Deleting a guest memory should show a confirmation status");
   assert.equal(mockedCloudMemoryRequests, 0,
     "Guest memory add, edit, and delete must not call the Supabase squad_memories endpoint");
+
+  const bulkMemoryText = "Temporary guest memory for bulk-clear test.";
+  await memoryInput.fill(bulkMemoryText);
+  await page.locator("#featureContent button").filter({ hasText: "Add memory" }).click();
+  await page.waitForFunction(text => {
+    const items = JSON.parse(localStorage.getItem("combinze_squad_memory_guest") || "[]");
+    return items.some(item => item.text === text);
+  }, bulkMemoryText);
+  const clearAllMemoriesDialog = page.waitForEvent("dialog").then(async dialog => {
+    assert.equal(dialog.type(), "confirm", "Clearing all memories should require confirmation");
+    await dialog.accept();
+  });
+  await page.locator("#featureContent button").filter({ hasText: "Clear all memories" }).click();
+  await clearAllMemoriesDialog;
+  await page.waitForFunction(() =>
+    JSON.parse(localStorage.getItem("combinze_squad_memory_guest") || "[]").length === 0
+  );
+  assert.equal(await page.locator('#featureContent [role="status"]').textContent(),
+    "All saved memories were cleared.", "Bulk-clearing guest memories should report completion");
+  assert.equal(mockedCloudMemoryRequests, 0,
+    "Guest bulk memory clearing must remain local and never call Supabase");
   await page.locator("#featureClose").click();
   assert.equal(await page.locator("#featureModal").isVisible(), false, "The memory settings modal should close normally");
   assert.equal(await page.locator("#app").evaluate(el => el.classList.contains("menu-open")), false,
