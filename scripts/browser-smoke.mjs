@@ -710,9 +710,8 @@ try {
     "Guest memory add, edit, and delete must not call the Supabase squad_memories endpoint");
   await page.locator("#featureClose").click();
   assert.equal(await page.locator("#featureModal").isVisible(), false, "The memory settings modal should close normally");
-  await page.locator("#menuBtn").click();
-  await page.waitForFunction(() => !document.getElementById("app").classList.contains("menu-open"),
-    null, { timeout: 5000 });
+  assert.equal(await page.locator("#app").evaluate(el => el.classList.contains("menu-open")), false,
+    "The sidebar should remain closed after selecting Settings");
 
   // Validate unsupported and oversized local files are rejected with a useful alert.
   const unexpectedRequestsBeforeValidation = mockedUnexpectedWorkerRequests;
