@@ -40,6 +40,7 @@ const checks = [
   ["atomic D1 cleanup and Auth-pending state transition", worker.includes("UPDATE account_deletion_operations SET status='auth_delete_pending'") && worker.includes("cleanupResults[2]?.meta?.changes!==1")],
   ["retain lock for uncertain Auth outcomes", worker.includes("status='needs_reconciliation'") && worker.includes("Account deletion outcome could not be confirmed")],
   ["record completed operation after Auth deletion", worker.includes("SET status='complete'")],
+  ["return non-secret operation reference for support", worker.includes("reference:operationId") && html.includes('(result.reference?" Reference: "+result.reference:"")')],
   ["D1 operation table migration defines unique account lock", /user_key TEXT PRIMARY KEY NOT NULL/.test(operationMigration) && /operation_id TEXT NOT NULL UNIQUE/.test(operationMigration)],
   ["D1 operation state is constrained", /status IN \('started', 'auth_delete_pending', 'needs_reconciliation', 'complete'\)/.test(operationMigration)],
   ["D1 operation table stores only the hashed user key", /SHA-256 digest of a purpose-prefixed verified Supabase user ID/.test(operationMigration) && !/user_id TEXT/i.test(operationMigration)],
