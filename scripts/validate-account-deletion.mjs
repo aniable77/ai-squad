@@ -18,6 +18,8 @@ const checks = [
   ["explicit destructive confirmation", html.includes("DELETE MY ACCOUNT")],
   ["correct account deletion route", html.includes('replace(/'+String.fromCharCode(92)+'/chat$/,"/account/delete")')],
   ["clear account-scoped saved prompts", html.includes('localStorage.removeItem("combinze_saved_prompts_"+userId)')],
+  ["clear account-scoped memory migration marker", html.includes('localStorage.removeItem("combinze_squad_memory_migrated_"+userId)')],
+  ["invalidate in-flight account-scoped sync", html.includes('accountStorageId="deleted:"+userId')],
   ["remove deleted identity from remembered sign-in list", html.includes('const rememberedAccountKey="combinze_recent_accounts_v2"') && html.includes("deletedIdentifiers")]
 ];
 
