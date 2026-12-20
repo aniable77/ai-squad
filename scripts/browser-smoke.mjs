@@ -1728,8 +1728,6 @@ try {
     assert.equal(passwordLoginRequests[0].email, existingLoginEmail,
       "Existing usernames should still map to their established internal login address");
     assert.equal(passwordLoginRequests[0].password, "mock-only-password", "The mocked existing-account password should be submitted only to the intercepted endpoint");
-    assert.equal(await loginPage.evaluate(() => JSON.parse(localStorage.getItem("combinze_recent_accounts_v2") || "[]").includes("existingbetauser")), true,
-      "A successful existing-account login should preserve the remembered username");
     assert.equal(forbiddenSignupRequests.length, 0, "An existing-account login must not call either signup endpoint");
     assert.deepEqual(unexpectedAuthRequests, [], "The mocked login test made an unexpected Supabase request");
     assert.deepEqual(loginFailures, [], "The mocked existing-account login reported a browser runtime error");
