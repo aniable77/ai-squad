@@ -363,3 +363,9 @@ if (html.includes('id="submissionBoostOpen"') ||
     html.includes('row("Voice"')) {
   throw new Error("Unconnected paid/notification/voice previews must not appear in the public beta UI");
 }
+
+if (/id="supportForm"|id="customAmount"|data-amount=|Preview contribution/i.test(supportHtml) ||
+    !/No contributions, subscriptions, or paid upgrades are being accepted during this beta/.test(supportHtml) ||
+    !/Report a bug or suggest an idea/.test(supportHtml)) {
+  throw new Error("Support page must remain a feedback-first beta page with no pretend payment controls");
+}
