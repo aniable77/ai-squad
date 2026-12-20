@@ -83,4 +83,4 @@ Use disposable accounts and non-production resources only:
 - [ ] Confirm privacy notice accurately describes deletion limits and retention.
 - [ ] Obtain explicit production-change approval before migrations, Worker deployment, or production deletion.
 
-**Current state:** a guarded implementation prototype exists in draft PR #185 with 26 isolated Worker tests. The D1 operation-ledger migration is not applied, the privileged service secret is not configured, and the Worker is not deployed. Account deletion remains a launch blocker until the non-production migration and acceptance gates pass.
+**Current state:** a guarded implementation prototype exists in draft PR #185 with 27 isolated Worker tests and CI validation of 41 static safeguards plus 15 regression-test presence guards. The D1 operation-ledger migration is not applied, the privileged service secret is not configured, and the Worker is not deployed. Account deletion remains a launch blocker until the non-production migration and acceptance gates pass.
