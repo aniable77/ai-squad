@@ -118,7 +118,9 @@ async function handleAccountDeletion(request,env,origin){
     }catch(reconcileError){console.error("Account deletion uncertain outcome could not be recorded",reconcileError);}
     return json({error:"Account deletion outcome could not be confirmed. Contact Combinze support before retrying.",reference:operationId},503,origin);
   }
-  if(!deleted.ok&&deleted.status!==404){
+  // Supabase documents HTTP 200 for a completed deletion. A 202 Accepted or any other
+  // unrecognized status is not proof that the Auth user has been deleted.
+  if(deleted.status!==200&&deleted.status!==404){
     try{
       await env.USAGE_DB.prepare("UPDATE account_deletion_operations SET status='needs_reconciliation',updated_at=? WHERE user_key=? AND operation_id=? AND status='auth_delete_pending'")
         .bind(Math.floor(Date.now()/1000),userKey,operationId).run();

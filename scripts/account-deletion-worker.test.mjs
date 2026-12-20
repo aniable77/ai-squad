@@ -104,8 +104,9 @@ function harness(options = {}) {
     if (url.pathname === "/auth/v1/admin/users/" + USER_ID && method === "DELETE") {
       if (options.authNetworkFailure) throw new Error("simulated Auth network timeout");
       if (options.authDeleteFailure) return new Response("no", { status: 503 });
+      if (options.authDeleteStatus) return new Response("unexpected status", { status: options.authDeleteStatus });
       if (options.authAlreadyDeleted) return new Response("not found", { status: 404 });
-      return new Response(null, { status: 204 });
+      return new Response(null, { status: 200 });
     }
     throw new Error("Unexpected upstream request: " + method + " " + url.pathname);
   };
@@ -377,6 +378,18 @@ test("serializes concurrent deletion requests to one cleanup and Auth DELETE", a
       "Only one request may reach the Supabase Auth DELETE");
     assert.equal(conflicts[0].payload.reference, h.operation.operationId);
     assert.equal(h.operation.status, "complete");
+  } finally { h.restore(); }
+});
+
+test("does not treat an asynchronous Auth 202 response as confirmed deletion", async () => {
+  const h = harness({ authDeleteStatus: 202 });
+  try {
+    const { response, payload } = await h.run();
+    assert.equal(response.status, 503);
+    assert.equal(payload.deleted, undefined);
+    assert.match(payload.error, /Contact Combinze support before retrying/);
+    assert.equal(payload.reference, h.operation.operationId);
+    assert.equal(h.operation.status, "needs_reconciliation");
   } finally { h.restore(); }
 });
 
