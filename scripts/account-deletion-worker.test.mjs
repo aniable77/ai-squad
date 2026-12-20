@@ -73,6 +73,12 @@ function harness(options = {}) {
     async batch(statements) {
       batchCalls++;
       batchStatements.push(...statements);
+      if (options.d1FailureAfterCommit) {
+        const transition = statements[2];
+        const changes = transition ? setOperationStatus(transition.sql, transition.values) : 0;
+        if (changes !== 1) throw new Error("simulated D1 commit acknowledgement loss before state transition");
+        throw new Error("simulated lost D1 batch response after commit");
+      }
       if (options.d1Failure) throw new Error("simulated D1 failure");
       if (options.d1FailureResult) return statements.map(() => ({ success: false, meta: { changes: 0 } }));
       const transition = statements[2];
@@ -208,6 +214,17 @@ test("does not delete the Auth user when D1 cleanup fails", async () => {
     assert.equal(h.batchCalls, 1);
     assert.equal(h.calls.some(c => c.url?.includes("/auth/v1/admin/users/")), false);
     assert.equal(h.operation, null, "A rolled-back cleanup must release the pre-Auth operation lock");
+  } finally { h.restore(); }
+});
+
+test("retains the operation reference when D1 committed but the batch response was lost", async () => {
+  const h = harness({ d1FailureAfterCommit: true });
+  try {
+    const { response, payload } = await h.run();
+    assert.equal(response.status, 503);
+    assert.equal(payload.reference, h.operation.operationId);
+    assert.equal(h.operation.status, "auth_delete_pending");
+    assert.equal(h.calls.some(c => c.url?.includes("/auth/v1/admin/users/")), false);
   } finally { h.restore(); }
 });
 
