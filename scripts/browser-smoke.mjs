@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { chromium } from "playwright";
 
 const baseURL = (process.env.COMBINZE_BASE_URL || "https://aniable77.github.io/ai-squad/").replace(/\/$/, "");
@@ -1617,11 +1618,12 @@ try {
   const passwordLoginRequests = [];
   const forbiddenSignupRequests = [];
   const unexpectedAuthRequests = [];
+  const existingLoginEmail = "u-" + createHash("sha256").update("existingbetauser").digest("hex") + "@users.combinze.invalid";
   const mockLoginUser = {
     id: "11111111-1111-4111-8111-111111111111",
     aud: "authenticated",
     role: "authenticated",
-    email: "u-" + "a".repeat(64) + "@users.combinze.invalid",
+    email: existingLoginEmail,
     email_confirmed_at: new Date().toISOString(),
     app_metadata: { provider: "email", providers: ["email"] },
     user_metadata: { username: "existingbetauser", auth_method: "username" },
