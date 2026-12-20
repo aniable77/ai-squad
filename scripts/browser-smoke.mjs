@@ -1673,7 +1673,27 @@ try {
       "smoke-delete@example.invalid",
       "preserve-this-account"
     ]));
-    localStorage.setItem("combinze_guest_mode", "1");
+    localStorage.removeItem("combinze_guest_mode");
+    localStorage.setItem("sb-xijmhboevhtjqlirdsoc-auth-token", JSON.stringify({
+      access_token: "eyJhbGciOiJub25lIn0." + btoa(JSON.stringify({
+        sub: userId, role: "authenticated", aud: "authenticated",
+        exp: Math.floor(Date.now() / 1000) + 3600,
+        iat: Math.floor(Date.now() / 1000)
+      })).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "-") + ".synthetic-signature",
+      token_type: "bearer",
+      expires_in: 3600,
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+      refresh_token: "synthetic-refresh-token",
+      user: {
+        id: userId, aud: "authenticated", role: "authenticated",
+        email: "smoke-delete@example.invalid",
+        email_confirmed_at: new Date().toISOString(),
+        app_metadata: { provider: "email", providers: ["email"] },
+        user_metadata: { username: "smoke-delete-user" },
+        identities: [], created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(), is_anonymous: false
+      }
+    }));
   }, { userId: syntheticUserId });
 
   await deletionPage.route("https://xijmhboevhtjqlirdsoc.supabase.co/**", async route => {
@@ -1772,12 +1792,9 @@ try {
       timeout: 60000
     });
     assert.ok(deletionResponse && deletionResponse.ok(), "Signed-in deletion smoke workspace returned HTTP " + deletionResponse?.status());
-    await deletionPage.locator("#introGetStarted").click();
-    await deletionPage.locator("#authForm").waitFor({ state: "visible" });
-    await deletionPage.locator("#authEmail").fill("smoke-delete-user");
-    await deletionPage.locator("#authPassword").fill("synthetic-only-password");
-    await deletionPage.locator("#authSubmit").click();
     await deletionPage.locator("#app").waitFor({ state: "visible", timeout: 20000 });
+    assert.equal(await deletionPage.locator("#authScreen").isVisible(), false,
+      "The preloaded synthetic Supabase session should enter the signed-in app without guest mode or real login");
     const deletionOnboardingSkip = deletionPage.locator("#onboardingSkip");
     if (await deletionOnboardingSkip.isVisible()) await deletionOnboardingSkip.click();
 
