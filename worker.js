@@ -41,7 +41,7 @@ async function handleAccountDeletion(request,env,origin){
   try{body=await request.json();}catch{return json({error:"Request body must be valid JSON."},400,origin);}
   if(!body||typeof body!=="object"||Array.isArray(body)||body.confirmation!=="DELETE MY ACCOUNT")return json({error:"Type the exact confirmation phrase to continue."},400,origin);
   const authorization=request.headers.get("Authorization")||"";
-  const bearer=authorization.match(/^Bearer\\s+([^\\s]+)$/);
+  const bearer=authorization.match(/^Bearer\s+([^\s]+)$/);
   if(!bearer)return json({error:"Sign in to delete your account."},401,origin);
   const token=bearer[1];
   const supabaseUrl="https://xijmhboevhtjqlirdsoc.supabase.co";
