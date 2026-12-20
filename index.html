@@ -1696,6 +1696,8 @@ let squadMemorySyncTask=null;
 let squadMemoryLoadTask=null;
 let squadMemoryClearLock=false;
 let squadMemoryRevision=0;
+let squadMemoryMutationTasks=new Set();
+function trackSquadMemoryMutation(promise){const task=Promise.resolve(promise);squadMemoryMutationTasks.add(task);task.then(()=>squadMemoryMutationTasks.delete(task),()=>squadMemoryMutationTasks.delete(task));return task;}
 async function syncSquadMemoryToCloud(){
  const scope=accountStorageId;
  if(scope==="guest"||localStorage.getItem("combinze_guest_mode")==="1"||squadMemoryClearLock)return;
@@ -1752,6 +1754,8 @@ async function clearAllSquadMemory(){
  try{
   if(squadMemoryLoadTask)await squadMemoryLoadTask;
   if(squadMemorySyncTask)await squadMemorySyncTask;
+  const pendingMutations=Array.from(squadMemoryMutationTasks);
+  if(pendingMutations.length)await Promise.all(pendingMutations);
   if(accountStorageId!==scope)throw new Error("Your active account changed. Reopen Squad memory and try again.");
   if(scope!=="guest"&&localStorage.getItem("combinze_guest_mode")!=="1"){
    const {data,error}=await authClient.auth.getSession();
@@ -1766,16 +1770,20 @@ async function clearAllSquadMemory(){
 }
 async function updateCloudSquadMemory(id,content,scope=accountStorageId){
  if(scope==="guest")return;
+ const revision=squadMemoryRevision;
+ if(squadMemoryClearLock)throw new Error("Saved memories are being cleared. Please wait.");
  const {data,error}=await authClient.auth.getSession(),session=data?.session;
- if(error||!session?.access_token||session.user?.id!==scope)throw new Error("Your sign-in session changed. Refresh your session and retry.");
- const r=await fetch(SUPABASE_URL+"/rest/v1/squad_memories?id=eq."+encodeURIComponent(id)+"&user_id=eq."+encodeURIComponent(scope),{method:"PATCH",headers:{...cloudHeaders(session.access_token),Prefer:"return=minimal"},body:JSON.stringify({content,source:"edited",updated_at:new Date().toISOString()})});
+ if(error||!session?.access_token||session.user?.id!==scope||accountStorageId!==scope||squadMemoryClearLock||revision!==squadMemoryRevision)throw new Error("Your sign-in session changed or memory cleanup started. Refresh your session and retry.");
+ const r=await trackSquadMemoryMutation(fetch(SUPABASE_URL+"/rest/v1/squad_memories?id=eq."+encodeURIComponent(id)+"&user_id=eq."+encodeURIComponent(scope),{method:"PATCH",headers:{...cloudHeaders(session.access_token),Prefer:"return=minimal"},body:JSON.stringify({content,source:"edited",updated_at:new Date().toISOString()})}));
  if(!r.ok)throw new Error("Memory update failed ("+r.status+")");
 }
 async function deleteCloudSquadMemory(id,scope=accountStorageId){
  if(scope==="guest")return;
+ const revision=squadMemoryRevision;
+ if(squadMemoryClearLock)throw new Error("Saved memories are being cleared. Please wait.");
  const {data,error}=await authClient.auth.getSession(),session=data?.session;
- if(error||!session?.access_token||session.user?.id!==scope)throw new Error("Your sign-in session changed. Refresh your session and retry.");
- const r=await fetch(SUPABASE_URL+"/rest/v1/squad_memories?id=eq."+encodeURIComponent(id)+"&user_id=eq."+encodeURIComponent(scope),{method:"DELETE",headers:cloudHeaders(session.access_token)});
+ if(error||!session?.access_token||session.user?.id!==scope||accountStorageId!==scope||squadMemoryClearLock||revision!==squadMemoryRevision)throw new Error("Your sign-in session changed or memory cleanup started. Refresh your session and retry.");
+ const r=await trackSquadMemoryMutation(fetch(SUPABASE_URL+"/rest/v1/squad_memories?id=eq."+encodeURIComponent(id)+"&user_id=eq."+encodeURIComponent(scope),{method:"DELETE",headers:cloudHeaders(session.access_token)}));
  if(!r.ok)throw new Error("Memory delete failed ("+r.status+")");
 }
 function suggestSquadMemory(text){if(!squadMemoryEnabled())return null;const v=String(text||"").trim();if(v.length<12||v.length>500||/password|passcode|credit card|bank account|social security|medical|diagnos|medication|my address|phone number|email is|i live at|my location/i.test(v))return null;return /\b(?:i prefer|i like|i love|i usually|i always|i want you to|please always|my favorite is|my favourite is|i'm interested in)\b/i.test(v)?v:null}
