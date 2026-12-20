@@ -378,3 +378,15 @@ if (!/id="accountRecoveryNotice"/.test(html) ||
     !/manage account access and recovery through Google/.test(html)) {
   throw new Error("Sign-in must disclose the beta's current username/password recovery limitation");
 }
+
+if (!signupFunction.includes("const USERNAME_SIGNUPS_ENABLED = false;") ||
+    !signupFunction.includes("if (!USERNAME_SIGNUPS_ENABLED)") ||
+    html.includes("/functions/v1/username-signup") ||
+    /Choose a username|Create account/.test(html)) {
+  throw new Error("Username/password signup must remain disabled in the beta while existing account login remains available");
+}
+if (!html.includes("Existing username/password accounts can still log in") ||
+    !html.includes("continue with Google") ||
+    !html.includes("try Combinze as a guest")) {
+  throw new Error("The beta login screen must explain the available account-entry paths");
+}
