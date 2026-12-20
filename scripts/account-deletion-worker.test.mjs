@@ -20,7 +20,7 @@ function harness(options = {}) {
   let batchCalls = 0;
   const db = {
     prepare(sql) {
-      return { bind(...values) { return { sql, values }; } };
+      return { bind(...values) { return { sql, values, async run() { return { success: true }; } }; } };
     },
     async batch(statements) {
       batchCalls++;
