@@ -15,10 +15,15 @@ async function sha256(value: string) {
   return [...new Uint8Array(digest)].map(x => x.toString(16).padStart(2, "0")).join("");
 }
 
+const USERNAME_SIGNUPS_ENABLED = false;
+
 Deno.serve(async (req: Request) => {
   if (req.headers.get("origin") !== "https://aniable77.github.io") return json({ error: "Origin not allowed" }, 403);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+  if (!USERNAME_SIGNUPS_ENABLED) {
+    return json({ error: "Username/password account creation is paused during this beta. Use Google sign-in or guest mode." }, 403);
+  }
 
   try {
     const contentType = req.headers.get("content-type") || "";

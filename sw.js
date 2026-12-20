@@ -1,4 +1,4 @@
-const CACHE="combinze-shell-v29";
+const CACHE="combinze-shell-v31";
 const CORE=["./","./index.html","./manifest.webmanifest","./icon.svg"];
 const isCacheableAsset=request=>{
  const url=new URL(request.url);

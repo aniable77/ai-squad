@@ -1,12 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { chromium } from "playwright";
-
-// Keep account-deletion safety checks inside the PR browser-smoke workflow too.
-// This guarantees the current branch's deletion regressions run even when the
-// separate frontend-validation workflow definition is still sourced from main.
-execFileSync(process.execPath, ["scripts/validate-account-deletion.mjs"], { stdio: "inherit" });
-execFileSync(process.execPath, ["--test", "scripts/account-deletion-worker.test.mjs"], { stdio: "inherit" });
 
 const baseURL = (process.env.COMBINZE_BASE_URL || "https://aniable77.github.io/ai-squad/").replace(/\/$/, "");
 const browser = await chromium.launch({ headless: true });
@@ -165,17 +158,17 @@ try {
 
   // Exercise the login/signup UI without creating an account or sending credentials.
   await page.locator("#authHeading").waitFor({ state: "visible" });
-  assert.equal((await page.locator("#authHeading").textContent()).trim(), "Choose your username");
-  assert.equal(await page.locator("#authEmail").getAttribute("placeholder"), "Choose a username");
+  assert.equal(await page.locator("#accountRecoveryNotice").isVisible(), true, "The beta must disclose that new username/password signup is paused");
+  assert.match(await page.locator("#accountRecoveryNotice").innerText(), /New username\/password account creation is paused during this beta/i);
+  assert.equal((await page.locator("#authHeading").textContent()).trim(), "Welcome back");
+  assert.equal(await page.locator("#authEmail").getAttribute("placeholder"), "Username (or email)");
+  assert.equal(await page.locator("#authSubmit").textContent(), "Log in");
+  assert.equal(await page.locator("#authSwitch").count(), 0, "New username/password signup must not be offered during the beta");
+  assert.equal(await page.locator("#googleAuth").isVisible(), true, "Google sign-in must remain available");
   await page.locator("#togglePasswordVisibility").click();
   assert.equal(await page.locator("#authPassword").getAttribute("type"), "text");
   await page.locator("#togglePasswordVisibility").click();
   assert.equal(await page.locator("#authPassword").getAttribute("type"), "password");
-  await page.locator("#authSwitch").click();
-  assert.equal((await page.locator("#authHeading").textContent()).trim(), "Welcome back");
-  assert.equal(await page.locator("#authEmail").getAttribute("placeholder"), "Username (or email)");
-  await page.locator("#authSwitch").click();
-  assert.equal((await page.locator("#authHeading").textContent()).trim(), "Choose your username");
 
   await page.locator("#guestMode").click();
   await page.locator("#app").waitFor({ state: "visible", timeout: 15000 });
@@ -196,6 +189,22 @@ try {
   assert.equal(await page.locator("#app").evaluate(el => el.classList.contains("menu-open")), true, "Menu button should open the sidebar");
   await page.locator("#menuBtn").click();
   assert.equal(await page.locator("#app").evaluate(el => el.classList.contains("menu-open")), false, "Menu button should close the sidebar");
+
+  // The first public beta navigation contains only implemented, usable surfaces.
+  for (const view of ["scheduled", "plugins", "remote", "health", "finances", "billing"]) {
+    assert.equal(await page.locator('[data-view="' + view + '"]').count(), 0, "Unavailable feature must not appear in beta navigation: " + view);
+  }
+  assert.equal(await page.locator("#submissionBoostOpen").count(), 0, "Unconnected paid submission boost must not be advertised");
+  await page.locator("#menuBtn").click();
+  await page.locator('[data-view="settings"]').click();
+  await page.locator("#featureTitle").waitFor({ state: "visible" });
+  assert.equal(await page.locator("#app").evaluate(el => el.classList.contains("menu-open")), false, "Selecting a workspace feature should close the sidebar");
+  assert.equal((await page.locator("#featureTitle").textContent()).trim(), "Settings");
+  assert.equal(await page.locator("#featureContent .feature-row").filter({ hasText: "Delete account" }).count(), 0,
+    "Guest mode must not expose the self-service account deletion action");
+  const settingsText = await page.locator("#featureContent").innerText();
+  assert.equal(/Notifications|Voice|still planned/i.test(settingsText), false, "Unconnected notification and voice previews must stay out of Settings");
+  await page.locator("#featureClose").click();
 
   // Specialist selection stays collapsed until the user asks for it.
   const specialistButton = page.locator("#specialistTrigger");
@@ -458,6 +467,10 @@ try {
   // Open Image Creator and verify an empty prompt is rejected locally.
   // The existing Worker interception fails closed; a blank prompt must not reach /image.
   await page.locator("#toolsTrigger").click();
+  assert.equal(await page.locator("#toolsMenu .tools-coming").count(), 0,
+    "Tools must not show stale coming-soon integration teasers");
+  assert.equal(await page.locator("#toolsMenu").getByText(/Plugins|Camera|Photos|Files are next/i).count(), 0,
+    "Tools should not advertise integrations that are not enabled");
   await page.locator("#createImageTool").waitFor({ state: "visible" });
   await page.locator("#createImageTool").click();
   await page.locator("#imageModal").waitFor({ state: "visible" });
@@ -636,8 +649,6 @@ try {
     null, { timeout: 5000 });
   await page.locator('[data-view="settings"]').click();
   await page.locator("#featureModal").waitFor({ state: "visible" });
-  assert.equal(await page.locator("#featureContent .feature-row").filter({ hasText: "Delete account" }).count(), 0,
-    "Guest mode must not expose the self-service account deletion action");
   const memorySettingsRow = page.locator("#featureContent .feature-row").filter({ hasText: "Squad memory" });
   await memorySettingsRow.getByRole("button", { name: "Manage" }).click();
   const memoryToggle = page.locator('#featureContent input[type="checkbox"]');
@@ -703,11 +714,31 @@ try {
     "Deleting a guest memory should show a confirmation status");
   assert.equal(mockedCloudMemoryRequests, 0,
     "Guest memory add, edit, and delete must not call the Supabase squad_memories endpoint");
+
+  const bulkMemoryText = "Temporary guest memory for bulk-clear test.";
+  await memoryInput.fill(bulkMemoryText);
+  await page.locator("#featureContent button").filter({ hasText: "Add memory" }).click();
+  await page.waitForFunction(text => {
+    const items = JSON.parse(localStorage.getItem("combinze_squad_memory_guest") || "[]");
+    return items.some(item => item.text === text);
+  }, bulkMemoryText);
+  const clearAllMemoriesDialog = page.waitForEvent("dialog").then(async dialog => {
+    assert.equal(dialog.type(), "confirm", "Clearing all memories should require confirmation");
+    await dialog.accept();
+  });
+  await page.locator("#featureContent button").filter({ hasText: "Clear all memories" }).click();
+  await clearAllMemoriesDialog;
+  await page.waitForFunction(() =>
+    JSON.parse(localStorage.getItem("combinze_squad_memory_guest") || "[]").length === 0
+  );
+  assert.equal(await page.locator('#featureContent [role="status"]').textContent(),
+    "All saved memories were cleared.", "Bulk-clearing guest memories should report completion");
+  assert.equal(mockedCloudMemoryRequests, 0,
+    "Guest bulk memory clearing must remain local and never call Supabase");
   await page.locator("#featureClose").click();
   assert.equal(await page.locator("#featureModal").isVisible(), false, "The memory settings modal should close normally");
-  await page.locator("#menuBtn").click();
-  await page.waitForFunction(() => !document.getElementById("app").classList.contains("menu-open"),
-    null, { timeout: 5000 });
+  assert.equal(await page.locator("#app").evaluate(el => el.classList.contains("menu-open")), false,
+    "The sidebar should remain closed after selecting Settings");
 
   // Validate unsupported and oversized local files are rejected with a useful alert.
   const unexpectedRequestsBeforeValidation = mockedUnexpectedWorkerRequests;
@@ -839,6 +870,9 @@ try {
   assert.equal(mockedChatRequests.length, chatRequestsBeforeSavedPromptUse,
     "Using a saved prompt must not submit a chat request automatically");
 
+  await page.locator("#menuBtn").click();
+  await page.waitForFunction(() => document.querySelector(".sidebar").getBoundingClientRect().left >= -1,
+    null, { timeout: 5000 });
   await page.locator('[data-view="settings"]').click();
   await page.locator("#featureModal").waitFor({ state: "visible" });
   await page.locator("#featureContent .feature-row").filter({ hasText: "Saved prompts" })
@@ -852,9 +886,8 @@ try {
     "Deleting a guest saved prompt should show a confirmation status");
   await page.locator("#featureClose").click();
   assert.equal(await page.locator("#featureModal").isVisible(), false, "The Saved Prompts modal should close normally");
-  await page.locator("#menuBtn").click();
-  await page.waitForFunction(() => !document.getElementById("app").classList.contains("menu-open"),
-    null, { timeout: 5000 });
+  assert.equal(await page.locator("#app").evaluate(el => el.classList.contains("menu-open")), false,
+    "Closing the Saved Prompts modal should leave the sidebar closed");
   await page.locator("#userInput").fill("");
   assert.equal(mockedChatRequests.length, chatRequestsBeforeSavedPromptUse,
     "Clearing the composer after using a prompt must not make a chat request");
@@ -916,9 +949,8 @@ try {
     "Deleting the only guest project should return the empty project state");
 
   await page.locator("#featureClose").click();
-  await page.locator("#menuBtn").click();
-  await page.waitForFunction(() => !document.getElementById("app").classList.contains("menu-open"),
-    null, { timeout: 5000 });
+  assert.equal(await page.locator("#app").evaluate(el => el.classList.contains("menu-open")), false,
+    "Closing the Projects modal should leave the sidebar closed");
 
   // Send a guest message with text + image attachments through the mocked Worker.
   const attachmentPrompt = "Summarize these attached test files.";
@@ -1091,9 +1123,8 @@ try {
     JSON.parse(localStorage.getItem("combinze_projects") || "[]").some(project => project.name === name),
     exportProjectName);
   await page.locator("#featureClose").click();
-  await page.locator("#menuBtn").click();
-  await page.waitForFunction(() => !document.getElementById("app").classList.contains("menu-open"),
-    null, { timeout: 5000 });
+  assert.equal(await page.locator("#app").evaluate(el => el.classList.contains("menu-open")), false,
+    "Closing the export project modal should leave the sidebar closed");
 
   await page.locator("#menuBtn").click();
   await page.waitForFunction(() => document.querySelector(".sidebar").getBoundingClientRect().left >= -1,
@@ -1457,6 +1488,11 @@ try {
     assert.ok(result.ok(), `${path} returned HTTP ${result.status()}`);
     const body = await result.text();
     assert.ok(body.includes("<title>"), `${path} is missing a document title`);
+    if (path === "/support.html") {
+      assert.ok(body.includes("No contributions, subscriptions, or paid upgrades are being accepted during this beta"), "Support page must clearly state that beta payments are unavailable");
+      assert.ok(body.includes("Report a bug or suggest an idea"), "Support page must direct testers to feedback");
+      assert.equal(/id="supportForm"|id="customAmount"|data-amount=|Preview contribution/i.test(body), false, "Support page must not show nonfunctional payment controls");
+    }
   }
 
   assert.deepEqual(failures, [], "Browser runtime errors were reported");

@@ -415,3 +415,36 @@ This checkpoint supersedes prior main/deployment references above and records th
 The earlier account-recovery, account-deletion, privacy/terms, and Stripe release gates remain unchanged. PR #143 is still a draft requiring approved non-production hosted acceptance and operator review; PR #145 remains a runbook, not deletion implementation; PR #144 remains internal legal drafts; older recovery PRs #116/#125 must not merge independently; and PR #1 remains an incomplete billing scaffold. Do not deploy these flows or activate paid services without the required adult/operator approval, review, and non-production verification.
 
 This documentation change is internal-only. `LAUNCH_READINESS.md` remains outside the explicit GitHub Pages public-file allowlist. No production settings, secrets, accounts, data, or billing state were changed.
+
+
+## First public-beta scope checkpoint (2026-12-20)
+
+### Work prepared in draft pull requests
+
+- **PR #185 — guarded account deletion:** adds a signed-in self-service deletion path, exact confirmation, five-minute reauthentication, an admin-account block, per-user rate limiting, and checks that D1-linked usage/feedback cleanup succeeded before Supabase Auth deletion. On latest head `d6e0a701aa89e1f5aa354ad908ab23a953929bda`, frontend validation run 747 and Chromium browser-smoke run 339 both passed. The mocked Worker suite passed all 18 tests, including invalid tokens, future-dated authentication, admin lookup failure, rate-limit failure, D1/Auth failure handling, and guest UI visibility. Account-local chat, project, memory, saved-prompt, remembered-identity, and sync-scope cleanup are guarded. It is still a draft; no secret was configured, no Worker was deployed, and no production user was deleted.
+- **PR #186 — first-beta UI polish:** removes unfinished Scheduling, Plugins, Remote, Health, Finance, and Billing navigation and dormant billing/paid-plan preview code; removes the inactive submission-boost teaser, unconnected Notifications/Voice settings, and stale Tools coming-soon copy; renames the available free orchestration label from “Maker Pro” to “Maker mode”; makes mobile navigation close when a view is selected; and replaces the contribution preview form with a feedback-first beta support page. It also pauses new username/password account creation in both the browser and the Supabase signup function, while preserving existing logins and Google/guest access. Signed-in Squad memory clear/update/delete verifies the owning session, deletes matching cloud rows, waits for in-flight sync before bulk clear, and reports failures instead of showing false success. On latest head `85adf2d2975f6631e59b0a6ef0e3e9ed1bb76525`, frontend validation run 746 and Chromium browser-smoke run 338 both passed, including guest bulk-memory-clear coverage. The changes are draft-only and not deployed.
+- The public beta support page states that contributions, subscriptions, and paid upgrades are not being accepted. Checkout remains disabled.
+- The account-recovery implementation remains separately parked in draft PR #143. It is not part of either beta-polish change.
+
+### First-beta scope that remains available in the UI
+
+- Specialist chat and All Four orchestration.
+- Guest mode and account sign-in.
+- Conversation Library, Projects, and account-scoped cloud sync for signed-in users.
+- Image Creator, feedback, account usage, Settings, and local data export/clear controls.
+- Support and status pages.
+
+### Release gates that remain open
+
+1. **Username/password account recovery:** no reset path is currently available. PR #186 now pauses new username/password signups both in the browser UI and in the Supabase `username-signup` Edge Function while preserving existing logins. Before opening the beta, the responsible adult/operator must approve deploying the Edge Function guard and the Pages UI together. Existing username/password accounts still have no reset path; Google sign-in and guest mode remain available.
+2. **Privacy and Terms:** PR #144 remains an internal draft. The required responsible operator/contact, retention, provider, age/guardian, jurisdiction, and other policy decisions cannot be invented; an adult responsible operator must supply and approve them before publication.
+3. **Supabase password protection:** the live security advisor still reports leaked-password protection disabled. This setting was not changed; the authorized adult/project operator must review and enable it in a controlled change window.
+4. **Real authentication and live feature acceptance:** current browser smoke coverage mocks Worker, AI, image, and cloud-service responses. Real OAuth, username signup/login, live chat/image provider, cloud sync, and account deletion still require controlled acceptance tests with an authorized disposable account. Do not substitute tests against a real user's account.
+5. **Account deletion operational acceptance:** validate the Supabase Auth Admin endpoint, admin_members self-select policy, deployed D1 binding/schema, the five-minute auth_time behavior for Google and username/password sessions, partial-failure recovery, and actual linked-record cascade behavior before enabling the route. Admin accounts are intentionally blocked. Guest data, operational logs, and provider backups are not claimed to be erased.
+6. **Adult/operator release authorization:** production secrets, Supabase settings, Worker deployment, public Pages deployment, rollback, and any payment/business configuration require the responsible account owner/adult operator's authorization and a verified rollback path.
+
+### Current production posture
+
+- Neither PR #185 nor PR #186 is merged or deployed.
+- No production Supabase setting, schema, secret, account, or data was changed for these changes.
+- No billing, checkout, paid plan, ad provider, or contribution processing was activated.
