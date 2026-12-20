@@ -11,6 +11,9 @@ const checks = [
   ["fresh authentication requirement", worker.includes("now-authTime>300")],
   ["service-role secret guard", worker.includes("SUPABASE_SERVICE_ROLE_KEY")],
   ["per-user request limiter", worker.includes('"account-delete:"+user.id')],
+  ["account deletion fails closed when its rate limiter is missing", worker.includes("const limiter=env.CHAT_LIMITER") && worker.includes("if(!limiter)return json({error:\"Account deletion protection is temporarily unavailable.\"},503,origin)")],
+  ["account deletion fails closed when rate limiting throws", worker.includes("catch(e){console.error(\"Account deletion rate limit unavailable\",e);return json({error:\"Account deletion protection is temporarily unavailable.\"},503,origin);")],
+  ["rate limiting occurs before any D1 cleanup", worker.indexOf('limiter.limit({key:"account-delete:"+user.id})') < worker.indexOf("env.USAGE_DB.batch(")],
   ["admin account protection", worker.includes("Transfer administrator access before deleting this account.")],
   ["D1 batch success validation", worker.includes("cleanupResults.some(result=>result?.success!==true)")],
   ["D1 cleanup precedes Auth deletion", worker.indexOf("cleanupResults.some") < worker.indexOf("/auth/v1/admin/users/")],
@@ -31,7 +34,8 @@ const workerTests = readFileSync("scripts/account-deletion-worker.test.mjs", "ut
 for (const testName of [
   "rejects a bearer token that Supabase cannot verify",
   "rejects a future-dated authentication event before cleanup",
-  "fails closed when administrator membership cannot be verified"
+  "fails closed when administrator membership cannot be verified",
+  "fails closed when the account-deletion rate limiter is missing or unavailable"
 ]) {
   assert.ok(workerTests.includes(testName), "Account-deletion regression test missing: " + testName);
 }
