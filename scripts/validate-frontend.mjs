@@ -374,9 +374,11 @@ if (/id="supportForm"|id="customAmount"|data-amount=|Preview contribution/i.test
 }
 
 if (!/id="accountRecoveryNotice"/.test(html) ||
-    !/cannot reset username\/password account passwords yet/.test(html) ||
-    !/manage account access and recovery through Google/.test(html)) {
-  throw new Error("Sign-in must disclose the beta's current username/password recovery limitation");
+    !html.includes("New username/password account creation is paused during this beta") ||
+    !html.includes("Existing username/password accounts can still log in") ||
+    !html.includes("continue with Google") ||
+    !html.includes("try Combinze as a guest")) {
+  throw new Error("Sign-in must disclose the beta enrollment policy and preserve existing login options");
 }
 
 const signupGuardIndex = signupFunction.indexOf("if (!USERNAME_SIGNUPS_ENABLED)");
