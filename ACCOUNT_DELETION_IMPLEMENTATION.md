@@ -21,7 +21,7 @@ The client cannot select a target user ID. Any extra `userId` body field is igno
 - Origin, bearer, fresh-auth, administrator, rate-limit, body-size, and confirmation checks occur before destructive operations.
 - If D1 cleanup fails, Auth deletion is not attempted.
 - If Auth deletion fails after D1 cleanup, the route returns a retryable error; the D1 statements are idempotent, so the user can retry while the account still exists.
-- If the Auth Admin request times out after the provider commits deletion, completion may be uncertain. The UI tells the user to check whether sign-in still works before retrying. Operational reconciliation and support procedures remain required before production.
+- If the Auth Admin request reports 404 after the user was verified and D1 cleanup succeeded, the route treats the already-absent account as idempotent success. If the request times out after the provider commits deletion, completion may still be uncertain; the UI tells the user to check whether sign-in still works before retrying. Operational reconciliation and support procedures remain required before production.
 - No application-level transactional guarantee exists across D1 and Supabase.
 
 ## Configuration required before any non-production deployment
