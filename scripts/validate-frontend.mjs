@@ -253,7 +253,7 @@ if (!html.includes("--combinze-visual-height") ||
     !html.includes("padding-bottom:calc(var(--combinze-composer-height, 360px) + 16px)!important") || !html.includes("new ResizeObserver")) {
   throw new Error("Mobile chat must follow the visual viewport and keep its composer docked at the bottom");
 }
-if (!sw.includes('const CACHE="combinze-shell-v30"')) {
+if (!sw.includes('const CACHE="combinze-shell-v31"')) {
   throw new Error("Service worker shell cache must be refreshed for the responsive layout release");
 }
 
@@ -350,7 +350,7 @@ if (!html.includes('cloud.id="libraryCloudSyncStatus"') ||
   throw new Error("Header and Library cloud-sync indicators must have unique IDs and update together");
 }
 
-if (!/const CACHE="combinze-shell-v30"/.test(sw) ||
+if (!/const CACHE="combinze-shell-v31"/.test(sw) ||
     !/const isCacheableAsset=request=>/.test(sw) ||
     !/request\.destination==="script"/.test(sw) ||
     !/request\.destination==="style"/.test(sw) ||
@@ -458,6 +458,11 @@ if (memoryLoadStart < 0 || memoryClearStart < 0 || memoryUpdateStart < 0 ||
     !memoryClearBody.includes("squadMemoryRevision+=1;") ||
     !memoryClearBody.includes("if(squadMemoryLoadTask)await squadMemoryLoadTask;") ||
     !memoryClearBody.includes("if(squadMemorySyncTask)await squadMemorySyncTask;") ||
+    !memoryClearBody.includes("await Promise.all(pendingMutations);") ||
+    !html.includes("let squadMemoryMutationTasks=new Set();") ||
+    !html.includes("function trackSquadMemoryMutation(promise)") ||
+    !html.includes("trackSquadMemoryMutation(fetch(") ||
+    !html.includes("revision!==squadMemoryRevision") ||
     !memoryClearBody.includes("if(accountStorageId!==scope)throw new Error(") ||
     !html.includes("function writeSquadMemory(v){if(squadMemoryClearLock)return false;") ||
     !html.includes("revision!==squadMemoryRevision") ||
