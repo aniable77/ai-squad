@@ -364,6 +364,22 @@ test("blocks a duplicate deletion while an earlier operation owns the account lo
   } finally { h.restore(); }
 });
 
+test("serializes concurrent deletion requests to one cleanup and Auth DELETE", async () => {
+  const h = harness();
+  try {
+    const results = await Promise.all([h.run(), h.run()]);
+    const successes = results.filter(x => x.response.status === 200);
+    const conflicts = results.filter(x => x.response.status === 409);
+    assert.equal(successes.length, 1);
+    assert.equal(conflicts.length, 1);
+    assert.equal(h.batchCalls, 1, "Only the lock owner may run the D1 cleanup batch");
+    assert.equal(h.calls.filter(x => x.type === "fetch" && x.method === "DELETE").length, 1,
+      "Only one request may reach the Supabase Auth DELETE");
+    assert.equal(conflicts[0].payload.reference, h.operation.operationId);
+    assert.equal(h.operation.status, "complete");
+  } finally { h.restore(); }
+});
+
 test("records an uncertain Auth timeout for operator reconciliation", async () => {
   const h = harness({ authNetworkFailure: true });
   try {
