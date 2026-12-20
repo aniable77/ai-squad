@@ -253,7 +253,7 @@ if (!html.includes("--combinze-visual-height") ||
     !html.includes("padding-bottom:calc(var(--combinze-composer-height, 360px) + 16px)!important") || !html.includes("new ResizeObserver")) {
   throw new Error("Mobile chat must follow the visual viewport and keep its composer docked at the bottom");
 }
-if (!sw.includes('const CACHE="combinze-shell-v29"')) {
+if (!sw.includes('const CACHE="combinze-shell-v30"')) {
   throw new Error("Service worker shell cache must be refreshed for the responsive layout release");
 }
 
@@ -350,7 +350,7 @@ if (!html.includes('cloud.id="libraryCloudSyncStatus"') ||
   throw new Error("Header and Library cloud-sync indicators must have unique IDs and update together");
 }
 
-if (!/const CACHE="combinze-shell-v29"/.test(sw) ||
+if (!/const CACHE="combinze-shell-v30"/.test(sw) ||
     !/const isCacheableAsset=request=>/.test(sw) ||
     !/request\.destination==="script"/.test(sw) ||
     !/request\.destination==="style"/.test(sw) ||
@@ -432,4 +432,24 @@ if (!html.includes("Existing username/password accounts can still log in") ||
     !html.includes("continue with Google") ||
     !html.includes("try Combinze as a guest")) {
   throw new Error("The beta login screen must explain the available account-entry paths");
+}
+
+const memoryLoadStart = html.indexOf("async function syncSquadMemory(){");
+const memoryClearStart = html.indexOf("async function clearAllSquadMemory(){");
+const memoryUpdateStart = html.indexOf("async function updateCloudSquadMemory", memoryClearStart);
+const memoryLoadBody = html.slice(memoryLoadStart, memoryClearStart);
+const memoryClearBody = html.slice(memoryClearStart, memoryUpdateStart);
+if (memoryLoadStart < 0 || memoryClearStart < 0 || memoryUpdateStart < 0 ||
+    !html.includes("let squadMemoryLoadTask=null;") ||
+    !html.includes("let squadMemoryRevision=0;") ||
+    !memoryLoadBody.includes("squadMemoryLoadTask=task;") ||
+    !memoryLoadBody.includes("revision!==squadMemoryRevision") ||
+    !memoryClearBody.includes("squadMemoryRevision+=1;") ||
+    !memoryClearBody.includes("if(squadMemoryLoadTask)await squadMemoryLoadTask;") ||
+    !memoryClearBody.includes("if(squadMemorySyncTask)await squadMemorySyncTask;") ||
+    !memoryClearBody.includes("if(accountStorageId!==scope)throw new Error(") ||
+    !html.includes("function writeSquadMemory(v){if(squadMemoryClearLock)return false;") ||
+    !html.includes("revision!==squadMemoryRevision") ||
+    !html.includes("Saved memories are being cleared. Please wait.")) {
+  throw new Error("Bulk Squad memory clearing must invalidate stale loads/edits and wait for in-flight sync work");
 }
