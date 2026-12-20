@@ -198,6 +198,7 @@ try {
   await page.locator("#menuBtn").click();
   await page.locator('[data-view="settings"]').click();
   await page.locator("#featureTitle").waitFor({ state: "visible" });
+  assert.equal(await page.locator("#app").evaluate(el => el.classList.contains("menu-open")), false, "Selecting a workspace feature should close the sidebar");
   assert.equal((await page.locator("#featureTitle").textContent()).trim(), "Settings");
   const settingsText = await page.locator("#featureContent").innerText();
   assert.equal(/Notifications|Voice|still planned/i.test(settingsText), false, "Unconnected notification and voice previews must stay out of Settings");
