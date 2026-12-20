@@ -160,17 +160,15 @@ try {
   await page.locator("#authHeading").waitFor({ state: "visible" });
   assert.equal(await page.locator("#accountRecoveryNotice").isVisible(), true, "The beta must disclose the missing username/password recovery path");
   assert.match(await page.locator("#accountRecoveryNotice").innerText(), /cannot reset username\/password account passwords yet/i);
-  assert.equal((await page.locator("#authHeading").textContent()).trim(), "Choose your username");
-  assert.equal(await page.locator("#authEmail").getAttribute("placeholder"), "Choose a username");
+  assert.equal((await page.locator("#authHeading").textContent()).trim(), "Welcome back");
+  assert.equal(await page.locator("#authEmail").getAttribute("placeholder"), "Username (or email)");
+  assert.equal(await page.locator("#authSubmit").textContent(), "Log in");
+  assert.equal(await page.locator("#authSwitch").count(), 0, "New username/password signup must not be offered during the beta");
+  assert.equal(await page.locator("#googleAuth").isVisible(), true, "Google sign-in must remain available");
   await page.locator("#togglePasswordVisibility").click();
   assert.equal(await page.locator("#authPassword").getAttribute("type"), "text");
   await page.locator("#togglePasswordVisibility").click();
   assert.equal(await page.locator("#authPassword").getAttribute("type"), "password");
-  await page.locator("#authSwitch").click();
-  assert.equal((await page.locator("#authHeading").textContent()).trim(), "Welcome back");
-  assert.equal(await page.locator("#authEmail").getAttribute("placeholder"), "Username (or email)");
-  await page.locator("#authSwitch").click();
-  assert.equal((await page.locator("#authHeading").textContent()).trim(), "Choose your username");
 
   await page.locator("#guestMode").click();
   await page.locator("#app").waitFor({ state: "visible", timeout: 15000 });
