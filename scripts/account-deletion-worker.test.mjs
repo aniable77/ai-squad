@@ -32,7 +32,7 @@ function harness(options = {}) {
   const env = {
     USAGE_DB: db,
     SUPABASE_SERVICE_ROLE_KEY: options.noServiceKey ? undefined : SERVICE_KEY,
-    CHAT_LIMITER: { async limit(args) { calls.push({ type: "limit", args }); return { success: options.rateLimited !== true }; } }
+    CHAT_LIMITER: options.noChatLimiter ? undefined : { async limit(args) { calls.push({ type: "limit", args }); if (options.limiterFailure) throw new Error("simulated rate-limit outage"); return { success: options.rateLimited !== true }; } }
   };
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input, init = {}) => {
@@ -150,6 +150,8 @@ test("uses only the verified user ID and deletes only account-linked D1 rows", a
     assert.equal(response.status, 200);
     assert.deepEqual(payload, { success: true, deleted: true });
     assert.equal(h.batchCalls, 1);
+    const limiterCall = h.calls.find(c => c.type === "limit");
+    assert.deepEqual(limiterCall?.args, { key: "account-delete:" + USER_ID });
     assert.deepEqual(h.batchStatements.map(s => s.sql), [
       "DELETE FROM account_daily_messages WHERE account_key = ?",
       "DELETE FROM feedback_submissions WHERE user_id = ?"
@@ -199,6 +201,18 @@ test("blocks an incorrect confirmation before any upstream calls or D1 writes", 
     assert.equal(h.batchCalls, 0);
     assert.equal(h.calls.filter(c => c.type === "fetch").length, 0);
   } finally { h.restore(); }
+});
+
+test("fails closed when the account-deletion rate limiter is missing or unavailable", async () => {
+  for (const options of [{ noChatLimiter: true }, { limiterFailure: true }]) {
+    const h = harness(options);
+    try {
+      const { response } = await h.run();
+      assert.equal(response.status, 503);
+      assert.equal(h.batchCalls, 0);
+      assert.equal(h.calls.some(c => c.type === "fetch" && c.method === "DELETE"), false);
+    } finally { h.restore(); }
+  }
 });
 
 test("stops before cleanup when the per-user rate limit rejects the request", async () => {
