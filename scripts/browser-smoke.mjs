@@ -1679,7 +1679,7 @@ try {
         sub: userId, role: "authenticated", aud: "authenticated",
         exp: Math.floor(Date.now() / 1000) + 3600,
         iat: Math.floor(Date.now() / 1000)
-      })).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "-") + ".synthetic-signature",
+      })).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_") + ".synthetic-signature",
       token_type: "bearer",
       expires_in: 3600,
       expires_at: Math.floor(Date.now() / 1000) + 3600,
