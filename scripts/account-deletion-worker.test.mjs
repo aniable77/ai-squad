@@ -235,6 +235,7 @@ test("holds the account lock for operator reconciliation if Auth deletion fails 
     assert.equal(h.batchCalls, 1);
     assert.equal(h.operation.status, "needs_reconciliation");
     assert.match(payload.error, /Contact Combinze support before retrying/);
+    assert.equal(payload.reference, h.operation.operationId, "Support response must include the durable non-secret operation reference");
   } finally { h.restore(); }
 });
 
@@ -360,6 +361,7 @@ test("records an uncertain Auth timeout for operator reconciliation", async () =
     assert.equal(response.status, 503);
     assert.match(payload.error, /Contact Combinze support before retrying/);
     assert.equal(h.operation.status, "needs_reconciliation");
+    assert.equal(payload.reference, h.operation.operationId);
     assert.equal(h.batchCalls, 1);
   } finally { h.restore(); }
 });
