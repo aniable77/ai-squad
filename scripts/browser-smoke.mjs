@@ -190,6 +190,19 @@ try {
   await page.locator("#menuBtn").click();
   assert.equal(await page.locator("#app").evaluate(el => el.classList.contains("menu-open")), false, "Menu button should close the sidebar");
 
+  // The first public beta navigation contains only implemented, usable surfaces.
+  for (const view of ["scheduled", "plugins", "remote", "health", "finances", "billing"]) {
+    assert.equal(await page.locator('[data-view="' + view + '"]').count(), 0, "Unavailable feature must not appear in beta navigation: " + view);
+  }
+  assert.equal(await page.locator("#submissionBoostOpen").count(), 0, "Unconnected paid submission boost must not be advertised");
+  await page.locator("#menuBtn").click();
+  await page.locator('[data-view="settings"]').click();
+  await page.locator("#featureTitle").waitFor({ state: "visible" });
+  assert.equal((await page.locator("#featureTitle").textContent()).trim(), "Settings");
+  const settingsText = await page.locator("#featureContent").innerText();
+  assert.equal(/Notifications|Voice|still planned/i.test(settingsText), false, "Unconnected notification and voice previews must stay out of Settings");
+  await page.locator("#featureClose").click();
+
   // Specialist selection stays collapsed until the user asks for it.
   const specialistButton = page.locator("#specialistTrigger");
   assert.equal(await specialistButton.isVisible(), true, "Choose specialists button should be visible");
