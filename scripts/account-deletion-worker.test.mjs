@@ -30,7 +30,7 @@ function harness(options = {}) {
     }
   };
   const env = {
-    USAGE_DB: db,
+    USAGE_DB: options.noUsageDb ? undefined : db,
     SUPABASE_SERVICE_ROLE_KEY: options.noServiceKey ? undefined : SERVICE_KEY,
     CHAT_LIMITER: options.noChatLimiter ? undefined : { async limit(args) { calls.push({ type: "limit", args }); if (options.limiterFailure) throw new Error("simulated rate-limit outage"); return { success: options.rateLimited !== true }; } }
   };
@@ -111,6 +111,16 @@ test("requires a fresh authentication event", async () => {
     assert.equal(response.status, 428);
     assert.equal(h.batchCalls, 0);
     assert.equal(h.calls.some(c => c.url?.includes("/auth/v1/admin/users/")), false);
+  } finally { h.restore(); }
+});
+
+test("fails closed when the D1 cleanup binding is missing", async () => {
+  const h = harness({ noUsageDb: true });
+  try {
+    const { response } = await h.run();
+    assert.equal(response.status, 503);
+    assert.equal(h.batchCalls, 0);
+    assert.equal(h.calls.filter(c => c.type === "fetch").length, 0);
   } finally { h.restore(); }
 });
 
