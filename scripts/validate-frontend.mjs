@@ -379,11 +379,24 @@ if (!/id="accountRecoveryNotice"/.test(html) ||
   throw new Error("Sign-in must disclose the beta's current username/password recovery limitation");
 }
 
+const signupGuardIndex = signupFunction.indexOf("if (!USERNAME_SIGNUPS_ENABLED)");
+const signupBodyReadIndex = signupFunction.indexOf("await req.text()");
+const signupAdminClientIndex = signupFunction.indexOf("createClient(url, serviceKey");
 if (!signupFunction.includes("const USERNAME_SIGNUPS_ENABLED = false;") ||
-    !signupFunction.includes("if (!USERNAME_SIGNUPS_ENABLED)") ||
+    signupGuardIndex < 0 ||
+    signupBodyReadIndex < 0 ||
+    signupAdminClientIndex < 0 ||
+    signupGuardIndex > signupBodyReadIndex ||
+    signupGuardIndex > signupAdminClientIndex ||
     html.includes("/functions/v1/username-signup") ||
     /Choose a username|Create account/.test(html)) {
-  throw new Error("Username/password signup must remain disabled in the beta while existing account login remains available");
+  throw new Error("Username/password signup must fail closed in both the UI and Edge Function during the beta");
+}
+if (!html.includes("Existing username/password accounts can still log in") ||
+    !html.includes("continue with Google") ||
+    !html.includes("try Combinze as a guest") ||
+    !html.includes("signInWithPassword")) {
+  throw new Error("Existing username login, Google, and guest mode must remain available during the beta");
 }
 if (!html.includes("Existing username/password accounts can still log in") ||
     !html.includes("continue with Google") ||
