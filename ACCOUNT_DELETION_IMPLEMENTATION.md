@@ -1,0 +1,41 @@
+# Account deletion implementation — draft
+
+**INTERNAL ENGINEERING DRAFT — NOT DEPLOYED OR APPROVED FOR PRODUCTION**
+
+This branch adds a fail-closed self-service account-deletion path. It is not live. The production router has not been updated, no secret has been configured, no migration has been applied, and no user data has been changed.
+
+## Request flow
+
+1. The signed-in user must type the exact phrase `DELETE MY ACCOUNT`.
+2. The Worker accepts the request only from the Combinze Pages origin and verifies the bearer token with Supabase Auth.
+3. The Worker checks the signed token's `auth_time` claim and requires authentication within the previous five minutes. An older session must sign out and sign in again.
+4. A per-user rate-limit check runs before account data cleanup.
+5. The Worker checks the authenticated user's own `admin_members` row. Administrator accounts are blocked until administrator access is transferred or removed separately; this prevents accidental deletion of the final administrator.
+6. D1 cleanup runs as one batch and deletes only `account_daily_messages` rows with `account_key = user:<verified user id>` and `feedback_submissions` rows for the verified user.
+7. Only after D1 cleanup succeeds does the Worker call the Supabase Auth Admin API using the server-side `SUPABASE_SERVICE_ROLE_KEY` secret to delete the verified Auth user. Existing Supabase foreign-key cascades then remove that user's conversations, projects, squad memories, and admin membership (the admin case is blocked before this step).
+
+The client cannot select a target user ID. Any extra `userId` body field is ignored. Guest-IP rows, global aggregate usage, global budget settings, unlinked operational errors, platform backups, and provider logs are not described as per-user erased.
+
+## Failure handling
+
+- Origin, bearer, fresh-auth, administrator, rate-limit, body-size, and confirmation checks occur before destructive operations.
+- If D1 cleanup fails, Auth deletion is not attempted.
+- If Auth deletion fails after D1 cleanup, the route returns a retryable error; the D1 statements are idempotent, so the user can retry while the account still exists.
+- If the Auth Admin request times out after the provider commits deletion, completion may be uncertain. The UI tells the user to check whether sign-in still works before retrying. Operational reconciliation and support procedures remain required before production.
+- No application-level transactional guarantee exists across D1 and Supabase.
+
+## Configuration required before any non-production deployment
+
+- Configure `SUPABASE_SERVICE_ROLE_KEY` as a Cloudflare Worker secret using the approved secret manager. Never put it in Git, browser code, or chat.
+- Verify the live `admin_members` self-select policy and the Supabase Auth Admin delete endpoint in a disposable non-production project.
+- Confirm that the deployed D1 binding includes the two inventoried tables.
+- Review the five-minute `auth_time` policy against the deployed Supabase Auth configuration and both Google OAuth and username/password sign-in.
+
+## Not included / release blockers
+
+- No production Worker deployment or secret configuration.
+- No production Supabase Auth deletion, database changes, or user account test.
+- No automatic deletion of guest rows or unlinked operational logs; retention periods require operator approval.
+- No deletion of accounts with admin membership; an approved admin-transfer/removal workflow is still required.
+- No guarantee of immediate revocation of already-issued access JWTs or erasure from provider backups/logs.
+- Responsible adult/operator approval and a disposable-account end-to-end test in an eligible non-production environment are required before release.
