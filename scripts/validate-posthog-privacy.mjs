@@ -97,7 +97,7 @@ if (!html.includes("opt_out_capturing_by_default: true") ||
     !html.includes("window.__COMBINZE_POSTHOG_PAGEVIEW_SENT") ||
     !html.includes("approximate location") ||
     !html.includes('const ANALYTICS_CONSENT_KEY = "combinze_analytics_consent_v1";') ||
-    !html.includes('localStorage.getItem("combinze_analytics_consent_v1")') ||
+    !html.includes("localStorage.getItem(ANALYTICS_CONSENT_KEY)") ||
     !html.includes('client.opt_in_capturing({ captureEventName: false })') ||
     !html.includes("window.posthog.opt_in_capturing({ captureEventName: false })") ||
     !html.includes("window.posthog.opt_out_capturing()") ||
