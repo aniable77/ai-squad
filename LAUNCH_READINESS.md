@@ -609,3 +609,17 @@ A second live Workers AI batch extracted the exact `PRODUCT_CONTEXT`, specialist
 - Builder: passed; 7-word natural greeting.
 
 All 4/4 calls returned `Hey! How can I help you today?`; automated checks found no specialist/team/capability introduction and each response was within the configured 3–10 word greeting range. These were provider-level model calls with the exact branch prompt strings and synthetic context, not requests through the deployed Worker or browser.
+
+
+## Beta checklist status board — 2026-12-21
+
+| # | Checklist item | Verified progress | Still required |
+|---|---|---|---|
+| 1 | Real AI-provider testing | Live Gemma greeting/context checks for all four specialists; All Four 8-call collaboration sequence; Qwen Think-mode check. | End-to-end app → deployed Worker acceptance after the draft prompt update is approved and deployed. |
+| 2 | Account and cloud-sync acceptance | Healthy empty staging project; table/RLS policy shape inspected. | Staging OAuth/JWT configuration, controlled test accounts, account switching, and real cross-device sync acceptance. |
+| 3 | Formal security review | Production RLS, function grants, current Supabase warnings, Worker retirement source, and live prompt drift documented. | Two-account adversarial RLS checks, live abuse/penetration testing, and operator decision on leaked-password protection. |
+| 4 | Analytics setup | Active PostHog project and recent events confirmed; data minimization and GeoIP details documented. | Operator confirmation for authorized URL allowlist; internal/test-user filters; reverse-proxy decision; privacy/consent review. |
+| 5 | Billing | Monthly subscription scaffold inspected; missing lifecycle/idempotency/entitlement work documented; support contribution gap identified. | Adult-managed merchant decisions, separate one-time contribution flow, complete subscription lifecycle, test-mode verification, and operator approval. |
+| 6 | Legal/operator review and release approval | Privacy and Terms drafts exist and remain internal-only; data inventory updated with verified analytics facts. | Complete legal/operator details, qualified review, approved policies, final release authorization, and controlled deployment/rollback approval. |
+
+No item is treated as release-approved based solely on static checks, synthetic inference calls, or draft documentation.
