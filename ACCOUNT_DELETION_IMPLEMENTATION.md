@@ -2,7 +2,7 @@
 
 **INTERNAL ENGINEERING DRAFT — NOT DEPLOYED OR APPROVED FOR PRODUCTION**
 
-This branch adds a fail-closed self-service account-deletion path. It is not live. The production router has not been updated, no secret has been configured, no migration has been applied, and no user data has been changed.
+This branch adds a guarded self-service account-deletion path. A dedicated staging-only Worker is now deployed; the production router, production database, and production secrets remain untouched. No account deletion request has been executed and no user account data has been deleted.
 
 ## Request flow
 
@@ -144,3 +144,19 @@ Read-only verification after setup confirmed:
 - The staging Worker is bound to only the new D1 database for `USAGE_DB`, plus the staging Supabase URL and publishable key. It has no `SUPABASE_SERVICE_ROLE_KEY` binding.
 
 **Still blocked:** the staging Worker cannot perform real account deletion until a responsible adult/account owner securely configures the staging project's service-role secret in Cloudflare's secret manager. Do not paste this secret into chat, GitHub, source code, or screenshots. The Cloudflare Worker is currently fail-closed; it has no active deletion capability. Disposable Auth users, successful Auth Admin deletion, real D1 cleanup/rollback/concurrency checks, and OAuth acceptance have not been run. No production Worker binding, secret, migration, table, or data was changed.
+
+
+## Current isolated staging deployment status (2026-12-20)
+
+- A separate healthy Supabase project, `combinze-staging` (`dkpxnlfzmpbszodjfljl`), is configured at `https://dkpxnlfzmpbszodjfljl.supabase.co`. The staged public schema contains `admin_members`, `conversations`, `projects`, and `squad_memories`; the tables were empty at the last inventory check. No production data was copied.
+- A separate Cloudflare D1 database, `combinze-account-deletion-staging` (`c1814892-8d9e-494c-8bed-81c4cc19098d`), contains the account-linked cleanup tables and operation ledger. The staging-only rate-limit table was added by `migrations/0006_account_deletion_rate_limits.sql`; this migration was applied only to that staging D1 database.
+- The dedicated Worker `combinze-account-deletion-staging` was deployed from `staging/account-deletion-worker.js`. It exposes only `/health`, `/account/delete`, and CORS preflight handling; it has no chat or admin routes. Its D1 binding targets the staging database. Its Supabase URL is pinned to the exact staging project; the handler refuses any other Supabase project.
+- `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are configured as Worker variables. `SUPABASE_SERVICE_ROLE_KEY` is configured as a Cloudflare Worker secret; its value is not stored in source control, logs, screenshots, or chat. Updating script content preserved all bindings.
+- The staging handler uses a D1-backed per-user rate limiter, with a five-attempt rolling 60-second window keyed by a purpose-prefixed SHA-256 digest. This avoids relying on the production Worker's `CHAT_LIMITER` binding and avoids changing the staging Worker's secret/binding configuration.
+- The latest GitHub Actions `validate` and `browser-smoke` jobs passed on commit `93fc6a0831a512d53b433e101c7de04f713221ce`. A dedicated staging Worker test suite and CI step have since been added; their results must be read from the newer workflow run before marking those checks passed.
+- Cloudflare settings inspection after deployment confirmed the staging Worker still has the staging Supabase URL, publishable key, protected service-role secret binding, and staging D1 binding. A read-only D1 check returned zero operation rows and zero rate-limit rows. No deletion endpoint was invoked during that inspection.
+- The live `/health` URL could not be reached through the available network inspection path in this session. A CI unit harness now tests health configuration and the route's request/cleanup behavior without making real Auth deletion requests.
+
+## Outstanding acceptance boundary
+
+The staging code, D1 schema, secrets, and deployment are configured. This does **not** yet equal a hosted end-to-end deletion acceptance test. No real staging bearer session or disposable test-account credentials are available to this session, so no Supabase Auth Admin DELETE has been sent. Do not use a real personal or production account as a test fixture. The remaining acceptance requires a disposable staging user with a freshly authenticated session, followed by verification of the hosted Supabase Auth deletion, D1 cleanup/isolation, and recovery of synthetic test fixtures. Until that is completed and documented, PR #185 remains a draft and production remains untouched.
