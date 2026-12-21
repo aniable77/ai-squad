@@ -1,6 +1,6 @@
 # Combinze account deletion — release dossier
 
-**Status: hosted staging acceptance passed; production release is NOT enabled or approved. Keep PR #185 in draft.**
+**Status: initial hosted staging deletion passed; strengthened session-bound policy is deployed and CI-verified, but its repeat hosted acceptance is still pending. Production release is NOT enabled or approved. Keep PR #185 in draft.**
 
 This document is the current authoritative status for PR #185. Older draft notes that said hosted acceptance had not happened are superseded by the dated results below.
 
@@ -79,11 +79,7 @@ The production Auth inventory remained at **2 users** during the follow-up check
 
 ## Automated and D1 verification
 
-On PR head `07dbb53b4db6a3801718566a394c184984e9c683`, both GitHub Actions jobs passed:
-- Frontend validation: 33/33 core Worker tests and 21/21 staging Worker tests passed; live staging health, route guards, and acceptance-page security checks passed.
-- Browser smoke: passed. This verifies the synthetic signed-in UI and broader browser regressions using intercepted Supabase and Worker responses; it is not a real Auth deletion test.
-
-The synthetic-only staging D1 acceptance run also passed:
+The synthetic-only staging D1 acceptance run passed:
 - Target account usage/feedback cleanup preserved peer-account fixture rows.
 - Parallel operation-lock inserts produced exactly one winner.
 - The operation advanced from `started` to `auth_delete_pending`.
@@ -91,11 +87,11 @@ The synthetic-only staging D1 acceptance run also passed:
 - A controlled batch constraint failure rolled back the earlier delete in that batch.
 - Generated fixtures were removed afterward.
 
-The latest CI run on PR head `45812c2e28ef3a6a7b8d25c22dbf570b89815ab2` completed successfully:
-- Frontend validation run `50720187588`: 36/36 core Worker tests, 21/21 staging Worker tests, 45 static safeguards, and 21 regression-test presence checks passed. Live staging health, deletion-route guards, and acceptance-page security checks passed.
-- Chromium browser-smoke run `50720187540`: passed, including synthetic signed-in deletion UI/reconciliation handling and the wider mobile/tablet/desktop regression suite. Supabase and Worker requests in this browser suite were intercepted.
+Latest GitHub Actions on PR head `bca2b0592d1e7260f5ca3317209f48e00049bd33` completed successfully:
+- Frontend validation run `50720780368`: **38/38** core Worker tests and **22/22** staging Worker tests passed; **45** static safeguards and **25** regression-test presence guards passed. Live staging health, exact-origin/deletion-route guards, and acceptance-page security checks passed.
+- Chromium browser-smoke run `50720780340`: passed, including synthetic signed-in deletion UI/reconciliation handling and the wider mobile/tablet/desktop regression suite. Supabase and Worker requests in this browser suite were intercepted.
 
-These runs include the production Worker freshness fallback, exact production Supabase URL pin, corresponding tests, and static-validator changes. Browser smoke remains synthetic UI coverage; the real hosted Supabase Auth deletion evidence is recorded separately above.
+The checks cover the current session-bound freshness logic, exact production Supabase URL pin, and fail-closed release configuration. Browser smoke remains synthetic UI coverage; the earlier real hosted Auth deletion is recorded separately above and used the prior freshness fallback. The current session-bound policy has been deployed to staging and passed source/settings inspection and automated CI, but still needs one repeat hosted deletion acceptance with a new disposable staging account.
 
 ## Scope and limits of deletion
 
