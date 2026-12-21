@@ -25,7 +25,7 @@ const libraryUploadScopeGuard = librarySync.indexOf("if(accountStorageId!==syncS
 const checks = [
   ["dedicated account deletion route", worker.includes('url.pathname==="/account/delete"')],
   ["strict account deletion origin", worker.includes('origin!=="https://aniable77.github.io"')],
-  ["requires explicit Supabase URL from Worker environment", worker.includes('const supabaseUrl=typeof env.SUPABASE_URL==="string"?env.SUPABASE_URL.replace(/\\\\/+$/,""):""')],
+  ["requires explicit Supabase URL from Worker environment", worker.includes('new URL(typeof env.SUPABASE_URL==="string"?env.SUPABASE_URL:"")') && worker.includes('hostname.toLowerCase().endsWith(".supabase.co")')],
   ["requires explicit Supabase publishable key from Worker environment", worker.includes("env.SUPABASE_PUBLISHABLE_KEY") && worker.includes("apikey:publishableKey")],
   ["rejects the production Supabase project for account deletion", worker.includes('supabaseUrl.toLowerCase()==="https://xijmhboevhtjqlirdsoc.supabase.co"')],
   ["verified Supabase session", worker.includes('supabaseUrl+"/auth/v1/user"')],
