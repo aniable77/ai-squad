@@ -1552,3 +1552,16 @@ Fresh read-only Supabase Edge Function readback confirms a separate production g
 **Required before beta release:** the responsible adult/operator must approve and deploy the reviewed PR function to the production Supabase project, then verify the production function version/source, the expected 403 signup pause, production Pages-only CORS, and that existing username/password **login** remains available. Do not deploy from chat or change production secrets/settings as part of this audit. This is a production deployment/authorization gate, not account-recovery implementation; recovery remains a separate future project.
 
 No production function, Auth user, rate-limit row, secret, or project setting was changed during this read-only check.
+
+## Future public-function grants — production audit and staging test — 2026-12-21
+
+The database release gate now includes function defaults as well as table and sequence grants:
+
+- Production read-only inspection found no current SECURITY DEFINER public function callable by anon/authenticated. `combinze_admin_overview()`, `reserve_username_signup_attempt(text)`, and `rls_auto_enable()` are SECURITY DEFINER but service-role-only. `combinze_is_admin()` is SECURITY INVOKER and has its intended authenticated/service-role grants.
+- Production `postgres` defaults are still too broad for future public functions: the implicit PostgreSQL global default grants EXECUTE to PUBLIC, and the schema-specific public default ACL also grants EXECUTE to anon and authenticated.
+- Two additional migrations have been applied to isolated staging and their repository filenames now match staging migration history: `20261221225716_harden_public_function_privileges.sql` revokes schema-specific EXECUTE defaults in public; `20261221225818_revoke_global_public_function_execute.sql` revokes the global PUBLIC EXECUTE default. Explicit Storage schema grants remain intact.
+- The staging catalog now shows global function defaults for postgres only and public-schema defaults for postgres/service_role only. A temporary postgres-owned SECURITY DEFINER probe returned `anon=false`, `authenticated=false`, `service_role=true`, then was dropped.
+
+**Production status:** none of the four hardening migrations (table, sequence, schema-function, global-function) is recorded in production. The complete staging-tested migration stack must be reviewed and authorized by the responsible adult/operator before production application. Afterward, verify current object grants and future defaults again.
+
+No production database migration, grant/default-ACL change, function deployment, or user-data operation was performed.
