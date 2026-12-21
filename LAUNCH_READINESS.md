@@ -485,3 +485,13 @@ This documentation change is internal-only. `LAUNCH_READINESS.md` remains outsid
 
 - PR #186 remains a draft and is not merged or deployed. PR #185 remains a separate draft account-deletion workstream. Account Recovery remains a future project and is not a beta blocker.
 - All checks in this checkpoint were read-only except for adding the isolated browser tests to the PR branch and recording this internal note. Production services and customer data remain untouched.
+
+
+## Support operations and admin inbox checkpoint — 2026-12-21
+
+- Added an Admin feedback inbox to `admin.html`. It uses the existing `GET /admin/feedback` Worker route, sends the signed-in bearer token, and displays only the 50 most recent submissions returned by the server. The backend route verifies Supabase Auth and the caller's `admin_members` row before querying D1; non-admin callers receive 403.
+- Feedback message content is inserted with DOM `textContent`, never interpreted as HTML. A synthetic browser test verifies the auth header, a message containing HTML-like markup remains literal text, no injected image element appears, and the inbox does not overflow a 390px phone viewport.
+- Browser smoke run [50765429945](https://github.com/aniable77/ai-squad/actions/runs/50765429945) passed on the inbox implementation commit. The latest frontend/security validation run [50765617532](https://github.com/aniable77/ai-squad/actions/runs/50765617532) passed on the current draft head and includes explicit checks for the admin feedback authorization gate and bounded response shape. The browser workflow for the current head was still running when this note was written; do not mark that rerun as complete until GitHub reports its result.
+- PostHog product analytics are not active: the project token is still missing or unconfigured, and the Admin dashboard reports product analytics unavailable until the secure connection is configured. The separate D1 aggregate usage analytics remain available. Do not invent event totals or imply PostHog is collecting events.
+- The beta Support page now says optional support contributions are planned but payment processing is not connected. It contains no amount picker, checkout control, or payment collection. Billing remains inactive; the monthly-subscription scaffold in PR #1 is not the same thing as the optional support-contribution path.
+- No production Pages/Worker deployment, Stripe account change, billing secret, migration, customer charge, Supabase mutation, or D1 write was performed for this work.
