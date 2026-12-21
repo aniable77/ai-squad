@@ -29,104 +29,130 @@
   if (!token || token.startsWith("__") || token.includes("PLACEHOLDER") ||
       !apiHost || apiHost.startsWith("__") || !/^https:\/\/[a-z0-9.-]+$/.test(apiHost)) {
     window.COMBINZE_ANALYTICS_AVAILABLE = false;
-    if (location.hostname === "localhost" || location.hostname === "127.0.0.1") console.warn("PostHog is not configured in this build; analytics remains unavailable.");
+    if (location.hostname === "localhost" || location.hostname === "127.0.0.1") {
+      console.warn("PostHog is not configured in this build; analytics remains unavailable.");
+    }
     return;
   }
+
   window.COMBINZE_ANALYTICS_AVAILABLE = true;
   window.__COMBINZE_POSTHOG_PAGEVIEW_SENT = false;
+  window.__COMBINZE_POSTHOG_INITIALIZING = false;
+
   window.combinzeCaptureAnalyticsPageviewOnce = function (client) {
     if (window.__COMBINZE_POSTHOG_PAGEVIEW_SENT) return;
     window.__COMBINZE_POSTHOG_PAGEVIEW_SENT = true;
     const target = client || window.posthog;
     if (target && typeof target.capture === "function") target.capture("$pageview");
   };
-  (function(t,e){
-    var o,n,p,r;
-    if (!e.__SV && !(window.posthog && window.posthog.__loaded)) {
-      window.posthog=e;
-      e._i=[];
-      e.init=function(i,s,a){
-        function g(target,path){
-          var parts=path.split(".");
-          if(parts.length===2){target=target[parts[0]];path=parts[1];}
-          target[path]=function(){target.push([path].concat(Array.prototype.slice.call(arguments,0)));};
-        }
-        if(!p){
-          p=t.createElement("script");
-          p.type="text/javascript";
-          p.crossOrigin="anonymous";
-          p.async=true;
-          p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js";
-          p.onerror=function(){p=null;};
-          r=t.getElementsByTagName("script")[0];
-          r.parentNode.insertBefore(p,r);
-        }
-        var instance=e;
-        if(typeof a!=="undefined") instance=e[a]=[];
-        else a="posthog";
-        instance.people=instance.people||[];
-        Object.defineProperty(instance,"toString",{
-          configurable:true,enumerable:true,writable:true,
-          value:function(verbose){
-            var name="posthog";
-            if("posthog"!==a)name+="."+a;
-            if(!verbose)name+=" (stub)";
-            return name;
+
+  // The SDK bootstrap and its external script are deliberately deferred until consent is granted.
+  window.combinzeInitPostHog = function () {
+    if (!window.COMBINZE_ANALYTICS_AVAILABLE ||
+        window.__COMBINZE_POSTHOG_INITIALIZING ||
+        (window.posthog && window.posthog.__loaded)) return;
+    if (!window.combinzeGetAnalyticsConsent ||
+        window.combinzeGetAnalyticsConsent() !== "granted") return;
+
+    window.__COMBINZE_POSTHOG_INITIALIZING = true;
+    (function(t,e){
+      var o,n,p,r;
+      if (!e.__SV && !(window.posthog && window.posthog.__loaded)) {
+        window.posthog=e;
+        e._i=[];
+        e.init=function(i,s,a){
+          function g(target,path){
+            var parts=path.split(".");
+            if(parts.length===2){target=target[parts[0]];path=parts[1];}
+            target[path]=function(){target.push([path].concat(Array.prototype.slice.call(arguments,0)));};
           }
-        });
-        Object.defineProperty(instance.people,"toString",{
-          configurable:true,enumerable:true,writable:true,
-          value:function(){return instance.toString(1)+".people (stub)";}
-        });
-        o="init capture register register_once register_for_session unregister unregister_for_session getFeatureFlag getFeatureFlagResult isFeatureEnabled reloadFeatureFlags updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures on onFeatureFlags identify setPersonProperties reset resetGroups captureException opt_out_capturing opt_in_capturing";
-        for(n=0;n<o.split(" ").length;n++)g(instance,o.split(" ")[n]);
-        e._i.push([i,s,a]);
-      };
-      e.__SV=1;
-    }
-  })(document,window.posthog||[]);
-  posthog.init(token, {
-    api_host: apiHost,
-    defaults: "2026-08-30",
-    capture_pageview: false,
-    capture_pageleave: true,
-    capture_performance: { web_vitals: true },
-    enable_recording_console_log: false,
-    logs: { captureConsoleLogs: false },
-    autocapture: false,
-    advanced_disable_flags: true,
-    disable_capture_url_hashes: true,
-    opt_out_capturing_by_default: true,
-    opt_out_persistence_by_default: true,
-    before_send: function (event) {
-      if (!event || !event.properties) return event;
-      const properties = { ...event.properties };
-      for (const name of ["$current_url", "$initial_current_url", "$session_entry_url", "$referrer", "$initial_referrer"]) {
-        const value = properties[name];
-        if (typeof value !== "string" || (!value.includes("?") && !value.includes("#"))) continue;
-        try {
-          const url = new URL(value, window.location.origin);
-          url.search = "";
-          url.hash = "";
-          properties[name] = url.toString();
-        } catch (error) {
-          delete properties[name];
+          if(!p){
+            p=t.createElement("script");
+            p.type="text/javascript";
+            p.crossOrigin="anonymous";
+            p.async=true;
+            p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js";
+            p.onerror=function(){
+              p=null;
+              window.__COMBINZE_POSTHOG_INITIALIZING=false;
+            };
+            r=t.getElementsByTagName("script")[0];
+            r.parentNode.insertBefore(p,r);
+          }
+          var instance=e;
+          if(typeof a!=="undefined") instance=e[a]=[];
+          else a="posthog";
+          instance.people=instance.people||[];
+          Object.defineProperty(instance,"toString",{
+            configurable:true,enumerable:true,writable:true,
+            value:function(verbose){
+              var name="posthog";
+              if("posthog"!==a)name+="."+a;
+              if(!verbose)name+=" (stub)";
+              return name;
+            }
+          });
+          Object.defineProperty(instance.people,"toString",{
+            configurable:true,enumerable:true,writable:true,
+            value:function(){return instance.toString(1)+".people (stub)";}
+          });
+          o="init capture register register_once register_for_session unregister unregister_for_session getFeatureFlag getFeatureFlagResult isFeatureEnabled reloadFeatureFlags updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures on onFeatureFlags identify setPersonProperties reset resetGroups captureException opt_out_capturing opt_in_capturing";
+          for(n=0;n<o.split(" ").length;n++)g(instance,o.split(" ")[n]);
+          e._i.push([i,s,a]);
+        };
+        e.__SV=1;
+      }
+    })(document,window.posthog||[]);
+
+    posthog.init(token, {
+      api_host: apiHost,
+      defaults: "2026-08-30",
+      capture_pageview: false,
+      capture_pageleave: true,
+      capture_performance: { web_vitals: true },
+      enable_recording_console_log: false,
+      logs: { captureConsoleLogs: false },
+      autocapture: false,
+      advanced_disable_flags: true,
+      disable_capture_url_hashes: true,
+      opt_out_capturing_by_default: true,
+      opt_out_persistence_by_default: true,
+      before_send: function (event) {
+        if (!event || !event.properties) return event;
+        const properties = { ...event.properties };
+        for (const name of ["$current_url", "$initial_current_url", "$session_entry_url", "$referrer", "$initial_referrer"]) {
+          const value = properties[name];
+          if (typeof value !== "string" || (!value.includes("?") && !value.includes("#"))) continue;
+          try {
+            const url = new URL(value, window.location.origin);
+            url.search = "";
+            url.hash = "";
+            properties[name] = url.toString();
+          } catch (error) {
+            delete properties[name];
+          }
         }
-      }
-      return { ...event, properties };
-    },
-    loaded: function (client) {
-      let choice = null;
-      try { choice = localStorage.getItem("combinze_analytics_consent_v1"); } catch (error) {}
-      if (choice === "granted") {
+        return { ...event, properties };
+      },
+      loaded: function (client) {
+        window.__COMBINZE_POSTHOG_INITIALIZING = false;
+        if (!window.combinzeGetAnalyticsConsent ||
+            window.combinzeGetAnalyticsConsent() !== "granted") {
+          client.opt_out_capturing();
+          return;
+        }
         client.opt_in_capturing({ captureEventName: false });
-        window.combinzeCaptureAnalyticsPageviewOnce(client);
-      } else {
-        client.opt_out_capturing();
+        Promise.resolve(
+          window.combinzeIdentifyCurrentUser
+            ? window.combinzeIdentifyCurrentUser(client)
+            : null
+        ).catch(() => {}).finally(() => {
+          window.combinzeCaptureAnalyticsPageviewOnce(client);
+        });
       }
-    }
-  });
-})();
+    });
+  };
+})();;
 </script>
 <style>
 :root{color-scheme:dark;--bg:#090b12;--sidebar:#0d1019;--panel:#121724;--panel2:#171e2d;--line:rgba(174,190,225,.12);--text:#f2f5ff;--muted:#8993a9;--purple:#9c83ff;--blue:#6aa9ff;--green:#6fe0b0;--danger:#ff7f91;--radius:17px}
