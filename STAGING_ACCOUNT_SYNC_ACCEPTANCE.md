@@ -114,3 +114,15 @@ The earlier “not ready to execute” section is updated by this checkpoint:
 - The production source files still contain production defaults by design; only the generated `dist-staging/` HTML uses staging endpoints. The active staging Worker separately uses verified staging bindings and refuses production fallback configuration.
 
 Real Google OAuth, two-account cloud sync, account isolation at the Supabase API/RLS boundary, and cross-device persistence remain untested. An authorized operator still needs to select and deploy a staging host, register its exact origin/redirect with staging Supabase Auth, configure an operator-owned staging Google OAuth client, update only the staging Worker `ALLOWED_ORIGINS` binding, and provide two controlled disposable staging identities. No credentials should be placed in the repository or test logs. Keep the account/cloud-sync beta gate open until Sections A–D above pass.
+
+
+## Latest verified staging source/build status — 2026-12-21 21:45 UTC
+
+This section supersedes the older staging Worker source SHA and the earlier wording that the staging frontend configuration was not yet buildable:
+
+- The active staging Worker source is byte-for-byte identical to PR branch `worker.js` blob `0e612fdc639e83a5125fa70dce9fdae5e191c18b`. Active staging version: `15585531-81f1-4928-b340-144944c262e8`. It has staging-only runtime/Supabase/D1 config and allows only the local preview origin at present.
+- Real current-source provider acceptance passed in run [50905146657](https://github.com/aniable77/ai-squad/actions/runs/50905146657), including all four specialists, latest-message context, Think mode, live image generation, staging usage accounting, and HTTP 403 from the staging username-signup pause.
+- Staging Pages artifact build passed in [50906010538](https://github.com/aniable77/ai-squad/actions/runs/50906010538). The latest artifact is `combinze-staging-preview-575846ec7dfb4b30d15c5b5f41c047caea092ae4`, artifact ID `17482083287`, 69,301 bytes, retained until 2026-12-28 21:42 UTC. It contains seven files and passed checks for noindex metadata and absence of production endpoints/URLs. An independent ZIP inspection confirmed those properties in the actual artifact contents.
+- The artifact has **not** been hosted or deployed to any Pages project. There is no public staging URL and therefore no OAuth callback target. The remaining safe next step requires the responsible operator to approve a staging host and configure the owner-controlled Google OAuth client/redirect for the staging Supabase project. Do not use production Pages or production OAuth credentials.
+
+The current PR head also passed frontend validation and Chromium browser smoke: [50906011014](https://github.com/aniable77/ai-squad/actions/runs/50906011014) and [50906010524](https://github.com/aniable77/ai-squad/actions/runs/50906010524). These synthetic browser tests still do not count as real cloud sync acceptance.
