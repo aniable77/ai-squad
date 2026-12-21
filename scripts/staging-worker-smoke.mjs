@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
 const baseUrl = process.env.STAGING_WORKER_URL;
-const origin = process.env.STAGING_SMOKE_ORIGIN || "http://127.0.0.1:4173";
+const origin = process.env.STAGING_SMOKE_ORIGIN || "https://staging.combinze.test";
 if (!baseUrl || !baseUrl.includes("combinze-chat-staging")) {
   throw new Error("STAGING_WORKER_URL must point to the isolated staging router.");
 }
