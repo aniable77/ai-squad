@@ -37,7 +37,7 @@ const PUBLIC_FILES = [
   "manifest.webmanifest",
   "icon.svg"
 ];
-const HTML_FILES = new Set(["index.html", "admin.html", "status.html"]);
+const HTML_FILES = new Set(["index.html", "admin.html", "status.html", "support.html"]);
 const output = resolve("dist-staging");
 rmSync(output, { recursive: true, force: true });
 mkdirSync(output, { recursive: true });
