@@ -1,13 +1,8 @@
 begin;
 
--- Remove broad defaults so future application tables do not inherit
--- non-row-level client privileges.
+-- This migration runs as the project migration owner, postgres. Remove broad
+-- defaults for future application tables created by this role.
 alter default privileges for role postgres in schema public
-  revoke all on tables from anon, authenticated, public;
-
--- Tables may also be created by supabase_admin. Remove that role's broad
--- defaults too, or future tables could regain dangerous grants.
-alter default privileges for role supabase_admin in schema public
   revoke all on tables from anon, authenticated, public;
 
 -- RLS controls row access, but does not constrain TRUNCATE, TRIGGER,
@@ -41,5 +36,9 @@ grant select, update on table public.app_control to authenticated;
 
 -- username_signup_attempts intentionally receives no anon/authenticated
 -- grants; the signup function uses the service-role client.
+
+-- Supabase manages the internal supabase_admin role's default ACL. Project
+-- migration roles cannot alter those defaults (42501 permission denied).
+-- Use postgres-owned migrations for future app tables and grant explicitly.
 
 commit;
