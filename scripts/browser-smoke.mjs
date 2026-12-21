@@ -19,15 +19,23 @@ if (isLocalPreview) {
       events: [],
       suppressedCaptures: 0,
       identities: [],
-      resetCalls: 0
+      resetCalls: 0,
+      initCalls: 0
     };
     const mock = [];
-    mock.__loaded = true;
+    mock.__SV = 1;
+    mock.__loaded = false;
     mock._i = [];
     mock.init = (token, config) => {
+      state.initCalls += 1;
+      mock.__loaded = true;
       state.config = { token, ...config };
       state.optedIn = config.opt_out_capturing_by_default !== true;
       mock._i.push([token, config]);
+      const asset = document.createElement("script");
+      asset.async = true;
+      asset.src = "https://us-assets.i.posthog.com/static/array.js";
+      document.head.appendChild(asset);
       if (typeof config.loaded === "function") config.loaded(mock);
     };
     mock.opt_in_capturing = () => {
@@ -261,47 +269,23 @@ try {
       bannerVisible: !document.getElementById("analyticsConsentBanner")?.hidden,
       config: window.__posthogMockState.config,
       optedIn: window.__posthogMockState.optedIn,
+      initCalls: window.__posthogMockState.initCalls,
+      sdkLoaded: window.posthog.__loaded,
       events: window.__posthogMockState.events.length,
       captureCalls: Array.from(window.posthog || []).filter(call => Array.isArray(call) && call[0] === "capture").length
     }));
     assert.equal(analyticsInitial.available, true, "The browser test must use the synthetic PostHog configuration.");
     assert.equal(analyticsInitial.choice, null, "A first visit must have no saved analytics choice.");
     assert.equal(analyticsInitial.bannerVisible, true, "The analytics choice must appear after the intro and onboarding overlays.");
-    assert.equal(analyticsInitial.config.opt_out_capturing_by_default, true, "PostHog must default to opted out.");
-    assert.equal(analyticsInitial.config.opt_out_persistence_by_default, true, "PostHog persistence must stay off before consent.");
-    assert.equal(analyticsInitial.config.enable_recording_console_log, false, "Session Replay console-log capture must be explicitly disabled.");
-    assert.equal(analyticsInitial.config.logs.captureConsoleLogs, false, "Logs console autocapture must be explicitly disabled.");
-    assert.equal(analyticsInitial.config.advanced_disable_flags, true, "Feature-flag requests must be disabled because beta does not use them.");
-    assert.equal(analyticsInitial.config.enable_recording_console_log, false, "Session replay console capture must stay disabled.");
-    assert.equal(analyticsInitial.config.logs.captureConsoleLogs, false, "Structured console-log capture must stay disabled.");
-    assert.equal(analyticsInitial.config.capture_pageview, false, "Pageviews must not be automatic before consent.");
-    assert.equal(analyticsInitial.optedIn, false, "A first-time visitor must start opted out.");
+    assert.equal(analyticsInitial.config, null, "PostHog must not initialize before explicit consent.");
+    assert.equal(analyticsInitial.initCalls, 0, "PostHog init must not be called before explicit consent.");
+    assert.equal(analyticsInitial.sdkLoaded, false, "The PostHog SDK must remain unloaded before consent.");
+    assert.equal(analyticsInitial.optedIn, false, "A first-time visitor must remain untracked.");
     assert.equal(analyticsInitial.events, 0, "No analytics event may be sent before a choice.");
     assert.equal(analyticsInitial.captureCalls, 0, "No capture call may be queued before consent.");
+    assert.equal(mockedPostHogRequests.length, 0, "No PostHog asset or API request may happen before consent.");
 
-    const sanitizedUrlProperties = await page.evaluate(() => {
-      const beforeSend = window.__posthogMockState.config.before_send;
-      const event = {
-        event: "$pageview",
-        properties: {
-          "$current_url": "https://combinze.example/ai-squad/?code=oauth-secret&state=state-secret#access_token=fragment-secret",
-          "$initial_current_url": "https://combinze.example/ai-squad/?refresh_token=refresh-secret",
-          "$session_entry_url": "https://combinze.example/ai-squad/?access_token=access-secret",
-          "$referrer": "https://auth.example.test/callback?code=provider-secret",
-          "$initial_referrer": "https://auth.example.test/start?state=initial-secret",
-          custom_test_property: "preserved"
-        }
-      };
-      return beforeSend(event).properties;
-    });
-    for (const key of ["$current_url", "$initial_current_url", "$session_entry_url", "$referrer", "$initial_referrer"]) {
-      assert.equal(new URL(sanitizedUrlProperties[key]).search, "", key + " must not retain query parameters.");
-      assert.equal(new URL(sanitizedUrlProperties[key]).hash, "", key + " must not retain URL fragments.");
-    }
-    assert.equal(new URL(sanitizedUrlProperties["$current_url"]).pathname, "/ai-squad/",
-      "URL redaction must preserve the useful page path.");
-    assert.equal(sanitizedUrlProperties.custom_test_property, "preserved",
-      "URL redaction must preserve unrelated reviewed event properties.");
+
 
     await page.locator("#analyticsDenyButton").click();
     await page.locator("#analyticsConsentBanner").waitFor({ state: "hidden" });
@@ -314,7 +298,9 @@ try {
     assert.equal(analyticsDeclined.choice, "denied", "No thanks must persist the declined choice.");
     assert.equal(analyticsDeclined.optedIn, false, "Declining must leave analytics off.");
     assert.equal(analyticsDeclined.events, 0, "Declining must not capture events.");
-    assert.ok(analyticsDeclined.optOutCalls >= 1, "Declining must explicitly call opt_out_capturing.");
+    assert.equal(analyticsDeclined.optOutCalls, 0, "Declining before SDK initialization must not call the SDK.");
+    assert.equal(window.__posthogMockState.initCalls, 0, "Declining must leave the PostHog SDK uninitialized.");
+    assert.equal(mockedPostHogRequests.length, 0, "Declining must not load the PostHog script or call its API.");
     assert.equal(mockedPostHogRequests.some(request => request.pathname === "/flags" || request.pathname === "/e/"), false,
       "An opted-out visitor must not make feature-flag or event requests.");
 
@@ -376,8 +362,41 @@ try {
     await analyticsRow.getByRole("button", { name: "Turn on" }).click();
     await page.waitForFunction(() =>
       window.__posthogMockState.optedIn === true &&
+      window.__posthogMockState.initCalls === 1 &&
       window.__posthogMockState.events.some(event => event.name === "$pageview")
     );
+    assert.ok(mockedPostHogRequests.some(request => request.pathname === "/static/array.js"),
+      "Explicit opt-in should load the PostHog asset only after consent.");
+    const enabledAnalyticsConfig = await page.evaluate(() => window.__posthogMockState.config);
+    assert.equal(enabledAnalyticsConfig.opt_out_capturing_by_default, true, "The SDK should retain its safe default.");
+    assert.equal(enabledAnalyticsConfig.opt_out_persistence_by_default, true, "SDK persistence should start disabled.");
+    assert.equal(enabledAnalyticsConfig.enable_recording_console_log, false, "Session Replay console capture must stay disabled.");
+    assert.equal(enabledAnalyticsConfig.logs.captureConsoleLogs, false, "Logs console autocapture must stay disabled.");
+    assert.equal(enabledAnalyticsConfig.advanced_disable_flags, true, "Feature-flag requests must stay disabled.");
+    assert.equal(enabledAnalyticsConfig.capture_pageview, false, "Automatic pageviews must remain disabled.");
+    const sanitizedUrlProperties = await page.evaluate(() => {
+      const beforeSend = window.__posthogMockState.config.before_send;
+      const event = {
+        event: "$pageview",
+        properties: {
+          "$current_url": "https://combinze.example/ai-squad/?code=oauth-secret&state=state-secret#access_token=fragment-secret",
+          "$initial_current_url": "https://combinze.example/ai-squad/?refresh_token=refresh-secret",
+          "$session_entry_url": "https://combinze.example/ai-squad/?access_token=access-secret",
+          "$referrer": "https://auth.example.test/callback?code=provider-secret",
+          "$initial_referrer": "https://auth.example.test/start?state=initial-secret",
+          custom_test_property: "preserved"
+        }
+      };
+      return beforeSend(event).properties;
+    });
+    for (const key of ["$current_url", "$initial_current_url", "$session_entry_url", "$referrer", "$initial_referrer"]) {
+      assert.equal(new URL(sanitizedUrlProperties[key]).search, "", key + " must not retain query parameters.");
+      assert.equal(new URL(sanitizedUrlProperties[key]).hash, "", key + " must not retain URL fragments.");
+    }
+    assert.equal(new URL(sanitizedUrlProperties["$current_url"]).pathname, "/ai-squad/",
+      "URL redaction must preserve the useful page path.");
+    assert.equal(sanitizedUrlProperties.custom_test_property, "preserved",
+      "URL redaction must preserve unrelated reviewed event properties.");
     analyticsRow = page.locator("#featureContent .feature-row").filter({ hasText: "Optional analytics" });
     assert.equal(await analyticsRow.getByRole("button", { name: "Turn off" }).count(), 1,
       "Settings must show the enabled state and allow withdrawal");
