@@ -28,8 +28,22 @@ async function request(path, init = {}) {
   return { response, body };
 }
 
-const health = await request("/");
-assert.equal(health.response.status, 200, "Staging router health endpoint must return HTTP 200. Actual: " + health.response.status + " " + JSON.stringify(health.body).slice(0, 500));
+let health;
+for (let attempt = 0; attempt < 7; attempt++) {
+  health = await request("/");
+  if (health.response.status === 200) break;
+  const isPropagationWindow =
+    health.response.status === 503 &&
+    /Staging Supabase and origin configuration is required/i.test(health.body.error || "");
+  if (!isPropagationWindow || attempt === 6) break;
+  await new Promise(resolve => setTimeout(resolve, 2500));
+}
+assert.equal(
+  health.response.status,
+  200,
+  "Staging router health endpoint must return HTTP 200 after binding propagation. Actual: " +
+    health.response.status + " " + JSON.stringify(health.body).slice(0, 500)
+);
 assert.equal(health.body.status, "online", "Staging router must report online.");
 
 const usageBefore = await request("/usage");
