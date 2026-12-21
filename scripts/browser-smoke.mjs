@@ -1856,6 +1856,149 @@ try {
     await specialistPage.close();
   }
 
+  // Exercise the admin feedback inbox with an authorized synthetic session and mocked APIs.
+  // The test verifies the inbox uses the protected route and renders untrusted messages as text.
+  const adminPage = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 3,
+    isMobile: true,
+    hasTouch: true
+  });
+  const adminPageErrors = [];
+  const adminUnexpectedWorkerRequests = [];
+  let adminFeedbackCalls = 0;
+  let adminFeedbackAuthorization = "";
+  const adminOrigin = new URL(baseURL).origin;
+  const adminCors = {
+    "access-control-allow-origin": adminOrigin,
+    "access-control-allow-methods": "GET, POST, OPTIONS",
+    "access-control-allow-headers": "Content-Type, Authorization, apikey, x-client-info",
+    "access-control-max-age": "86400",
+    "content-type": "application/json",
+    "vary": "Origin"
+  };
+  const adminFeedbackMessage = '<img src=x onerror="window.__feedbackXss=1"> This must remain plain text.';
+  adminPage.on("pageerror", error => adminPageErrors.push(error.message));
+  await adminPage.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2", async route => {
+    await route.fulfill({
+      status: 200,
+      headers: { "content-type": "application/javascript" },
+      body: 'window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:{access_token:"test-admin-access-token"}},error:null})}})};'
+    });
+  });
+  await adminPage.route("https://xijmhboevhtjqlirdsoc.supabase.co/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (request.method() === "OPTIONS") {
+      await route.fulfill({ status: 204, headers: adminCors, body: "" });
+      return;
+    }
+    if (url.pathname === "/rest/v1/app_control" && request.method() === "GET") {
+      await route.fulfill({
+        status: 200,
+        headers: adminCors,
+        body: JSON.stringify([{ emergency_shutdown: false }])
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 404,
+      headers: adminCors,
+      body: JSON.stringify({ error: "Unexpected Supabase request in isolated admin test." })
+    });
+  });
+  await adminPage.route("https://combinze-agent-router.reedyjhaddon.workers.dev/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (request.method() === "OPTIONS") {
+      await route.fulfill({ status: 204, headers: adminCors, body: "" });
+      return;
+    }
+    if (url.pathname === "/admin/overview" && request.method() === "GET") {
+      await route.fulfill({
+        status: 200,
+        headers: adminCors,
+        body: JSON.stringify({
+          authorized: true,
+          email: "admin@example.test",
+          services: { ai: true, chatRateLimit: true, imageRateLimit: true },
+          usage: { dailyLimitUsd: 1, estimatedUsd: 0, chatRequests: 0, imageRequests: 0, blockedRequests: 0 },
+          notice: "Synthetic admin test."
+        })
+      });
+      return;
+    }
+    if (url.pathname === "/admin/analytics" && request.method() === "GET") {
+      await route.fulfill({
+        status: 200,
+        headers: adminCors,
+        body: JSON.stringify({ summary: {}, days: [] })
+      });
+      return;
+    }
+    if (url.pathname === "/admin/product-analytics" && request.method() === "GET") {
+      await route.fulfill({
+        status: 200,
+        headers: adminCors,
+        body: JSON.stringify({ summary: {}, days: [] })
+      });
+      return;
+    }
+    if (url.pathname === "/admin/feedback" && request.method() === "GET") {
+      adminFeedbackCalls += 1;
+      adminFeedbackAuthorization = request.headers().authorization || "";
+      await route.fulfill({
+        status: 200,
+        headers: adminCors,
+        body: JSON.stringify({
+          feedback: [{
+            id: "synthetic-feedback-1",
+            category: "bug",
+            rating: 4,
+            message: adminFeedbackMessage,
+            created_at: Math.floor(Date.now() / 1000)
+          }]
+        })
+      });
+      return;
+    }
+    adminUnexpectedWorkerRequests.push(request.method() + " " + url.pathname);
+    await route.fulfill({
+      status: 404,
+      headers: adminCors,
+      body: JSON.stringify({ error: "Unexpected Worker request in isolated admin test." })
+    });
+  });
+  try {
+    const adminResponse = await adminPage.goto(baseURL + "/admin.html", {
+      waitUntil: "domcontentloaded",
+      timeout: 60000
+    });
+    assert.ok(adminResponse && adminResponse.ok(), `Admin page returned HTTP ${adminResponse?.status()}`);
+    await adminPage.locator("#feedbackInboxStatus")
+      .filter({ hasText: "Showing 1 of the most recent 50 submissions." })
+      .waitFor({ state: "visible", timeout: 20000 });
+    assert.equal(await adminPage.locator(".feedback-message").first().textContent(), adminFeedbackMessage,
+      "Admin feedback messages should be rendered as literal text");
+    assert.equal(await adminPage.locator("#feedbackRows img").count(), 0,
+      "Untrusted feedback must not create executable HTML elements");
+    assert.equal(await adminPage.locator("#feedbackRows .feedback-item-category").first().textContent(), "BUG");
+    assert.equal(adminFeedbackCalls, 1, "The admin inbox should request feedback once after admin authorization");
+    assert.equal(adminFeedbackAuthorization, "Bearer test-admin-access-token",
+      "The admin inbox must send the signed-in session token");
+    assert.deepEqual(adminUnexpectedWorkerRequests, [],
+      "The admin inbox test should not call unexpected Worker routes");
+    const adminDimensions = await adminPage.evaluate(() => ({
+      viewport: window.innerWidth,
+      document: document.documentElement.scrollWidth
+    }));
+    assert.ok(adminDimensions.document <= adminDimensions.viewport + 1,
+      `Admin feedback inbox should not overflow a phone viewport: ${JSON.stringify(adminDimensions)}`);
+    assert.deepEqual(adminPageErrors, [], "Admin feedback inbox produced browser runtime errors");
+  } finally {
+    await adminPage.close();
+  }
+
   console.log("Browser smoke checks passed: intro/auth/guest entry; mocked specialist and All Four collaboration; chat rename/search/switch/clear/delete; Enter/Shift+Enter and multiline persistence; mocked image validation/generation/retry; guest memory and Saved Prompts; feedback and Projects CRUD; attachment preview/validation/send/persistence; guest backup export/import/cancel/unsupported/size-limit handling; phone/tablet/desktop layouts; mocked responsive status checks and responsive support page; no uncaught page errors.");
 } finally {
   await browser.close();
