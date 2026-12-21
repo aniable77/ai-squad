@@ -1177,3 +1177,8 @@ This closes the hosted guest-mode/browser-launch smoke for staging. It does not 
 A responsible adult/operator must coordinate the production database and managed-role remediation with Supabase, complete the remaining isolated staging identity/sync acceptance, approve the PostHog privacy and consent configuration, decide the actual billing model and any merchant/tax requirements, and complete qualified privacy/legal review of the audience and final policies. Only after those reviews and documented operator authorization should the release checklist be reevaluated.
 
 This review is a **release hold**, not a launch approval. Do not merge or deploy PR #186 while the above gates remain open.
+
+
+### PR branch synchronization check — 2026-12-21
+
+A GitHub compare of `main` against `polish/first-public-beta-ui` reports the beta branch as diverged: **284 commits ahead and 2 commits behind main** at the time of review. GitHub's PR metadata currently reports `mergeable=false`. Before any eventual merge review, the branch must be synchronized with current `main`, any conflicts resolved, and the complete required checks rerun on the resulting head. This synchronization was not attempted during the release-authorization review.
