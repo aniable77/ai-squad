@@ -193,3 +193,14 @@ A synthetic-only acceptance run against the isolated staging D1 database passed 
 - The cleanup verification found zero remaining synthetic usage, feedback, operation, or rate-limit rows.
 
 These tests used generated D1 fixtures only. They did not call Supabase Auth, create or delete an Auth user, or access production resources. They verify D1 cleanup scoping, uniqueness, rate-limit SQL, and batch rollback, but do not replace the outstanding hosted Supabase Auth deletion acceptance.
+
+## Latest CI verification (2026-12-20 local; GitHub Actions completed 2026-12-21 UTC)
+
+At PR head `ae93b76e7ebff1465b5acd4a6fefdf5671ad06d7`, both required workflow jobs completed successfully:
+
+- Frontend validation run `50714936576`: all 33 core Worker tests and 17 staging Worker tests passed; 45 account-deletion static safeguards and 21 regression-test presence guards passed. The live staging `/health` check confirmed the isolated Supabase project, protected service-role secret binding, D1 database, and rate limiter. Three non-destructive live requests were rejected before cleanup with the expected HTTP 403 (foreign Origin), 400 (incorrect confirmation), and 401 (missing bearer session).
+- Chromium browser-smoke run `50714936471`: passed. This suite exercises the mobile UI, guest and mocked returning-user flows, and the signed-in account-deletion UI using a synthetic session. Supabase and Worker requests are intercepted. It verifies the exact confirmation phrase and bearer header are sent to the mocked delete endpoint, a mocked confirmed-deletion/reconciliation response is displayed, and only the synthetic account's browser-local data and session are cleared while another remembered username is retained.
+
+**Scope of the browser check:** it is UI/regression coverage only. It does not create a hosted Auth user, send a real Supabase Auth Admin DELETE, or prove a hosted Auth deletion and D1 cleanup end to end. The staging Auth inventory still reports zero users. No real deletion request was sent, no staging or production user account was deleted, and production configuration/data remain untouched.
+
+PR #185 must remain draft until a disposable non-admin staging Auth user is created and used with a fresh staging session to complete the hosted acceptance checklist above, and the operator decisions for unresolved-operation reconciliation and pseudonymous operation-row retention are documented.
