@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import vm from "node:vm";
 
 const source = readFileSync(new URL("../staging/account-deletion-worker.js", import.meta.url), "utf8");
 const { default: app } = await import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
@@ -179,6 +180,9 @@ test("staging acceptance page offers Google OAuth using PKCE without persisting 
   try {
     const response = await app.fetch(new Request("https://staging.invalid/__acceptance"), h.env);
     const html = await response.text();
+    const script = html.match(/<script>([\\s\\S]*?)<\\/script>/);
+    assert.ok(script, "staging acceptance page must include its script");
+    assert.doesNotThrow(() => new vm.Script(script[1]), "embedded staging page JavaScript must parse");
     assert.match(html, /Sign in with Google \(staging\)/);
     assert.ok(html.includes('searchParams.set("provider","google")'));
     assert.ok(html.includes('searchParams.set("redirect_to",location.origin+location.pathname)'));
