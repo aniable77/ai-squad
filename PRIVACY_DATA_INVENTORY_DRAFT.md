@@ -111,7 +111,7 @@ The `POSTHOG_API_HOST` repository variable has not been independently verified a
 
 1. Confirm ownership of `https://aniable77.github.io` and add it to PostHog's authorized app URL allowlist.
 2. Decide whether to enable IP anonymization. The current setting is false and GeoIP enrichment is present.
-3. Disable console-log capture unless a documented requirement exists. Session recording is currently off.
+3. Verify whether the project console-log setting activates capture through SDK remote configuration; keep console-log capture off unless a documented requirement exists. Session recording is currently off.
 4. Verify that cohort 766034 is excluded by default in reports.
 5. Confirm a suitable consent/disclosure basis and retention/deletion requirements for the intended teen/everyone-first audience.
 
@@ -123,7 +123,7 @@ A further read-only `project-get` and cohort readback was completed for Combinze
 The current project response reports:
 - `app_urls` is still empty.
 - `anonymize_ips=false`; GeoIP-derived location fields may therefore be present in analytics.
-- `capture_console_log_opt_in=true`; project-level console-log capture remains enabled.
+- `capture_console_log_opt_in=true`; the project-level setting remains enabled, but active browser collection has not been established without checking SDK/remote-config behavior.
 - `capture_performance_opt_in=true`; performance capture remains enabled.
 - `session_recording_opt_in=false`; session recording remains disabled. The configured session-recording retention period is `30d`, which is not evidence that recordings are currently being collected.
 - `test_account_filters` still contains cohort 766034 with operator `not_in`.
