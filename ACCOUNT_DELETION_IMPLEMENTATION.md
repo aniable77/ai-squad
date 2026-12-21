@@ -51,7 +51,7 @@ The production Worker source now pins deletion to exactly `https://xijmhboevhtjq
 
 At the last read-only production settings check, `combinze-agent-router` had only its existing `AI`, `CHAT_LIMITER`, `IMAGE_LIMITER`, and `USAGE_DB` bindings. It had no Supabase URL variable, no account-deletion publishable-key variable, and no service-role secret binding. The production D1 database `combinze-usage-ledger` had not received migration `0005_account_deletion_operations.sql`. The production Worker was not updated by this work.
 
-The production Worker uses its existing `CHAT_LIMITER` namespace for per-user deletion-attempt limiting. The separate D1 rate-limit table in migration `0006_account_deletion_rate_limits.sql` is used by the staging Worker only; do not apply or bind the staging rate-limit setup to production without a separately reviewed design.
+The production Worker uses its existing `CHAT_LIMITER` namespace for per-user deletion-attempt limiting, with the distinct key prefix `account-delete:` plus the verified user ID. At the last read-only settings check, that namespace was configured for **60 requests per 60 seconds**; this is the existing shared binding policy, not a deletion-specific cap. The owner/operator must explicitly review whether that limit is appropriate or provision a dedicated deletion limiter before release. The separate D1 rate-limit table in migration `0006_account_deletion_rate_limits.sql` is used by the staging Worker only; do not apply or bind the staging rate-limit setup to production without a separately reviewed design.
 
 ## Hosted staging acceptance — completed 2026-12-21
 
