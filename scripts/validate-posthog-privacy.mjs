@@ -84,6 +84,12 @@ if (!html.includes("enable_recording_console_log: false") ||
     !urlSanitizer.includes("return { ...event, properties }")) {
   fail("analytics URL properties must be scrubbed of query strings and fragments before send");
 }
+if (!html.includes("let analyticsConsentRuntimeOverride = null;") ||
+    !html.includes('return stored === "granted" || stored === "denied" ? stored : "pending";') ||
+    !html.includes('analyticsConsentRuntimeOverride = "denied";') ||
+    !html.includes("localStorage.removeItem(ANALYTICS_CONSENT_KEY)")) {
+  fail("consent must fail closed if storage cannot persist a denial or reads an invalid value");
+}
 if (!html.includes("opt_out_capturing_by_default: true") ||
     !html.includes("opt_out_persistence_by_default: true") ||
     !html.includes("advanced_disable_flags: true") ||
