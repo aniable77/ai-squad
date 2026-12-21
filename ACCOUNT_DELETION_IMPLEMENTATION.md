@@ -10,7 +10,7 @@ A signed-in user can request permanent deletion from Combinze Settings. The brow
 
 1. Accepts requests only from the Combinze web origin.
 2. Requires an explicit, exact Supabase project URL and publishable key in Worker configuration, and verifies the bearer session with that project's `/auth/v1/user` endpoint.
-3. Requires a recent authentication event (within five minutes). It uses the token's `auth_time` claim when present; if Supabase omits that claim, it uses `last_sign_in_at` from the server-verified user response. It never falls back to JWT `iat`, because a refreshed token can have a recent issue time while belonging to an older sign-in.
+3. Requires a recent authentication event (within five minutes). It uses a signed `auth_time` claim when present; otherwise it uses the session-bound timestamps in the token's `amr` claim. It requires a matching non-empty `session_id` and the verified caller's `sub`. It never uses account-wide `last_sign_in_at` or JWT `iat` as a fallback.
 4. Applies per-user request limiting and checks the verified user's own `admin_members` row. Admin accounts are blocked.
 5. Claims a durable D1 operation lock keyed by a purpose-prefixed SHA-256 digest of the verified user ID.
 6. In one D1 batch, removes only that account's `account_daily_messages` rows and `feedback_submissions` rows, and advances the operation to `auth_delete_pending`.
@@ -23,12 +23,13 @@ The target user ID is obtained from the server-verified Supabase session, never 
 
 Both the dedicated staging Worker (`staging/account-deletion-worker.js`) and the production Worker source (`worker.js`) now use the same freshness policy:
 
-- Prefer a valid numeric `auth_time` claim when the access token contains it.
-- Otherwise use `last_sign_in_at` from the verified Supabase `/auth/v1/user` response.
+- Use a valid numeric `auth_time` claim when present, and/or the most recent accepted `amr[].timestamp` in the signed access token.
+- Require the token's `session_id` and ensure its `sub` matches the user verified by Supabase `/auth/v1/user`.
+- Ignore `token_refresh`, `anonymous`, and `email_change` as proof of fresh authentication.
 - Reject missing, invalid, future-dated, or older-than-five-minute timestamps with HTTP 428.
-- Do not use `iat` as a fallback.
+- Never use account-wide `last_sign_in_at` or JWT `iat` as a fallback.
 
-The staging hosted test exposed the missing-`auth_time` case. The staging Worker fix was deployed and verified; the matching production-source fix now has corresponding core Worker tests and static safeguards. This production source change has not been deployed to the live production Worker.
+The staging hosted test exposed the missing-`auth_time` case. A follow-up review found that `last_sign_in_at` is account-wide, not bound to the caller's session, so it is not an adequate freshness fallback. The current implementation instead uses signed session-bound `amr` timestamps and rejects token-refresh-only claims. This stronger policy is covered by tests for stale sessions despite a recent account-wide sign-in, token-refresh-only claims, and missing session IDs. The production source remains undeployed.
 
 ## Environments
 
@@ -122,3 +123,8 @@ The current staging schema has no configured Supabase Storage buckets and no SCI
 6. **Additional sign-in coverage.** The hosted acceptance used the disposable password-based staging account. Test the five-minute freshness rule for supported OAuth sign-in flows in staging before release.
 
 PR #185 remains open and in draft. Do not merge, deploy, apply production migrations, or configure the production deletion secret until the listed adult/operator approval and release gates are complete.
+
+
+## Session freshness source review (2026-12-21)
+
+Supabase's published JWT reference documents the optional `amr` array with method/timestamp entries, and its session documentation states that each access token has a `session_id` that identifies a row in `auth.sessions`. Supabase Auth's source calculates AMR entries from the current session's `mfa_amr_claims` rows, using each claim's `updated_at` timestamp and ordering entries most-recent-first. This supports using signed `amr` timestamps as session-bound freshness evidence. A user-level `last_sign_in_at` is not used because a separate device's sign-in can update it; `iat` is not used because refreshes issue new access tokens for existing sessions. This behavior must still be exercised against each supported sign-in method in staging before production release.
