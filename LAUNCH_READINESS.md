@@ -822,12 +822,12 @@ For draft PR #186 head `ba40f6b6c4d34fd2515d7651d1a0dd208f1f3bfd`:
 | 5 | Billing | **Open** | One-time optional support contributions have no payment flow. Separate PR #1 is only a monthly subscription scaffold and lacks mounted routes, pricing UI, entitlement enforcement, full webhook/payment lifecycle, and test-mode acceptance. Any merchant/pricing/payment setup requires the responsible adult/operator. |
 | 6 | Legal/operator review and release approval | **Open** | No public Privacy or Terms page is included in the Pages allowlist. Operator identity, minimum age/guardian requirements, retention, provider/log disclosures, account-deletion limits, and legal approval remain unresolved. |
 
-**Release state:** PR #186 remains draft, unmerged, and undeployed. The isolated staging Worker and Pages build pipeline are verified; the Pages preview exists only as a seven-day CI artifact and is not hosted. Latest frontend validation passed; Chromium smoke is being rechecked on the latest documentation/test head. No production Pages/Worker deployment, production Supabase migration/privilege change, OAuth configuration change, live payment setup, or public legal-page publication has been performed.
+**Release state:** PR #186 remains draft, unmerged, and undeployed. The current PR head `196505b6b96154569e06c66a1505f41d9df9936b` passed frontend validation, Chromium browser smoke, and the staging Pages artifact build. The isolated staging Worker is byte-for-byte aligned with the current PR `worker.js` and passed real provider acceptance. The Pages preview exists only as a seven-day CI artifact and is not hosted. No production Pages/Worker deployment, production Supabase migration/privilege change, OAuth configuration change, live payment setup, or public legal-page publication has been performed.
 
 
 ## Real AI-provider acceptance closure — 2026-12-21
 
-**Checklist item 1 (real AI-provider testing) is complete at the provider/prompt level.**
+**Checklist item 1 (real AI-provider testing) is complete at the provider/prompt and isolated staging Worker level.**
 
 A total of **21 live inference requests** were sent through the connected Cloudflare Workers AI API using the exact model IDs and current proposed specialist prompt/guard/style text from the PR branch:
 - Four standard-model greetings, one per specialist.
@@ -1043,3 +1043,14 @@ The production security gate now includes both direct table TRUNCATE grants and 
 - The build copied seven required static files, replaced production Supabase and Worker endpoints with staging-only endpoints, stripped canonical/OG/schema production URLs, set all four HTML pages to `noindex,nofollow`, validated the staging manifest name, and rejected remaining production identifiers.
 - The artifact is a GitHub Actions build output only. It was not deployed to GitHub Pages, Cloudflare Pages, a custom domain, or any public web host. No public staging URL exists yet.
 - This moves the staging frontend **build** prerequisite forward, but does not complete account/cloud-sync acceptance. The responsible operator still needs to choose a staging host, deploy only this artifact, configure the staging Auth redirect and operator-owned Google OAuth client, update only the staging Worker origin binding, and provide two controlled disposable staging identities. Production settings must remain untouched.
+
+
+## Exact-source staging Worker and final CI checkpoint — 2026-12-21 21:45 UTC
+
+- Current PR head: `196505b6b96154569e06c66a1505f41d9df9936b` (still draft, unmerged, undeployed).
+- Current branch `worker.js` blob SHA: `0e612fdc639e83a5125fa70dce9fdae5e191c18b`.
+- Read-only Cloudflare content comparison confirmed the active staging Worker module is byte-for-byte identical to that branch source (SHA-256 comparison matched). Active staging version: `15585531-81f1-4928-b340-144944c262e8`; runtime `staging`; Supabase URL points to `dkpxnlfzmpbszodjfljl`; D1 binding points to `902c446d-5765-4b76-a58c-6487badebb1b`; browser origin is still local-preview only.
+- Exact-source live staging AI acceptance passed in workflow [50905146657](https://github.com/aniable77/ai-squad/actions/runs/50905146657): all four specialists, latest-message regression, Think-mode Qwen, real image generation, D1 usage accounting, and staged username-signup pause.
+- Latest PR CI passed: frontend validation [50906011014](https://github.com/aniable77/ai-squad/actions/runs/50906011014), Chromium browser smoke [50906010524](https://github.com/aniable77/ai-squad/actions/runs/50906010524), and staging Pages artifact build [50906010538](https://github.com/aniable77/ai-squad/actions/runs/50906010538).
+- The most recent Pages artifact is `combinze-staging-preview-575846ec7dfb4b30d15c5b5f41c047caea092ae4` (artifact ID `17482083287`, 69,301 bytes, expires 2026-12-28 21:42 UTC). It contains seven files; all four HTML pages have `noindex,nofollow`, and an independent archive inspection confirmed no production Supabase URL/key, Worker URL, or Pages origin remains.
+- No public staging Pages project has been created or deployed. The artifact is not a hosted OAuth callback target. Do not mark two-account cloud sync complete until an authorized operator chooses/approves a host, configures staging Google OAuth and redirect allowlists, updates only the staging Worker/Edge Function allowed origins, and supplies two controlled disposable staging identities.
