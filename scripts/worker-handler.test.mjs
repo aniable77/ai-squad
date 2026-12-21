@@ -28,6 +28,7 @@ function makeEnv(options = {}) {
   } = options;
 
   const aiCalls = [];
+  const externalRequests = [];
   const dbCalls = [];
   const limiterCalls = [];
   let refundedBudget = false;
@@ -93,7 +94,7 @@ function makeEnv(options = {}) {
   };
 
   return {
-    env, aiCalls, dbCalls, limiterCalls,
+    env, aiCalls, externalRequests, dbCalls, limiterCalls,
     get refundedBudget() { return refundedBudget; },
     setEmergency(value) { env.__emergencyShutdown = value; }
   };
@@ -103,6 +104,10 @@ async function invoke(path, payload, fixture, extra = {}) {
   const oldFetch = globalThis.fetch;
   const oldError = console.error;
   globalThis.fetch = async (url, init = {}) => {
+    fixture.externalRequests.push({
+      url: String(url),
+      apikey: init.headers?.apikey || null
+    });
     if (String(url).includes("/rest/v1/app_control")) {
       return new Response(JSON.stringify([
         { emergency_shutdown: fixture.env.__emergencyShutdown ?? false }
@@ -135,6 +140,51 @@ async function invoke(path, payload, fixture, extra = {}) {
     console.error = oldError;
   }
 }
+
+test("staging Worker fails closed when its Supabase environment is missing", async () => {
+  const fixture = makeEnv();
+  fixture.env.RUNTIME_ENV = "staging";
+  const response = await invoke("/", {}, fixture, {
+    method: "GET",
+    headers: { Origin: "http://127.0.0.1:4173" }
+  });
+  assert.equal(response.status, 503);
+  assert.match((await response.json()).error, /Staging Supabase and origin configuration is required/i);
+  assert.equal(fixture.externalRequests.length, 0);
+});
+
+test("staging Worker uses only its configured Supabase project and allowed origin", async () => {
+  const fixture = makeEnv();
+  fixture.env.RUNTIME_ENV = "staging";
+  fixture.env.SUPABASE_URL = "https://dkpxnlfzmpbszodjfljl.supabase.co";
+  fixture.env.SUPABASE_PUBLISHABLE_KEY = "sb_publishable_staging_unit_test";
+  fixture.env.ALLOWED_ORIGINS = "http://127.0.0.1:4173";
+
+  const response = await invoke("/chat", {
+    agent: "thinker",
+    message: "A synthetic staging-authenticated request."
+  }, fixture, {
+    headers: {
+      Origin: "http://127.0.0.1:4173",
+      Authorization: "Bearer synthetic-valid-session"
+    }
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("Access-Control-Allow-Origin"), "http://127.0.0.1:4173");
+  assert.ok(fixture.externalRequests.length >= 2);
+  assert.ok(fixture.externalRequests.every(item =>
+    item.url.startsWith("https://dkpxnlfzmpbszodjfljl.supabase.co/")
+  ), "All staging auth and emergency-control requests must use the staging project");
+  assert.ok(fixture.externalRequests.every(item =>
+    item.apikey === "sb_publishable_staging_unit_test"
+  ), "All staging Supabase requests must use the staging publishable key");
+
+  const productionOrigin = await invoke("/", {}, fixture, {
+    method: "GET",
+    headers: { Origin: ORIGIN }
+  });
+  assert.equal(productionOrigin.status, 403, "The staging Worker must reject the production web origin");
+});
 
 test("GET root reports router status without needing bindings", async () => {
   const fixture = makeEnv({ missingAI: true, missingUsageDb: true, missingLimiter: true });
