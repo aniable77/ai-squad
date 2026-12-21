@@ -495,3 +495,24 @@ This documentation change is internal-only. `LAUNCH_READINESS.md` remains outsid
 - PostHog product analytics are not active: the project token is still missing or unconfigured, and the Admin dashboard reports product analytics unavailable until the secure connection is configured. The separate D1 aggregate usage analytics remain available. Do not invent event totals or imply PostHog is collecting events.
 - The beta Support page now says optional support contributions are planned but payment processing is not connected. It contains no amount picker, checkout control, or payment collection. Billing remains inactive; the monthly-subscription scaffold in PR #1 is not the same thing as the optional support-contribution path.
 - No production Pages/Worker deployment, Stripe account change, billing secret, migration, customer charge, Supabase mutation, or D1 write was performed for this work.
+
+
+## Real AI-provider inference checkpoint — 2026-12-21
+
+### Provider-level tests completed
+
+Live synthetic requests were sent through the authenticated Cloudflare Workers AI API to the same model IDs referenced by the proposed Worker code in PR #186. No real user messages, accounts, production D1 rows, or Supabase records were used.
+
+- **Individual specialist greeting regression:** 4/4 requests succeeded on `@cf/google/gemma-4-26b-a4b-it` using the current Thinker, Creator, Researcher, and Builder system prompts and the updated short-greeting guard. Each returned a brief natural greeting, with no team biography or capability list.
+- **All Four collaboration flow:** 4/4 first-round specialist calls succeeded, followed by 4/4 peer-review calls. The peer-review prompts followed the current frontend flow: each specialist received the other three first-round contributions and revised its own contribution. All eight inference calls returned non-empty responses.
+- **Think mode:** 1/1 request succeeded on `@cf/qwen/qwen3.8-27b` with `reasoning_effort: "medium"`; the response correctly answered a simple arithmetic prompt with a concise explanation.
+- **Total:** 13 live inference calls; the API reported approximately 157.26 Neurons consumed across these test requests.
+
+### What this proves — and what remains open
+
+- The Cloudflare Workers AI models used by the proposed Combinze Worker are available to the connected account and returned usable responses for the tested specialist prompts, the All Four first-round/peer-review sequence, and Think mode.
+- This was a provider-level REST API test, **not** an end-to-end request through the deployed `combinze-agent-router` Worker or the browser. It does not verify the Worker's authentication, origin checks, D1 budget reservation/refund, daily message quota, rate limiters, emergency shutdown check, or the current deployed Worker version.
+- The existing browser CI intentionally mocks Worker/AI requests; its green status remains separate evidence and is not represented as a real-provider browser test.
+- **Beta checklist item 1 is partially verified, not fully closed:** provider inference and prompt behavior passed; an isolated staging Worker/browser acceptance run through the actual `/chat` handler remains outstanding.
+
+No Worker deployment, secret change, production Pages deployment, database/D1 mutation, Supabase account mutation, or payment configuration change was made for these inference tests. PR #186 remains draft and undeployed.
