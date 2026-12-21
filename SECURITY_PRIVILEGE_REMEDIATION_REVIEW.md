@@ -107,3 +107,32 @@ Do not use a blanket rollback that restores broad client grants. If an approved 
 
 - [Supabase Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security)
 - [Supabase Postgres roles](https://supabase.com/docs/guides/database/postgres/roles)
+
+## Additional PostgreSQL 17 MAINTAIN privilege finding — 2026-12-21
+
+A follow-up effective-privilege query checked PostgreSQL 17's MAINTAIN privilege on every current public application table. The production results add to the earlier TRUNCATE finding:
+
+| Table | anon MAINTAIN | authenticated MAINTAIN |
+|---|---:|---:|
+| admin_members | No | No |
+| app_control | **Yes** | **Yes** |
+| conversations | No | **Yes** |
+| projects | No | **Yes** |
+| squad_memories | **Yes** | **Yes** |
+| username_signup_attempts | No | No |
+
+The same query enumerated all current public tables/views/materialized views/foreign tables: exactly the six application tables listed in this packet were present, and all six are owned by postgres. No current public relation owned by the managed supabase_admin role appeared in that inventory. The broad supabase_admin default ACL therefore remains a future-object ownership concern, not a currently observed supabase_admin-owned public-table exposure in this inventory.
+
+MAINTAIN, like TRUNCATE, is not constrained by row-level policies. The prepared table migration's REVOKE ALL PRIVILEGES FROM anon, authenticated, public removes MAINTAIN along with TRUNCATE, REFERENCES, and TRIGGER; its explicit grants restore only the required application operations.
+
+## Staging transactional default-privilege probe — 2026-12-21
+
+On the isolated staging database, a transaction created a temporary probe table with an identity sequence and a temporary SQL function, checked effective permissions as anon, authenticated, and PUBLIC, then rolled the transaction back. The probe observed:
+
+- New table: no SELECT or TRUNCATE for anon/authenticated.
+- New identity sequence: no USAGE, SELECT, or UPDATE for anon/authenticated.
+- New function: no EXECUTE for anon, authenticated, or PUBLIC.
+
+The transaction was rolled back, leaving no probe objects behind. This verifies the currently applied postgres default-privilege migrations for new objects created as the project migration role. It does not change or verify the managed supabase_admin defaults, and it does not substitute for production execution/verification.
+
+The production MAINTAIN findings and staging probe are inspection evidence only; no production grants or objects were changed.
