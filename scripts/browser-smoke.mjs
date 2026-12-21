@@ -70,6 +70,24 @@ let mockedCloudConversationDeleteRequests = 0;
 let mockedUnexpectedWorkerRequests = 0;
 let mockedCloudMemoryRequests = 0;
 let mockedCloudProjectRequests = 0;
+const mockedPostHogRequests = [];
+
+// Load a test-only configured analytics build and block all PostHog network traffic.
+await page.route(baseURL + "/", async route => {
+  const response = await route.fetch();
+  const html = await response.text();
+  const configured = html
+    .replaceAll("__COMBINZE_POSTHOG_TOKEN__", "phc_test_consent_token")
+    .replaceAll("__COMBINZE_POSTHOG_API_HOST__", "https://us.i.posthog.com");
+  await route.fulfill({ response, body: configured });
+});
+for (const host of ["https://us-assets.i.posthog.com/**", "https://us.i.posthog.com/**"]) {
+  await page.route(host, async route => {
+    const url = new URL(route.request().url());
+    mockedPostHogRequests.push({ method: route.request().method(), pathname: url.pathname });
+    await route.abort();
+  });
+}
 
 // Keep every Combinze Worker call inside this test isolated. In particular,
 // never send a real AI request or touch production usage/account data.
