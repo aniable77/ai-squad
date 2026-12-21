@@ -77,6 +77,7 @@ if (!deploy.includes("POSTHOG_PROJECT_TOKEN: ${{ secrets.POSTHOG_PROJECT_TOKEN }
 const captureMatches = [...html.matchAll(/(?:window\.)?posthog\.capture\(\s*["']([^"']+)["']([\s\S]*?)\);/g)];
 if (!captureMatches.length) fail("the existing product metadata events could not be found");
 const allowedEvents = new Set([
+  "$pageview",
   "combinze_login_completed",
   "combinze_chat_submission_started",
   "combinze_image_generation_requested"
