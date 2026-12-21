@@ -319,3 +319,40 @@ Read-only checks against the production Combinze Supabase project returned the f
 ### Remaining security acceptance
 
 These static policy and grant checks are positive evidence, not a full adversarial authorization test. No two-user test verified that account A cannot read/update/delete account B's cloud records. No live penetration test, abuse/load test, staging OAuth test, or production data operation was performed. The responsible operator must review the leaked-password protection plan limitation and approve the remaining controls before the security checklist item can be closed.
+
+
+## Critical SQL privilege finding and staging mitigation — 2026-12-21
+
+### Production finding (read-only)
+
+A fresh production Supabase inspection found that RLS was enabled and the row-ownership policies were correctly scoped, but the underlying table ACLs were over-broad:
+
+- `anon` and `authenticated` both had direct table privileges on `public.squad_memories`, including non-row-level privileges. `has_table_privilege` confirmed that both roles had TRUNCATE on that table.
+- `authenticated` also had TRUNCATE on `public.conversations` and `public.projects`. TRUNCATE is not constrained by row-level security, so owner-filtered RLS policies do not neutralize this permission.
+- The `postgres` role's default privileges for the `public` schema also gave future tables broad grants to `anon` and `authenticated`, including TRUNCATE, TRIGGER, REFERENCES and MAINTAIN. All six current application tables are owned by `postgres`, so the default ACL applies to the migration owner used for app-schema changes.
+- Existing production data was not changed. Read-only inventory reported 31 conversation rows and 3 Squad Memory rows; no row content was read or modified.
+
+This is a **critical release blocker**. RLS alone is insufficient while these direct table-level privileges remain. Do not claim the production database is secure or ready for beta until an approved privilege-hardening migration is applied and re-read checks confirm the resulting grants.
+
+### Staging mitigation completed and verified
+
+The separate, empty `combinze-staging` Supabase project received migration `harden_public_table_privileges` (recorded as version `20261221203113`). Verification confirmed:
+
+- `anon` has no SELECT, INSERT, UPDATE, DELETE, or TRUNCATE privileges on staging `conversations`, `projects`, `squad_memories`, or `admin_members`.
+- `authenticated` retains SELECT/INSERT/UPDATE/DELETE on conversations, projects, and squad memories; it has no TRUNCATE on any of them.
+- `authenticated` retains SELECT only on `admin_members`.
+- The `postgres` default ACL for newly created `public` tables no longer grants privileges to `anon` or `authenticated`.
+- Existing owner-scoped RLS policies were preserved unchanged. Staging still has zero Auth users and zero application rows, so no account data was affected.
+
+### Draft PR implementation
+
+PR #186 now includes:
+- `supabase/migrations/20261221210000_harden_public_table_privileges.sql`, which revokes broad table and default privileges and restores only application-required CRUD, membership read, and public emergency-status read grants.
+- `scripts/validate-supabase-privileges.mjs`, a static guard against reintroducing broad table grants or disabling RLS.
+- Frontend-validation workflow integration so the new SQL privilege intent is checked in CI.
+
+The migration is **not applied to production**. Production grants and defaults remain unchanged until the responsible operator reviews and approves the production migration. This investigation made no production SQL, Auth, account, data, secret, or deployment changes.
+
+### Scope limits
+
+The staging acceptance verifies catalog privileges and policy preservation, not a full two-user adversarial RLS test. That test still requires controlled staging accounts. The Auth leaked-password protection warning remains a separate operator review item.
