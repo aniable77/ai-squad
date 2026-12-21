@@ -290,7 +290,7 @@ try {
       };
       return beforeSend(event).properties;
     });
-    for (const key of ["$current_url", "$initial_current_url", "$session_entry_url", "$referrer"]) {
+    for (const key of ["$current_url", "$initial_current_url", "$session_entry_url", "$referrer", "$initial_referrer"]) {
       assert.equal(new URL(sanitizedUrlProperties[key]).search, "", key + " must not retain query parameters.");
       assert.equal(new URL(sanitizedUrlProperties[key]).hash, "", key + " must not retain URL fragments.");
     }
