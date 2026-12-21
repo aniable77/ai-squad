@@ -68,7 +68,12 @@ for (const file of PUBLIC_FILES) {
 
   // Keep staging previews out of search results and avoid canonicalising them
   // to the production Pages URL.
-  html = html.replace(/<meta\s+name=["']robots["'][^>]*>/i, '<meta name="robots" content="noindex,nofollow">');
+  const robotsTag = '<meta name="robots" content="noindex,nofollow">';
+  if (/<meta\s+name=["']robots["'][^>]*>/i.test(html)) {
+    html = html.replace(/<meta\s+name=["']robots["'][^>]*>/i, robotsTag);
+  } else {
+    html = html.replace(/<head([^>]*)>/i, "<head$1>" + robotsTag);
+  }
   html = html.replace(/<link\s+rel=["']canonical["'][^>]*>/i, "");
   html = html.replace(/<meta\s+property=["']og:url["'][^>]*>/i, "");
   html = html.replace(/"url"\s*:\s*"https:\/\/aniable77\.github\.io\/ai-squad\/?",?/g, "");
