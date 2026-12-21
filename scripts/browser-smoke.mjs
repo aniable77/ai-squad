@@ -21,38 +21,44 @@ if (isLocalPreview) {
       identities: [],
       resetCalls: 0
     };
-    const mock = {
-      __loaded: true,
-      init(token, config) {
-        state.config = {
-          token,
-          optOutByDefault: config.opt_out_capturing_by_default,
-          capturePageview: config.capture_pageview,
-          advancedDisableFlags: config.advanced_disable_flags
-        };
-        state.optedIn = config.opt_out_capturing_by_default !== true;
-        if (typeof config.loaded === "function") config.loaded(mock);
-      },
-      opt_in_capturing() {
-        state.optedIn = true;
-        state.optInCalls += 1;
-      },
-      opt_out_capturing() {
-        state.optedIn = false;
-        state.optOutCalls += 1;
-      },
-      capture(name, properties) {
-        if (state.optedIn) state.events.push({ name, properties: properties || {} });
-        else state.suppressedCaptures += 1;
-      },
-      identify(id) {
-        if (state.optedIn) state.identities.push(id);
-      },
-      reset() {
-        state.optedIn = false;
-        state.identities = [];
-        state.resetCalls += 1;
+    const mock = [];
+    mock.__loaded = true;
+    mock._i = [];
+    mock.init = (token, config) => {
+      state.config = { token, ...config };
+      state.optedIn = config.opt_out_capturing_by_default !== true;
+      mock._i.push([token, config]);
+      if (typeof config.loaded === "function") config.loaded(mock);
+    };
+    mock.opt_in_capturing = () => {
+      state.optedIn = true;
+      state.optInCalls += 1;
+      mock.push(["opt_in_capturing"]);
+    };
+    mock.opt_out_capturing = () => {
+      state.optedIn = false;
+      state.optOutCalls += 1;
+      mock.push(["opt_out_capturing"]);
+    };
+    mock.capture = (name, properties) => {
+      if (state.optedIn) {
+        state.events.push({ name, properties: properties || {} });
+        mock.push(["capture", name, properties || {}]);
+      } else {
+        state.suppressedCaptures += 1;
       }
+    };
+    mock.identify = id => {
+      if (state.optedIn) {
+        state.identities.push(id);
+        mock.push(["identify", id]);
+      }
+    };
+    mock.reset = () => {
+      state.optedIn = false;
+      state.identities = [];
+      state.resetCalls += 1;
+      mock.push(["reset"]);
     };
     window.__posthogMockState = state;
     window.posthog = mock;
@@ -199,17 +205,6 @@ await page.route("https://xijmhboevhtjqlirdsoc.supabase.co/rest/v1/projects**", 
     body: JSON.stringify({ error: "Cloud project requests are blocked in this guest smoke test." })
   });
 });
-
-if (isLocalPreview) {
-  await page.route(baseURL + "/", async route => {
-    const response = await route.fetch();
-    let html = await response.text();
-    html = html
-      .replaceAll("__COMBINZE_POSTHOG_TOKEN__", "phc_browser_smoke_test")
-      .replaceAll("__COMBINZE_POSTHOG_API_HOST__", "https://us.i.posthog.com");
-    await route.fulfill({ response, body: html });
-  });
-}
 
 try {
   const response = await page.goto(baseURL + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
