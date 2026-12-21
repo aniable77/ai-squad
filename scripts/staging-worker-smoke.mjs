@@ -149,10 +149,42 @@ assert.ok(
   "Daily usage must not move backwards after a successful inference."
 );
 
+
+const stagingSupabaseUrl = process.env.STAGING_SUPABASE_URL;
+const stagingPublishableKey = process.env.STAGING_SUPABASE_PUBLISHABLE_KEY;
+assert.ok(stagingSupabaseUrl, "Staging Supabase URL must be configured.");
+assert.ok(stagingPublishableKey, "Staging publishable key must be configured.");
+
+const signupResponse = await fetch(
+  stagingSupabaseUrl.replace(/\\/$/, "") + "/functions/v1/username-signup",
+  {
+    method: "POST",
+    signal: AbortSignal.timeout(30_000),
+    headers: {
+      Origin: "https://aniable77.github.io",
+      "Content-Type": "application/json",
+      apikey: stagingPublishableKey
+    },
+    body: JSON.stringify({})
+  }
+);
+const signupBody = await signupResponse.json().catch(() => ({}));
+assert.equal(
+  signupResponse.status,
+  403,
+  "Staging username signup must be rejected by the server-side beta pause. Response: " +
+    JSON.stringify(signupBody).slice(0, 400)
+);
+assert.match(
+  signupBody.error || "",
+  /account creation is paused during this beta/i,
+  "The deployed staging function must return the explicit beta-pause message."
+);
+
 console.log(JSON.stringify({
   status: "passed",
   target: "isolated staging Worker",
-  checks: ["router health", "staging D1 daily-usage read", "four real specialist greetings", "latest-message context regression", "real Qwen Think-mode inference", "real Workers AI image generation", "post-inference usage read"],
+  checks: ["router health", "staging D1 daily-usage read", "four real specialist greetings", "latest-message context regression", "real Qwen Think-mode inference", "real Workers AI image generation", "post-inference usage read", "server-side username-signup pause"],
   greetingResults,
   contextResultSummary,
   thinkModeSummary,
