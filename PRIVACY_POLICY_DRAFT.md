@@ -31,7 +31,7 @@ The current architecture uses:
 
 - **Cloudflare Workers and Workers AI** for application routing and AI features, including text and image generation.
 - **Supabase** for authentication and signed-in account data.
-- **PostHog** is present in source for analytics, but the checked-in project token is a placeholder and the frontend guard disables initialization when the token is missing or a placeholder. Verify live settings before describing analytics as active.
+- **PostHog** is used for analytics in the current production project. The public source keeps a placeholder token; the Pages deployment workflow injects the project token from a GitHub Actions secret at build time. A read-only project check on 2026-12-21 confirmed recent pageview, Web Vitals, chat-submission-metadata, and user-identification events. The project uses the US ingestion host. Confirm the current deployment and provider settings again before approval.
 
 Before publication, verify current provider terms, subprocessors, data regions, logging, retention, training use, and account settings. Do not promise that providers never retain or train on submitted content unless this is independently confirmed.
 
@@ -49,7 +49,7 @@ Exact model/provider data handling and retention must be verified before this se
 
 ## 6. Analytics and advertising
 
-The checked-in frontend has analytics code, but the PostHog token is currently a placeholder and initialization is guarded off when it is missing or a placeholder. Recheck the production deployment before publication. Advertising configuration is disabled in the checked-in source. Do not claim that analytics or ads are active unless live configuration confirms it.
+PostHog analytics collection is active in the connected production project based on a read-only project check on 2026-12-21. The frontend captures pageviews, page leaves, and Web Vitals; it identifies signed-in sessions using the Supabase user ID and resets identification on sign-out. Automatic DOM autocapture is disabled. The observed custom chat-submission event includes specialist count, whether attachments are present, and Maker-mode status; it does not include chat text or attachment contents in those custom properties. PostHog's event schema also contains automatically derived GeoIP fields (including city/region/country) based on visitor IP addresses. The project currently reports no authorized URLs configured and no reverse proxy detected. Verify the current deployed configuration, consent requirements, geolocation processing, and retention directly with the operator/provider before approval. Advertising configuration is disabled in the checked-in source; confirm the live state before publication.
 
 ## 7. Payments
 
@@ -92,7 +92,7 @@ The final notice should state its effective date and explain how material change
 - [ ] Confirm jurisdiction and applicable privacy/consumer/child-privacy obligations with a qualified reviewer.
 - [ ] Verify Cloudflare Worker logs, observability, AI model terms, subprocessors, retention, and training settings.
 - [ ] Verify Supabase Auth, database, backups, logs, support access, region, and deletion behavior.
-- [ ] Verify whether PostHog is disabled in the live deployment and confirm analytics configuration.
+- [ ] Reconfirm the active PostHog project, ingestion host, live token injection, event properties, GeoIP processing, retention, consent basis, and project access controls.
 - [ ] Establish actual retention periods and a tested account deletion/export process.
 - [ ] Confirm the service's minimum age and any guardian-consent requirements.
 - [ ] Have the responsible adult/operator and qualified legal reviewer approve the final text.
