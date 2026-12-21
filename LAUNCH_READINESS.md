@@ -623,3 +623,17 @@ All 4/4 calls returned `Hey! How can I help you today?`; automated checks found 
 | 6 | Legal/operator review and release approval | Privacy and Terms drafts exist and remain internal-only; data inventory updated with verified analytics facts. | Complete legal/operator details, qualified review, approved policies, final release authorization, and controlled deployment/rollback approval. |
 
 No item is treated as release-approved based solely on static checks, synthetic inference calls, or draft documentation.
+
+
+### PostHog settings detail — 2026-12-21
+
+A read-only `project-get` plus cohort lookup refined the analytics status:
+
+- The `app_urls` allowlist is empty (matching the active authorized-URLs warning).
+- A project-level test-account filter exists and excludes cohort ID 766034, named **Internal / Test users**. That cohort uses the person property `$internal_or_test_user = true`, but its current calculated member count is **0**. Treat test-traffic exclusion as unverified until real internal/test users are marked and the filter is confirmed in the insights being used.
+- `anonymize_ips` is currently false. PostHog exposes GeoIP-derived event properties; the privacy/operator review should decide whether this processing and configuration are appropriate.
+- `capture_performance_opt_in` is enabled; the frontend also enables Web Vitals.
+- `session_recording_opt_in` is false, so session recording is not enabled by this project setting.
+- No reverse proxy is detected by the project's active health check.
+
+This replaces the earlier blanket note that test-user filters were absent: a filter exists, but its cohort currently has no members. No PostHog setting, cohort, or user record was modified.
