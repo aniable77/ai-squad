@@ -743,3 +743,12 @@ When an authorized adult/operator has prepared disposable staging credentials, u
 7. Confirm guest mode stays device-local and sends no conversations, projects, or memories to Supabase. Record the fact that images and attachment payloads are excluded from the cloud conversation payload where applicable; do not imply that files are never sent to AI providers.
 
 Capture a timestamped, redacted result summary (pass/fail per check, staging project only, no tokens or personal identifiers). Delete disposable test identities/data only after confirming the exact staging scope and operator approval. Keep the beta account/cloud-sync checklist item open until the real two-user and cross-device checks pass.
+
+
+## Critical security release gate: production Squad Memory grants — 2026-12-21
+
+Read-only catalog inspection found direct table-level privileges on production `public.squad_memories` for `anon`, including `TRUNCATE`, and non-row-level privileges for `authenticated`. RLS owner policies do not protect against `TRUNCATE`. Broad default table privileges are also configured for both `postgres` and `supabase_admin` in the production `public` schema.
+
+A least-privilege migration is present in draft PR #186 at `supabase/migrations/20261221203113_harden_public_table_privileges.sql`. It removes broad grants on all six inspected application tables, restores only the documented client operations, and now revokes future-table defaults for both production creator roles. The existing CI validator was extended to require both default ACL changes.
+
+This is **not fixed in production**: no production privilege changes have been applied. The migration must be reviewed and explicitly approved by the responsible project operator, then applied and verified in production before beta release. Treat this as an unresolved security blocker. No destructive SQL was executed during discovery.
