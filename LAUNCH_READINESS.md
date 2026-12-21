@@ -716,3 +716,13 @@ The disabled username/password signup function from the PR branch is now deploye
 - Staging-only Supabase privilege hardening is applied and read-back verified. Staging `username-signup` v1 contains the beta pause guard and was read back; the final HTTP request probe was not completed due outbound DNS restrictions in this runtime.
 - Production remains unchanged: the broad SQL table privileges/TRUNCATE release blocker remains present, and production `username-signup` remains v3 without the server-side pause guard. The responsible adult/operator must approve and carry out the production migrations/function deployment, then verify the result.
 - No Pages deployment, production Worker update, production Supabase migration or Edge Function deployment, production account/data change, billing activation, or Stripe secret change was made.
+
+
+## Separate account-deletion workstream status — 2026-12-21
+
+- PR #185 (`feature/account-deletion-v1` → `polish/first-public-beta-ui`) remains open, draft, and unmerged. Its validation and browser-smoke CI checks passed on its recorded head.
+- The authoritative implementation dossier on that branch reports successful hosted staging deletion acceptance using a disposable password-based account, plus independent read-only checks for Auth, Supabase user-data tables, D1 account-linked rows, and the operation ledger. This is staging-only evidence, not production release approval.
+- The isolated deletion Worker is still staging-only. Its Google OAuth PKCE acceptance-page code and synthetic regression tests are present, but real provider login remains unverified because the staging Google provider credentials/redirect allowlist have not been configured by an authorized owner/operator.
+- The deletion reconciliation identity proposal and completed-operation retention decision remain pending privacy/operator approval.
+- This PR #185 workstream is distinct from the beta account/cloud-sync acceptance gate: its disposable deletion test does not prove cross-device chat/project/memory synchronization for ordinary beta users. Do not count it as a completed Google sign-in or account-sync test.
+- No production account deletion, production Edge Function/Worker deployment, or production user-data change occurred.
