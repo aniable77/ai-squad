@@ -203,7 +203,9 @@ if (!worker.includes("Only explain Combinze or describe the specialist team when
     !worker.includes("Do not volunteer product introductions, team biographies, capability lists") ||
     !worker.includes("The latest user message is the only request to answer") ||
     !worker.includes("do not list the four specialists or repeat a previous introduction") ||
-    !worker.includes("ordinary greetings and small talk normally need one short sentence")) {
+    !worker.includes("If the latest user message is only a simple greeting") ||
+    !worker.includes("one short greeting sentence of about 3–10 words") ||
+    !worker.includes("Do not add a capability list, product description, follow-up sales pitch")) {
   throw new Error("Specialist prompts must answer the latest request without repeating unsolicited team introductions");
 }
 
