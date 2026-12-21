@@ -27,7 +27,8 @@ if (isLocalPreview) {
         state.config = {
           token,
           optOutByDefault: config.opt_out_capturing_by_default,
-          capturePageview: config.capture_pageview
+          capturePageview: config.capture_pageview,
+          advancedDisableFlags: config.advanced_disable_flags
         };
         state.optedIn = config.opt_out_capturing_by_default !== true;
         if (typeof config.loaded === "function") config.loaded(mock);
@@ -225,6 +226,7 @@ try {
     }));
     assert.equal(initialAnalytics.config.optOutByDefault, true, "PostHog must initialize opted out by default");
     assert.equal(initialAnalytics.config.capturePageview, false, "Pageviews must not auto-fire before the consent decision");
+    assert.equal(initialAnalytics.config.advancedDisableFlags, true, "Unused feature-flag requests must be disabled.");
     assert.equal(initialAnalytics.optedIn, false, "A first-time visitor must start opted out");
     assert.equal(initialAnalytics.events, 0, "No analytics event may be sent before a choice");
     await page.locator("#analyticsDenyButton").click();
@@ -235,6 +237,7 @@ try {
     );
   }
 
+  if (!isLocalPreview) {
   // Analytics begins opted out and asks before recording anything.
   const analyticsInitial = await page.evaluate(() => {
     const config = window.posthog?._i?.[0]?.[1] || {};
@@ -269,6 +272,7 @@ try {
   assert.equal(analyticsDeclined.captureCalls, 0, "Declining must not queue analytics events.");
   assert.equal(mockedPostHogRequests.some(request => request.pathname === "/flags" || request.pathname === "/e/"), false,
     "An opted-out visitor must not make feature-flag or event requests.");
+  }
 
   // Verify the first-run intro uses a genuine one-column phone composition.
   const introLayout = await page.evaluate(() => {
@@ -336,6 +340,29 @@ try {
   assert.equal((await page.locator("#featureTitle").textContent()).trim(), "Settings");
   const settingsText = await page.locator("#featureContent").innerText();
   assert.equal(/Notifications|Voice|still planned/i.test(settingsText), false, "Unconnected notification and voice previews must stay out of Settings");
+
+  if (!isLocalPreview) {
+    let analyticsRow = page.locator("#featureContent .feature-row").filter({ hasText: "Optional analytics" });
+    assert.equal((await analyticsRow.locator("button").textContent()).trim(), "Turn on",
+      "Settings must let a visitor who declined enable analytics later.");
+    await analyticsRow.locator("button").click();
+    await page.waitForFunction(() =>
+      Array.from(window.posthog || []).some(call => Array.isArray(call) && call[0] === "opt_in_capturing")
+    );
+    await page.waitForFunction(() =>
+      Array.from(window.posthog || []).some(call => Array.isArray(call) && call[0] === "capture" && call[1] === "$pageview")
+    );
+    analyticsRow = page.locator("#featureContent .feature-row").filter({ hasText: "Optional analytics" });
+    assert.equal((await analyticsRow.locator("button").textContent()).trim(), "Turn off",
+      "Settings must show enabled analytics and allow withdrawal.");
+    await analyticsRow.locator("button").click();
+    await page.waitForFunction(() => localStorage.getItem("combinze_analytics_consent_v1") === "denied");
+    const analyticsCommands = await page.evaluate(() =>
+      Array.from(window.posthog || []).filter(Array.isArray).map(call => call[0])
+    );
+    assert.ok(analyticsCommands.filter(name => name === "opt_out_capturing").length >= 1,
+      "Withdrawing consent must explicitly opt out.");
+  }
   if (isLocalPreview) {
     let analyticsRow = page.locator("#featureContent .feature-row").filter({ hasText: "Optional analytics" });
     assert.equal(await analyticsRow.getByRole("button", { name: "Turn on" }).count(), 1,
