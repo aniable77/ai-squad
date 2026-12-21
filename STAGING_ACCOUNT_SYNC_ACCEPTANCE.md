@@ -254,3 +254,33 @@ A direct read-only count against the isolated staging Supabase project returned:
 The only deployed staging Edge Function is `username-signup` version 6, ACTIVE, with `verify_jwt=false`; its code performs the explicit beta-pause response before any Auth Admin create-user call. This is consistent with no staging username/password users being created. It is not a check of the Google OAuth provider configuration, and it does not create or authorize test accounts.
 
 **Conclusion:** Do not claim real two-account acceptance. It remains blocked on responsible-operator Google OAuth configuration and two controlled disposable staging identities.
+
+## OAuth wiring and control-plane verification — 2026-12-21
+
+A read-only source and hosting review confirms:
+
+- The dedicated Pages project is `combinze-staging`; the stable origin is `https://combinze-staging.pages.dev`.
+- The latest Cloudflare Pages deployment inspected is successful: `af5e5076-e61a-4aba-9bfe-41ba30e917bd`, preview URL `https://af5e5076.combinze-staging.pages.dev`, source commit `4f747802637e3eefa923338887a7115c74261e38`.
+- The staging build script requires the exact staging Supabase URL, a staging publishable key, and the staging Worker URL. It replaces the production endpoint/key defaults in the generated `dist-staging` HTML, then fails if any production Supabase/Worker/Pages markers remain. The deployed Pages project is configured to serve `dist-staging`.
+- The deployed-source Google sign-in handler calls `signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: "select_account" } } })`. Thus, on the stable Pages origin, the requested post-login redirect is `https://combinze-staging.pages.dev/`.
+- The staging project's Supabase callback URL is `https://dkpxnlfzmpbszodjfljl.supabase.co/auth/v1/callback`. The responsible operator must confirm this exact callback from the staging Supabase Auth → Providers → Google page before registering it in the operator-owned Google OAuth Web client.
+- The active staging Worker has `RUNTIME_ENV=staging` and its current `ALLOWED_ORIGINS` includes the stable staging origin and the local CI preview origin. An older preview alias remains in the allowlist for review; production origins are not included.
+- The Supabase connection available for this review exposes project/database/function operations but not the Google provider Client ID/secret or Auth URL-configuration readback. Therefore, this inspection cannot establish whether Google is currently enabled, whether the Client ID/secret are saved, or whether the stable redirect URL is allowlisted. No OAuth secrets were read, created, or changed.
+- Staging still has zero Auth users and no user-data rows; no two-account run can pass until two operator-controlled disposable test identities exist.
+
+### Exact operator-owned staging Google setup
+
+Use a separate Web application OAuth client for staging only:
+
+| Setting | Exact value |
+|---|---|
+| Google Authorized JavaScript origin | `https://combinze-staging.pages.dev` |
+| Google Authorized redirect URI | `https://dkpxnlfzmpbszodjfljl.supabase.co/auth/v1/callback` |
+| Supabase Auth Site URL | `https://combinze-staging.pages.dev` |
+| Supabase Auth Redirect URL allowlist | `https://combinze-staging.pages.dev/` |
+
+The callback above must be confirmed against the Google-provider screen of the staging project. Keep the OAuth Client Secret only in staging Supabase provider settings; never commit it, inject it into Pages, or paste it into chat or logs. Use only operator-controlled disposable staging accounts.
+
+This setup follows Supabase's current [Google sign-in instructions](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) and [redirect URL configuration](https://supabase.com/docs/guides/auth/redirect-urls). Supabase requires the requested `redirectTo` to match the redirect allowlist and the Google OAuth client's Authorized redirect URI to contain the project's callback URL.
+
+No Google OAuth provider, redirect allowlist, client secret, Auth user, production endpoint, or production resource was changed in this review.
