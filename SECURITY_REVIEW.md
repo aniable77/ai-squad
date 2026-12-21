@@ -363,3 +363,8 @@ The staging acceptance verifies catalog privileges and policy preservation, not 
 A fresh read-only inspection of production Supabase shows the `username-signup` Edge Function is ACTIVE version 3 with platform JWT verification disabled. Its deployed source still contains the privileged Auth Admin user-creation path and does not contain the draft branch's `USERNAME_SIGNUPS_ENABLED = false` early-return guard. The endpoint continues to enforce strict origin handling and a database-backed rate limit, but those controls do not implement the intended beta signup pause. A browser-only hidden signup UI is not a server-side disable.
 
 PR #186's source now has the server-side pause guard, and `scripts/validate-signup-rate-limit.mjs` asserts that the guard occurs before the privileged user-creation call. This change has not been deployed to the production Edge Function. Keep this as a release blocker until the responsible operator approves and deploys the exact reviewed function version, then reads back the deployed source and confirms the pause guard is active. No function deployment or Auth mutation occurred in this review.
+
+
+### Staging verification of the signup pause — 2026-12-21
+
+The branch's `username-signup` source was deployed to the empty `combinze-staging` Supabase project as Edge Function version 1. Read-back confirmed the function is ACTIVE, the `USERNAME_SIGNUPS_ENABLED = false` constant is present, and the 403 pause guard appears before the Auth Admin create-user call. This validates the deployed staging source and deployment artifact, but not an HTTP invocation: the runtime used for this session could not resolve the staging Supabase hostname for the final POST probe. No Auth users were created, and production version 3 was not changed.
