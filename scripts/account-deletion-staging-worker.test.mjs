@@ -32,7 +32,7 @@ function createHarness(options = {}) {
             sql,
             values,
             async first() {
-              if (sql.startsWith("SELECT 1 AS ok FROM")) return null;
+              if (sql.startsWith("SELECT 1 AS ok FROM")) return { ok: 1 };
               if (sql.startsWith("INSERT INTO account_deletion_rate_limits")) {
                 const [key, timestamp] = values;
                 const current = limits.get(key);
@@ -55,6 +55,7 @@ function createHarness(options = {}) {
               throw new Error("Unexpected D1 first(): " + sql);
             },
             async run() {
+              if (options.rateTableMissing && sql.includes("account_deletion_rate_limits")) throw new Error("missing limiter table");
               if (sql.startsWith("DELETE FROM account_deletion_rate_limits")) return { success: true, meta: { changes: 0 } };
               if (sql.startsWith("UPDATE account_deletion_operations SET status='complete'")) {
                 const current = operations.get(values[1]);
@@ -160,6 +161,17 @@ test("requires the exact allowed origin", async () => {
   } finally { h.restore(); }
 });
 
+
+test("rejects a missing origin before any external call or database cleanup", async () => {
+  const h = createHarness();
+  try {
+    const { response } = await h.request("/account/delete", { origin: null });
+    assert.equal(response.status, 403);
+    assert.equal(h.calls.length, 0);
+    assert.equal(h.cleanup.length, 0);
+  } finally { h.restore(); }
+});
+
 test("requires JSON content type before contacting Supabase", async () => {
   const h = createHarness();
   try {
@@ -253,6 +265,17 @@ test("D1 cleanup failure prevents Auth deletion", async () => {
   try {
     const { response } = await h.request();
     assert.equal(response.status, 503);
+    assert.equal(h.calls.some(x => x.method === "DELETE"), false);
+  } finally { h.restore(); }
+});
+
+
+test("fails closed when the staging D1 rate-limit table is unavailable", async () => {
+  const h = createHarness({ rateTableMissing: true });
+  try {
+    const { response } = await h.request();
+    assert.equal(response.status, 503);
+    assert.equal(h.cleanup.length, 0);
     assert.equal(h.calls.some(x => x.method === "DELETE"), false);
   } finally { h.restore(); }
 });
