@@ -180,3 +180,16 @@ This section supersedes earlier staging-status notes above where they say the se
 ## Final production-isolation recheck (2026-12-21)
 
 Read-only provider checks confirmed the production `combinze-agent-router` still has only its existing `AI`, `CHAT_LIMITER`, `IMAGE_LIMITER`, and production `USAGE_DB` bindings. It has no `SUPABASE_SERVICE_ROLE_KEY` binding and no staging Supabase URL. The production D1 database does not contain `account_deletion_operations` or `account_deletion_rate_limits`. The production Supabase migration history does not contain the staging schema migration. These checks read configuration/catalog metadata only; they did not change production settings, schema, or data.
+
+
+## Live staging D1 acceptance checks (2026-12-21)
+
+A synthetic-only acceptance run against the isolated staging D1 database passed and cleaned up every fixture:
+
+- The exact Worker cleanup statements removed the generated target account's `account_daily_messages` and `feedback_submissions` rows while preserving both peer-account rows.
+- Two parallel `INSERT ... ON CONFLICT(user_key) DO NOTHING RETURNING` requests for the same synthetic operation key produced exactly one winner. The winning operation transitioned from `started` to `auth_delete_pending`.
+- The deployed rate-limit UPSERT counted attempts 1 through 6 in the fixed 60-second window and reset the counter to 1 at the next window boundary.
+- A deliberately invalid operation status triggered a CHECK-constraint failure in a D1 batch; the preceding delete in that same batch rolled back, and the fixture row remained until explicit cleanup.
+- The cleanup verification found zero remaining synthetic usage, feedback, operation, or rate-limit rows.
+
+These tests used generated D1 fixtures only. They did not call Supabase Auth, create or delete an Auth user, or access production resources. They verify D1 cleanup scoping, uniqueness, rate-limit SQL, and batch rollback, but do not replace the outstanding hosted Supabase Auth deletion acceptance.
