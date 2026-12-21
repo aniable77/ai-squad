@@ -1,6 +1,6 @@
 # Combinze account deletion — release dossier
 
-**Status: initial hosted staging deletion passed; strengthened session-bound policy is deployed and CI-verified, but its repeat hosted acceptance and operator-reconciliation design are still pending. Production release is NOT enabled or approved. Keep PR #185 in draft.**
+**Status: initial and repeat hosted staging deletion acceptance have passed; the strengthened session-bound policy is deployed. OAuth claim-level tests have been added, and a privacy-reviewed operator-reconciliation design proposal is drafted but not approved. Independent post-delete Auth/D1 counts for the repeat run and real hosted OAuth-provider verification remain outstanding. Production release is NOT enabled or approved. Keep PR #185 in draft.**
 
 This document is the current authoritative status for PR #185. Older draft notes that said hosted acceptance had not happened are superseded by the dated results below.
 
@@ -91,7 +91,7 @@ Latest GitHub Actions on PR head `d856a735665e1e4bd4ff86bcb177143f51dfbf50` comp
 - Frontend validation run `50720966886`: **38/38** core Worker tests and **22/22** staging Worker tests passed; **45** static safeguards and **25** regression-test presence guards passed. Live staging health, exact-origin/deletion-route guards, and acceptance-page security checks passed.
 - Chromium browser-smoke run `50720966985`: passed, including synthetic signed-in deletion UI/reconciliation handling and the wider mobile/tablet/desktop regression suite. Supabase and Worker requests in this browser suite were intercepted.
 
-The checks cover the current session-bound freshness logic, exact production Supabase URL pin, and fail-closed release configuration. Browser smoke remains synthetic UI coverage; the earlier real hosted Auth deletion is recorded separately above and used the prior freshness fallback. The current session-bound policy is deployed to staging and passed source/settings inspection and automated CI, but still needs one repeat hosted deletion acceptance with a new disposable staging account.
+The checks cover the current session-bound freshness logic, exact production Supabase URL pin, and fail-closed release configuration. Browser smoke remains synthetic UI coverage; the first real hosted Auth deletion used the prior freshness fallback. A second hosted staging deletion using the updated session-bound policy is now recorded below. Follow-up tests also cover an OAuth-method AMR timestamp, missing session_id, and a mismatched JWT subject; these are claim-level tests, not a real hosted Google OAuth provider sign-in.
 
 ## Scope and limits of deletion
 
@@ -178,7 +178,7 @@ This is supported by Supabase's JWT Claims Reference (which identifies `session_
 
 The updated staging Worker was deployed to `combinze-account-deletion-staging` on 2026-12-21. Cloudflare confirmed that the previous staging URL and publishable key, protected service-role secret binding, and dedicated staging D1 binding were inherited unchanged. A read-only source/settings check confirmed the new session-bound claims, exact staging project pin, acceptance route, and no browser local-storage token persistence.
 
-**Re-acceptance remains required:** the earlier hosted deletion removed the disposable test user before this session-bound enhancement was deployed. A new disposable non-admin staging Auth user must sign in, then the updated staging deletion flow must be exercised once and independently verified. Until that additional hosted check is completed, the earlier successful hosted deletion remains evidence for the previous freshness fallback, while the new session-bound logic is covered by mocks/unit tests and the staging deployment inspection only.
+**Repeat hosted re-acceptance passed on 2026-12-21:** after the session-bound enhancement was deployed, a fresh disposable non-admin staging account signed in to the isolated acceptance page and completed the deletion flow. The page displayed **“Staging disposable account deletion was confirmed.”** This is a real hosted staging Worker/Supabase Auth deletion acceptance for the current policy, distinct from the earlier test using the superseded account-wide freshness fallback. The available acceptance evidence is the page's success confirmation; independent post-delete Auth user counts and target-linked Supabase/D1 row counts were not captured for this second run and must not be claimed as reverified. Production was not involved.
 
 
 ## Final session-bound CI verification (2026-12-21)
@@ -187,7 +187,7 @@ On PR head `1d7322a50c4f382db552735ab8fcc3c82d8c4b6d`, both GitHub Actions workf
 - Frontend validation run `50721644001`: **39/39** core Worker tests and **22/22** staging Worker tests passed; **45** static safeguards and **26** regression-test presence checks passed. Live staging health, CORS/request guards, and acceptance-page security checks passed.
 - Chromium browser-smoke run `50721643917`: passed, including the synthetic signed-in deletion UI/reconciliation flow and the wider responsive regression suite. Supabase/Worker requests are intercepted in this suite; it is not hosted Auth deletion acceptance.
 
-The current session-bound freshness implementation is deployed on the staging Worker, and its dedicated unit tests pass. The **additional hosted re-acceptance with a newly created disposable staging account remains outstanding** because staging Auth currently has zero users after the earlier successful deletion. Keep PR #185 in draft until that re-acceptance and adult/operator release gates are complete.
+The current session-bound freshness implementation is deployed on the staging Worker. The repeat hosted deletion acceptance has passed as described above. Additional automated OAuth-claim tests were added in commit `779554e539993cee22f0dfc7c3bbea7a58a2bd7a`; Frontend validation run `50743850410` completed successfully, while Chromium browser-smoke run `50743850430` was still in progress at the last status check. The follow-up documentation commit `91bc000ddd6f56ecb19d8df62cb127c7612038c3` adds the reconciliation design proposal without changing runtime code. Keep PR #185 in draft pending final CI, independent post-delete verification where available, real hosted OAuth-provider verification, and owner/operator release gates.
 
 ## Operator reconciliation — design blocker
 
@@ -228,3 +228,17 @@ This is a review artifact only. It does not authorize production changes and mus
 5. Re-enable only after the cause is fixed, regression checks pass, a second operator reviews the change, and the account owner explicitly authorizes it.
 
 The rollout and rollback order must be checked against the exact Cloudflare deployment mechanism and account controls in use at release time. This draft is not a substitute for an operator's change-management approval.
+
+
+## Repeat hosted session-bound acceptance (2026-12-21)
+
+A fresh disposable non-admin account signed in through the isolated staging acceptance page after the session-bound freshness policy was deployed. The user completed the exact destructive confirmation flow, and the page displayed **“Staging disposable account deletion was confirmed.”**
+
+This confirms the updated hosted staging deletion flow completed through the staging Worker and Supabase Auth Admin API. The evidence available for this repeat run is the acceptance page's success message. Independent post-delete Auth inventory and target-linked Supabase/D1 row counts were not captured for this run; do not infer or claim those checks were repeated. The test used only the isolated staging project and did not target production.
+
+## Follow-up security tests and reconciliation proposal (2026-12-21)
+
+- Added staging Worker unit tests for a recent `amr[].timestamp` with method `oauth` when `auth_time` is absent, a missing `session_id`, and a JWT subject that differs from the Supabase-verified user. These are claim-level automated tests and do not replace a real hosted Google OAuth sign-in test.
+- Added `ACCOUNT_DELETION_RECONCILIATION_DESIGN.md` with three options: retain candidate enumeration of hashed IDs as a break-glass fallback, use authenticated encryption for an operator-only correlation value, or use an approved private case-management mapping. No option is approved or implemented.
+- No reversible identity field, migration, secret binding, operator endpoint, production setting, or production data change was made.
+
