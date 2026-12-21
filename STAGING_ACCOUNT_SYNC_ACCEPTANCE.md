@@ -305,3 +305,18 @@ The Google provider and redirect settings must therefore be verified by the resp
 `https://dkpxnlfzmpbszodjfljl.supabase.co/auth/v1/callback`
 
 After the operator configures the dedicated OAuth client and two disposable identities, repeat the existing acceptance procedure A–D. No staging Auth users have been created yet, and the latest read-only count remains 0.
+
+### Credential-free Google redirect probe added to hosted smoke — 2026-12-21
+
+The hosted browser smoke script now includes a second isolated browser context that:
+
+1. Opens the stable staging Pages origin.
+2. Opens the sign-in screen and clicks Continue with Google.
+3. Requires navigation to Google's `accounts.google.com` authorization page.
+4. Requires a configured OAuth client ID and checks that Google's redirect URI is exactly `https://dkpxnlfzmpbszodjfljl.supabase.co/auth/v1/callback`.
+5. Rejects any request to production Supabase, Worker, or Pages hosts.
+6. Closes the browser at the Google authorization page without entering credentials, selecting an identity, granting consent, or creating an Auth user.
+
+This probe distinguishes a configured provider/redirect from a disabled or broken provider, without handling OAuth secrets or authenticating a test identity. The code is committed in the current draft branch. **It has not yet been executed by GitHub Actions**; the GitHub connection did not return a new workflow run/status for the latest generated commit. Do not treat this probe as passed until a run of the updated script completes.
+
+The separate two-account acceptance still requires the responsible operator to configure the staging OAuth client and provide two controlled disposable identities. No credentials or personal accounts are requested in this test.
