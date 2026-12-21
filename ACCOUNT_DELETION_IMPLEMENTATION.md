@@ -1,6 +1,6 @@
 # Combinze account deletion — release dossier
 
-**Status: initial hosted staging deletion passed; strengthened session-bound policy is deployed and CI-verified, but its repeat hosted acceptance is still pending. Production release is NOT enabled or approved. Keep PR #185 in draft.**
+**Status: initial hosted staging deletion passed; strengthened session-bound policy is deployed and CI-verified, but its repeat hosted acceptance and operator-reconciliation design are still pending. Production release is NOT enabled or approved. Keep PR #185 in draft.**
 
 This document is the current authoritative status for PR #185. Older draft notes that said hosted acceptance had not happened are superseded by the dated results below.
 
@@ -157,7 +157,7 @@ This is a planning document, not deployment authorization. A responsible adult/a
 
 1. **Adult/operator review and approval.** A responsible adult account owner/operator must review the code, data-handling scope, release plan, and production rollback plan before any production change. Do not ask a minor to provision or paste privileged production credentials.
 2. **Retention decision.** Approve a retention period for completed pseudonymous operation rows. Unresolved `auth_delete_pending` and `needs_reconciliation` rows must not expire automatically.
-3. **Reconciliation runbook.** An authorized operator must verify Auth state and D1 state before manually resolving or releasing any unresolved operation lock. A user-facing support reference is the operation ID; it is not an access credential.
+3. **Reconciliation identity and runbook.** Design and approve a privacy-reviewed way to correlate an operation ID to the exact Auth subject. The current D1 ledger stores only a hash of the user ID, so the operation reference alone is insufficient for an operator to locate the Auth user. Until this gap is fixed and tested, unresolved locks must not be manually released or rewritten.
 4. **Production schema/configuration.** Only after approval, apply migration `0005_account_deletion_operations.sql` to the production D1 database, then configure the exact production Supabase URL and publishable key plus the production service-role secret through the approved secret manager. Never put the service-role secret in Git, browser code, logs, screenshots, or chat.
 5. **Production acceptance and rollback.** Run a production readiness check that does not delete an actual customer account, confirm every guard and rollback path, and get explicit release authorization. A real user-account deletion must never be used as a deployment smoke test.
 6. **Additional sign-in coverage.** The hosted acceptance used the disposable password-based staging account. Test the five-minute freshness rule for supported OAuth sign-in flows in staging before release.
@@ -183,8 +183,16 @@ The updated staging Worker was deployed to `combinze-account-deletion-staging` o
 
 ## Final session-bound CI verification (2026-12-21)
 
-On PR head `bca2b0592d1e7260f5ca3317209f48e00049bd33`, both current GitHub Actions workflows completed successfully:
-- Frontend validation run `50720780368`: 38/38 core Worker tests and 22/22 staging Worker tests passed; 45 static safeguards and 25 regression-test presence checks passed. Live staging health, CORS/request guards, and acceptance-page security checks passed.
-- Chromium browser-smoke run `50720780340`: passed, including the synthetic signed-in deletion UI/reconciliation flow and the wider responsive regression suite. Supabase/Worker requests are intercepted in this suite; it is not hosted Auth deletion acceptance.
+On latest PR head `a26a9402a58f0e425a7a4a96826def5d3dca0c80`, both GitHub Actions workflows completed successfully:
+- Frontend validation run `50721130262`: **38/38** core Worker tests and **22/22** staging Worker tests passed; **45** static safeguards and **25** regression-test presence checks passed. Live staging health, CORS/request guards, and acceptance-page security checks passed.
+- Chromium browser-smoke run `50721130252`: passed, including the synthetic signed-in deletion UI/reconciliation flow and the wider responsive regression suite. Supabase/Worker requests are intercepted in this suite; it is not hosted Auth deletion acceptance.
 
 The current session-bound freshness implementation is deployed on the staging Worker, and its dedicated unit tests pass. The **additional hosted re-acceptance with a newly created disposable staging account remains outstanding** because staging Auth currently has zero users after the earlier successful deletion. Keep PR #185 in draft until that re-acceptance and adult/operator release gates are complete.
+
+## Operator reconciliation — design blocker
+
+The D1 operation ledger intentionally stores only a purpose-prefixed hash of the verified Auth user ID, plus an operation ID and status. That is privacy-minimizing, but it means an `operation_id` or the stored hash alone cannot be used to find the corresponding row in Supabase `auth.users`. If an Auth DELETE times out or its response is uncertain, the current support reference is not sufficient by itself for an operator to independently determine whether that specific Auth account still exists.
+
+**Do not manually delete, release, or rewrite an `auth_delete_pending` or `needs_reconciliation` operation based only on its operation reference.** Before production release, the account owner/operator must approve a privacy-reviewed correlation mechanism that lets an authorized operator identify the exact Auth subject for a specific operation without exposing credentials or putting secrets in logs. The operator runbook must then specify independent Auth-state verification, D1 cleanup/operation-state verification, evidence capture, second-person review, and a tested resolution procedure for each possible outcome. Add automated tests for the chosen reconciliation path before enabling production deletion.
+
+This is an unresolved release blocker, not an instruction to make manual database edits.
