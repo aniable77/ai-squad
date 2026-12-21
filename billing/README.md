@@ -46,7 +46,14 @@ The route now fails closed when required configuration is absent or the configur
 6. Review the public pricing, subscription terms, privacy disclosures, cancellation/refund policy, and age/audience requirements with the responsible adult/operator and qualified reviewers.
 7. Only after staging acceptance and written operator authorization should any production migration, Worker configuration, webhook registration, or payment activation be considered.
 
-## Automated verification currently in the draft\n\n- GitHub Actions workflow: `.github/workflows/stripe-billing-validation.yml`.\n- Route tests: `scripts/stripe-billing.test.mjs`.\n- The tests use mocked Supabase Auth, Stripe Checkout, and Supabase REST fetch calls. They do not contain real credentials and do not create a real customer, Checkout Session, subscription, or payment.\n- The migration test is a static SQL-content assertion. It is not a live PostgreSQL privilege/RLS test. Apply and verify the migration only in a dedicated staging database after adult/operator approval.\n\n## Stripe integration references used for this review
+## Automated verification currently in the draft
+
+- GitHub Actions workflow: `.github/workflows/stripe-billing-validation.yml`.
+- Route tests: `scripts/stripe-billing.test.mjs`.
+- The tests use mocked Supabase Auth, Stripe Checkout, and Supabase REST fetch calls. They do not contain real credentials and do not create a real customer, Checkout Session, subscription, or payment.
+- The migration test is a static SQL-content assertion. It is not a live PostgreSQL privilege/RLS test. Apply and verify the migration only in a dedicated staging database after adult/operator approval.
+
+## Stripe integration references used for this review
 
 - Use Billing APIs with Checkout Sessions for recurring subscriptions.
 - Use Stripe Customer Portal for self-service subscription management.
