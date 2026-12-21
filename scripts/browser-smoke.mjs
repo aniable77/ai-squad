@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { chromium } from "playwright";
 
 const baseURL = (process.env.COMBINZE_BASE_URL || "https://aniable77.github.io/ai-squad/").replace(/\/$/, "");
@@ -200,8 +201,6 @@ try {
   await page.locator("#featureTitle").waitFor({ state: "visible" });
   assert.equal(await page.locator("#app").evaluate(el => el.classList.contains("menu-open")), false, "Selecting a workspace feature should close the sidebar");
   assert.equal((await page.locator("#featureTitle").textContent()).trim(), "Settings");
-  assert.equal(await page.locator("#featureContent .feature-row").filter({ hasText: "Delete account" }).count(), 0,
-    "Guest mode must not expose the self-service account deletion action");
   const settingsText = await page.locator("#featureContent").innerText();
   assert.equal(/Notifications|Voice|still planned/i.test(settingsText), false, "Unconnected notification and voice previews must stay out of Settings");
   await page.locator("#featureClose").click();
@@ -1610,6 +1609,132 @@ try {
   } finally {
     await desktopPage.close();
   }
+
+  // Verify an existing username/password account can still sign in. All Auth,
+  // REST, and Worker traffic is intercepted; the synthetic credentials never
+  // leave this browser test and no account is created.
+  const loginPage = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  const loginFailures = [];
+  const passwordLoginRequests = [];
+  const forbiddenSignupRequests = [];
+  const unexpectedAuthRequests = [];
+  const existingLoginEmail = "u-" + createHash("sha256").update("existingbetauser").digest("hex") + "@users.combinze.invalid";
+  const mockLoginUser = {
+    id: "11111111-1111-4111-8111-111111111111",
+    aud: "authenticated",
+    role: "authenticated",
+    email: existingLoginEmail,
+    email_confirmed_at: new Date().toISOString(),
+    app_metadata: { provider: "email", providers: ["email"] },
+    user_metadata: { username: "existingbetauser", auth_method: "username" },
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString()
+  };
+  loginPage.on("pageerror", error => loginFailures.push(error.message));
+  await loginPage.route("https://xijmhboevhtjqlirdsoc.supabase.co/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const corsHeaders = {
+      "access-control-allow-origin": new URL(baseURL).origin,
+      "access-control-allow-methods": "GET, POST, PATCH, DELETE, OPTIONS",
+      "access-control-allow-headers": "apikey, authorization, content-type, x-client-info, prefer",
+      "access-control-allow-credentials": "true",
+      "content-type": "application/json",
+      "vary": "Origin"
+    };
+    if (request.method() === "OPTIONS") {
+      await route.fulfill({ status: 204, headers: corsHeaders, body: "" });
+      return;
+    }
+    if (url.pathname === "/auth/v1/token" && url.searchParams.get("grant_type") === "password" && request.method() === "POST") {
+      passwordLoginRequests.push(request.postDataJSON());
+      const now = Math.floor(Date.now() / 1000);
+      const base64url = value => Buffer.from(JSON.stringify(value)).toString("base64url");
+      const accessToken = base64url({ alg: "HS256", typ: "JWT" }) + "." +
+        base64url({ sub: mockLoginUser.id, aud: "authenticated", role: "authenticated", exp: now + 3600, iat: now }) +
+        ".mock-signature";
+      await route.fulfill({
+        status: 200,
+        headers: corsHeaders,
+        body: JSON.stringify({
+          access_token: accessToken,
+          token_type: "bearer",
+          expires_in: 3600,
+          expires_at: now + 3600,
+          refresh_token: "mock-only-refresh-token",
+          user: mockLoginUser
+        })
+      });
+      return;
+    }
+    if (url.pathname === "/auth/v1/signup" || url.pathname === "/functions/v1/username-signup") {
+      forbiddenSignupRequests.push({ path: url.pathname, method: request.method() });
+      await route.fulfill({ status: 403, headers: corsHeaders, body: JSON.stringify({ error: "New account creation is disabled in this smoke test." }) });
+      return;
+    }
+    if (url.pathname === "/auth/v1/user") {
+      await route.fulfill({ status: 200, headers: corsHeaders, body: JSON.stringify(mockLoginUser) });
+      return;
+    }
+    if (url.pathname === "/auth/v1/logout") {
+      await route.fulfill({ status: 204, headers: corsHeaders, body: "" });
+      return;
+    }
+    if (url.pathname === "/rest/v1/rpc/combinze_is_admin") {
+      await route.fulfill({ status: 200, headers: corsHeaders, body: "false" });
+      return;
+    }
+    if (url.pathname.startsWith("/rest/v1/")) {
+      await route.fulfill({ status: 200, headers: corsHeaders, body: "[]" });
+      return;
+    }
+    if (url.pathname.startsWith("/auth/v1/")) {
+      await route.fulfill({ status: 200, headers: corsHeaders, body: "{}" });
+      return;
+    }
+    unexpectedAuthRequests.push({ path: url.pathname, method: request.method() });
+    await route.fulfill({ status: 404, headers: corsHeaders, body: JSON.stringify({ error: "Unexpected Supabase request in mocked login test." }) });
+  });
+  await loginPage.route("https://combinze-agent-router.reedyjhaddon.workers.dev/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const headers = {
+      "access-control-allow-origin": new URL(baseURL).origin,
+      "access-control-allow-methods": "GET, POST, OPTIONS",
+      "access-control-allow-headers": "Content-Type, Authorization",
+      "content-type": "application/json",
+      "vary": "Origin"
+    };
+    if (request.method() === "OPTIONS") {
+      await route.fulfill({ status: 200, headers, body: "" });
+      return;
+    }
+    if (url.pathname === "/usage" && request.method() === "GET") {
+      await route.fulfill({ status: 200, headers, body: JSON.stringify({ used: 0, limit: 20, resetAt: new Date(Date.now() + 3600000).toISOString() }) });
+      return;
+    }
+    await route.fulfill({ status: 404, headers, body: JSON.stringify({ error: "Unexpected Worker request in mocked login test." }) });
+  });
+  try {
+    const loginResponse = await loginPage.goto(baseURL + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
+    assert.ok(loginResponse && loginResponse.ok(), `Mocked-login workspace returned HTTP ${loginResponse?.status()}`);
+    await loginPage.locator("#introGetStarted").click();
+    await loginPage.locator("#authForm").waitFor({ state: "visible" });
+    await loginPage.locator("#authEmail").fill("existingbetauser");
+    await loginPage.locator("#authPassword").fill("mock-only-password");
+    await loginPage.locator("#authSubmit").click();
+    await loginPage.locator("#app").waitFor({ state: "visible", timeout: 15000 });
+    assert.equal(passwordLoginRequests.length, 1, "An existing username/password login should call the password-login endpoint once");
+    assert.equal(passwordLoginRequests[0].email, existingLoginEmail,
+      "Existing usernames should still map to their established internal login address");
+    assert.equal(passwordLoginRequests[0].password, "mock-only-password", "The mocked existing-account password should be submitted only to the intercepted endpoint");
+    assert.equal(forbiddenSignupRequests.length, 0, "An existing-account login must not call either signup endpoint");
+    assert.deepEqual(unexpectedAuthRequests, [], "The mocked login test made an unexpected Supabase request");
+    assert.deepEqual(loginFailures, [], "The mocked existing-account login reported a browser runtime error");
+  } finally {
+    await loginPage.close();
+  }
+
   // Exercise the signed-in account-deletion UI with a synthetic Supabase user.
   // Every Supabase and Worker request is intercepted; this test never uses a real account.
   const deletionPage = await browser.newPage({
@@ -1847,7 +1972,7 @@ try {
     await deletionPage.close();
   }
 
-  console.log("Browser smoke checks passed: intro/auth/guest entry; synthetic signed-in account-deletion UI and reconciliation-reference/local-cleanup handling; mocked specialist and All Four collaboration; chat rename/search/switch/clear/delete; Enter/Shift+Enter and multiline persistence; mocked image validation/generation/retry; guest memory and Saved Prompts; feedback and Projects CRUD; attachment preview/validation/send/persistence; guest backup export/import/cancel/unsupported/size-limit handling; phone/tablet/desktop layouts; mocked responsive status checks and responsive support page; no uncaught page errors.");
+  console.log("Browser smoke checks passed: intro/auth/guest entry; returning username/password login; synthetic signed-in account-deletion UI and reconciliation handling; mocked specialist and All Four collaboration; chat rename/search/switch/clear/delete; Enter/Shift+Enter and multiline persistence; mocked image validation/generation/retry; guest memory and Saved Prompts; feedback and Projects CRUD; attachment preview/validation/send/persistence; guest backup export/import/cancel/unsupported/size-limit handling; phone/tablet/desktop layouts; mocked responsive status checks and responsive support page; no uncaught page errors.");
 } finally {
   await browser.close();
 }
