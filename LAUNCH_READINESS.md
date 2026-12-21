@@ -1576,3 +1576,21 @@ The staging project now has both function-default hardening migrations recorded 
 Staging ACL readback confirms global defaults are `postgres` only; `public` defaults are `postgres` and `service_role`; Storage's explicit schema-specific `anon`/`authenticated` function grants remain intact. Production still has broad schema-specific function defaults, but a fresh read-only scan found zero current SECURITY DEFINER functions executable by `anon` or `authenticated`. Treat production function-default hardening as a future-exposure guardrail to include in the operator-reviewed production migration set—not as evidence of a currently exposed privileged function.
 
 The function-default migrations are staging-only. Production table/sequence grants remain the critical current privilege blocker. No production function, ACL, or migration was changed.
+
+
+## Hosted staging analytics-off browser acceptance — 2026-12-21 23:04 UTC
+
+The current PR branch's hosted staging browser acceptance workflow [run 50921001773](https://github.com/aniable77/ai-squad/actions/runs/50921001773) passed against the active Cloudflare Pages staging URL `https://combinze-staging.pages.dev` and dedicated staging Worker `https://combinze-chat-staging.reedyjhaddon.workers.dev`.
+
+The test now verifies, in an actual Chromium browser:
+- The hosted Pages site returns HTTP 200, is visibly marked `[STAGING]`, and has `noindex,nofollow`.
+- Guest mode can be entered and the workspace/composer displays at a 390px phone viewport without horizontal overflow.
+- The staging Worker `/usage` endpoint responds successfully with numeric usage counters.
+- The staging build fails closed for analytics because it does not receive a PostHog project token or API host: `COMBINZE_ANALYTICS_AVAILABLE=false`, the visitor's consent remains pending, no consent choice is written, the consent banner stays hidden, the SDK remains unloaded, and there are **zero PostHog network requests**.
+- There are zero requests to production Pages, production Supabase, or the production Worker, and zero uncaught browser page errors.
+
+This is evidence for the staging build's analytics-off behavior, not proof of the production consent UX or analytics integration. The separate local-preview Chromium suite exercises the explicit grant/deny/withdraw flows and passed on code head `4d73709a27daead017f48870d67699c4182f5bc0` (run [50920253870](https://github.com/aniable77/ai-squad/actions/runs/50920253870)). Continue to use the exact-head CI result when evaluating future source changes.
+
+At this checkpoint PR #186 head is `e2d433dada74acb2809edee76e3cc3648f3f82ba`, open, draft, unmerged; branch compare reports 0 commits behind `main`. This hosted test does not authorize production release. Production database grants, username-signup pause deployment, staging Google OAuth/two-account sync, PostHog operator/privacy approval, and qualified legal approval remain open.
+
+No production resource, secret, user data, payment setting, or analytics setting was changed by this acceptance run.
