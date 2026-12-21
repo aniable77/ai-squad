@@ -54,7 +54,8 @@ if (!html.includes("opt_out_capturing_by_default: true") ||
     !html.includes('row("Optional analytics"')) {
   fail("analytics must remain opted out until a clear user choice, and Settings must allow the choice to be changed");
 }
-if (!html.includes('capture("$pageview")')) { consent is granted");
+if (!html.includes('capture("$pageview")')) {
+  fail("a pageview should only be sent after consent is granted");
 }
 
 if (/startSessionRecording|stopSessionRecording|sessionRecording|recording\.start/i.test(html)) {
