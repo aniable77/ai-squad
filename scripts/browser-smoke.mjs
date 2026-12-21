@@ -317,6 +317,35 @@ try {
     assert.ok(analyticsDeclined.optOutCalls >= 1, "Declining must explicitly call opt_out_capturing.");
     assert.equal(mockedPostHogRequests.some(request => request.pathname === "/flags" || request.pathname === "/e/"), false,
       "An opted-out visitor must not make feature-flag or event requests.");
+    const storageFailure = await page.evaluate(async () => {
+      const key = "combinze_analytics_consent_v1";
+      localStorage.setItem(key, "granted");
+      const originalSetItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (name, value) {
+        if (name === key) throw new DOMException("Storage quota exceeded", "QuotaExceededError");
+        return originalSetItem.call(this, name, value);
+      };
+      try {
+        window.posthog.opt_in_capturing({ captureEventName: false });
+        await window.setAnalyticsConsent("denied");
+        return {
+          storedChoice: localStorage.getItem(key),
+          effectiveChoice: window.getAnalyticsConsent(),
+          optedIn: window.__posthogMockState.optedIn,
+          optOutCalls: window.__posthogMockState.optOutCalls
+        };
+      } finally {
+        Storage.prototype.setItem = originalSetItem;
+      }
+    });
+    assert.equal(storageFailure.storedChoice, null,
+      "A stale saved grant must be removed when the denial write fails.");
+    assert.equal(storageFailure.effectiveChoice, "denied",
+      "An in-memory denial must override stale storage for the current session.");
+    assert.equal(storageFailure.optedIn, false,
+      "A failed denial write must still leave the SDK opted out.");
+    assert.ok(storageFailure.optOutCalls >= 2,
+      "The failed-storage denial path must explicitly opt out again.");
   }
   assert.equal(await page.locator("#userInput").getAttribute("aria-label"), "Message your squad");
 
