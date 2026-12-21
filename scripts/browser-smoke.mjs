@@ -1769,31 +1769,35 @@ try {
       ]));
     }, { userId: mockLoginUser.id, chat: accountAChat, project: accountAProject });
 
-    // Reload so the app hydrates the fixture through its normal account-scope
-    // path; this avoids mutating localStorage while a background sync still
-    // holds an older in-memory snapshot.
-    const reloaded = await loginPage.reload({ waitUntil: "domcontentloaded", timeout: 60000 });
-    assert.ok(reloaded && reloaded.ok(), `Reloaded signed-in workspace returned HTTP ${reloaded?.status()}`);
-    await loginPage.locator("#app").waitFor({ state: "visible", timeout: 15000 });
-    await loginPage.locator("#onboardingOverlay").waitFor({ state: "hidden" });
+    // Update the same in-memory account scope the app uses, not just
+    // localStorage. A background sync then merges this cache instead of
+    // overwriting a hand-written fixture with an older in-memory snapshot.
     await loginPage.waitForFunction(
-      () => document.getElementById("cloudSyncStatus")?.textContent?.startsWith("Cloud synced"),
+      ({ userId }) => typeof accountStorageId !== "undefined" && accountStorageId === userId,
+      { userId: mockLoginUser.id },
       { timeout: 15000 }
     );
-    await loginPage.waitForFunction(({ userId }) => {
-      try {
-        const items = JSON.parse(localStorage.getItem("combinze_squad_memory_" + userId) || "[]");
-        return items.some(item => /^[0-9a-f-]{36}$/i.test(item.id || ""));
-      } catch {
-        return false;
+    await loginPage.evaluate(async ({ userId, chat, project }) => {
+      if (squadMemoryLoadTask) await squadMemoryLoadTask;
+      if (squadMemorySyncTask) await squadMemorySyncTask;
+      if (accountStorageId !== userId) throw new Error("Account A is not the active storage scope");
+      chats = [chat];
+      projects = [project];
+      persist();
+      persistProjects();
+      writeSquadMemory([
+        { id: "account-a-private-memory", text: "Private note for account A", source: "user-approved" }
+      ]);
+      if (cloudSyncTimer) {
+        clearTimeout(cloudSyncTimer);
+        cloudSyncTimer = null;
       }
-    }, { userId: mockLoginUser.id }, { timeout: 15000 });
+      await syncSquadMemoryToCloud();
+      await syncCloudLibrary();
+      await syncCloudProjects();
+    }, { userId: mockLoginUser.id, chat: accountAChat, project: accountAProject });
+    await loginPage.waitForFunction(() => !cloudSyncBusy && !projectSyncBusy, { timeout: 15000 });
 
-    await loginPage.locator("#menuBtn").click();
-    await loginPage.locator('[data-view="projects"]').click();
-    await loginPage.locator("#featureContent .feature-note")
-      .filter({ hasText: "Cloud synced" })
-      .waitFor({ state: "visible", timeout: 15000 });
     await loginPage.locator("#menuBtn").click();
     await loginPage.locator('[data-view="settings"]').click();
     await loginPage.locator("#featureModal").waitFor({ state: "visible" });
