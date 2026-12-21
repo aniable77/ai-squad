@@ -33,6 +33,13 @@
     return;
   }
   window.COMBINZE_ANALYTICS_AVAILABLE = true;
+  window.__COMBINZE_POSTHOG_PAGEVIEW_SENT = false;
+  window.combinzeCaptureAnalyticsPageviewOnce = function (client) {
+    if (window.__COMBINZE_POSTHOG_PAGEVIEW_SENT) return;
+    window.__COMBINZE_POSTHOG_PAGEVIEW_SENT = true;
+    const target = client || window.posthog;
+    if (target && typeof target.capture === "function") target.capture("$pageview");
+  };
   (function(t,e){
     var o,n,p,r;
     if (!e.__SV && !(window.posthog && window.posthog.__loaded)) {
@@ -85,13 +92,14 @@
     capture_pageleave: true,
     capture_performance: { web_vitals: true },
     autocapture: false,
+    advanced_disable_flags: true,
     opt_out_capturing_by_default: true,
     loaded: function (client) {
       let choice = null;
       try { choice = localStorage.getItem("combinze_analytics_consent_v1"); } catch (error) {}
       if (choice === "granted") {
         client.opt_in_capturing({ captureEventName: false });
-        client.capture("$pageview");
+        window.combinzeCaptureAnalyticsPageviewOnce(client);
       } else {
         client.opt_out_capturing();
       }
@@ -1449,7 +1457,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 </div>
 <section class="analytics-consent" id="analyticsConsentBanner" role="dialog" aria-labelledby="analyticsConsentTitle" aria-describedby="analyticsConsentDescription" hidden>
  <h2 id="analyticsConsentTitle">Optional analytics</h2>
- <p id="analyticsConsentDescription">Combinze can send PostHog page visits, performance measurements, and a small set of feature-use counts. If you are signed in, events may be linked to your Combinze account ID. These events are designed not to include chat text or attachment contents. Analytics stays off unless you choose to allow it. You can change your choice later in Settings.</p>
+ <p id="analyticsConsentDescription">Combinze can send PostHog page visits, performance measurements, and a small set of feature-use counts. If you are signed in, events may be linked to your Combinze account ID. PostHog may also process your IP address to infer approximate location. The reviewed custom events do not include chat text or attachment contents. Analytics stays off unless you choose to allow it, and you can change your choice later in Settings.</p>
  <div class="analytics-consent-actions">
   <button type="button" class="primary" id="analyticsAllowButton">Allow optional analytics</button>
   <button type="button" id="analyticsDenyButton">No thanks</button>
@@ -1484,9 +1492,9 @@ async function setAnalyticsConsent(choice) {
     try {
       const { data } = await authClient.auth.getSession();
       if (data.session?.user?.id) window.posthog.identify(data.session.user.id);
-      window.posthog.capture("$pageview");
+      window.combinzeCaptureAnalyticsPageviewOnce(window.posthog);
     } catch (error) {
-      window.posthog.capture("$pageview");
+      window.combinzeCaptureAnalyticsPageviewOnce(window.posthog);
     }
   } else {
     window.posthog.opt_out_capturing();
