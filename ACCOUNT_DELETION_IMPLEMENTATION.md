@@ -196,3 +196,35 @@ The D1 operation ledger intentionally stores only a purpose-prefixed hash of the
 **Do not manually delete, release, or rewrite an `auth_delete_pending` or `needs_reconciliation` operation based only on its operation reference.** Before production release, the account owner/operator must approve a privacy-reviewed correlation mechanism that lets an authorized operator identify the exact Auth subject for a specific operation without exposing credentials or putting secrets in logs. The operator runbook must then specify independent Auth-state verification, D1 cleanup/operation-state verification, evidence capture, second-person review, and a tested resolution procedure for each possible outcome. Add automated tests for the chosen reconciliation path before enabling production deletion.
 
 This is an unresolved release blocker, not an instruction to make manual database edits.
+
+
+## Draft production rollout and rollback sequence — not authorized
+
+This is a review artifact only. It does not authorize production changes and must be approved by the responsible adult/account owner/operator before execution.
+
+### Preconditions
+
+- Resolve and test the operator-reconciliation identity gap described above.
+- Approve completed-operation retention and unresolved-operation handling.
+- Complete the second hosted acceptance against the currently deployed session-bound staging Worker.
+- Complete supported OAuth sign-in freshness coverage.
+- Review PR #185 at its exact final head, approve the release, and confirm a second operator is available for the change and rollback review.
+
+### Proposed rollout order
+
+1. Record the current production Worker version, bindings, D1 database ID, and migration inventory as the rollback baseline.
+2. Apply only `0005_account_deletion_operations.sql` to the production D1 database after reviewing the migration against the live schema. Do not apply staging-only migration `0006_account_deletion_rate_limits.sql`; production uses its existing `CHAT_LIMITER`.
+3. Through the approved Cloudflare secret manager, configure the exact production `SUPABASE_URL`, the matching production publishable key, and `SUPABASE_SERVICE_ROLE_KEY` as a protected secret. Do not expose the service-role value in logs, shell history, source control, screenshots, or chat.
+4. Deploy the reviewed production Worker source while preserving the existing AI, `CHAT_LIMITER`, `IMAGE_LIMITER`, and `USAGE_DB` bindings. Verify the deployed version and bindings after deployment.
+5. Run non-destructive acceptance only: verify foreign-origin rejection, exact-confirmation rejection, missing/invalid bearer rejection, admin protection through mocked tests, and fail-closed behavior with missing configuration. Do not delete a real customer account as a production smoke test.
+6. Enable the UI only after the backend guards and monitoring are confirmed. Monitor error rates and operation states; any `auth_delete_pending` or `needs_reconciliation` record must trigger the approved operator process, not an automatic retry or lock release.
+
+### Proposed rollback order
+
+1. Disable new deletion requests immediately by removing the production `SUPABASE_SERVICE_ROLE_KEY` binding (or otherwise disabling the deletion route through an approved fail-closed switch) and verify the route returns an unavailable response before any D1 cleanup or Auth call.
+2. Revert the production Worker to the recorded prior version while preserving existing AI, limiter, and usage bindings.
+3. Keep `account_deletion_operations` and all unresolved rows intact. Do not drop migration 0005, clear the operation ledger, or release locks as part of rollback.
+4. Have the authorized operator reconcile every in-flight operation using the separately approved identity-correlation procedure before any retry, manual status change, or later re-enable.
+5. Re-enable only after the cause is fixed, regression checks pass, a second operator reviews the change, and the account owner explicitly authorizes it.
+
+The rollout and rollback order must be checked against the exact Cloudflare deployment mechanism and account controls in use at release time. This draft is not a substitute for an operator's change-management approval.
