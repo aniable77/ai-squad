@@ -24,6 +24,9 @@ function createHarness(options = {}) {
   const db = {
     prepare(sql) {
       return {
+        async first() {
+          return await this.bind().first();
+        },
         bind(...values) {
           return {
             sql,
