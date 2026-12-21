@@ -654,3 +654,12 @@ A read-only inspection of deployed `combinze-agent-router` settings and secret n
 - No secret values were retrieved or displayed.
 
 This separates active client-side analytics collection from the not-yet-configured admin analytics integration, and confirms that payment processing is not activated in the production router.
+
+
+## Security release blocker — public Supabase table privileges — 2026-12-21
+
+A read-only production check found that RLS ownership policies were present but direct PostgreSQL table privileges were too broad: anon and authenticated both held table-level TRUNCATE on Squad Memory, and authenticated held TRUNCATE on conversations and projects. The postgres default ACL also granted broad non-row-level privileges to both client roles on future public tables. Because TRUNCATE bypasses RLS, this is a **critical release blocker**. No production data was changed.
+
+The same privilege hardening was applied to the empty `combinze-staging` database and verified: anon has no privileges on the four app tables; authenticated keeps ordinary CRUD only on conversations/projects/squad_memories and SELECT only on admin_members; TRUNCATE is false for both roles; and postgres default privileges no longer grant to anon/authenticated. Existing RLS policies remain intact.
+
+PR #186 now contains the production migration and CI validator. The migration remains unapplied in production pending responsible-operator review and approval. Do not close the security checklist or approve beta launch until production grants and defaults are rechecked after the authorized migration and controlled two-user RLS tests pass.
