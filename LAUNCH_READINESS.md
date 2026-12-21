@@ -809,3 +809,17 @@ For draft PR #186 head `ba40f6b6c4d34fd2515d7651d1a0dd208f1f3bfd`:
 - Chromium Playwright browser smoke suite: **passed**, run [50896227124](https://github.com/aniable77/ai-squad/actions/runs/50896227124).
 - The previous memory-ID test expectation was corrected to verify that Account A's note content remains isolated while its legacy ID is normalized to a UUID.
 - These are CI and mocked-browser checks; they do not apply the production database migration, complete real Google OAuth, prove cross-device sync, or deploy the updated Worker.
+
+
+## Six-item beta checklist — consolidated status as of 2026-12-21
+
+| # | Gate | Status | Evidence / remaining work |
+|---|---|---|---|
+| 1 | Real AI-provider testing | **Partially verified** | 13 live Workers AI inference calls passed across four specialists, All Four first-round plus peer-review calls, and Think-mode Qwen. Real app-to-isolated-Worker acceptance remains outstanding; the currently deployed production router still has the older greeting guard. |
+| 2 | Account and cloud-sync acceptance | **Open** | Staging Supabase schema and owner-scoped RLS were inspected. Staging has zero test users and zero app rows. Needs operator-managed staging OAuth plus two controlled accounts and a real sync/switch acceptance run. |
+| 3 | Formal security review | **Open — high-priority finding** | Production `squad_memories` has excessive direct `anon` table grants including `TRUNCATE`, with broad future-table defaults for `postgres` and `supabase_admin`. Least-privilege migration and CI validator are in the draft branch but not applied to production. Auth leaked-password protection also remains disabled. |
+| 4 | Analytics setup | **Partially configured** | PostHog receives pageviews, Web Vitals, Combinze chat metadata, and identify events. Authorized URLs and internal/test-user filters still need operator confirmation; reverse proxy is absent. Autocapture remains disabled as a deliberate data-minimization choice. |
+| 5 | Billing | **Open** | One-time optional support contributions have no payment flow. Separate PR #1 is only a monthly subscription scaffold and lacks mounted routes, pricing UI, entitlement enforcement, full webhook/payment lifecycle, and test-mode acceptance. Any merchant/pricing/payment setup requires the responsible adult/operator. |
+| 6 | Legal/operator review and release approval | **Open** | No public Privacy or Terms page is included in the Pages allowlist. Operator identity, minimum age/guardian requirements, retention, provider/log disclosures, account-deletion limits, and legal approval remain unresolved. |
+
+**Release state:** PR #186 remains draft, unmerged, and undeployed. Latest completed frontend validation and Chromium browser smoke checks passed on the preceding code checkpoint. No production Worker deployment, production Supabase migration/privilege change, OAuth configuration change, live payment setup, or public legal-page publication has been performed.
