@@ -29,7 +29,7 @@ const checks = [
   ["requires explicit Supabase publishable key from Worker environment", worker.includes("env.SUPABASE_PUBLISHABLE_KEY") && worker.includes("apikey:publishableKey")],
   ["pins production account deletion to the exact Combinze Supabase project", worker.includes('const COMBINZE_PRODUCTION_SUPABASE_URL="https://xijmhboevhtjqlirdsoc.supabase.co"') && worker.includes("supabaseUrl!==COMBINZE_PRODUCTION_SUPABASE_URL")],
   ["verified Supabase session", worker.includes('supabaseUrl+"/auth/v1/user"')],
-  ["fresh authentication requirement", worker.includes("now-authTime>300") && worker.includes("user.last_sign_in_at") && worker.includes("tokenAuthTime??verifiedSignInTime") && worker.includes("Never fall back to iat")],
+  ["session-bound fresh authentication requirement", worker.includes("now-authTime>300") && worker.includes("claims.amr") && worker.includes("claims.session_id") && worker.includes("entry.method!==\"token_refresh\"") && worker.includes("Never fall back to iat")],
   ["service-role secret guard", worker.includes("SUPABASE_SERVICE_ROLE_KEY")],
   ["D1 cleanup binding guard", worker.includes('if(!env.USAGE_DB||typeof env.USAGE_DB.batch!=="function")return json({error:"Account deletion is temporarily unavailable."},503,origin)')],
   ["per-user request limiter", worker.includes('"account-delete:"+user.id')],
