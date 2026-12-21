@@ -204,3 +204,27 @@ At PR head `ae93b76e7ebff1465b5acd4a6fefdf5671ad06d7`, both required workflow jo
 **Scope of the browser check:** it is UI/regression coverage only. It does not create a hosted Auth user, send a real Supabase Auth Admin DELETE, or prove a hosted Auth deletion and D1 cleanup end to end. The staging Auth inventory still reports zero users. No real deletion request was sent, no staging or production user account was deleted, and production configuration/data remain untouched.
 
 PR #185 must remain draft until a disposable non-admin staging Auth user is created and used with a fresh staging session to complete the hosted acceptance checklist above, and the operator decisions for unresolved-operation reconciliation and pseudonymous operation-row retention are documented.
+
+
+## Hosted staging Auth deletion acceptance completed (2026-12-21)
+
+This section supersedes prior statements above that say hosted disposable-account acceptance has not been completed.
+
+A disposable non-admin account was created in the isolated Supabase project `combinze-staging` (`dkpxnlfzmpbszodjfljl`) and authenticated through the dedicated staging Worker acceptance page. The page keeps the access token in memory only. The first attempt exposed a freshness-check incompatibility: the access token did not include an `auth_time` claim. The Worker was corrected to prefer `auth_time` when present and otherwise use `last_sign_in_at` returned by the server-verified Supabase `/auth/v1/user` response. It does not fall back to JWT `iat`, which could incorrectly treat a refreshed old session as a new sign-in.
+
+The updated branch added tests for fresh and stale server-verified `last_sign_in_at` fallback. GitHub Actions on PR head `a46b4612986e340ca3a67d1b39daecb5183911b7` completed successfully:
+- Frontend validation: 33/33 core Worker tests and 21/21 regression guards passed; live staging health and route-guard checks passed.
+- Browser smoke: passed, including signed-in deletion UI and reconciliation handling with intercepted synthetic service responses.
+
+The disposable hosted acceptance page then reported **“Staging disposable account deletion was confirmed.”** Independent read-only verification immediately afterward confirmed:
+- Staging Supabase `auth.users` count: **0** (the disposable user is absent).
+- Staging Supabase `conversations`, `projects`, `squad_memories`, and `admin_members` row counts: **0** each.
+- Staging D1 `account_daily_messages` and `feedback_submissions` row counts: **0** each.
+- Staging D1 operation ledger: **1** row with status `complete`.
+- Staging D1 rate-limit ledger: **1** row remains for the fixed-window rate limit; this is operational rate-limit state, not user conversation/content data.
+
+The successful operation status is written only after the Worker confirms the Auth Admin deletion response and its D1 completion transition. This is the first hosted end-to-end disposable Auth deletion acceptance for this branch. It does not establish erasure from backups, provider logs, or already-issued access tokens, and it does not test every failure/recovery path against hosted Supabase. D1 concurrency and rollback have separate synthetic-only acceptance evidence above.
+
+A read-only production Auth inventory still reports **2** production Auth users. No production account was targeted or deleted; the production Worker, Supabase schema/configuration, D1 database, and secrets were not changed by this acceptance run.
+
+PR #185 remains open and in draft. Do not merge or deploy to production until the responsible adult/operator reviews the evidence, confirms the unresolved-operation reconciliation procedure and operation-row retention period, and approves the production release/rollback plan.
