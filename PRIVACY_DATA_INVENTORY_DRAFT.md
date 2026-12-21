@@ -160,3 +160,26 @@ A read-only review of the current PR branch's `index.html` and `scripts/validate
 - Therefore, the current code is **configuration-gated**, but not **user-consent-gated**: supplying the production build values is enough to start the configured analytics collection.
 
 This is a source-code finding, not a legal conclusion. Given the intended broad audience, do not treat a project setting or the PostHog AI-processing approval flag as a substitute for a reviewed user choice, disclosure, and age-appropriate privacy approach. Before production analytics is enabled, the responsible adult/operator and qualified privacy reviewer should decide the required consent model and approve the user-facing wording. Until then, keep analytics disabled in production builds or add a reviewed consent gate before initializing the SDK. The privacy validator should then enforce the chosen behavior.
+
+
+## Consent-first analytics implementation proposal — current PR #186 source — 2026-12-21
+
+This section supersedes the earlier source-review statement that the beta branch contained no consent gate. It describes proposed code on the open draft beta PR only; it does **not** describe the deployed production Pages build.
+
+- The PR branch now initializes PostHog with `opt_out_capturing_by_default: true`, disables automatic pageview capture, and disables unused feature-flag fetching. The SDK is loaded in an opted-out state. A pageview is queued manually only after an explicit allow choice.
+- On first use, the app shows an optional analytics choice with Allow and No thanks. No choice means opted out. The decision is stored in the browser under `combinze_analytics_consent_v1`; users can change it later from Settings.
+- A denial/withdrawal resets the PostHog identity first and then reapplies the explicit opt-out. On sign-out, the SDK identity is reset and the locally saved choice is reapplied; the prior account identity is not carried to a later account.
+- The consent copy discloses that PostHog may process IP data to infer approximate location. This is important because the live project currently reports `anonymize_ips=false` and its event schema includes GeoIP-derived location fields. Do not describe analytics as anonymous or location-free.
+- Once opted in, the intended limited event set remains pageviews, page leaves, Web Vitals, and the reviewed metadata-only custom events. Custom properties remain login method, specialist count, attachment-present boolean, and Maker-mode boolean. No chat text, prompt, attachment bytes, credential, or email field is in the reviewed custom event allowlist. Signed-in identity is set only after consent.
+- DOM autocapture and session recording remain disabled. The project still reports `capture_console_log_opt_in=true`, but runtime console collection remains unconfirmed because the browser init does not explicitly enable it and project remote config may affect SDK behavior.
+- The browser consent choice is origin-local in localStorage, not a cross-device or cross-hostname consent system. Staging does not receive PostHog credentials, so it should fail closed with analytics unavailable/off.
+
+The current PostHog docs recommend initializing opted out and applying the visitor's allow/deny choice through the SDK controls. They also state that `reset()` clears consent state; therefore the branch resets identity first, then reapplies the saved choice. References:
+- https://posthog.com/docs/privacy/data-collection
+- https://posthog.com/docs/libraries/js/1.x.x
+
+### Verification and release status
+
+The proposed consent implementation has an expanded static validator and Chromium browser coverage for initial no-choice state, denial, enabling from Settings, withdrawal from Settings, and one-shot pageview handling. The latest full workflow run on the exact current head must still be checked before calling this validated. PR #186 remains open and draft, unmerged, and undeployed. No live PostHog settings, cohorts, production secrets, or production deployment were changed.
+
+This implementation is an engineering proposal, not a legal conclusion. The responsible adult/operator and qualified privacy reviewer must still approve the audience/age approach, consent model, exact wording, data retention, provider terms, and remaining project configuration before production enablement.
