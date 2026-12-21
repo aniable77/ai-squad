@@ -221,3 +221,21 @@ Official setup references:
 - Supabase redirect URL guide: https://supabase.com/docs/guides/auth/redirect-urls
 
 **Current blocker:** the software and hosted staging preview are ready for the operator's OAuth setup, but provider configuration and two controlled identities have not been verified through the connected read interface. No live Google sign-in has been accepted. Until the operator-managed setup and Sections A–D pass, real cloud sync and two-user RLS acceptance remain open.
+
+
+## Fresh hosted staging and isolation recheck — 2026-12-21
+
+A read-only Cloudflare inspection after the latest staging deploy confirmed:
+
+- The stable Pages origin is `https://combinze-staging.pages.dev`. The current successful Pages production deployment is `af5e5076-e61a-4aba-9bfe-41ba30e917bd`, at `https://af5e5076.combinze-staging.pages.dev`, created 2026-12-21 23:14:44 UTC from commit `4f747802637e3eefa923338887a7115c74261e38` ("Publish validated beta with performance telemetry disabled").
+- The Pages project has no custom domains. Its Preview and Production environment variable maps are empty; neither contains `POSTHOG_PROJECT_TOKEN` nor `POSTHOG_API_HOST`. Cloudflare Web Analytics tag/token are also unset. This supports the expected fail-closed staging behavior; it is not evidence that production PostHog has been turned off.
+- The deployed HTML source at that commit contains the deferred consent-first PostHog loader, keeps `capture_performance: false`, disables console-log capture and DOM autocapture, and requires a saved/granted choice before SDK initialization. Since no PostHog credentials are injected into this Pages project, the app reports analytics unavailable and should not load the SDK or contact PostHog.
+- The staging Worker reports `RUNTIME_ENV=staging`. Its current `ALLOWED_ORIGINS` includes the stable Pages origin and local CI preview origin. It also retains an older preview origin (`https://a4636c34.combinze-staging.pages.dev`); the newest deployment's preview alias is `https://af5e5076.combinze-staging.pages.dev`. The stable origin is allowed and is the intended operator-facing URL. The older preview allowlist entry should be reviewed and removed when the operator confirms no workflow still depends on it; no CORS binding was changed in this inspection.
+- The latest source commit deployed to Pages is separate from the latest PR #186 head. The PR contains the corrected consent description ("performance measurements and session recordings are currently off") and a validator for that copy, but this correction has not been deployed to this Cloudflare Pages revision. The current staging build has no analytics credentials, so the optional-analytics banner is not shown; keep the text correction in the next approved staging build.
+- The last recorded hosted browser smoke passed guest-mode operation, a 390px viewport overflow check, staging Worker usage HTTP 200, zero production-origin requests, and zero PostHog requests. That earlier run is not a browser re-test of the newer Pages deployment above. Run the hosted smoke again against the current stable origin before treating this exact deployment as freshly browser-accepted.
+
+This is a read-only deployment/configuration check. No Cloudflare Pages deployment, Worker binding, Pages variable, OAuth provider, Supabase Auth redirect, or production resource was changed.
+
+### Remaining owner-managed OAuth prerequisite
+
+The current stable staging origin and the exact callback information documented above are ready for the responsible operator to configure in the staging-only Google OAuth client and staging Supabase Auth settings. Provider configuration and two disposable identities are still not independently verified. Do not use production OAuth credentials or create test accounts in the production project.
