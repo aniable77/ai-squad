@@ -40,3 +40,18 @@ jobs:
           else
             echo 'Staging account deletion Worker tests are not part of this revision; skipped.'
           fi
+
+      - name: Verify deployed staging account deletion health
+        run: |
+          node --input-type=module <<'NODE'
+          const endpoint = "https://combinze-account-deletion-staging.reedyjhaddon.workers.dev/health";
+          const response = await fetch(endpoint, { headers: { "Cache-Control": "no-cache" } });
+          if (!response.ok) throw new Error(`Staging health endpoint returned HTTP ${response.status}`);
+          const health = await response.json();
+          const required = ["deletionEnabled", "supabaseConfigured", "serviceRoleConfigured", "databaseConfigured", "rateLimitConfigured", "productionSupabaseBlocked"];
+          const missing = required.filter((key) => health[key] !== true);
+          if (health.status !== "staging-only" || missing.length) {
+            throw new Error("Staging Worker health check failed: " + JSON.stringify({ status: health.status, missing }));
+          }
+          console.log("Staging Worker health passed: isolated Supabase, secret binding, D1, and rate limiter are configured.");
+          NODE
