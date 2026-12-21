@@ -41,6 +41,27 @@ if (!html.includes("capture_pageview: false") ||
     !html.includes("capture_performance: { web_vitals: true }")) {
   fail("pageviews must be emitted manually only after analytics consent; retain pageleave/Web Vitals as the limited baseline");
 }
+const consentStart = html.indexOf("async function setAnalyticsConsent");
+const consentEnd = html.indexOf("function showAnalyticsConsentIfNeeded", consentStart);
+const consentHandler = consentStart >= 0 && consentEnd > consentStart
+  ? html.slice(consentStart, consentEnd)
+  : "";
+const denialReset = consentHandler.indexOf("window.posthog.reset()");
+const denialOptOut = consentHandler.indexOf("window.posthog.opt_out_capturing()");
+if (denialReset < 0 || denialOptOut < 0 || denialReset > denialOptOut) {
+  fail("withdrawing consent must reset identity first, then persist the opt-out choice");
+}
+const signedOutStart = html.indexOf('} else if (event === "SIGNED_OUT") {');
+const signedOutEnd = html.indexOf("\n    }", signedOutStart);
+const signedOutHandler = signedOutStart >= 0 && signedOutEnd > signedOutStart
+  ? html.slice(signedOutStart, signedOutEnd)
+  : "";
+if (!signedOutHandler.includes("window.posthog.reset()") ||
+    !signedOutHandler.includes('getAnalyticsConsent() === "granted"') ||
+    !signedOutHandler.includes("window.posthog.opt_in_capturing({ captureEventName: false })") ||
+    !signedOutHandler.includes("window.posthog.opt_out_capturing()")) {
+  fail("sign-out must reset identity and then reapply the saved analytics consent choice");
+}
 if (!html.includes("opt_out_capturing_by_default: true") ||
     !html.includes("advanced_disable_flags: true") ||
     !html.includes("window.combinzeCaptureAnalyticsPageviewOnce") ||
