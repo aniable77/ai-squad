@@ -124,6 +124,35 @@ This is an operator-only draft. It must be reviewed and approved by the responsi
 
 **Stop conditions:** no environment match, no unique user-key match, missing audit evidence, missing second-person approval, or any uncertainty about whether Auth deletion may have succeeded. In these cases, leave the operation locked and escalate; do not improvise a state transition.
 
+## Draft production release and rollback procedure — approval required
+
+This is a planning document, not deployment authorization. A responsible adult/account owner/operator and a second reviewer must approve the production change window, schema change, protected-secret configuration, rollback owner, and support coverage.
+
+### Before any production change
+
+1. Record the current production Pages revision, Cloudflare Worker script version, Worker settings/bindings, production D1 database ID, and Supabase migration inventory. Store the rollback snapshot in the approved private operations location, not in Git or chat.
+2. Take and verify an approved backup/export of the production D1 database before applying migration 0005. Do not apply staging-only migration 0006 to production; the production Worker uses its existing CHAT_LIMITER binding.
+3. Confirm the production Worker source still pins to exactly the Combinze production Supabase URL and has no fallback to staging. Use only the production project's matching publishable key and a protected production service-role secret from the approved secret manager.
+4. Apply migration 0005 only after backup verification. Confirm the operation table exists and has the expected constraints. Do not create or copy user fixtures in production.
+5. Configure and verify the production Worker bindings without printing secret values. Keep the previous Worker version and all previous bindings available for rollback.
+
+### Enable and verify
+
+1. Deploy the reviewed Worker version and verify its production bindings and script version. Do not assume publishing the frontend also deploys the Worker.
+2. Run only non-destructive route checks in production: foreign origin must be rejected (403), incorrect confirmation must be rejected (400), and a missing bearer session must be rejected (401). Verify these checks stop before D1 cleanup or Auth Admin DELETE.
+3. Publish the matching frontend only after the backend configuration and non-destructive guards are confirmed. Do not run a successful deletion request against a real customer account as a smoke test.
+4. Monitor error rate, 428 freshness rejections, 409 operation-lock conflicts, 429 rate limits, 5xx responses, and any operation rows left in started/auth_delete_pending/needs_reconciliation. An authorized operator must review unresolved operations before further retry decisions.
+
+### Rollback
+
+1. Stop new exposure by reverting the frontend to the previously recorded Pages revision and/or disabling the Delete account settings action.
+2. Make the Worker fail closed. Prefer reverting to the recorded previous Worker version; alternatively remove the account-deletion production configuration and protected service-role secret through the approved secret manager so the route cannot pass its configuration guard. Do not paste or print secret values.
+3. Do not drop migration 0005, delete operation rows, clear rate-limit state, or release unresolved locks as part of rollback. Preserve the D1 ledger for reconciliation and audit.
+4. Reconcile all operation rows in started, auth_delete_pending, or needs_reconciliation before any re-enable. Confirm each target's Auth state and linked D1 cleanup state using the approved operator procedure and second-person review.
+5. Keep the feature disabled until the code/configuration issue is corrected, the full CI suite passes, the current session-bound policy passes a repeat hosted staging acceptance, and the owner/operator signs off again.
+
+**Rollback stop conditions:** any uncertain Auth DELETE outcome, missing operation ledger, inability to read the current Worker version/settings, unverified D1 backup, or disagreement between Auth and D1 state. Leave the endpoint disabled and escalate. Do not restore a deleted user or reconstruct account data as an improvised rollback.
+
 ## Remaining release gates — production stays untouched
 
 1. **Adult/operator review and approval.** A responsible adult account owner/operator must review the code, data-handling scope, release plan, and production rollback plan before any production change. Do not ask a minor to provision or paste privileged production credentials.
