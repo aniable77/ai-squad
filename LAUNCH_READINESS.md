@@ -1008,3 +1008,20 @@ The one-shot smoke [50902924396, attempt 2](https://github.com/aniable77/ai-squa
 This completes the live provider acceptance for the **current PR-branch Worker source in isolated staging**: specialist routing, brief greetings, latest-message priority, Think mode, and image generation. It does not deploy any of these changes to production. The smoke used synthetic prompts and no user accounts or production data. The five-cent daily test budget remains configured on the separate staging D1; read back its current amount before any further live calls.
 
 The current smoke does not invoke the staged username-signup Edge Function. Its source read-back previously confirmed the disabled flag and 403 branch precede Auth Admin account creation, but an HTTP request-level test remains separate and is not claimed as passed here.
+
+
+## Strict greeting, current staging guard, and signup HTTP acceptance — 2026-12-21
+
+Staging Worker was redeployed from the current PR branch with the immutable production project/key guard and exact staging-only runtime bindings. The latest successful one-shot smoke [50905146657](https://github.com/aniable77/ai-squad/actions/runs/50905146657) passed on the PR source after the greeting limit was tightened:
+
+- All four real specialist greetings returned exactly 7 words and passed the 3–10 word assertion.
+- Stale assistant introduction context did not override the latest request; the math check returned 81.
+- Real Qwen Think-mode inference succeeded.
+- Real image generation succeeded and returned a non-empty JPEG data URL.
+- Router health and isolated D1 usage before/after succeeded.
+- The staging Supabase `username-signup` Edge Function returned HTTP 403 with the explicit beta-pause message. This request targeted only staging and did not create a user.
+- The smoke verified the staged Worker environment guard and only uses synthetic guest content, staging Supabase, and dedicated D1.
+
+The Edge Function source also uses project-specific CORS: the dedicated staging project is allowed only from the local preview origin, while the production project retains its production Pages origin. The staged function was read back active after deployment; the pause branch still precedes Auth Admin createUser.
+
+This completes staging-side verification of the signup pause. It does **not** deploy the server-side pause to production, whose live Edge Function remains version 3 until an authorized operator deploys the reviewed source. The latest code changes are still in draft PR #186.
