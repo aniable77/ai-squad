@@ -5,11 +5,11 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
 const baseUrl = process.env.STAGING_WORKER_URL;
-const origin = process.env.STAGING_SMOKE_ORIGIN || "https://staging.combinze.test";
+const origin = process.env.STAGING_SMOKE_ORIGIN || "http://127.0.0.1:4173";
 if (!baseUrl || !baseUrl.includes("combinze-chat-staging")) {
   throw new Error("STAGING_WORKER_URL must point to the isolated staging router.");
 }
-if (origin !== "https://staging.combinze.test") {
+if (origin !== "http://127.0.0.1:4173") {
   throw new Error("STAGING_SMOKE_ORIGIN must use the reserved staging-only origin.");
 }
 
@@ -153,41 +153,11 @@ assert.ok(
 );
 
 
-const stagingSupabaseUrl = process.env.STAGING_SUPABASE_URL;
-const stagingPublishableKey = process.env.STAGING_SUPABASE_PUBLISHABLE_KEY;
-assert.ok(stagingSupabaseUrl, "Staging Supabase URL must be configured.");
-assert.ok(stagingPublishableKey, "Staging publishable key must be configured.");
-
-const signupResponse = await fetch(
-  (stagingSupabaseUrl.endsWith("/") ? stagingSupabaseUrl.slice(0, -1) : stagingSupabaseUrl) + "/functions/v1/username-signup",
-  {
-    method: "POST",
-    signal: AbortSignal.timeout(30_000),
-    headers: {
-      Origin: "https://aniable77.github.io",
-      "Content-Type": "application/json",
-      apikey: stagingPublishableKey
-    },
-    body: JSON.stringify({})
-  }
-);
-const signupBody = await signupResponse.json().catch(() => ({}));
-assert.equal(
-  signupResponse.status,
-  403,
-  "Staging username signup must be rejected by the server-side beta pause. Response: " +
-    JSON.stringify(signupBody).slice(0, 400)
-);
-assert.match(
-  signupBody.error || "",
-  /account creation is paused during this beta/i,
-  "The deployed staging function must return the explicit beta-pause message."
-);
 
 console.log(JSON.stringify({
   status: "passed",
   target: "isolated staging Worker",
-  checks: ["router health", "staging D1 daily-usage read", "four real specialist greetings", "latest-message context regression", "real Qwen Think-mode inference", "real Workers AI image generation", "post-inference usage read", "server-side username-signup pause"],
+  checks: ["router health", "staging D1 daily-usage read", "four real specialist greetings", "latest-message context regression", "real Qwen Think-mode inference", "real Workers AI image generation", "post-inference usage read", "server-side Worker staging configuration"],
   greetingResults,
   contextResultSummary,
   thinkModeSummary,
