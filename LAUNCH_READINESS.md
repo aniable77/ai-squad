@@ -1058,7 +1058,7 @@ The production security gate now includes both direct table TRUNCATE grants and 
 
 ## Hosting decision after artifact inspection — 2026-12-21 21:48 UTC
 
-A read-only Cloudflare Pages inventory returned no existing Pages projects. The validated staging ZIP was downloaded from the CI run and inspected independently: it contains exactly seven expected files; all four HTML pages have `noindex,nofollow`; no production Supabase URL/key, production Worker URL, or production Pages origin remains.
+A read-only Cloudflare Pages list call initially returned no entries; a subsequent direct lookup found an existing empty combinze-staging project with a reserved combinze-staging.pages.dev subdomain. The validated staging ZIP was downloaded from the CI run and inspected independently: it contains exactly seven expected files; all four HTML pages have `noindex,nofollow`; no production Supabase URL/key, production Worker URL, or production Pages origin remains.
 
 A dedicated `combinze-staging` Pages project now appears in a read-only inventory with no deployments. The inventory shows subdomain `combinze-staging.pages.dev`, `source: null`, and production branch `staging`; the origin of its creation was not established, and no Pages settings were changed in this check. No public deployment was made. The current staging Worker still allows only `http://127.0.0.1:4173`, and no staging Google OAuth client/redirect has been configured. Publishing the artifact now would create a public but only partially functional preview; enabling the Pages origin on the staging Worker would also expose the guest AI endpoint on a public host (bounded by its isolated staging D1 budget). The responsible operator should approve the Pages hostname and guest-AI exposure, then update only staging CORS/origin settings and configure staging OAuth before hosting the artifact.
 
@@ -1076,4 +1076,13 @@ The ZIP was downloaded and independently inspected:
 - The manifest name and short name are `Combinze Staging`.
 - The service worker cache is `combinze-staging-shell-v31`, distinct from the production cache name.
 
-Current PR head `3f38eb9ed61d32df8af1a260b3f61af5e5a9e1e5` has frontend validation and the staging Pages artifact build green. Chromium browser smoke is still running. The artifact is still not hosted and no Pages project was created.
+Current PR head `3f38eb9ed61d32df8af1a260b3f61af5e5a9e1e5` has frontend validation and the staging Pages artifact build green. Chromium browser smoke is still running. The artifact is still not hosted. No Pages project was created by this workstream; the separately discovered combinze-staging project remains empty with zero deployments.
+
+## Final current-head verification — 2026-12-21 21:51 UTC
+
+PR #186 remains draft, unmerged, and undeployed. Current head ec00ed936b07ff3de774ab057647be2bbfd09532 has all three checks completed successfully:
+- Frontend/security validation: https://github.com/aniable77/ai-squad/actions/runs/50907657164.
+- Chromium browser smoke: https://github.com/aniable77/ai-squad/actions/runs/50907657264.
+- Staging Pages artifact build and validation: https://github.com/aniable77/ai-squad/actions/runs/50907657123.
+
+The three gates above are code/CI checks only. Real provider acceptance has separately passed against the exact current PR Worker source in isolated staging; real Google OAuth and cross-device cloud sync remain open. The combinze-staging Pages project exists as an empty direct-upload host target, with a reserved pages.dev subdomain but zero deployments and no custom domains. The latest validated artifact includes staging-specific titles, manifest identity, noindex HTML, production URL/key removal, and a dedicated staging PWA cache. It is not hosted. Production remains untouched.
