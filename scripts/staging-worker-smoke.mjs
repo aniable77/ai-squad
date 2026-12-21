@@ -95,6 +95,32 @@ const contextResultSummary = {
   reply: String(contextResult.body.reply).trim().slice(0, 180)
 };
 
+const thinkModeResult = await request("/chat", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    agent: "thinker",
+    thinking: true,
+    message: "Reply with exactly THINK-MODE-OK.",
+    dailyMessageId: randomUUID()
+  })
+});
+assert.equal(
+  thinkModeResult.response.status,
+  200,
+  "Think mode must complete a real Qwen inference. Response: " +
+    JSON.stringify(thinkModeResult.body).slice(0, 500)
+);
+assert.equal(thinkModeResult.body.agent, "thinker");
+assert.ok(
+  typeof thinkModeResult.body.reply === "string" && thinkModeResult.body.reply.trim().length > 0,
+  "Think mode must return a non-empty response."
+);
+const thinkModeSummary = {
+  agent: thinkModeResult.body.agent,
+  replyCharacters: thinkModeResult.body.reply.trim().length
+};
+
 const imageResult = await request("/image", {
   method: "POST",
   headers: { "Content-Type": "application/json" },
@@ -125,9 +151,10 @@ assert.ok(
 console.log(JSON.stringify({
   status: "passed",
   target: "isolated staging Worker",
-  checks: ["router health", "staging D1 daily-usage read", "four real specialist greetings", "one latest-message context regression", "real Workers AI image generation", "post-inference usage read"],
+  checks: ["router health", "staging D1 daily-usage read", "four real specialist greetings", "latest-message context regression", "real Qwen Think-mode inference", "real Workers AI image generation", "post-inference usage read"],
   greetingResults,
   contextResultSummary,
+  thinkModeSummary,
   imageDataUrlCharacters: imageResult.body.image.length,
   usageBefore: usageBefore.body.used,
   usageAfter: usageAfter.body.used
