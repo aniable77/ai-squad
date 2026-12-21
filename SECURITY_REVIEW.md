@@ -427,3 +427,10 @@ The production signup function remains ACTIVE v3 with no server-side beta pause 
 The current PR migration handles current app tables conditionally, revokes direct grants from anon/authenticated/public, grants only intended operations, revokes the postgres-owned future-table defaults, and deliberately does not attempt to mutate Supabase's internal supabase_admin defaults. CI validates that distinction. Current staging app-table privileges remain least-privilege even though the internal supabase_admin default ACL remains visible in catalog metadata.
 
 **Release decision remains blocked:** production table-level TRUNCATE grants must be remediated by the responsible operator under an approved migration, then re-queried; the managed supabase_admin default ACL needs an operator/platform-owned resolution or documented safe ownership strategy. Production username signup must also receive the reviewed function version before the pause can be considered enforced server-side. The PR remains draft and undeployed.
+
+
+## Staging signup pause end-to-end checkpoint — 2026-12-21
+
+The staging Edge Function `username-signup` was deployed as active version 3 from the reviewed PR branch. Read-back confirms project-derived CORS, local-preview origin only for the dedicated staging project, production Pages origin for the production project, and the disabled signup guard before privileged Auth Admin user creation. The staging live smoke [50905146657](https://github.com/aniable77/ai-squad/actions/runs/50905146657) completed a real HTTP POST to the staging function and received the expected 403 beta-pause message. No user was created.
+
+Production remains untouched and its deployed `username-signup` function is still v3 without the pause. Keep production rollout as an explicit release gate requiring responsible operator approval and post-deploy read-back.
