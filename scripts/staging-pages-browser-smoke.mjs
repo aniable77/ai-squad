@@ -65,8 +65,22 @@ try {
   assert.ok(viewport.appVisible, "Guest workspace should be visible.");
   assert.ok(viewport.documentWidth <= viewport.innerWidth + 1,
     "The guest workspace must not overflow horizontally on a 390px phone viewport.");
-  assert.ok(workerUsageResponses.some(status => status === 200),
-    "The hosted app should reach the isolated staging Worker's usage endpoint successfully.");
+  const directUsage = await page.evaluate(async workerUrl => {
+    const response = await fetch(workerUrl + "/usage");
+    let body = {};
+    try { body = await response.json(); } catch {}
+    return {
+      status: response.status,
+      allowOrigin: response.headers.get("access-control-allow-origin"),
+      body
+    };
+  }, stagingWorker);
+  assert.equal(directUsage.status, 200,
+    "The isolated staging Worker's usage endpoint must be reachable from the hosted Pages origin.");
+  assert.equal(directUsage.allowOrigin, new URL(baseUrl).origin,
+    "Worker CORS must allow only the hosted staging Pages origin.");
+  assert.ok(Number.isFinite(directUsage.body.used) && Number.isFinite(directUsage.body.limit),
+    "Worker usage response must include numeric counters.");
   assert.deepEqual(productionRequests, [],
     "The staging guest flow must not send requests to production Pages, Supabase, or Worker endpoints.");
   assert.deepEqual(pageErrors, [], "The hosted staging guest flow must not throw page errors.");
@@ -76,7 +90,7 @@ try {
     pagesOrigin: new URL(baseUrl).origin,
     viewport,
     guestMode: "entered successfully; device-local mode enabled",
-    stagingWorkerUsage: workerUsageResponses,
+    stagingWorkerUsage: { status: directUsage.status, allowOrigin: directUsage.allowOrigin, used: directUsage.body.used, limit: directUsage.body.limit },
     productionRequests: productionRequests.length,
     pageErrors: pageErrors.length
   }, null, 2));
