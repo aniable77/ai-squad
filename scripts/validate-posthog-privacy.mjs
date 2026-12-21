@@ -36,11 +36,28 @@ if (html.includes("https://us.i.posthog.com") || html.includes("https://eu.i.pos
 if (!html.includes("api_host: apiHost") || !html.includes("autocapture: false")) {
   fail("the SDK must use the injected host and keep DOM autocapture disabled");
 }
-if (!html.includes("capture_pageview: true") ||
+if (!html.includes("capture_pageview: false") ||
     !html.includes("capture_pageleave: true") ||
     !html.includes("capture_performance: { web_vitals: true }")) {
-  fail("only the approved pageview/pageleave/Web Vitals baseline should be enabled");
+  fail("pageviews must be emitted manually only after analytics consent; retain pageleave/Web Vitals as the limited baseline");
 }
+if (!html.includes("opt_out_capturing_by_default: true") ||
+    !html.includes('const ANALYTICS_CONSENT_KEY = "combinze_analytics_consent_v1";') ||
+    !html.includes('localStorage.getItem("combinze_analytics_consent_v1")') ||
+    !html.includes('client.opt_in_capturing({ captureEventName: false })') ||
+    !html.includes("window.posthog.opt_in_capturing({ captureEventName: false })") ||
+    !html.includes("window.posthog.opt_out_capturing()") ||
+    !html.includes('getAnalyticsConsent() === "granted"') ||
+    !html.includes('id="analyticsConsentBanner"') ||
+    !html.includes('id="analyticsAllowButton"') ||
+    !html.includes('id="analyticsDenyButton"') ||
+    !html.includes('row("Optional analytics"')) {
+  fail("analytics must remain opted out until a clear user choice, and Settings must allow the choice to be changed");
+}
+if (!/capture\("\\$pageview"\)/.test(html)) {
+  fail("a pageview should be sent only after consent is granted");
+}
+
 if (/startSessionRecording|stopSessionRecording|sessionRecording|recording\.start/i.test(html)) {
   fail("session recording must not be enabled in the frontend source");
 }
