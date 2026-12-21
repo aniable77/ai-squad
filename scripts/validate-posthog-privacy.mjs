@@ -58,6 +58,16 @@ if (html.includes("https://us.i.posthog.com") || html.includes("https://eu.i.pos
 if (!html.includes("api_host: apiHost") || !html.includes("autocapture: false")) {
   fail("the SDK must use the injected host and keep DOM autocapture disabled");
 }
+const consentDescriptionStart = html.indexOf('id="analyticsConsentDescription">');
+const consentDescriptionEnd = html.indexOf("</p>", consentDescriptionStart);
+const consentDescription = consentDescriptionStart >= 0 && consentDescriptionEnd > consentDescriptionStart
+  ? html.slice(consentDescriptionStart, consentDescriptionEnd)
+  : "";
+if (!consentDescription.includes("page visits") ||
+    !consentDescription.includes("Performance measurements and session recordings are currently off.") ||
+    consentDescription.includes("performance measurements,")) {
+  fail("the analytics consent notice must not promise performance telemetry or session recordings that the SDK keeps disabled");
+}
 if (!html.includes("enable_recording_console_log: false") ||
     !html.includes("logs: { captureConsoleLogs: false }")) {
   fail("browser console-log capture must be explicitly disabled in both SDK paths");
