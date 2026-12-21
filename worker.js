@@ -1,5 +1,5 @@
 const PRODUCT_CONTEXT="Combinze is an AI workspace that brings together four specialist assistants in one chat experience: Thinker helps with reasoning and explanations; Creator helps develop original ideas; Researcher helps investigate questions while being honest about uncertainty and browsing limits; Builder helps with practical plans, coding, and debugging. Users can choose one specialist or combine multiple specialists with All Four for collaborative help. The workspace also supports chat history, projects, attachments, and tools where available. Explain this high-level purpose confidently when asked what Combinze is. Do not invent features, integrations, pricing, availability, or technical implementation details that are not established here.";
-const DEFAULT_SUPABASE_URL=supabaseUrl+"";
+const DEFAULT_SUPABASE_URL="https://xijmhboevhtjqlirdsoc.supabase.co";
 const DEFAULT_SUPABASE_PUBLISHABLE_KEY="sb_publishable_gIJWfjFpcTjwjDSmKiy3-Q_zqsMbJA-";
 const DEFAULT_ALLOWED_ORIGIN="https://aniable77.github.io";
 const AGENTS={
@@ -20,7 +20,7 @@ async function getDailyUsage(env,key){const day=utcDay();const row=await env.USA
 async function reserveDailyMessage(env,key,requestId,day=utcDay()){const now=Date.now(),windowStart=now-30*60*1000;await env.USAGE_DB.prepare("INSERT OR IGNORE INTO account_daily_messages(account_key,usage_day,request_id,created_at,call_count) SELECT ?,?,?,?,0 WHERE (SELECT COUNT(*) FROM account_daily_messages WHERE account_key=? AND usage_day=?) < ? OR EXISTS(SELECT 1 FROM account_daily_messages WHERE account_key=? AND usage_day=? AND request_id=? AND call_count < 12 AND created_at >= ?)").bind(key,day,requestId,now,key,day,DAILY_MESSAGE_LIMIT,key,day,requestId,windowStart).run();const accepted=await env.USAGE_DB.prepare("UPDATE account_daily_messages SET call_count=call_count+1 WHERE account_key=? AND usage_day=? AND request_id=? AND call_count < 12 AND created_at >= ? RETURNING call_count").bind(key,day,requestId,windowStart).first();const row=await env.USAGE_DB.prepare("SELECT COUNT(*) AS used FROM account_daily_messages WHERE account_key=? AND usage_day=?").bind(key,day).first();return {allowed:!!accepted,used:Number(row?.used||0),limit:DAILY_MESSAGE_LIMIT,resetAt:nextUtcReset()}}
 async function handleRequest(request,env){
 const isStaging=env.RUNTIME_ENV==="staging";
-const supabaseUrl=typeof env.SUPABASE_URL==="string"&&env.SUPABASE_URL.trim()?env.SUPABASE_URL.trim().replace(/\\/+$/,""):DEFAULT_SUPABASE_URL;
+const supabaseUrl=typeof env.SUPABASE_URL==="string"&&env.SUPABASE_URL.trim()?env.SUPABASE_URL.trim().replace(/\/+$/,""):DEFAULT_SUPABASE_URL;
 const supabasePublishableKey=typeof env.SUPABASE_PUBLISHABLE_KEY==="string"&&env.SUPABASE_PUBLISHABLE_KEY.trim()?env.SUPABASE_PUBLISHABLE_KEY.trim():DEFAULT_SUPABASE_PUBLISHABLE_KEY;
 const originValues=typeof env.ALLOWED_ORIGINS==="string"&&env.ALLOWED_ORIGINS.trim()?env.ALLOWED_ORIGINS.split(",").map(x=>x.trim()).filter(Boolean):[DEFAULT_ALLOWED_ORIGIN];
 ALLOWED=new Set(originValues);
