@@ -752,3 +752,36 @@ Read-only catalog inspection found direct table-level privileges on production `
 A least-privilege migration is present in draft PR #186 at `supabase/migrations/20261221203113_harden_public_table_privileges.sql`. It removes broad grants on all six inspected application tables, restores only the documented client operations, and now revokes future-table defaults for both production creator roles. The existing CI validator was extended to require both default ACL changes.
 
 This is **not fixed in production**: no production privilege changes have been applied. The migration must be reviewed and explicitly approved by the responsible project operator, then applied and verified in production before beta release. Treat this as an unresolved security blocker. No destructive SQL was executed during discovery.
+
+
+## Browser, mobile, and billing acceptance refresh — 2026-12-21
+
+### Verified automated browser coverage
+
+The current Playwright browser smoke suite runs against the public Pages workspace with external AI, image, cloud-data, and auth calls intercepted. Its coverage includes:
+- Phone viewport at 390×844 with touch/mobile settings, tablet widths 768px and 1024px, and desktop width 1440px; assertions cover horizontal overflow and layout behavior on the workspace, admin inbox, status page, and support page.
+- Intro/auth/guest entry, existing username/password login with synthetic intercepted credentials, Google sign-in button visibility, password visibility, and switching between two synthetic existing accounts.
+- Guest chat flows including individual specialist and All Four collaboration with four synthetic first-round responses and four synthetic peer-review responses; conversations persist and remain selectable after reload.
+- Keyboard Enter/Shift+Enter behavior, chat rename/search/switch/clear/delete, guest-only Projects CRUD, guest Squad Memory and Saved Prompts, attachment preview/validation/send/persistence, backup export/import/cancel/unsupported/size-limit handling, mocked image-generation success/failure/retry, admin feedback authorization-header handling and safe text rendering.
+- The Worker unit test suite separately mocks Cloudflare bindings and verifies route/model selection, Think mode model routing, auth/origin checks, request validation, rate limits, usage budget/quota and refund paths, emergency shutdown, and inference error handling.
+
+### Remaining browser/account gaps
+
+- These Playwright runs deliberately intercept chat/image/usage/auth/data requests. They are UI and integration-contract tests, not live-provider browser acceptance or real cloud-data tests.
+- The browser test confirms the Google sign-in button is present but does not complete Google's OAuth flow.
+- Synthetic account switching verifies local account-scoped caches; it does not verify Supabase sessions, server-side ownership under two actual users, or cross-device cloud sync.
+- Real AI model requests were tested separately through the provider API and recorded above. The public deployed Worker still uses its older prompt guard until the draft change is approved and deployed.
+- Result: automated browser coverage is broad, but beta checklist items 1 and 2 remain partially open pending a true isolated chat Worker acceptance and owner-managed staging OAuth/two-account cloud-sync acceptance.
+
+### Billing and support decision split
+
+A separate open draft PR #1, `feature/monthly-billing`, contains only a monthly Stripe subscription scaffold:
+- Authenticated subscription checkout route and signed webhook handling for subscription created/updated/deleted events.
+- A private subscriptions entitlement table with user-read-only RLS and service-role writes.
+- No mounted route in the active Worker, no applied production migration, no pricing UI, and no server-side paid-feature enforcement.
+- No completed event-idempotency ledger, full invoice/payment-failure/cancellation lifecycle, customer self-service portal, or end-to-end Stripe test-mode acceptance.
+- It does not implement optional one-time supporter contributions.
+
+The public Support page is intentionally feedback-first. It states optional support contributions are planned but unavailable, does not offer an amount picker or checkout, and does not collect payment details. Keep one-time support contributions and monthly subscriptions as two separate product tracks. Do not combine a donation/contribution payment with recurring subscription entitlements.
+
+Any merchant account, pricing, tax, payout, refund, legal, and production payment decision must be owned and approved by the responsible adult/operator. No Stripe account, customer, payment, secret, billing migration, or checkout was changed or tested.
