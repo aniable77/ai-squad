@@ -126,3 +126,12 @@ This section supersedes the older staging Worker source SHA and the earlier word
 - The artifact has **not** been hosted or deployed to any Pages project. There is no public staging URL and therefore no OAuth callback target. The remaining safe next step requires the responsible operator to approve a staging host and configure the owner-controlled Google OAuth client/redirect for the staging Supabase project. Do not use production Pages or production OAuth credentials.
 
 The current PR head also passed frontend validation and Chromium browser smoke: [50906011014](https://github.com/aniable77/ai-squad/actions/runs/50906011014) and [50906010524](https://github.com/aniable77/ai-squad/actions/runs/50906010524). These synthetic browser tests still do not count as real cloud sync acceptance.
+
+
+## Staging host remains an operator decision — 2026-12-21
+
+A read-only Cloudflare Pages inventory returned no existing Pages projects. The validated artifact was independently inspected and contains the expected seven files, four noindex HTML pages, staging Supabase/Worker URLs, and no production endpoints or Pages origin.
+
+No Pages project was created and no public deployment was made. The staging Worker is currently configured to accept only the local preview origin, and the staging Google OAuth provider/redirect is not configured. Do not publish the artifact as a seemingly finished account-sync preview until the responsible operator approves the public staging hostname and guest-AI exposure, adds the hostname only to staging Worker/Edge Function CORS allowlists, and configures the staging Google OAuth client/redirect. Publishing the site before then would leave sign-in and cross-device cloud sync unavailable; widening the Worker origin to a public host also allows that host to call the guest AI path, subject to the staging D1 daily budget guard.
+
+The CI artifact is a build/validation checkpoint only, not a hosted URL or live OAuth callback target.
