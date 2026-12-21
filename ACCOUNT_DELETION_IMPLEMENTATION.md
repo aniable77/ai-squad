@@ -175,3 +175,8 @@ This section supersedes earlier staging-status notes above where they say the se
 - The browser-smoke workflow is separate and was still running at the last status check. Its browser tests use intercepted/synthetic service responses and are not a hosted Auth deletion test.
 - **Hosted disposable-account acceptance is still outstanding.** The staging Auth project currently has zero users, so no real staging bearer session exists in the environment. No Supabase Auth Admin DELETE request has been sent, and no account data has been deleted. The next acceptance requires creation of a disposable, non-admin staging Auth user through the approved staging sign-up process, followed by a fresh session and verification of Auth deletion, D1 cleanup/isolation, concurrency/rollback, and recovery. Never use a personal or production account.
 - No production Worker, production Supabase project, production D1 database, production secret, or production user record was changed. PR #185 remains draft and must remain unmerged until hosted acceptance and operator reconciliation/retention decisions are complete.
+
+
+## Final production-isolation recheck (2026-12-21)
+
+Read-only provider checks confirmed the production `combinze-agent-router` still has only its existing `AI`, `CHAT_LIMITER`, `IMAGE_LIMITER`, and production `USAGE_DB` bindings. It has no `SUPABASE_SERVICE_ROLE_KEY` binding and no staging Supabase URL. The production D1 database does not contain `account_deletion_operations` or `account_deletion_rate_limits`. The production Supabase migration history does not contain the staging schema migration. These checks read configuration/catalog metadata only; they did not change production settings, schema, or data.
