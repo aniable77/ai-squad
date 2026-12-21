@@ -1,3 +1,4 @@
+// One clean final staging run after the isolated bindings were restored.
 // Final real-provider and server-side signup acceptance against staging-only bindings.
 // One-shot acceptance probe for the isolated staging Worker only.
 // Re-run against the current PR-branch Worker revision after isolated staging deploy.
