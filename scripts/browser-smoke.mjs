@@ -1732,6 +1732,8 @@ try {
     await loginPage.locator("#authPassword").fill("mock-only-password");
     await loginPage.locator("#authSubmit").click();
     await loginPage.locator("#app").waitFor({ state: "visible", timeout: 15000 });
+    const firstLoginOnboardingSkip = loginPage.locator("#onboardingSkip");
+    if (await firstLoginOnboardingSkip.isVisible()) await firstLoginOnboardingSkip.click();
     assert.equal(passwordLoginRequests.length, 1, "An existing username/password login should call the password-login endpoint once");
     assert.equal(passwordLoginRequests[0].email, existingLoginEmail,
       "Existing usernames should still map to their established internal login address");
@@ -1779,6 +1781,8 @@ try {
     await loginPage.locator("#authPassword").fill("mock-only-password");
     await loginPage.locator("#authSubmit").click();
     await loginPage.locator("#app").waitFor({ state: "visible", timeout: 15000 });
+    const secondLoginOnboardingSkip = loginPage.locator("#onboardingSkip");
+    if (await secondLoginOnboardingSkip.isVisible()) await secondLoginOnboardingSkip.click();
 
     const accountBState = await loginPage.evaluate(({ userA, userB }) => ({
       activeTitle: document.getElementById("currentTitle")?.textContent?.trim() || "",
