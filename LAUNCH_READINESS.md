@@ -1594,3 +1594,39 @@ This is evidence for the staging build's analytics-off behavior, not proof of th
 At this checkpoint PR #186 head is `e2d433dada74acb2809edee76e3cc3648f3f82ba`, open, draft, unmerged; branch compare reports 0 commits behind `main`. This hosted test does not authorize production release. Production database grants, username-signup pause deployment, staging Google OAuth/two-account sync, PostHog operator/privacy approval, and qualified legal approval remain open.
 
 No production resource, secret, user data, payment setting, or analytics setting was changed by this acceptance run.
+
+
+## Exact-head verification and current release hold — 2026-12-21 23:05 UTC
+
+### Current PR state
+
+- PR #186: https://github.com/aniable77/ai-squad/pull/186
+- Current head at this checkpoint: `6c67eefde5517a9d236870571ef656a5aefd4ed0`.
+- GitHub reports the PR open, draft, unmerged, and mergeable; the branch compare is **388 commits ahead and 0 behind** `main`.
+- Latest exact-head checks all passed:
+  - Frontend validation: [run 50921160014](https://github.com/aniable77/ai-squad/actions/runs/50921160014).
+  - Isolated staging Pages artifact build and validation: [run 50921159906](https://github.com/aniable77/ai-squad/actions/runs/50921159906).
+  - Chromium browser smoke: [run 50921160007](https://github.com/aniable77/ai-squad/actions/runs/50921160007).
+- The hosted staging browser acceptance test [run 50921086022](https://github.com/aniable77/ai-squad/actions/runs/50921086022) passed on the code head preceding documentation-only changes. It exercised the current deployed staging app and confirmed guest entry, the 390px layout, staging Worker usage, no production requests, no page errors, and no PostHog SDK/script/network traffic while staging analytics credentials are absent.
+- The staging Pages deployment is isolated at `https://combinze-staging.pages.dev`; Cloudflare reports the most recent direct-upload deployment successful. It does not change the GitHub Pages production site or production Worker/Database.
+
+### Consent implementation boundary
+
+A read-only source comparison confirms the consent-first implementation exists on the beta branch but **not on production `main`**. The beta browser suite tests the explicit consent path on its local PR preview; hosted staging separately confirms analytics stays fully disabled when no staging PostHog credentials are injected. Do not state that the production app currently has the consent-first UI or that production analytics is consent-gated until PR #186 is approved, merged, deployed, and the live behavior is verified.
+
+### Other open pull requests
+
+- PR #144 (Privacy Notice and Terms review drafts): open, draft, unmerged. The drafts describe the proposed consent-first behavior as unshipped; they remain internal and not approved for publication.
+- PR #1 (monthly billing scaffold): open, draft, unmerged. Billing remains inactive and is not required for the free-first beta.
+
+### Release decision
+
+**NO-GO — NOT AUTHORIZED.** Passing exact-head CI and isolated staging checks does not override the outstanding release gates:
+
+1. Production Supabase table/sequence client privileges and project-owner default table/sequence/function ACLs still require an authorized production remediation. All four hardening migrations are staging-only and absent from production migration history.
+2. Production `username-signup` remains active at version 3 without the server-side beta pause. The pause is present in PR #186 and staging, but production must be updated and verified by the responsible adult/operator. Preserve existing username/password login.
+3. Staging Google OAuth settings remain unverified/unconfigured for this acceptance path; staging still has zero Auth users. Two controlled identities, cross-browser/cross-device sync, and adversarial two-user RLS acceptance remain open.
+4. PostHog production project settings, consent/legal basis, authorized domains, IP/GeoIP treatment, retention, access, and internal/test-user filters still require operator and qualified privacy review. The production `main` branch does not yet include the proposed consent-first implementation.
+5. PR #144 still requires accurate operator/jurisdiction/age-policy/provider/retention details and qualified legal/privacy approval.
+
+No production merge/deployment, production database migration/grant, Edge Function update, OAuth mutation, PostHog settings change, billing activation, or user-data change was performed for this checkpoint.
