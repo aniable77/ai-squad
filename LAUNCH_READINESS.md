@@ -1565,3 +1565,14 @@ The database release gate now includes function defaults as well as table and se
 **Production status:** none of the four hardening migrations (table, sequence, schema-function, global-function) is recorded in production. The complete staging-tested migration stack must be reviewed and authorized by the responsible adult/operator before production application. Afterward, verify current object grants and future defaults again.
 
 No production database migration, grant/default-ACL change, function deployment, or user-data operation was performed.
+
+
+## Future public-function default ACL checkpoint — 2026-12-21
+
+The staging project now has both function-default hardening migrations recorded and verified:
+- `20261221225716_harden_public_function_privileges` removes default EXECUTE for client roles on future `public` functions.
+- `20261221225818_revoke_global_public_function_execute` removes the global implicit PUBLIC EXECUTE grant for future `postgres`-created functions.
+
+Staging ACL readback confirms global defaults are `postgres` only; `public` defaults are `postgres` and `service_role`; Storage's explicit schema-specific `anon`/`authenticated` function grants remain intact. Production still has broad schema-specific function defaults, but a fresh read-only scan found zero current SECURITY DEFINER functions executable by `anon` or `authenticated`. Treat production function-default hardening as a future-exposure guardrail to include in the operator-reviewed production migration set—not as evidence of a currently exposed privileged function.
+
+The function-default migrations are staging-only. Production table/sequence grants remain the critical current privilege blocker. No production function, ACL, or migration was changed.
