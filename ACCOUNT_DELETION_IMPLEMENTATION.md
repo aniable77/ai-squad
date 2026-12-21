@@ -87,11 +87,11 @@ The synthetic-only staging D1 acceptance run passed:
 - A controlled batch constraint failure rolled back the earlier delete in that batch.
 - Generated fixtures were removed afterward.
 
-Latest GitHub Actions on PR head `bca2b0592d1e7260f5ca3317209f48e00049bd33` completed successfully:
-- Frontend validation run `50720780368`: **38/38** core Worker tests and **22/22** staging Worker tests passed; **45** static safeguards and **25** regression-test presence guards passed. Live staging health, exact-origin/deletion-route guards, and acceptance-page security checks passed.
-- Chromium browser-smoke run `50720780340`: passed, including synthetic signed-in deletion UI/reconciliation handling and the wider mobile/tablet/desktop regression suite. Supabase and Worker requests in this browser suite were intercepted.
+Latest GitHub Actions on PR head `d856a735665e1e4bd4ff86bcb177143f51dfbf50` completed successfully:
+- Frontend validation run `50720966886`: **38/38** core Worker tests and **22/22** staging Worker tests passed; **45** static safeguards and **25** regression-test presence guards passed. Live staging health, exact-origin/deletion-route guards, and acceptance-page security checks passed.
+- Chromium browser-smoke run `50720966985`: passed, including synthetic signed-in deletion UI/reconciliation handling and the wider mobile/tablet/desktop regression suite. Supabase and Worker requests in this browser suite were intercepted.
 
-The checks cover the current session-bound freshness logic, exact production Supabase URL pin, and fail-closed release configuration. Browser smoke remains synthetic UI coverage; the earlier real hosted Auth deletion is recorded separately above and used the prior freshness fallback. The current session-bound policy has been deployed to staging and passed source/settings inspection and automated CI, but still needs one repeat hosted deletion acceptance with a new disposable staging account.
+The checks cover the current session-bound freshness logic, exact production Supabase URL pin, and fail-closed release configuration. Browser smoke remains synthetic UI coverage; the earlier real hosted Auth deletion is recorded separately above and used the prior freshness fallback. The current session-bound policy is deployed to staging and passed source/settings inspection and automated CI, but still needs one repeat hosted deletion acceptance with a new disposable staging account.
 
 ## Scope and limits of deletion
 
@@ -108,6 +108,21 @@ Not claimed to be erased by this feature:
 - Previously issued access tokens before their natural expiry.
 
 The current staging schema has no configured Supabase Storage buckets and no SCIM/SSO provider rows. Recheck these inventories if the product begins using storage objects, SCIM, or SSO before making broader erasure claims.
+
+## Draft operator reconciliation procedure — approval required
+
+This is an operator-only draft. It must be reviewed and approved by the responsible adult/account owner before use. It is not a user self-service recovery path.
+
+1. **Open a support case using the operation reference.** The operation ID is not a credential. Do not request passwords, bearer tokens, refresh tokens, or service-role secrets from the user.
+2. **Verify the environment first.** Identify whether the reference belongs to the isolated staging Worker/D1 pair or a separately authorized production environment. Never use the production service-role secret to inspect staging, or vice versa.
+3. **Inspect the D1 operation row read-only.** Locate the row by operation_id; record its status and timestamps. Do not delete or expire the row. auth_delete_pending and needs_reconciliation remain locked until an operator resolves them.
+4. **Identify the pseudonymous user key without adding identity data to the ledger.** In an approved secure operator environment, compare the stored user_key with SHA-256 of the literal prefix combinze-account-deletion: plus candidate Auth user IDs from the authorized project inventory. Do not place raw IDs, email addresses, or secrets in a ticket, log, or the D1 operation table.
+5. **Check Auth state read-only.** Using the correct project's protected secret from the approved secret manager, verify whether the matched Auth user currently exists. Do not repeat an Auth DELETE merely because an earlier request timed out or returned an unexpected status.
+6. **Verify D1 cleanup state read-only.** Check only the target account's linked usage and feedback rows. Confirm that peer-account rows and unrelated global/guest data were not touched.
+7. **Resolve only with documented evidence and a second-person approval.** If Auth is absent and target-linked cleanup is confirmed, an authorized operator may conditionally mark the existing operation complete. If Auth remains present, the outcome is ambiguous, the user key cannot be matched, or cleanup cannot be verified, keep the lock and escalate to the project owner. Any retry or manual lock release requires an explicit reviewed decision and an auditable record.
+8. **Apply retention only after resolution.** Completed pseudonymous operation rows and the staging rate-limit row need separately approved retention windows. Never use age alone to expire unresolved operations.
+
+**Stop conditions:** no environment match, no unique user-key match, missing audit evidence, missing second-person approval, or any uncertainty about whether Auth deletion may have succeeded. In these cases, leave the operation locked and escalate; do not improvise a state transition.
 
 ## Remaining release gates — production stays untouched
 
