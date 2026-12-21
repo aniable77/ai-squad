@@ -101,3 +101,16 @@ Do not create fake rows directly in `auth.users`, disable constraints, grant bro
 Staging `username-signup` is now deployed with project-specific CORS and the existing early 403 beta-pause guard. The branch-push smoke [50905146657](https://github.com/aniable77/ai-squad/actions/runs/50905146657) sent a real HTTP POST to the staging function from `http://127.0.0.1:4173`, using only the staging project URL and publishable key. It returned HTTP 403 with the explicit “account creation is paused during this beta” response. The guard runs before any Auth Admin createUser call, so no test user was created.
 
 This is a staging endpoint test only. Production username-signup has not been deployed or modified. Real Google OAuth/cross-device sync remains open until a hosted staging frontend, owner-managed staging OAuth client/redirect, and two controlled disposable accounts are available.
+
+
+## Correction: isolated staging Pages artifact now built, not hosted — 2026-12-21
+
+The earlier “not ready to execute” section is updated by this checkpoint:
+
+- `scripts/stage-staging-pages.mjs` and `scripts/validate-staging-pages.mjs` now produce and verify a seven-file `dist-staging/` artifact using the dedicated staging Supabase URL, staging publishable key, and `combinze-chat-staging` Worker URL.
+- Staging builder output removes the production canonical URL, Open Graph URL, and JSON-LD application URL; sets all four HTML pages to `noindex,nofollow`; and fails if production Supabase, production Worker, or production Pages URLs remain.
+- CI workflow [50905735709](https://github.com/aniable77/ai-squad/actions/runs/50905735709) succeeded and uploaded artifact `combinze-staging-preview-6de896d6d8f92829ef07b622630e74a1ac083777` (69,301 bytes; expires 2026-12-28 21:41 UTC).
+- This is **not a hosted staging app**. The artifact has not been deployed to a Pages project or custom domain, and no public staging URL or OAuth callback target exists yet.
+- The production source files still contain production defaults by design; only the generated `dist-staging/` HTML uses staging endpoints. The active staging Worker separately uses verified staging bindings and refuses production fallback configuration.
+
+Real Google OAuth, two-account cloud sync, account isolation at the Supabase API/RLS boundary, and cross-device persistence remain untested. An authorized operator still needs to select and deploy a staging host, register its exact origin/redirect with staging Supabase Auth, configure an operator-owned staging Google OAuth client, update only the staging Worker `ALLOWED_ORIGINS` binding, and provide two controlled disposable staging identities. No credentials should be placed in the repository or test logs. Keep the account/cloud-sync beta gate open until Sections A–D above pass.
