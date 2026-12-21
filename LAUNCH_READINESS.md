@@ -1256,3 +1256,45 @@ The consent implementation does not itself close the whole PostHog release gate:
 PR #186 was open and draft at the verified code head. GitHub's branch compare reported **312 commits ahead and 0 behind** `main`, and GitHub reported the PR as mergeable. Mergeability and green CI do not equal release authorization. The production Supabase table/sequence permission findings and managed-role default-ACL issue remain unresolved; real staging Google OAuth, two-identity cloud sync, and adversarial two-user RLS acceptance remain outstanding; and legal approval is still absent.
 
 **Release decision: NO-GO.** No production Pages or Worker deployment, production Supabase migration/privilege change, OAuth update, PostHog project mutation, Stripe activation/payment, or production user-data operation was performed. Do not merge or deploy PR #186 until all blocking security, staging, privacy, legal, and responsible-operator approval conditions are satisfied.
+
+
+## Fresh production/staging privilege verification and current branch checkpoint — 2026-12-21
+
+This read-only checkpoint supersedes earlier broad wording about which client roles retain direct privileges. It is based on fresh `has_table_privilege`, `has_sequence_privilege`, table-owner, and `pg_default_acl` queries against both the production and staging projects. No SQL, grant, migration, project setting, or production resource was changed.
+
+### Exact effective privileges
+
+**Production project `xijmhboevhtjqlirdsoc`:**
+
+- `public.conversations` and `public.projects`: `authenticated` can TRUNCATE, REFERENCES, and TRIGGER in addition to normal owner-scoped row CRUD. `anon` does not have those direct table grants in this readback.
+- `public.squad_memories`: both `anon` and `authenticated` have SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, and TRIGGER. Row-level security does not constrain TRUNCATE/REFERENCES/TRIGGER; this is the highest-priority direct table-grant exposure.
+- `public.admin_members`: authenticated SELECT only; anon has no direct table grant.
+- `public.app_control`: anon SELECT and authenticated SELECT/UPDATE; no other client table privileges appeared in this check.
+- `public.username_signup_attempts`: no direct anon/authenticated table privilege appeared. Its RLS-enabled/no-client-policy finding is intentional and service-role-only.
+- `public.username_signup_attempts_id_seq`: anon and authenticated both still have USAGE, SELECT, and UPDATE.
+
+**Staging project `dkpxnlfzmpbszodjfljl`:**
+
+- `conversations`, `projects`, and `squad_memories` are postgres-owned. Authenticated has SELECT/INSERT/UPDATE/DELETE only; anon has no direct privileges. TRUNCATE/REFERENCES/TRIGGER are false for both client roles.
+- `admin_members` is authenticated SELECT only. `app_control` permits anon SELECT and authenticated SELECT/UPDATE.
+- `username_signup_attempts` and public sequences are absent in the current staging snapshot, so this readback cannot claim live sequence-table equivalence for the signup rate-limit table.
+
+### Default privileges
+
+- Production postgres-owned public table and sequence defaults still include broad anon/authenticated grants. The prepared migrations revoke those defaults for objects created by postgres, but they have not been applied in production.
+- Staging postgres-owned defaults now show no anon/authenticated table or sequence grants.
+- The internal `supabase_admin` default ACL still contains broad client table and sequence privileges in both environments. Project migrations cannot safely change this managed role's defaults. The responsible operator must obtain Supabase platform resolution; do not use SET ROLE, privilege escalation, or a project migration to attempt to alter it.
+
+**Production remains a release blocker.** The prepared table and sequence migrations were applied only to staging. Production still requires authorized remediation, post-change effective-privilege verification, and platform resolution for the managed-role ACL. Do not merge/deploy while this blocker remains.
+
+### Current branch and CI evidence
+
+- PR #186 remains open, draft, and unmerged; GitHub reports it mergeable.
+- The current branch comparison reports **324 commits ahead and 0 behind** `main`; main is the branch base.
+- On application-code head `4f163edef04aaffb1fdde0a65b3d1694e4ffb972`, frontend validation passed (run [50916248354](https://github.com/aniable77/ai-squad/actions/runs/50916248354)) and isolated staging artifact validation passed (run [50916248080](https://github.com/aniable77/ai-squad/actions/runs/50916248080)). The Chromium browser smoke (run [50916248004](https://github.com/aniable77/ai-squad/actions/runs/50916248004)) was still in progress when this note was written.
+- Hosted staging guest-browser acceptance passed on earlier code head `15ef3eec155a3d4757fda02412e969f6be74bff7` (run [50916142072](https://github.com/aniable77/ai-squad/actions/runs/50916142072)). This verifies the hosted guest path only; it is not Google OAuth, two-account cloud sync, or adversarial RLS acceptance.
+- PR #186 has continued to advance while CI runs. Check the exact current head and its required workflows again before treating any code as fully validated. Do not attach a green result from an earlier SHA to a later commit.
+
+### Release decision
+
+**NO-GO.** Production privilege remediation/platform resolution, staging OAuth and two-identity sync/RLS acceptance, PostHog project and legal/privacy approvals, and qualified legal/operator sign-off remain open. No production deployment or production database/settings mutation was performed.
