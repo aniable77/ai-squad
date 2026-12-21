@@ -182,3 +182,42 @@ The hosted staging browser acceptance run [50909468875](https://github.com/aniab
 The browser completed Get Started → guest mode, showed the app workspace and composer, and reported `innerWidth=390` and `documentWidth=390` on the 390px mobile viewport. It performed a browser-side fetch to the dedicated staging Worker's `/usage` route and received HTTP 200 with numeric counters. It made zero requests to production Pages/Supabase/Worker hosts and logged zero uncaught page errors.
 
 This verifies hosted staging delivery and guest-mode browser operation. It is not a Google OAuth acceptance and does not test real signed-in cloud sync or row-level access between two Auth users.
+
+
+## Live staging preflight refresh — 2026-12-21
+
+A new read-only check against staging project `dkpxnlfzmpbszodjfljl` found:
+
+- Project state: `ACTIVE_HEALTHY`, region `us-east-1`, Postgres 17.
+- Current tables: `conversations`, `projects`, `squad_memories`, `admin_members`, and `app_control`. RLS is enabled on all five.
+- Current row counts: 0 Auth users; 0 rows in `conversations`, `projects`, `squad_memories`, and `admin_members`; one `app_control` emergency-status row.
+- The only deployed staging Edge Function is `username-signup` v6 with `verify_jwt=false`; its handler performs its own early beta-pause response. This function is not the Google OAuth provider and does not establish that Google sign-in is configured.
+- Supabase security issue scan completed and returned no findings for staging.
+- Direct `pg_policies` readback confirms the owner predicates on conversation/project/memory SELECT, UPDATE, and DELETE; INSERT uses the matching owner predicate in `WITH CHECK`; UPDATE uses both `USING` and `WITH CHECK`. The admin-membership SELECT policy only permits the caller's own row.
+
+These are schema/policy observations, **not** real two-user acceptance. No staging Auth users were created, no rows were inserted, and no OAuth or production configuration was changed.
+
+### Exact staging Google OAuth setup for the responsible adult/operator
+
+The current staging frontend calls Supabase OAuth with `redirectTo: location.origin + location.pathname`. For the stable staging site, that is:
+
+- **Staging app origin / Google Authorized JavaScript origin:** `https://combinze-staging.pages.dev`
+- **Staging app redirect URL to allow in Supabase Auth:** `https://combinze-staging.pages.dev/`
+- **Supabase callback URL to register in Google Cloud's Authorized redirect URIs:** `https://dkpxnlfzmpbszodjfljl.supabase.co/auth/v1/callback`
+
+Before entering the callback, the operator must confirm it exactly matches the callback URL shown on the **staging project's** Supabase Auth → Providers → Google screen. Do not use the production project's callback, production OAuth client, or production Pages URL.
+
+Operator steps (staging only):
+
+1. In an adult/operator-managed Google Cloud project, create a dedicated Web application OAuth client for Combinze staging. Add only `https://combinze-staging.pages.dev` as an Authorized JavaScript origin. Add the verified staging Supabase callback above as an Authorized redirect URI.
+2. Configure the Google Auth consent screen with only the required OpenID profile scopes (`openid`, `email`, `profile`). If the OAuth app is in Testing mode, allowlist only the two disposable staging test identities controlled by the operator.
+3. In the staging Supabase project's Google provider settings, enable Google and enter the staging OAuth client ID and secret. Keep the secret in the provider settings only; never put it in Git, Pages HTML, browser code, screenshots, or chat.
+4. Set the staging Supabase Auth Site URL to `https://combinze-staging.pages.dev` and add `https://combinze-staging.pages.dev/` to the staging redirect allowlist. Keep any required temporary preview origin limited to the staging project and remove it after testing.
+5. Verify the hosted staging Worker and staging Edge Function allow the stable staging Pages origin. The current staging app-to-Worker/Edge route must remain staging-only; do not widen production CORS.
+6. Only after the operator confirms setup, run the two-disposable-account procedure in Sections A–D. Record redacted pass/fail evidence and clean up only synthetic staging data and the disposable staging users after acceptance.
+
+Official setup references:
+- Supabase Google sign-in guide: https://supabase.com/docs/guides/auth/social-login/auth-google
+- Supabase redirect URL guide: https://supabase.com/docs/guides/auth/redirect-urls
+
+**Current blocker:** the software and hosted staging preview are ready for the operator's OAuth setup, but provider configuration and two controlled identities have not been verified through the connected read interface. No live Google sign-in has been accepted. Until the operator-managed setup and Sections A–D pass, real cloud sync and two-user RLS acceptance remain open.
