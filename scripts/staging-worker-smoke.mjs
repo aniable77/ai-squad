@@ -47,7 +47,7 @@ assert.equal(
 assert.equal(health.body.status, "online", "Staging router must report online.");
 
 const usageBefore = await request("/usage");
-assert.equal(usageBefore.response.status, 200, "Staging daily usage endpoint must be healthy.");
+assert.equal(usageBefore.response.status, 200, "Staging daily usage endpoint must be healthy. Actual: " + usageBefore.response.status + " " + JSON.stringify(usageBefore.body).slice(0, 600));
 assert.ok(Number.isFinite(usageBefore.body.used), "Usage response must include a numeric used count.");
 assert.ok(Number.isFinite(usageBefore.body.limit), "Usage response must include a numeric daily limit.");
 
