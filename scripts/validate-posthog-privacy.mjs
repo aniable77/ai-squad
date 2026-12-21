@@ -36,6 +36,10 @@ if (html.includes("https://us.i.posthog.com") || html.includes("https://eu.i.pos
 if (!html.includes("api_host: apiHost") || !html.includes("autocapture: false")) {
   fail("the SDK must use the injected host and keep DOM autocapture disabled");
 }
+if (!html.includes("enable_recording_console_log: false") ||
+    !html.includes("logs: { captureConsoleLogs: false }")) {
+  fail("browser console-log capture must be explicitly disabled in both SDK paths");
+}
 if (!html.includes("capture_pageview: false") ||
     !html.includes("capture_pageleave: true") ||
     !html.includes("capture_performance: { web_vitals: true }")) {
