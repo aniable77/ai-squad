@@ -158,6 +158,20 @@ if (!deploy.includes("POSTHOG_PROJECT_TOKEN: ${{ secrets.POSTHOG_PROJECT_TOKEN }
 
 const captureMatches = [...html.matchAll(/(?:window\.)?posthog\.capture\(\s*["']([^"']+)["']([\s\S]*?)\);/g)];
 if (!captureMatches.length) fail("the existing product metadata events could not be found");
+for (const eventName of [
+  "combinze_login_completed",
+  "combinze_chat_submission_started",
+  "combinze_image_generation_requested"
+]) {
+  const callIndex = html.indexOf('window.posthog.capture("' + eventName + '"');
+  const consentCheck = callIndex >= 0
+    ? html.lastIndexOf('getAnalyticsConsent() === "granted"', callIndex)
+    : -1;
+  if (callIndex < 0 || consentCheck < 0 ||
+      html.slice(consentCheck, callIndex).includes("}")) {
+    fail("custom analytics event " + eventName + " must be explicitly gated on current granted consent");
+  }
+}
 const allowedEvents = new Set([
   "$pageview",
   "combinze_login_completed",
