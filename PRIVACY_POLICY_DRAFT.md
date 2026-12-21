@@ -31,7 +31,7 @@ The current architecture uses:
 
 - **Cloudflare Workers and Workers AI** for application routing and AI features, including text and image generation.
 - **Supabase** for authentication and signed-in account data.
-- **PostHog** is used for analytics in the current production project. The public source keeps a placeholder token; the Pages deployment workflow injects the project token from a GitHub Actions secret at build time. A read-only project check on 2026-12-21 confirmed recent pageview, Web Vitals, chat-submission-metadata, and user-identification events. The project uses the US ingestion host. Confirm the current deployment and provider settings again before approval.
+- **PostHog** is the connected analytics project. A read-only project check on 2026-12-21 confirmed that the project has ingested pageview, Web Vitals, chat-submission-metadata, and user-identification events on the US ingestion host. The main-branch Pages workflow is configured to inject a project token from a GitHub Actions secret, but the repository read interface does not expose whether that secret is currently populated or its value. Therefore, this review does not independently establish that the current live Pages build is actively delivering events. Reconfirm deployment and provider settings before approval.
 
 Before publication, verify current provider terms, subprocessors, data regions, logging, retention, training use, and account settings. Do not promise that providers never retain or train on submitted content unless this is independently confirmed.
 
@@ -49,7 +49,7 @@ Exact model/provider data handling and retention must be verified before this se
 
 ## 6. Analytics and advertising
 
-PostHog analytics collection is active in the connected production project based on a read-only project check on 2026-12-21. The frontend captures pageviews, page leaves, and Web Vitals; it identifies signed-in sessions using the Supabase user ID and resets identification on sign-out. Automatic DOM autocapture is disabled. The observed custom chat-submission event includes specialist count, whether attachments are present, and Maker-mode status; it does not include chat text or attachment contents in those custom properties. PostHog's event schema also contains automatically derived GeoIP fields (including city/region/country) based on visitor IP addresses. The project currently reports no authorized URLs configured and no reverse proxy detected. Verify the current deployed configuration, consent requirements, geolocation processing, and retention directly with the operator/provider before approval. Advertising configuration is disabled in the checked-in source; confirm the live state before publication.
+A read-only PostHog project check on 2026-12-21 confirmed that the connected project has ingested pageview, page-leave/Web Vitals, chat-submission-metadata, and user-identification events. The main-branch frontend is configured to initialize PostHog when a real project token is supplied at build time; the Pages workflow references a GitHub Actions secret for that token, but its current presence/value and current live delivery were not independently verified in this review. The reviewed frontend configuration captures pageviews, page leaves, and Web Vitals, identifies signed-in visitors with a Supabase user ID, resets identity on sign-out, and disables automatic DOM autocapture. Reviewed custom chat-submission properties are specialist count, attachment-present boolean, and Maker-mode boolean; those custom properties do not contain chat text or attachment bytes. This does not establish that no other telemetry or provider-side data is collected. The PostHog project currently reports IP anonymization disabled, project-level console-log capture enabled, session recording disabled, an empty authorized-app-URL list, and no reverse proxy. The configured Internal / Test users cohort currently has zero members; Revenue Analytics and Marketing Analytics each report test-account filtering disabled. The frontend source has no user-consent UI/state gate or explicit opt-out call before PostHog initialization. PostHog event schemas include GeoIP-derived location properties. These are observed engineering settings, not a legal conclusion or confirmation of a lawful consent basis. Reconfirm current deployment, provider settings, retention, data access, consent/disclosure, and age-appropriate requirements with the responsible operator and qualified reviewer before approval. Advertising configuration is disabled in the checked-in source; confirm the live state before publication.
 
 ## 7. Payments
 
@@ -78,7 +78,7 @@ A read-only Supabase inventory on 2026-12-20 found no configured Storage buckets
 
 ## 10. Security
 
-Combinze uses authentication, access controls, and abuse-prevention measures. No online service can promise perfect security. Report suspected security or privacy issues using **[REQUIRED — verified security/privacy contact]**. Do not send passwords or recovery codes in a report.
+Combinze uses authentication, access controls, and abuse-prevention measures. No online service can promise perfect security. Report suspected security or privacy issues using **[REQUIRED — verified security/privacy contact]**. Do not send passwords, access tokens, or other secrets in a report.
 
 ## 11. Changes
 
@@ -110,3 +110,19 @@ A read-only PostHog settings check on 2026-12-21 found:
 - no reverse proxy is detected.
 
 Confirm the lawful basis, notice/consent requirements, retention, IP/GeoIP treatment, test-user exclusion, and authorized-domain configuration with the responsible operator and qualified reviewer. These are observations of the current settings, not a legal assessment.
+
+
+### PostHog configuration and consent review — additional internal findings (2026-12-21)
+
+A fresh read-only project settings response for Combinze project 772685 confirmed the observations summarized in Section 6:
+- `app_urls` is empty; no production app origin is currently allowlisted in the project.
+- `anonymize_ips=false`; IP anonymization is not enabled.
+- `capture_console_log_opt_in=true`; project-level console-log capture is enabled.
+- `capture_performance_opt_in=true`; performance capture is enabled.
+- `session_recording_opt_in=false`; session recording is disabled. A configured 30-day retention field is not evidence that any recordings are currently being collected.
+- Test-account exclusion references cohort 766034, **Internal / Test users**, but the cohort currently contains zero people. Revenue Analytics and Marketing Analytics each have `filter_test_accounts=false`.
+- `is_ai_data_processing_approved=true` is a specific PostHog project flag only. It does not constitute approval of the service's privacy notice, consent basis, age policy, or retention practices.
+
+The main-branch frontend source initializes PostHog automatically when the build-time token is non-placeholder. No consent UI/state check or explicit `opt_out_capturing()` call was found. The PostHog SDK stub exposes the method name, but that alone is not an opt-out implementation. The current frontend is therefore configuration-gated, not user-consent-gated.
+
+**Required before this notice is approved or analytics is enabled for the intended audience:** the responsible adult/operator and qualified privacy reviewer must determine the appropriate consent/disclosure approach, including age-appropriate treatment; confirm whether console-log capture is needed; decide IP-anonymization settings; confirm who may access project data; identify approved internal/test identities rather than guessing; verify project and product-specific test-account filters; and establish retention/deletion handling. Do not publish any claim that analytics is anonymous or that a user-consent mechanism exists until the corresponding settings and implementation have been independently checked.
