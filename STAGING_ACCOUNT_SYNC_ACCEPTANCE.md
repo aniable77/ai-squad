@@ -135,3 +135,14 @@ A read-only Cloudflare Pages inventory returned no existing Pages projects. The 
 No Pages project was created and no public deployment was made. The staging Worker is currently configured to accept only the local preview origin, and the staging Google OAuth provider/redirect is not configured. Do not publish the artifact as a seemingly finished account-sync preview until the responsible operator approves the public staging hostname and guest-AI exposure, adds the hostname only to staging Worker/Edge Function CORS allowlists, and configures the staging Google OAuth client/redirect. Publishing the site before then would leave sign-in and cross-device cloud sync unavailable; widening the Worker origin to a public host also allows that host to call the guest AI path, subject to the staging D1 daily budget guard.
 
 The CI artifact is a build/validation checkpoint only, not a hosted URL or live OAuth callback target.
+
+
+## PWA isolation in the staging artifact — 2026-12-21 21:49 UTC
+
+The staging builder now also:
+- Prefixes all four browser-tab titles with `[STAGING]`.
+- Rewrites the `apple-mobile-web-app-title` metadata to `Combinze Staging`.
+- Rewrites the copied service worker cache key from the production cache namespace to `combinze-staging-shell-v31`.
+- Fails validation unless every HTML title is visibly marked staging and the service worker uses the staging-only cache key.
+
+The latest artifact build [50907160727](https://github.com/aniable77/ai-squad/actions/runs/50907160727) passed. Artifact `combinze-staging-preview-3f38eb9ed61d32df8af1a260b3f61af5e5a9e1e5` (ID `17482044254`, 69,358 bytes, expires 2026-12-28 21:48 UTC) was downloaded and inspected: seven files, four staging-titled/noindex HTML pages, isolated staging PWA name/cache, and no production endpoint markers. No hosting or Pages project has been created.
