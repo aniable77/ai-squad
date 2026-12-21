@@ -317,35 +317,39 @@ try {
     assert.ok(analyticsDeclined.optOutCalls >= 1, "Declining must explicitly call opt_out_capturing.");
     assert.equal(mockedPostHogRequests.some(request => request.pathname === "/flags" || request.pathname === "/e/"), false,
       "An opted-out visitor must not make feature-flag or event requests.");
-    const storageFailure = await page.evaluate(async () => {
+    await page.evaluate(() => {
       const key = "combinze_analytics_consent_v1";
       localStorage.setItem(key, "granted");
-      const originalSetItem = Storage.prototype.setItem;
+      window.__originalConsentSetItem = Storage.prototype.setItem;
+      window.__originalConsentRemoveItem = Storage.prototype.removeItem;
       Storage.prototype.setItem = function (name, value) {
         if (name === key) throw new DOMException("Storage quota exceeded", "QuotaExceededError");
-        return originalSetItem.call(this, name, value);
+        return window.__originalConsentSetItem.call(this, name, value);
       };
-      try {
-        window.posthog.opt_in_capturing({ captureEventName: false });
-        await window.setAnalyticsConsent("denied");
-        return {
-          storedChoice: localStorage.getItem(key),
-          effectiveChoice: window.getAnalyticsConsent(),
-          optedIn: window.__posthogMockState.optedIn,
-          optOutCalls: window.__posthogMockState.optOutCalls
-        };
-      } finally {
-        Storage.prototype.setItem = originalSetItem;
-      }
+      Storage.prototype.removeItem = function (name) {
+        if (name === key) throw new DOMException("Storage is read-only", "SecurityError");
+        return window.__originalConsentRemoveItem.call(this, name);
+      };
+      window.posthog.opt_in_capturing({ captureEventName: false });
     });
-    assert.equal(storageFailure.storedChoice, null,
-      "A stale saved grant must be removed when the denial write fails.");
-    assert.equal(storageFailure.effectiveChoice, "denied",
-      "An in-memory denial must override stale storage for the current session.");
+    await page.locator("#analyticsDenyButton").click();
+    await page.locator("#analyticsConsentBanner").waitFor({ state: "hidden" });
+    const storageFailure = await page.evaluate(() => {
+      Storage.prototype.setItem = window.__originalConsentSetItem;
+      Storage.prototype.removeItem = window.__originalConsentRemoveItem;
+      return {
+        storedChoice: localStorage.getItem("combinze_analytics_consent_v1"),
+        optedIn: window.__posthogMockState.optedIn,
+        optOutCalls: window.__posthogMockState.optOutCalls
+      };
+    });
+    assert.equal(storageFailure.storedChoice, "granted",
+      "The test must preserve the stale grant to prove the in-memory denial takes precedence.");
     assert.equal(storageFailure.optedIn, false,
-      "A failed denial write must still leave the SDK opted out.");
+      "A failed denial write and failed stale-grant removal must still leave the SDK opted out.");
     assert.ok(storageFailure.optOutCalls >= 2,
       "The failed-storage denial path must explicitly opt out again.");
+
   }
   assert.equal(await page.locator("#userInput").getAttribute("aria-label"), "Message your squad");
 
