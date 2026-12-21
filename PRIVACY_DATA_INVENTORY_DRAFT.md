@@ -147,3 +147,16 @@ The source review on this PR branch also confirms that the browser SDK fails clo
 6. Verify that the intended GitHub Actions secret and repository variable are configured without exposing their values, then use a controlled production pageview check only after authorization.
 
 These are open operator/privacy gates, not completed configuration changes. Analytics must not be described as anonymous, fully privacy-approved, or verified to be live merely from these settings.
+
+
+## Frontend consent-gate source review — 2026-12-21
+
+A read-only review of the current PR branch's `index.html` and `scripts/validate-posthog-privacy.mjs` found an additional open gate:
+
+- When valid build-time token and API-host values are present, the frontend calls `posthog.init` immediately during page load.
+- The configured SDK automatically captures pageviews, page leaves, and Web Vitals. DOM autocapture is disabled.
+- The frontend identifies signed-in visitors with their Supabase user UUID and resets that identity at sign-out.
+- No consent UI, consent-state check, or opt-out call (`opt_out_capturing`) is implemented in the current frontend source. The SDK privacy validator does not currently test for a consent/opt-out gate.
+- Therefore, the current code is **configuration-gated**, but not **user-consent-gated**: supplying the production build values is enough to start the configured analytics collection.
+
+This is a source-code finding, not a legal conclusion. Given the intended broad audience, do not treat a project setting or the PostHog AI-processing approval flag as a substitute for a reviewed user choice, disclosure, and age-appropriate privacy approach. Before production analytics is enabled, the responsible adult/operator and qualified privacy reviewer should decide the required consent model and approve the user-facing wording. Until then, keep analytics disabled in production builds or add a reviewed consent gate before initializing the SDK. The privacy validator should then enforce the chosen behavior.
