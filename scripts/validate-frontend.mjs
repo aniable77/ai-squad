@@ -15,8 +15,10 @@ const signupRateLimitMigration = readFileSync("migrations/0004_atomic_username_s
 const staging = readFileSync("scripts/stage-pages.mjs", "utf8");
 
 if (!html.includes('const token = "__COMBINZE_POSTHOG_TOKEN__";') ||
-    !html.includes('if (!token || token.startsWith("__") || token.includes("PLACEHOLDER"))')) {
-  throw new Error("PostHog must remain disabled when its project token is missing or a placeholder");
+    !html.includes('const apiHost = "__COMBINZE_POSTHOG_API_HOST__";') ||
+    !html.includes('if (!token || token.startsWith("__") || token.includes("PLACEHOLDER") ||') ||
+    !html.includes('!apiHost || apiHost.startsWith("__") || !/^https:\/\/[a-z0-9.-]+$/.test(apiHost))')) {
+  throw new Error("PostHog must remain disabled when its token or regional ingestion host is missing or invalid");
 }
 
 const phoneIntroRules = [
