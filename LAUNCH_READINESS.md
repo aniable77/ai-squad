@@ -847,3 +847,41 @@ A follow-up query found that production has broad default table privileges for b
 Effective privileges on current staging tables remain least-privilege: the four account-data/admin tables are owned by postgres; anon has no SELECT/TRUNCATE; authenticated has no TRUNCATE and only the intended ordinary privileges. Staging remains empty. This is a verified fix for current staging tables and postgres-created future tables—not a full removal of the internal role default ACL.
 
 Update the security gate: production current table grants/TRUNCATE remain a critical release blocker. The managed `supabase_admin` default ACL is a separate future-table risk requiring migration-owner discipline and platform/operator resolution; do not claim it was fixed by the staging migration. Use the postgres-owned migration path for new public app tables and include explicit least-privilege grants and RLS in each migration.
+
+
+## Staging Worker real-provider acceptance — 2026-12-21 21:02 UTC
+
+### Isolated staging resources
+
+A separate chat-test stack was provisioned without using the account-deletion D1 database or production Supabase:
+
+- Cloudflare D1: `combinze-chat-staging` (UUID `902c446d-5765-4b76-a58c-6487badebb1b`), separate from `combinze-account-deletion-staging` and `combinze-usage-ledger`.
+- Cloudflare Worker: `combinze-agent-router-staging`, uploaded from the reviewed PR #186 router source. Its hard-coded Supabase URL and publishable key were replaced with the separate `combinze-staging` project's URL/key, and its allowed test origin was restricted to `http://127.0.0.1:4173`.
+- Bindings: Workers AI; staging D1; a dedicated chat limiter (60/min); a dedicated image limiter (12/min), with separate staging-only rate-limit namespaces.
+- Staging Supabase's existing `app_control` row was read and confirmed `emergency_shutdown=false`.
+- Staging D1 budget guard: `budget_settings.daily_limit_usd = 0.05`. This is the Worker application's own estimated-usage guard, **not** a statement of actual Cloudflare billing.
+
+### Real app-to-Worker request passed
+
+GitHub Actions workflow [Staging AI provider smoke](https://github.com/aniable77/ai-squad/actions/runs/50897943846) completed successfully. The later repeat [also passed](https://github.com/aniable77/ai-squad/actions/runs/50897965347).
+
+The smoke script checked:
+1. `GET /` — staging router returned online.
+2. `GET /usage` — staging D1 daily-usage read worked.
+3. `POST /chat` — the actual deployed staging Worker invoked the real Workers AI binding using the Thinker/Gemma route and returned a non-empty 145-character answer.
+4. A second usage read succeeded after inference.
+
+After the two successful smoke runs, the staging D1 ledger showed two chat requests and approximately `$0.000153` of estimated Worker usage against its `$0.05/day` internal cap. This is an application-side estimate, not an invoice or measured Cloudflare bill.
+
+### Exposure closed after test
+
+The temporary workers.dev subdomain for `combinze-agent-router-staging` was enabled only to run the CI smoke, then disabled again. Read-back confirms `enabled=false` and `previews_enabled=false`. The Worker and staging D1 remain available for a later approved test window, but the public endpoint is not currently exposed. No custom-domain route was added.
+
+### What this proves and what it does not
+
+- **Now verified:** a real request through the isolated Combinze Worker reached Workers AI and returned a reply; Worker health, emergency-control lookup, usage ledger, and rate-limit bindings were present.
+- **Still open:** full live acceptance for all four specialist routes and All Four orchestration through the Worker, real image-generation through `/image`, failure/refund behavior against a real provider, and real signed-in Supabase account/cloud-sync acceptance.
+- Prior browser tests remain mocked for AI, image, and Supabase. The new live smoke does not convert those mocked paths into full end-to-end acceptance.
+- Production Worker code, production Supabase, public Pages, production D1, billing, secrets, and production user data were not modified.
+
+**Update to beta gate 1:** retain **Partially verified**. The prior 13 direct Workers AI inference checks plus this successful real staging Worker/Thinker round trip provide meaningful evidence, but image generation and the remaining real app routes still need acceptance.
