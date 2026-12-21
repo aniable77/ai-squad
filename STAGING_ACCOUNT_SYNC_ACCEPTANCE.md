@@ -284,3 +284,24 @@ The callback above must be confirmed against the Google-provider screen of the s
 This setup follows Supabase's current [Google sign-in instructions](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) and [redirect URL configuration](https://supabase.com/docs/guides/auth/redirect-urls). Supabase requires the requested `redirectTo` to match the redirect allowlist and the Google OAuth client's Authorized redirect URI to contain the project's callback URL.
 
 No Google OAuth provider, redirect allowlist, client secret, Auth user, production endpoint, or production resource was changed in this review.
+
+### Hosted staging browser rerun — 2026-12-21 23:43 UTC
+
+A fresh rerun of the hosted staging Chromium guest smoke completed successfully (workflow run [50909468875](https://github.com/aniable77/ai-squad/actions/runs/50909468875), job attempt completed successfully).
+
+Verified against `https://combinze-staging.pages.dev`:
+- Hosted app loaded and guest mode entered successfully.
+- Mobile viewport was 390px wide and document width was also 390px (no horizontal overflow).
+- The isolated staging Worker usage endpoint returned HTTP 200 with usage 0 / limit 20.
+- The test assertions passed for zero production-origin requests, zero PostHog requests, no loaded PostHog SDK/script, analytics unavailable with consent still pending, and zero uncaught browser errors.
+
+This is a repeatable hosted guest-mode and analytics-off check. It is **not** an OAuth login, not a test of Supabase Auth's Google provider configuration, and not an A/B cross-device cloud-sync or RLS acceptance test.
+
+### OAuth provider configuration access boundary — 2026-12-21
+
+The connected project tooling available for this review can inspect Supabase database, migrations, edge functions, and project metadata, but does not expose Auth provider secrets or redirect-allowlist management. A direct attempt through the Cloudflare API execution surface to query the Supabase Auth settings endpoint was rejected because that execution surface is scoped to Cloudflare's API only; it did not reach Supabase and provides no evidence about whether Google is enabled.
+
+The Google provider and redirect settings must therefore be verified by the responsible operator inside the **staging Supabase Auth → Providers → Google** and URL Configuration screens. Do not paste a Google OAuth client secret into GitHub, source code, chat, logs, or browser builds. The staging Supabase callback URL remains:
+`https://dkpxnlfzmpbszodjfljl.supabase.co/auth/v1/callback`
+
+After the operator configures the dedicated OAuth client and two disposable identities, repeat the existing acceptance procedure A–D. No staging Auth users have been created yet, and the latest read-only count remains 0.
