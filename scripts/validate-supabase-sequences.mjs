@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const path = "supabase/migrations/20261221214000_harden_public_sequence_privileges.sql";
+const path = "supabase/migrations/20261221214126_harden_public_sequence_privileges.sql";
 const sql = readFileSync(path, "utf8").toLowerCase().replace(/\s+/g, " ");
 const fail = message => { throw new Error("Supabase sequence-privilege validation failed: " + message); };
 
