@@ -420,11 +420,11 @@ A fresh read-only comparison of production and staging confirms:
 | authenticated TRUNCATE on conversations | **true** | false |
 | authenticated TRUNCATE on projects | **true** | false |
 | broad postgres default table ACL | present | revoked |
-| broad supabase_admin default table ACL | present | present (managed role; not modifiable by the project migration role) |
+| broad supabase_admin default table ACL metadata | present | present (no public objects currently owned by this managed role; not a current app-object exposure) |
 
 The production signup function remains ACTIVE v3 with no server-side beta pause guard. Staging has ACTIVE v1 with USERNAME_SIGNUPS_ENABLED = false and the early 403 guard before the Auth Admin create-user path. No production migration, grant change, Edge Function deployment, account change, or data change was performed.
 
-The current PR migration handles current app tables conditionally, revokes direct grants from anon/authenticated/public, grants only intended operations, revokes the postgres-owned future-table defaults, and deliberately does not attempt to mutate Supabase's internal supabase_admin defaults. CI validates that distinction. Current staging app-table privileges remain least-privilege even though the internal supabase_admin default ACL remains visible in catalog metadata.
+The current PR migration handles current app tables conditionally, revokes direct grants from anon/authenticated/public, grants only intended operations, revokes the postgres-owned future-table defaults, and deliberately does not attempt to mutate Supabase's internal supabase_admin defaults. CI validates that distinction. Current staging app-table privileges remain least-privilege. The broad managed-role defaults remain visible in catalog metadata but no public objects are currently owned by that role.
 
 **Historical release decision (managed-role clause superseded by the 2026-12-21 ownership check):** production table-level TRUNCATE grants must be remediated by the responsible operator under an approved migration, then re-queried. No current `supabase_admin`-owned public objects were found, so no managed-role platform resolution is required for the current schema. Production username signup must also receive the reviewed function version before the pause can be considered enforced server-side. The PR remains draft and undeployed.
 
@@ -440,7 +440,7 @@ Production remains untouched and its deployed `username-signup` function is stil
 
 The full public-schema sweep found one public sequence in production: `public.username_signup_attempts_id_seq`. The attempts table itself has RLS enabled with no client policies and effective INSERT permission only for `service_role`; however, the sequence ACL directly granted `SELECT`, `UPDATE`, and `USAGE` to both `anon` and `authenticated`. Sequence privileges are not governed by table RLS. Client access can expose sequence state and allow sequence manipulation/advancement, creating an avoidable integrity/availability risk in the server-side signup-rate-limit mechanism.
 
-The public-schema sequence default ACL also grants `SELECT`, `UPDATE`, and `USAGE` to both client roles for sequences created by `postgres` and internal `supabase_admin`.
+The public-schema sequence default ACL grants `SELECT`, `UPDATE`, and `USAGE` to client roles for sequences created by `postgres`; the managed-role defaults are visible in catalog metadata but no public sequences are currently owned by `supabase_admin`.
 
 ### Staging fix and verification
 
@@ -484,11 +484,11 @@ A further read-only SQL comparison used `has_table_privilege`, `has_sequence_pri
 
 - Production `postgres` default ACLs still grant broad table and sequence privileges to `anon` and `authenticated`; the project migration that revokes future postgres-owned defaults has not been applied in production.
 - Staging `postgres` default ACLs now show no anon/authenticated grants for tables or sequences; service-role defaults remain.
-- The `supabase_admin` default ACL still includes broad client table and sequence grants in **both** production and staging. This is a Supabase-managed internal owner; do not try to change its defaults through a project migration, `SET ROLE`, or privilege escalation. Obtain Supabase platform/operator resolution for that separate managed-role behavior.
+- The `supabase_admin` default ACL still includes broad client table and sequence grants in catalog metadata in **both** production and staging. A later ownership query found no public objects owned by that role in either project, so this is not a current application-object exposure. Do not try to change its defaults through a project migration, `SET ROLE`, or privilege escalation; treat it as a future extension-placement guardrail.
 
 ### Release consequence
 
-Production remains a hard security blocker. The prepared table/sequence migrations are present in PR #186 and have been applied only to staging. They have **not** been applied to production. Before beta authorization, the responsible adult/operator must coordinate the production grant remediation and the managed `supabase_admin` default-ACL resolution with Supabase, then repeat these exact effective-privilege and default-ACL queries against production and verify the least-privilege grants without breaking normal owner-scoped sync or signup rate limiting.
+Production remains a hard security blocker. The prepared table/sequence migrations are present in PR #186 and have been applied only to staging. They have **not** been applied to production. Before beta authorization, the responsible adult/operator must coordinate the production `postgres`-owned grant/default-ACL remediation, then repeat these exact effective-privilege and default-ACL queries against production and verify the least-privilege grants without breaking normal owner-scoped sync or signup rate limiting. No `supabase_admin` platform resolution is currently required because no public objects are owned by that role.
 
 
 ## Correction: managed supabase_admin defaults are not a current object exposure — 2026-12-21
