@@ -81,7 +81,7 @@ async function verifyStripeSignature(rawBody, signatureHeader, secret) {
   const timestamp = parts.find(x => x[0] === "t")?.[1];
   const signatures = parts.filter(x => x[0] === "v1").map(x => x[1]);
   const timestampSeconds = Number(timestamp);
-  if (!timestamp || !/^\\d+$/.test(timestamp) || !Number.isSafeInteger(timestampSeconds) ||
+  if (!timestamp || !/^\d+$/.test(timestamp) || !Number.isSafeInteger(timestampSeconds) ||
       Math.abs(Date.now() / 1000 - timestampSeconds) > 300 || !signatures.length) return false;
   const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey(
