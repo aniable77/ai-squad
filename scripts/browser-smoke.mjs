@@ -272,6 +272,8 @@ try {
     assert.equal(analyticsInitial.config.enable_recording_console_log, false, "Session Replay console-log capture must be explicitly disabled.");
     assert.equal(analyticsInitial.config.logs.captureConsoleLogs, false, "Logs console autocapture must be explicitly disabled.");
     assert.equal(analyticsInitial.config.advanced_disable_flags, true, "Feature-flag requests must be disabled because beta does not use them.");
+    assert.equal(analyticsInitial.config.enable_recording_console_log, false, "Session replay console capture must stay disabled.");
+    assert.equal(analyticsInitial.config.logs.captureConsoleLogs, false, "Structured console-log capture must stay disabled.");
     assert.equal(analyticsInitial.config.capture_pageview, false, "Pageviews must not be automatic before consent.");
     assert.equal(analyticsInitial.optedIn, false, "A first-time visitor must start opted out.");
     assert.equal(analyticsInitial.events, 0, "No analytics event may be sent before a choice.");
