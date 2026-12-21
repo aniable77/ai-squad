@@ -280,7 +280,7 @@ test("fails closed when the staging D1 rate-limit table is unavailable", async (
   } finally { h.restore(); }
 });
 
-test("blocks after five deletion attempts in a rolling minute window", async () => {
+test("blocks after five deletion attempts in a fixed 60-second window anchored to the first attempt", async () => {
   const h = createHarness();
   try {
     const results = [];
