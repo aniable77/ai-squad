@@ -159,7 +159,7 @@ assert.ok(stagingSupabaseUrl, "Staging Supabase URL must be configured.");
 assert.ok(stagingPublishableKey, "Staging publishable key must be configured.");
 
 const signupResponse = await fetch(
-  stagingSupabaseUrl.replace(/\\/$/, "") + "/functions/v1/username-signup",
+  (stagingSupabaseUrl.endsWith("/") ? stagingSupabaseUrl.slice(0, -1) : stagingSupabaseUrl) + "/functions/v1/username-signup",
   {
     method: "POST",
     signal: AbortSignal.timeout(30_000),
