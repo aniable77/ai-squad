@@ -3,10 +3,60 @@ import { createHash } from "node:crypto";
 import { chromium } from "playwright";
 
 const baseURL = (process.env.COMBINZE_BASE_URL || "https://aniable77.github.io/ai-squad/").replace(/\/$/, "");
+const isLocalPreview = ["127.0.0.1", "localhost"].includes(new URL(baseURL).hostname);
 const browser = await chromium.launch({ headless: true });
 const failures = [];
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
 page.on("pageerror", error => failures.push(error.message));
+
+if (isLocalPreview) {
+  await page.addInitScript(() => {
+    const state = {
+      config: null,
+      optedIn: false,
+      optInCalls: 0,
+      optOutCalls: 0,
+      events: [],
+      suppressedCaptures: 0,
+      identities: [],
+      resetCalls: 0
+    };
+    const mock = {
+      __loaded: true,
+      init(token, config) {
+        state.config = {
+          token,
+          optOutByDefault: config.opt_out_capturing_by_default,
+          capturePageview: config.capture_pageview
+        };
+        state.optedIn = config.opt_out_capturing_by_default !== true;
+        if (typeof config.loaded === "function") config.loaded(mock);
+      },
+      opt_in_capturing() {
+        state.optedIn = true;
+        state.optInCalls += 1;
+      },
+      opt_out_capturing() {
+        state.optedIn = false;
+        state.optOutCalls += 1;
+      },
+      capture(name, properties) {
+        if (state.optedIn) state.events.push({ name, properties: properties || {} });
+        else state.suppressedCaptures += 1;
+      },
+      identify(id) {
+        if (state.optedIn) state.identities.push(id);
+      },
+      reset() {
+        state.optedIn = false;
+        state.identities = [];
+        state.resetCalls += 1;
+      }
+    };
+    window.__posthogMockState = state;
+    window.posthog = mock;
+  });
+}
 
 const MOCK_CHAT_REPLY = "Mocked Thinker reply: the guest conversation flow completed.";
 const MOCK_IMAGE_PROMPT = "A blue test flower";
@@ -131,11 +181,41 @@ await page.route("https://xijmhboevhtjqlirdsoc.supabase.co/rest/v1/projects**", 
   });
 });
 
+if (isLocalPreview) {
+  await page.route(baseURL + "/", async route => {
+    const response = await route.fetch();
+    let html = await response.text();
+    html = html
+      .replaceAll("__COMBINZE_POSTHOG_TOKEN__", "phc_browser_smoke_test")
+      .replaceAll("__COMBINZE_POSTHOG_API_HOST__", "https://us.i.posthog.com");
+    await route.fulfill({ response, body: html });
+  });
+}
+
 try {
   const response = await page.goto(baseURL + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
   assert.ok(response && response.ok(), `Workspace returned HTTP ${response?.status()}`);
   await assert.doesNotReject(() => page.locator("#introGetStarted").waitFor({ state: "visible", timeout: 20000 }));
   await page.getByRole("heading", { name: /Four minds\./ }).waitFor({ state: "visible" });
+
+  if (isLocalPreview) {
+    await page.locator("#analyticsConsentBanner").waitFor({ state: "visible" });
+    const initialAnalytics = await page.evaluate(() => ({
+      config: window.__posthogMockState.config,
+      optedIn: window.__posthogMockState.optedIn,
+      events: window.__posthogMockState.events.length
+    }));
+    assert.equal(initialAnalytics.config.optOutByDefault, true, "PostHog must initialize opted out by default");
+    assert.equal(initialAnalytics.config.capturePageview, false, "Pageviews must not auto-fire before the consent decision");
+    assert.equal(initialAnalytics.optedIn, false, "A first-time visitor must start opted out");
+    assert.equal(initialAnalytics.events, 0, "No analytics event may be sent before a choice");
+    await page.locator("#analyticsDenyButton").click();
+    await page.waitForFunction(() =>
+      localStorage.getItem("combinze_analytics_consent_v1") === "denied" &&
+      document.getElementById("analyticsConsentBanner")?.hidden === true &&
+      window.__posthogMockState.optedIn === false
+    );
+  }
 
   // Verify the first-run intro uses a genuine one-column phone composition.
   const introLayout = await page.evaluate(() => {
@@ -203,6 +283,24 @@ try {
   assert.equal((await page.locator("#featureTitle").textContent()).trim(), "Settings");
   const settingsText = await page.locator("#featureContent").innerText();
   assert.equal(/Notifications|Voice|still planned/i.test(settingsText), false, "Unconnected notification and voice previews must stay out of Settings");
+  if (isLocalPreview) {
+    let analyticsRow = page.locator("#featureContent .feature-row").filter({ hasText: "Optional analytics" });
+    assert.equal(await analyticsRow.getByRole("button", { name: "Turn on" }).count(), 1,
+      "Settings must let a visitor who declined enable analytics later");
+    await analyticsRow.getByRole("button", { name: "Turn on" }).click();
+    await page.waitForFunction(() =>
+      window.__posthogMockState.optedIn === true &&
+      window.__posthogMockState.events.some(event => event.name === "$pageview")
+    );
+    analyticsRow = page.locator("#featureContent .feature-row").filter({ hasText: "Optional analytics" });
+    assert.equal(await analyticsRow.getByRole("button", { name: "Turn off" }).count(), 1,
+      "Settings must show the enabled state and allow withdrawal");
+    await analyticsRow.getByRole("button", { name: "Turn off" }).click();
+    await page.waitForFunction(() =>
+      localStorage.getItem("combinze_analytics_consent_v1") === "denied" &&
+      window.__posthogMockState.optedIn === false
+    );
+  }
   await page.locator("#featureClose").click();
 
   // Specialist selection stays collapsed until the user asks for it.
