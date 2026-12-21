@@ -28,4 +28,4 @@ jobs:
         run: node scripts/staging-worker-smoke.mjs
         env:
           STAGING_WORKER_URL: https://combinze-chat-staging.reedyjhaddon.workers.dev
-          STAGING_SMOKE_ORIGIN: https://staging.combinze.test
+          STAGING_SMOKE_ORIGIN: http://127.0.0.1:4173
