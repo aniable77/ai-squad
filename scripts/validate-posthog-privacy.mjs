@@ -60,14 +60,15 @@ const signedOutEnd = html.indexOf("\n});", signedOutStart);
 const signedOutHandler = signedOutStart >= 0 && signedOutEnd > signedOutStart
   ? html.slice(signedOutStart, signedOutEnd)
   : "";
+const savedConsentSnapshot = signedOutHandler.indexOf("const savedConsent = getAnalyticsConsent()");
 const signOutReset = signedOutHandler.indexOf("window.posthog.reset()");
 const signOutOptIn = signedOutHandler.indexOf("window.posthog.opt_in_capturing({ captureEventName: false })");
 const signOutOptOut = signedOutHandler.indexOf("window.posthog.opt_out_capturing()");
-if (signOutReset < 0 ||
-    !signedOutHandler.includes("const savedConsent = getAnalyticsConsent()") ||
+if (savedConsentSnapshot < 0 || signOutReset < 0 ||
+    savedConsentSnapshot > signOutReset ||
     !signedOutHandler.includes('savedConsent === "granted"') ||
     signOutOptIn < signOutReset || signOutOptOut < signOutReset) {
-  fail("sign-out must reset identity and then reapply the saved analytics consent choice");
+  fail("sign-out must snapshot consent, reset identity, then reapply the saved analytics consent choice");
 }
 const urlSanitizerStart = html.indexOf("before_send: function (event)");
 const urlSanitizerEnd = html.indexOf("loaded: function", urlSanitizerStart);
