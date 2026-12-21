@@ -12,7 +12,7 @@ const json=(data,status=200,origin=null)=>new Response(JSON.stringify(data),{
   headers:{"Content-Type":"application/json","Cache-Control":"no-store",...cors(origin)}
 });
 
-function accountDeletionAuthTime(token){
+function accountDeletionAuthTime(token,verifiedUserId){
   try{
     const payloadPart=token.split(".")[1];
     if(!payloadPart)return null;
@@ -21,8 +21,24 @@ function accountDeletionAuthTime(token){
     const binary=atob(padded);
     const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
     const claims=JSON.parse(new TextDecoder().decode(bytes));
-    const value=Number(claims.auth_time);
-    return Number.isFinite(value)?value:null;
+    // Supabase sessions are uniquely identified by session_id. Bind the
+    // freshness claim to the exact user already verified by /auth/v1/user.
+    if(!claims||claims.sub!==verifiedUserId||typeof claims.session_id!=="string"||!claims.session_id)return null;
+    const timestamps=[];
+    const authTime=Number(claims.auth_time);
+    if(Number.isFinite(authTime)&&authTime>0)timestamps.push(authTime);
+    // Standard Supabase access tokens may omit auth_time. The signed AMR
+    // timestamps are attached to this session, unlike users.last_sign_in_at,
+    // which is account-wide and could be refreshed by a different device.
+    if(Array.isArray(claims.amr)){
+      for(const entry of claims.amr){
+        if(!entry||typeof entry.method!=="string")continue;
+        if(entry.method==="token_refresh"||entry.method==="anonymous"||entry.method==="email_change")continue;
+        const timestamp=Number(entry.timestamp);
+        if(Number.isFinite(timestamp)&&timestamp>0)timestamps.push(timestamp);
+      }
+    }
+    return timestamps.length?Math.max(...timestamps):null;
   }catch{return null;}
 }
 async function accountDeletionUserKey(userId){
@@ -55,12 +71,10 @@ async function handleAccountDeletion(request,env,origin){
     user=await verified.json();
     if(!user||typeof user.id!=="string"||!user.id)return json({error:"Your sign-in session could not be verified."},401,origin);
   }catch(e){console.error("Account deletion auth verification failed",e);return json({error:"Account deletion is temporarily unavailable."},503,origin);}
-  // Supabase access tokens do not guarantee an auth_time claim. Prefer it when
-  // present; otherwise use last_sign_in_at from the server-verified /auth/v1/user
-  // response. Never fall back to iat: refreshes can issue a new JWT for an old session.
-  const tokenAuthTime=accountDeletionAuthTime(token);
-  const verifiedSignInTime=typeof user.last_sign_in_at==="string"?Math.floor(Date.parse(user.last_sign_in_at)/1000):null;
-  const authTime=tokenAuthTime??verifiedSignInTime;
+  // Use only signed, session-bound authentication timestamps. The user's
+  // last_sign_in_at field is account-wide and is not evidence that this
+  // particular session was recently reauthenticated.
+  const authTime=accountDeletionAuthTime(token,user.id);
   const now=Math.floor(Date.now()/1000);
   if(authTime===null||!Number.isFinite(authTime)||authTime>now+30||now-authTime>300)return json({error:"For security, sign out and sign in again before deleting your account."},428,origin);
   // Staging-only strict per-user limiter. The key is a purpose-prefixed SHA-256
