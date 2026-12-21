@@ -14,12 +14,19 @@ const SERVICE_KEY = "test-service-role-secret-never-return-this";
 const TEST_SUPABASE_URL = "https://xijmhboevhtjqlirdsoc.supabase.co";
 const TEST_PUBLISHABLE_KEY = "test-publishable-key";
 const now = () => Math.floor(Date.now() / 1000);
+const SESSION_ID = "f6fd7d8c-62b2-4e8f-9a24-4d43a2c6fb88";
 function token(authTime = now()) {
-  const payload = Buffer.from(JSON.stringify({ sub: USER_ID, auth_time: authTime })).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({
+    sub: USER_ID, session_id: SESSION_ID, auth_time: authTime,
+    amr: [{ method: "password", timestamp: authTime }]
+  })).toString("base64url");
   return "header." + payload + ".signature";
 }
-function tokenWithoutAuthTime() {
-  const payload = Buffer.from(JSON.stringify({ sub: USER_ID })).toString("base64url");
+function tokenWithoutAuthTime(authTime = now(), method = "password") {
+  const payload = Buffer.from(JSON.stringify({
+    sub: USER_ID, session_id: SESSION_ID, iat: now(),
+    amr: [{ method, timestamp: authTime }]
+  })).toString("base64url");
   return "header." + payload + ".signature";
 }
 function harness(options = {}) {
@@ -190,8 +197,8 @@ test("requires a fresh authentication event", async () => {
   } finally { h.restore(); }
 });
 
-test("uses server-verified last_sign_in_at when Supabase JWT omits auth_time", async () => {
-  const h = harness();
+test("uses session-scoped AMR timestamp when Supabase JWT omits auth_time", async () => {
+  const h = harness({ lastSignInAt: new Date((now() - 3600) * 1000).toISOString() });
   try {
     const { response, payload } = await h.run({ authToken: tokenWithoutAuthTime() });
     assert.equal(response.status, 200);
@@ -202,13 +209,35 @@ test("uses server-verified last_sign_in_at when Supabase JWT omits auth_time", a
   } finally { h.restore(); }
 });
 
-test("rejects stale server-verified last_sign_in_at when JWT omits auth_time", async () => {
-  const h = harness({ lastSignInAt: new Date((now() - 301) * 1000).toISOString() });
+test("rejects a stale session AMR even when another sign-in made last_sign_in_at recent", async () => {
+  const h = harness({ lastSignInAt: new Date(now() * 1000).toISOString() });
   try {
-    const { response } = await h.run({ authToken: tokenWithoutAuthTime() });
+    const { response } = await h.run({ authToken: tokenWithoutAuthTime(now() - 301) });
     assert.equal(response.status, 428);
     assert.equal(h.batchCalls, 0);
     assert.equal(h.calls.some(c => c.url?.includes("/auth/v1/admin/users/")), false);
+  } finally { h.restore(); }
+});
+
+test("does not treat token_refresh or a recent JWT iat as fresh authentication", async () => {
+  const h = harness({ lastSignInAt: new Date(now() * 1000).toISOString() });
+  try {
+    const { response } = await h.run({ authToken: tokenWithoutAuthTime(now(), "token_refresh") });
+    assert.equal(response.status, 428);
+    assert.equal(h.batchCalls, 0);
+    assert.equal(h.calls.some(c => c.url?.includes("/auth/v1/admin/users/")), false);
+  } finally { h.restore(); }
+});
+
+test("requires the verified user's matching session_id claim", async () => {
+  const payload = Buffer.from(JSON.stringify({
+    sub: USER_ID, session_id: "", iat: now(), amr: [{ method: "password", timestamp: now() }]
+  })).toString("base64url");
+  const h = harness();
+  try {
+    const { response } = await h.run({ authToken: "header." + payload + ".signature" });
+    assert.equal(response.status, 428);
+    assert.equal(h.batchCalls, 0);
   } finally { h.restore(); }
 });
 
