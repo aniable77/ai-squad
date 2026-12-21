@@ -1539,3 +1539,16 @@ The extra TRUNCATE/REFERENCES/TRIGGER/MAINTAIN grants are SQL-level privileges a
 - The static sequence-validator path was corrected after the earlier failure on the previous head; the next exact-head CI must confirm it passes.
 
 **Release decision remains NO-GO.** Production table/sequence grants and postgres-owned default privileges remain unresolved. The adult/operator must review and authorize production migrations, then verify grants and policies after application. Real staging Google OAuth, two-identity cross-device sync, and two-user RLS acceptance remain open. Privacy/legal sign-off remains open. No production migration, grant, OAuth, PostHog, deployment, payment, or user-data change was performed.
+
+
+## Production username-signup deployment gap — 2026-12-21
+
+Fresh read-only Supabase Edge Function readback confirms a separate production gate:
+
+- Production `username-signup` is ACTIVE at version **3** (`verify_jwt=false`). Its deployed source has no server-side beta-pause flag and proceeds to Auth Admin `createUser` after validating the username/password.
+- Staging `username-signup` is ACTIVE at version **6**. It has `USERNAME_SIGNUPS_ENABLED = false`, returns HTTP 403 for new username/password account creation before any privileged create-user call, and selects CORS origins using the function's own Supabase project URL.
+- PR #186's current `supabase/functions/username-signup/index.ts` contains the same server-side pause and project-specific CORS logic. The frontend CI validator checks the pause flag and guard ordering.
+
+**Required before beta release:** the responsible adult/operator must approve and deploy the reviewed PR function to the production Supabase project, then verify the production function version/source, the expected 403 signup pause, production Pages-only CORS, and that existing username/password **login** remains available. Do not deploy from chat or change production secrets/settings as part of this audit. This is a production deployment/authorization gate, not account-recovery implementation; recovery remains a separate future project.
+
+No production function, Auth user, rate-limit row, secret, or project setting was changed during this read-only check.
