@@ -97,3 +97,16 @@ The final notice should state its effective date and explain how material change
 - [ ] Confirm the service's minimum age and any guardian-consent requirements.
 - [ ] Have the responsible adult/operator and qualified legal reviewer approve the final text.
 - [ ] Only then publish and link the approved notice from the app.
+
+
+### Latest analytics settings note for the qualified reviewer (internal, not a public promise)
+
+A read-only PostHog settings check on 2026-12-21 found:
+- the project has no authorized app URLs configured yet;
+- the project has an Internal / Test users cohort filter, but the cohort currently contains zero matching people;
+- IP anonymization is disabled in the project settings, and GeoIP-derived fields (such as city, region, and country) appear in the event schema;
+- Web Vitals/performance capture is enabled;
+- session recording is disabled by the project setting;
+- no reverse proxy is detected.
+
+Confirm the lawful basis, notice/consent requirements, retention, IP/GeoIP treatment, test-user exclusion, and authorized-domain configuration with the responsible operator and qualified reviewer. These are observations of the current settings, not a legal assessment.
