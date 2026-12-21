@@ -217,3 +217,5 @@ console.log(JSON.stringify({
 }, null, 2));
 
 // Recheck the active isolated staging deployment after the latest binding-safe Worker upload.
+
+// One-shot real-provider rerun for the current source hash 8b6b36705708d8fb7227f4be7b26e65a15ec821e.
