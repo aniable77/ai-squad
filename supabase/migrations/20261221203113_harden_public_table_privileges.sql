@@ -6,12 +6,9 @@ begin;
 alter default privileges for role postgres in schema public
   revoke all on tables from anon, authenticated, public;
 
--- RLS controls row access, but does not constrain TRUNCATE, TRIGGER,
--- REFERENCES, or MAINTAIN. Remove every direct non-owner grant from current
--- app tables that exist in this project. The conditional checks also allow
--- this migration to be safely verified against the smaller isolated staging
--- schema, which does not contain every production app table.
-do $$
+-- RLS does not constrain TRUNCATE, TRIGGER, REFERENCES, or MAINTAIN.
+-- Remove every direct non-owner grant from current app tables that exist.
+do $grant_reset$
 declare
   table_name text;
 begin
@@ -31,8 +28,7 @@ begin
     end if;
   end loop;
 
-  -- Cloud-synced user data: existing owner-scoped RLS policies restrict rows
-  -- to each signed-in user. Clients need ordinary CRUD, but not TRUNCATE.
+  -- Cloud-synced user data remains owner-scoped by the existing RLS policies.
   foreach table_name in array array[
     'conversations',
     'projects',
@@ -46,22 +42,16 @@ begin
     end if;
   end loop;
 
-end
-$;
-
--- These explicit grants are conditional too, so staging may validate the
--- migration even before the app_control table is part of its schema.
-do $
-begin
   if to_regclass('public.admin_members') is not null then
     execute 'grant select on table public.admin_members to authenticated';
   end if;
+
   if to_regclass('public.app_control') is not null then
     execute 'grant select on table public.app_control to anon';
     execute 'grant select, update on table public.app_control to authenticated';
   end if;
 end
-$$;
+$grant_reset$;
 
 -- username_signup_attempts intentionally receives no anon/authenticated
 -- grants; the signup function accesses it through the service-role client.
