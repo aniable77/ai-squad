@@ -12,6 +12,8 @@ const allowedOrigins = isStagingProject
     ]
   : ["https://aniable77.github.io"];
 
+const USERNAME_SIGNUPS_ENABLED = false;
+
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin") || "";
   if (!allowedOrigins.includes(origin)) {
