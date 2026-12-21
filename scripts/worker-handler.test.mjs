@@ -207,7 +207,7 @@ test("routes all four specialists to the standard Workers AI model", async () =>
     assert.match(data.reply, new RegExp(agent));
     assert.equal(fixture.aiCalls.length, 1);
     assert.equal(fixture.aiCalls[0].model, "@cf/google/gemma-4-26b-a4b-it");
-    assert.equal(fixture.aiCalls[0].input.messages.at(-1).content, "Give one brief useful tip.");
+    assert.equal(fixture.aiCalls[0].input.messages.at(-1).content.at(-1).text, "Give one brief useful tip.");
   }
 });
 
