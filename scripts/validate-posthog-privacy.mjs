@@ -42,6 +42,10 @@ if (!html.includes("capture_pageview: false") ||
   fail("pageviews must be emitted manually only after analytics consent; retain pageleave/Web Vitals as the limited baseline");
 }
 if (!html.includes("opt_out_capturing_by_default: true") ||
+    !html.includes("advanced_disable_flags: true") ||
+    !html.includes("window.combinzeCaptureAnalyticsPageviewOnce") ||
+    !html.includes("window.__COMBINZE_POSTHOG_PAGEVIEW_SENT") ||
+    !html.includes("approximate location") ||
     !html.includes('const ANALYTICS_CONSENT_KEY = "combinze_analytics_consent_v1";') ||
     !html.includes('localStorage.getItem("combinze_analytics_consent_v1")') ||
     !html.includes('client.opt_in_capturing({ captureEventName: false })') ||
@@ -61,7 +65,9 @@ if (!html.includes('capture("$pageview")')) {
 if (/startSessionRecording|stopSessionRecording|sessionRecording|recording\.start/i.test(html)) {
   fail("session recording must not be enabled in the frontend source");
 }
-if (!html.includes("posthog.identify(session.user.id)") || !html.includes('posthog.reset()')) {
+if (!html.includes("posthog.identify(session.user.id)") ||
+    !html.includes('posthog.reset()') ||
+    !html.includes('session?.user?.id && getAnalyticsConsent() === "granted"')) {
   fail("signed-in identity must be reset when the user signs out");
 }
 if (!stage.includes('process.env.POSTHOG_PROJECT_TOKEN') ||
