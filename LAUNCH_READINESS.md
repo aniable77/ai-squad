@@ -565,3 +565,14 @@ Internal/test-user filters should be configured in the PostHog project so develo
 ### Status
 
 Analytics collection is active in the connected project and the core SDK integration is present. **Beta checklist item 4 is partially complete, not closed:** authorized-URL ownership confirmation, internal/test-user filters, reverse-proxy decision, consent/privacy review, and responsible operator approval remain. No PostHog project settings, authorized URLs, personal API keys, event definitions, or source code were changed in this inspection.
+
+
+## Formal security review checkpoint — 2026-12-21
+
+- Rechecked production Supabase RLS policies and function privileges. Conversations, projects, and Squad Memory are owner-scoped; UPDATE policies include both ownership predicates; admin membership is self-readable only; privileged admin overview and signup-rate-limit functions are not executable by anon/authenticated roles.
+- The only active production Supabase Edge Function is `username-signup` v3. Its gateway `verify_jwt` setting is false, so the function's own validation and rate limiting remain essential.
+- Supabase reports one security warning: leaked-password protection disabled. The `username_signup_attempts` no-policy finding is intentional and service-role-only.
+- The legacy `ai-squad-backend` deployment is now confirmed to be a retired responder; the earlier wildcard-CORS/unauthenticated chat finding in the historical review was corrected in `SECURITY_REVIEW.md`.
+- The currently deployed main router still accepts guest chat by design, with origin checks, IP rate limiting, budget reservation, and emergency-shutdown check; CORS must not be treated as authentication.
+
+**Status: checklist item 3 is partially complete.** The read-only static review and security findings are documented, but the formal adversarial two-account RLS test, staging Auth test, full live abuse/penetration testing, and responsible-operator review of leaked-password protection are still outstanding. No security setting or production resource was changed.
