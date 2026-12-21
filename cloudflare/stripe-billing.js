@@ -137,6 +137,11 @@ async function saveSubscription(env, subscription) {
 }
 
 export async function handleBillingRequest(request, env, url) {
+  const billingPath = url.pathname === "/billing/checkout" || url.pathname === "/billing/webhook";
+  if (billingPath && env.STRIPE_BILLING_ENABLED !== "true") {
+    return billingJson({ error: "Billing is not enabled." }, 404);
+  }
+
   if (url.pathname === "/billing/checkout" && request.method === "POST") {
     const appBaseUrl = getAppBaseUrl(env);
     const supabaseUrl = getSupabaseBaseUrl(env);
