@@ -103,7 +103,7 @@ function createHarness(options = {}) {
     calls.push({ url: url.toString(), method, headers: init.headers || {} });
     if (url.pathname === "/auth/v1/user") {
       if (options.invalidSession) return new Response("invalid", { status: 401 });
-      const token = (init.headers || {}).Authorization?.replace(/^Bearer\\s+/, "") || "";
+      const token = (init.headers || {}).Authorization?.replace(/^Bearer\s+/, "") || "";
       let claims = {};
       try { claims = JSON.parse(Buffer.from(token.split(".")[1] || "", "base64url").toString("utf8")); } catch {}
       const signInTime = options.lastSignInAt ?? new Date((claims.auth_time ?? now()) * 1000).toISOString();
