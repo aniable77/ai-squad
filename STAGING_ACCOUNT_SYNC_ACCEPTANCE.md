@@ -154,3 +154,22 @@ A read-only Pages list initially returned no projects; direct lookup then found 
 Current PR head ec00ed936b07ff3de774ab057647be2bbfd09532 passed frontend validation (run 50907657164), Chromium browser smoke (run 50907657264), and staging Pages artifact build (run 50907657123). The browser run covers synthetic account-switch/cache isolation only. The artifact builder separately checks noindex, staging title, staging manifest identity, no production endpoint markers, and unique PWA cache namespace.
 
 The remaining live cloud-sync gate is not a software-build blocker; it requires the responsible operator to approve hosting and guest-AI exposure, deploy the artifact to the existing empty staging Pages project, configure the staging Supabase Auth URL/redirect and operator-owned Google OAuth client, update only staging Worker/Edge Function CORS origins, and provide two controlled disposable staging accounts. Keep all production configuration untouched.
+
+## Hosted staging preview is now available — 2026-12-21
+
+The separate Pages project `combinze-staging` has been direct-upload deployed:
+- Stable URL: `https://combinze-staging.pages.dev`
+- Current deployment URL: `https://a4636c34.combinze-staging.pages.dev`
+
+The hosted smoke [50908685952](https://github.com/aniable77/ai-squad/actions/runs/50908685952) confirmed the Pages root/admin/status/support pages return 200 with noindex metadata; staging-only Supabase/Worker endpoints are used; Worker health and usage accept the stable Pages origin; and the staged signup endpoint returns HTTP 403 with correct CORS. No login account was created.
+
+The staging Worker and staging Edge Function CORS allow the stable project URL, current deployment URL, and local CI preview only. Production Pages origin is not allowed by the staging Worker/function. Production configuration remains untouched.
+
+The previous OAuth blocker is now reduced to the owner-managed OAuth setup and actual acceptance:
+1. Register a Google OAuth client owned by the responsible adult/operator for the staging app.
+2. Add Supabase's exact staging callback URL to that OAuth client.
+3. Confirm `https://combinze-staging.pages.dev` and the current deployment URL are in the staging Supabase Auth redirect allowlist/site URL configuration.
+4. Enable Google only in the staging Supabase project; do not change the production provider configuration.
+5. Create two disposable staging identities and run the two-account/cross-device synchronization and RLS ownership tests in Sections A–D above.
+
+Until those steps are completed, guest mode and static page delivery are accepted, but Google sign-in, cross-device cloud sync, and two-user RLS acceptance remain open. No Auth users have been created in staging yet.
