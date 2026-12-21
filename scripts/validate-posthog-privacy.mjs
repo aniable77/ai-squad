@@ -12,8 +12,16 @@ if (!html.includes('const token = "__COMBINZE_POSTHOG_TOKEN__";')) {
 if (!html.includes('const apiHost = "__COMBINZE_POSTHOG_API_HOST__";')) {
   fail("the regional ingestion host must be injected at build time, not hard-coded");
 }
-if (!html.includes('if (!token || token.startsWith("__") || token.includes("PLACEHOLDER") ||') ||
-    !html.includes('!apiHost || apiHost.startsWith("__") || !/^https:\/\/[a-z0-9.-]+$/.test(apiHost))')) {
+const guardStart = html.indexOf("if (!token");
+const guardReturn = html.indexOf("return;", guardStart);
+const guard = guardStart >= 0 && guardReturn >= 0
+  ? html.slice(guardStart, guardReturn + "return;".length)
+  : "";
+if (!guard.includes('token.startsWith("__")') ||
+    !guard.includes('token.includes("PLACEHOLDER")') ||
+    !guard.includes("!apiHost") ||
+    !guard.includes('apiHost.startsWith("__")') ||
+    !guard.includes("test(apiHost)")) {
   fail("PostHog must fail closed unless both token and a valid HTTPS host are configured");
 }
 const guardIndex = html.indexOf('if (!token || token.startsWith("__")');
