@@ -565,3 +565,16 @@ A catalog ownership query returned zero `public` objects owned by `supabase_admi
 ### Release consequence
 
 Production remains a hard release blocker until the responsible operator reviews and authorizes the postgres-owned table/sequence hardening migrations, applies them through the normal migration process, and repeats the effective-grant/RLS/default-ACL checks against production. Do not use production as a test environment. The staging results are evidence of the intended ACL outcome, not evidence that production is fixed.
+
+
+## Production username-signup function version gap — 2026-12-21
+
+A fresh read-only Supabase Edge Function inventory and source retrieval found:
+
+- **Production** project `xijmhboevhtjqlirdsoc`: active `username-signup` version **3**, `verify_jwt=false`. Its deployed source validates the username/password and proceeds to the service-role Auth Admin `createUser` call. It contains no `USERNAME_SIGNUPS_ENABLED = false` guard and no beta-pause response.
+- **Staging** project `dkpxnlfzmpbszodjfljl`: active `username-signup` version **6**, `verify_jwt=false`. Its source contains `USERNAME_SIGNUPS_ENABLED = false` and returns the expected HTTP 403 pause response before privileged user creation. It selects CORS origins from its own `SUPABASE_URL`, keeping staging hosts out of production.
+- **Current PR #186 source** `supabase/functions/username-signup/index.ts` contains the same paused-signup guard and project-specific origin selection. The static signup validator enforces the false flag, the pre-create guard, trusted Cloudflare client-IP hashing, database-backed rate limiting, and origin allowlist.
+
+This is a real production/deployment gap: the proposed server-side pause is present in staging and PR source, but is not active in production while version 3 remains deployed. The responsible adult/operator must review and explicitly deploy the reviewed PR function to the production Supabase project through the normal release process, preserving the production Pages-only CORS origin and existing username/password **sign-in** for current accounts. Do not change production provider settings or account data as part of this review.
+
+No test account, Auth user, rate-limit row, production Edge Function, secret, or project setting was modified during this inspection. Account recovery remains a separate future project, not part of this signup-pause task.
