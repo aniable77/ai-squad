@@ -29,7 +29,7 @@ function getAppBaseUrl(env) {
     const parsed = new URL(env.APP_BASE_URL);
     if (parsed.protocol !== "https:" || parsed.username || parsed.password ||
         parsed.search || parsed.hash) return null;
-    const basePath = parsed.pathname.replace(/\\/+$/, "");
+    const basePath = parsed.pathname.replace(/\/+$/, "");
     return parsed.origin + basePath;
   } catch {
     return null;
