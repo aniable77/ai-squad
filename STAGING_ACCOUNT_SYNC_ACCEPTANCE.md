@@ -12,15 +12,16 @@ Verify real Supabase Auth and cloud-data isolation on the dedicated staging proj
 - Cloudflare chat Worker: `combinze-chat-staging`.
 - Its D1 usage database: `combinze-chat-staging`, database id `902c446d-5765-4b76-a58c-6487badebb1b`.
 - The staging app tables `conversations`, `projects`, and `squad_memories` have RLS enabled with owner-scoped policies. A least-privilege grant migration was applied and verified on staging.
-- At the latest read-only inspection, staging had zero Auth users and zero rows in the app tables. No real staging OAuth sign-in has been recorded.
-- The staging Worker does not have a dedicated staging Google OAuth client yet verified. Confirm this in Supabase staging Auth before test execution.
+- At the latest read-only inspection, staging had zero Auth users and zero rows in conversations, projects, squad_memories, and admin_members; app_control has its single emergency-status row. No real staging OAuth sign-in has been recorded.
+- **The staging auth path is not wired yet.** The current index.html hard-codes the production Supabase URL and publishable key. The current worker.js also hard-codes the production Supabase URL/key for session verification, admin checks, and the emergency-shutdown lookup. The public Pages site is production, not a staging frontend. Do not use it for this runbook.
+- Before this runbook can be executed, create an isolated staging frontend build/preview that points to the staging Supabase project and a staging Worker configured with the staging Supabase URL and publishable key. Confirm the staging Worker emergency-status table and policies are present. Keep the production endpoints as the production defaults; the staging build must explicitly inject the staging values rather than relying on a fallback.
 
 ## Required operator preparation
 
-1. Use the Supabase dashboard for the **staging project only**. Confirm the Auth site URL and redirect allowlist include the exact staging app URL, `https://aniable77.github.io/ai-squad/`.
+1. First establish the isolated staging frontend origin described above. Then use the Supabase dashboard for the **staging project only** and add that exact staging preview origin to the Auth redirect allowlist. Do not use `https://aniable77.github.io/ai-squad/`; it is the production app.
 2. Confirm Google is enabled as an Auth provider in the staging project. Use a dedicated OAuth client owned by the responsible operator and configure its authorised redirect URI using the callback URL displayed by the staging Supabase Auth dashboard. Do not copy the production OAuth client secret into staging.
 3. Add only operator-controlled disposable test identities to the Google OAuth test-user allowlist, if the provider is in testing mode. Keep passwords, client secrets, refresh tokens, and access tokens out of GitHub, screenshots, chat messages, and test logs.
-4. Verify the staging public key and Auth URL are the values used by the staging frontend build. Do not point the staging test page or browser at production Supabase.
+4. Verify the staging publishable key and Auth URL are the values used by the staging frontend and staging Worker. Add a fail-closed assertion to the staging test that rejects the production Supabase URL. Do not point the staging test page or browser at production Supabase.
 5. Open two separate browser contexts (or devices) with independent storage. Use test accounts A and B. Do not use a real personal account or a production customer account.
 
 ## Acceptance procedure
@@ -71,4 +72,4 @@ Any cross-account visibility, ambiguous active identity, failed sign-out, stale 
 
 ## Current status
 
-**Not executed with real accounts.** The repository's Playwright test covers synthetic account-switch/cache isolation only. Staging currently has no test accounts, and OAuth setup and test-account ownership must be confirmed by the responsible project operator.
+**Not ready to execute with real accounts.** The repository's Playwright test covers synthetic account-switch/cache isolation only. Staging currently has no test accounts, and the frontend/Worker still hard-code production Supabase configuration. First build and verify the isolated staging frontend plus Worker environment configuration; then the responsible project operator must configure staging OAuth and provide two controlled test identities.
