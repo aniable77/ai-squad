@@ -29,3 +29,9 @@ jobs:
           else
             echo 'Account deletion tests are not part of this revision; skipped.'
           fi
+          if [ -f staging/account-deletion-worker.js ] && [ -f scripts/account-deletion-staging-worker.test.mjs ]; then
+            node --check staging/account-deletion-worker.js
+            node --test scripts/account-deletion-staging-worker.test.mjs
+          else
+            echo 'Staging account deletion Worker tests are not part of this revision; skipped.'
+          fi
