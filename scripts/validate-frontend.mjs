@@ -237,8 +237,8 @@ if (!worker.includes('env.RUNTIME_ENV==="staging"') ||
     !worker.includes('supabaseUrl+"/rest/v1/app_control')) {
   throw new Error("Staging Worker must require explicit isolated Supabase and origin bindings and route auth/control calls through them");
 }
-if ((worker.match(/https:\/\/xijmhboevhtjqlirdsoc\\.supabase\\.co/g) || []).length !== 1 ||
-    (worker.match(/sb_publishable_gIJWfjFpcTjwjDSmKiy3-Q_zqsMbJA-/g) || []).length !== 1) {
+if ((worker.split("https://xijmhboevhtjqlirdsoc.supabase.co").length - 1) !== 1 ||
+    (worker.split("sb_publishable_gIJWfjFpcTjwjDSmKiy3-Q_zqsMbJA-").length - 1) !== 1) {
   throw new Error("Production Supabase configuration may appear only once as the explicit production fallback");
 }
 if (originGuard < 0 || bodyReader < 0 || originGuard > bodyReader) {
