@@ -434,3 +434,21 @@ The current PR migration handles current app tables conditionally, revokes direc
 The staging Edge Function `username-signup` was deployed as active version 3 from the reviewed PR branch. Read-back confirms project-derived CORS, local-preview origin only for the dedicated staging project, production Pages origin for the production project, and the disabled signup guard before privileged Auth Admin user creation. The staging live smoke [50905146657](https://github.com/aniable77/ai-squad/actions/runs/50905146657) completed a real HTTP POST to the staging function and received the expected 403 beta-pause message. No user was created.
 
 Production remains untouched and its deployed `username-signup` function is still v3 without the pause. Keep production rollout as an explicit release gate requiring responsible operator approval and post-deploy read-back.
+
+
+## Additional production sequence privilege finding — 2026-12-21
+
+The full public-schema sweep found one public sequence in production: `public.username_signup_attempts_id_seq`. The attempts table itself has RLS enabled with no client policies and effective INSERT permission only for `service_role`; however, the sequence ACL directly granted `SELECT`, `UPDATE`, and `USAGE` to both `anon` and `authenticated`. Sequence privileges are not governed by table RLS. Client access can expose sequence state and allow sequence manipulation/advancement, creating an avoidable integrity/availability risk in the server-side signup-rate-limit mechanism.
+
+The public-schema sequence default ACL also grants `SELECT`, `UPDATE`, and `USAGE` to both client roles for sequences created by `postgres` and internal `supabase_admin`.
+
+### Staging fix and verification
+
+PR #186 now includes `supabase/migrations/20261221214000_harden_public_sequence_privileges.sql`:
+- Revoke all privileges on existing public sequences from `anon`, `authenticated`, and `PUBLIC`.
+- Revoke future default sequence privileges from `anon`, `authenticated`, and `PUBLIC` for sequences created by `postgres`.
+- Keep service-role permissions intact.
+
+The migration was applied to the empty staging project. A temporary `public.combinze_sequence_privilege_probe` sequence was created and read back: anon USAGE/SELECT/UPDATE were all false; authenticated USAGE/SELECT/UPDATE were all false; service_role USAGE remained true. The probe sequence was then dropped. This proves the postgres-owned sequence default path and current-sequence revocation in staging.
+
+The internal `supabase_admin` sequence default ACL remains outside the project's migration privileges, just like its table default ACL. A staging attempt to alter that internal role's defaults is not authorized; do not elevate roles or attempt to modify Supabase-managed role privileges. For application-owned sequences, keep migrations under the postgres owner path and explicitly revoke default grants. Production is unchanged: `username_signup_attempts_id_seq` and both owner default ACLs still require the authorized production migration/platform resolution before beta approval.
