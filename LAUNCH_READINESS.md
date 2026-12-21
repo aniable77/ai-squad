@@ -815,7 +815,7 @@ For draft PR #186 head `ba40f6b6c4d34fd2515d7651d1a0dd208f1f3bfd`:
 
 | # | Gate | Status | Evidence / remaining work |
 |---|---|---|---|
-| 1 | Real AI-provider testing | **Complete (provider/prompt level)** | 21 live Workers AI inference calls passed across four specialists, All Four first-round plus peer-review calls, Think-mode Qwen, and context-regression checks. Isolated Worker end-to-end deployment remains a separate release integration check; production still has the older guard until PR #186 is approved and deployed. |
+| 1 | Real AI-provider testing | **Complete (provider + isolated staging Worker)** | 21 direct live Workers AI inference calls passed across the four specialists, All Four first-round plus peer-review calls, Think-mode Qwen, and context-regression checks. The separate staging Worker smoke test also passed a real /chat request and staging D1 usage reads. Production still has the older guard until PR #186 is approved and deployed. |
 | 2 | Account and cloud-sync acceptance | **Open** | Staging Supabase schema and owner-scoped RLS were inspected. Staging has zero test users and zero app rows. Needs operator-managed staging OAuth plus two controlled accounts and a real sync/switch acceptance run. |
 | 3 | Formal security review | **Open — high-priority finding** | Production `squad_memories` has excessive direct `anon` table grants including `TRUNCATE`. The draft migration fixes existing app-table grants and the `postgres` default; Supabase's managed `supabase_admin` default ACL cannot be changed by the project migration role and remains a separate future-table risk. Nothing has been applied to production. Auth leaked-password protection also remains disabled. |
 | 4 | Analytics setup | **Partially configured** | PostHog receives pageviews, Web Vitals, Combinze chat metadata, and identify events. Authorized URLs and internal/test-user filters still need operator confirmation; reverse proxy is absent. Autocapture remains disabled as a deliberate data-minimization choice. |
@@ -885,3 +885,31 @@ The temporary workers.dev subdomain for `combinze-agent-router-staging` was enab
 - Production Worker code, production Supabase, public Pages, production D1, billing, secrets, and production user data were not modified.
 
 **Update to beta gate 1:** retain **Partially verified**. The prior 13 direct Workers AI inference checks plus this successful real staging Worker/Thinker round trip provide meaningful evidence, but image generation and the remaining real app routes still need acceptance.
+
+
+## Isolated staging Worker acceptance and privilege migration verification — 2026-12-21
+
+### Staging chat Worker
+
+The dedicated combinze-chat-staging Worker was read back from Cloudflare and confirmed to contain the current branch's short-greeting / latest-user-message prompt guard. Its bindings use Workers AI, separate staging rate-limit namespaces, and the staging D1 database. It has no script secrets. The staging Worker uses the app's public status endpoint for the emergency-stop read; no production application writes are made by this smoke test.
+
+The real staging smoke workflow [50898203885](https://github.com/aniable77/ai-squad/actions/runs/50898203885) passed:
+- GET / router health.
+- GET /usage before inference.
+- A real synthetic POST /chat through the staging Worker to Workers AI.
+- A second GET /usage confirming the staging usage counter did not move backwards.
+
+This is now an end-to-end staging Worker integration check in addition to the 21 direct provider/prompt calls. It does not change the production Worker or release the new prompts to the public app.
+
+### Staging database privilege migration
+
+The corrected migration supabase/migrations/20261221203113_harden_public_table_privileges.sql was applied to the isolated staging Supabase project under the follow-up migration verify_public_table_privileges_v2. It uses conditional table checks because the smaller staging schema does not contain all six production app tables.
+
+Read-only post-migration verification confirmed:
+- anon has no SELECT, INSERT, or TRUNCATE privileges on staging conversations, projects, squad_memories, or admin_members.
+- authenticated has no TRUNCATE on those tables.
+- Authenticated CRUD remains on conversations/projects/squad_memories; authenticated SELECT remains on admin_members.
+- RLS remains enabled and all four tables still report zero rows.
+- The postgres default table privileges were revoked. The internal supabase_admin defaults remain managed by Supabase and cannot be altered by the project migration role (42501); future app-table creation must continue through the postgres-owned migration path with explicit least-privilege grants and RLS.
+
+This validates the migration on staging only. Production squad_memories still has the current excessive grants including TRUNCATE, and has not been changed. The production privilege finding remains a release blocker pending operator review, approved deployment, and post-migration effective-privilege verification.
