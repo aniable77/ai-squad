@@ -1125,3 +1125,18 @@ Current read-only PostHog project readback (Combinze, project 772685, US Cloud) 
 ## PostHog approval-field clarification — 2026-12-21
 
 A fresh read-only project-settings response for the active Combinze PostHog project reports `is_ai_data_processing_approved: true`. This confirms that this specific PostHog AI-data-processing approval flag is enabled. It does **not** resolve the separate analytics/privacy operator gates above: authorized app URLs remain empty, IP anonymization remains disabled, console-log capture remains enabled, the configured internal/test cohort has no confirmed members, and consent/disclosure and retention/deletion decisions still require responsible operator and qualified privacy review. No PostHog settings or production configuration were changed during this check.
+
+## PostHog privacy audit — current project readback — 2026-12-21
+
+A fresh read-only inspection of the active Combinze PostHog project (project 772685, US ingestion host) confirms the following current settings:
+
+- `app_urls` is empty. The previously observed `aniable77.github.io` event host is not an authorization basis; only an operator-confirmed, owned production app URL may be added.
+- `anonymize_ips=false`: IP anonymization is not enabled.
+- `capture_console_log_opt_in=true`: console-log capture is enabled at the project level. Session recording remains disabled and the reviewed frontend source does not enable replay.
+- `capture_performance_opt_in=true`: performance capture is enabled; the reviewed frontend baseline limits this to pageview/pageleave and Web Vitals.
+- `test_account_filters` excludes cohort 766034 with operator `not_in`, but a direct cohort read confirms **Internal / Test users has 0 members**. Its dynamic person-property rule is `$internal_or_test_user = true`; the filter therefore currently excludes nobody.
+- `test_account_filters_default_checked` was not returned by the project readback, so default-insight behavior is not confirmed.
+- `session_recording_opt_in=false`; keep this disabled.
+- `is_ai_data_processing_approved=true` is enabled, but this is not a substitute for the separate privacy review, consent/disclosure, retention, and operator authorization decisions.
+
+No PostHog settings were changed. No production domain was added, and no cohort members were modified. The next operator decisions are to confirm the exact owned production app URL, decide IP anonymization and console-log capture (recommended privacy-minimizing posture: enable IP anonymization and disable console-log capture unless a documented need justifies otherwise), and identify approved internal/test identities to add to the cohort. Verify the test-account default exclusion setting in the PostHog UI. Because these are production analytics configuration and identity changes, apply them only after explicit responsible-adult/operator approval. Do not populate the cohort with guessed identities.
