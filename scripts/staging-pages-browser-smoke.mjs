@@ -94,6 +94,42 @@ try {
   assert.deepEqual(posthogRequests, [],
     "The analytics-disabled staging page must not contact PostHog.");
 
+  // Probe only whether the staging Google OAuth provider is configured. Stop
+  // at Google's authorization page: never enter credentials or create users.
+  const oauthPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  try {
+    const oauthProductionRequests = [];
+    oauthPage.on("request", request => {
+      if (productionHosts.some(host => request.url().includes(host))) {
+        oauthProductionRequests.push(request.url());
+      }
+    });
+    const oauthLanding = await oauthPage.goto(baseUrl + "/", {
+      waitUntil: "domcontentloaded",
+      timeout: 45000
+    });
+    assert.ok(oauthLanding && oauthLanding.ok(),
+      "Hosted staging page must load before the OAuth availability probe.");
+    await oauthPage.locator("#introGetStarted").click();
+    await oauthPage.locator("#authScreen").waitFor({ state: "visible", timeout: 10000 });
+    await oauthPage.locator("#googleAuth").click();
+    await oauthPage.waitForURL(url => url.hostname === "accounts.google.com", {
+      timeout: 20000
+    });
+    const googleAuthorizationUrl = new URL(oauthPage.url());
+    assert.ok(googleAuthorizationUrl.searchParams.get("client_id"),
+      "Google OAuth redirect must include the configured staging client ID.");
+    assert.equal(
+      googleAuthorizationUrl.searchParams.get("redirect_uri"),
+      "https://dkpxnlfzmpbszodjfljl.supabase.co/auth/v1/callback",
+      "Google OAuth must return to the dedicated staging Supabase callback."
+    );
+    assert.deepEqual(oauthProductionRequests, [],
+      "The staging OAuth flow must not contact production Supabase, Worker, or Pages hosts.");
+  } finally {
+    await oauthPage.close();
+  }
+
   await page.locator("#introGetStarted").click();
   await page.locator("#authScreen").waitFor({ state: "visible", timeout: 10000 });
   await page.locator("#guestMode").click();
