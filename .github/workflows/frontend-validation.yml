@@ -29,3 +29,54 @@ jobs:
           else
             echo 'Account deletion tests are not part of this revision; skipped.'
           fi
+          if [ -f staging/account-deletion-worker.js ] && [ -f scripts/account-deletion-staging-worker.test.mjs ]; then
+            node --check staging/account-deletion-worker.js
+            node --test scripts/account-deletion-staging-worker.test.mjs
+          else
+            echo 'Staging account deletion Worker tests are not part of this revision; skipped.'
+          fi
+
+      - name: Verify deployed staging account deletion health
+        run: |
+          node --input-type=module <<'NODE'
+          const endpoint = "https://combinze-account-deletion-staging.reedyjhaddon.workers.dev/health";
+          const response = await fetch(endpoint, { headers: { "Cache-Control": "no-cache" } });
+          if (!response.ok) throw new Error(`Staging health endpoint returned HTTP ${response.status}`);
+          const health = await response.json();
+          const required = ["deletionEnabled", "supabaseConfigured", "serviceRoleConfigured", "databaseConfigured", "rateLimitConfigured", "productionSupabaseBlocked"];
+          const missing = required.filter((key) => health[key] !== true);
+          if (health.status !== "staging-only" || missing.length) {
+            throw new Error("Staging Worker health check failed: " + JSON.stringify({ status: health.status, missing }));
+          }
+          console.log("Staging Worker health passed: isolated Supabase, secret binding, D1, and rate limiter are configured.");
+
+          const base = endpoint.slice(0, endpoint.lastIndexOf("/health"));
+          const requests = [
+            { label: "foreign origin", origin: "https://attacker.invalid", confirmation: "DELETE MY ACCOUNT", expected: 403 },
+            { label: "wrong confirmation", origin: "https://aniable77.github.io", confirmation: "NOT THE CONFIRMATION", expected: 400 },
+            { label: "missing bearer session", origin: "https://aniable77.github.io", confirmation: "DELETE MY ACCOUNT", expected: 401 }
+          ];
+          for (const check of requests) {
+            const result = await fetch(base + "/account/delete", {
+              method: "POST",
+              headers: { "Origin": check.origin, "Content-Type": "application/json" },
+              body: JSON.stringify({ confirmation: check.confirmation })
+            });
+            if (result.status !== check.expected) {
+              throw new Error(`Staging request guard failed (${check.label}): expected HTTP ${check.expected}, received HTTP ${result.status}`);
+            }
+          }
+          console.log("Staging route guards passed: foreign origin, incorrect confirmation, and missing bearer session were rejected before cleanup.");
+
+          const acceptance = await fetch(base + "/__acceptance", { headers: { "Cache-Control": "no-cache" } });
+          if (!acceptance.ok) throw new Error(`Staging acceptance page returned HTTP ${acceptance.status}`);
+          const acceptanceHtml = await acceptance.text();
+          const csp = acceptance.headers.get("content-security-policy") || "";
+          if (!acceptanceHtml.includes("STAGING ONLY") ||
+              acceptanceHtml.includes("SUPABASE_SERVICE_ROLE_KEY") ||
+              acceptanceHtml.includes("localStorage") ||
+              !csp.includes("frame-ancestors 'none'")) {
+            throw new Error("Staging acceptance page security checks failed.");
+          }
+          console.log("Staging acceptance page passed: staging project only, no service-role secret, no persisted token, restrictive CSP.");
+          NODE

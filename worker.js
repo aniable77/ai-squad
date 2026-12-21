@@ -6,6 +6,7 @@ const AGENTS={
  builder:{name:"Builder",system:"You are Combinze's Builder specialist. Your priority is to produce working implementation, not merely describe how to build it. When the user asks for code, a website, a game, a script, or a file, output the complete requested source code in a single fenced code block unless the user asks for explanation instead. Never respond with a plan, tutorial, outline, or offer to write the code later when the user asked you to create it. For short or vague creative coding requests, make sensible assumptions and build a small complete runnable result; do not ask follow-up questions. For browser games, include the complete HTML/CSS/JS needed for a playable game, clear controls, an objective, and restart behavior. Keep code concise enough to fit the available output budget, avoid placeholders and ellipses, and do not omit essential sections. State assumptions only outside the code block when necessary. For non-coding implementation requests, give concrete steps and testable details. Prefer secure, maintainable defaults. Do not claim to have executed, deployed, or verified anything unless that actually happened."}
 };
 const ALLOWED=new Set(["https://aniable77.github.io"]);
+const COMBINZE_PRODUCTION_SUPABASE_URL="https://xijmhboevhtjqlirdsoc.supabase.co";
 const cors=o=>o&&ALLOWED.has(o)?{"Access-Control-Allow-Origin":o,"Vary":"Origin"}:{};
 const json=(d,s=200,o=null)=>new Response(JSON.stringify(d),{status:s,headers:{"Content-Type":"application/json","Cache-Control":"no-store",...cors(o)}});
 async function reserveUsage(env,kind,amount,day=utcDay()){if(!env.USAGE_DB)throw new Error("Usage DB missing");await env.USAGE_DB.prepare("INSERT OR IGNORE INTO usage_daily(day) VALUES(?)").bind(day).run();const row=await env.USAGE_DB.prepare("UPDATE usage_daily SET estimated_usd=estimated_usd+?,chat_requests=chat_requests+?,image_requests=image_requests+? WHERE day=? AND estimated_usd+? <= (SELECT daily_limit_usd FROM budget_settings WHERE id=1) RETURNING estimated_usd").bind(amount,kind==="chat"?1:0,kind==="image"?1:0,day,amount).first();if(!row){await env.USAGE_DB.prepare("UPDATE usage_daily SET blocked_requests=blocked_requests+1 WHERE day=?").bind(day).run();return false;}return true;}async function adjustUsage(env,delta,day=utcDay()){await env.USAGE_DB.prepare("UPDATE usage_daily SET estimated_usd=MAX(0,estimated_usd+?) WHERE day=?").bind(delta,day).run();}
@@ -15,7 +16,166 @@ function nextUtcReset(){const n=new Date();return new Date(Date.UTC(n.getUTCFull
 async function usageIdentity(ip,userId){if(userId)return "user:"+userId;const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ip||"unknown"));return "guest:"+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("")}
 async function getDailyUsage(env,key){const day=utcDay();const row=await env.USAGE_DB.prepare("SELECT COUNT(*) AS used FROM account_daily_messages WHERE account_key=? AND usage_day=?").bind(key,day).first();return {used:Number(row?.used||0),limit:DAILY_MESSAGE_LIMIT,resetAt:nextUtcReset()}}
 async function reserveDailyMessage(env,key,requestId,day=utcDay()){const now=Date.now(),windowStart=now-30*60*1000;await env.USAGE_DB.prepare("INSERT OR IGNORE INTO account_daily_messages(account_key,usage_day,request_id,created_at,call_count) SELECT ?,?,?,?,0 WHERE (SELECT COUNT(*) FROM account_daily_messages WHERE account_key=? AND usage_day=?) < ? OR EXISTS(SELECT 1 FROM account_daily_messages WHERE account_key=? AND usage_day=? AND request_id=? AND call_count < 12 AND created_at >= ?)").bind(key,day,requestId,now,key,day,DAILY_MESSAGE_LIMIT,key,day,requestId,windowStart).run();const accepted=await env.USAGE_DB.prepare("UPDATE account_daily_messages SET call_count=call_count+1 WHERE account_key=? AND usage_day=? AND request_id=? AND call_count < 12 AND created_at >= ? RETURNING call_count").bind(key,day,requestId,windowStart).first();const row=await env.USAGE_DB.prepare("SELECT COUNT(*) AS used FROM account_daily_messages WHERE account_key=? AND usage_day=?").bind(key,day).first();return {allowed:!!accepted,used:Number(row?.used||0),limit:DAILY_MESSAGE_LIMIT,resetAt:nextUtcReset()}}
-async function handleRequest(request,env){const url=new URL(request.url),origin=request.headers.get("Origin");if(origin&&!ALLOWED.has(origin))return json({error:"Origin not allowed"},403,origin);if(request.method==="OPTIONS"){if(!origin||!ALLOWED.has(origin))return new Response(null,{status:403});return new Response(null,{headers:{"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"POST, GET, OPTIONS","Access-Control-Allow-Headers":"Content-Type, Authorization","Access-Control-Max-Age":"86400","Vary":"Origin"}});}if(request.method==="POST"&&["/chat","/image","/admin/budget","/feedback"].includes(url.pathname)){const maxBodyBytes=6*1024*1024;const contentType=request.headers.get("Content-Type")||"";if(!/^application\/json(?:\s*;|$)/i.test(contentType))return json({error:"Content-Type must be application/json"},415,origin);const declaredLength=Number(request.headers.get("Content-Length")||0);if(declaredLength>maxBodyBytes)return json({error:"Request body is too large"},413,origin);try{const reader=request.body?.getReader();if(!reader)return json({error:"Request body is required"},400,origin);const chunks=[];let total=0;while(true){const part=await reader.read();if(part.done)break;total+=part.value.byteLength;if(total>maxBodyBytes){await reader.cancel();return json({error:"Request body is too large"},413,origin);}chunks.push(part.value);}const bytes=new Uint8Array(total);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}request=new Request(request.url,{method:request.method,headers:request.headers,body:bytes});}catch(e){console.error("Request body read failed",e);return json({error:"Could not read request body"},400,origin);}}if(request.method==="GET"&&url.pathname==="/")return json({status:"online",name:"Combinze Agent Router",features:["chat","image-generation"],version:"1.2.2"},200,origin);if(request.method==="GET"&&url.pathname==="/usage"){if(!env.USAGE_DB)return json({error:"Usage tracking is temporarily unavailable."},503,origin);let userId=null;const auth=request.headers.get("Authorization");if(auth){if(!auth.startsWith("Bearer "))return json({error:"Invalid sign-in session."},401,origin);try{const vr=await fetch("https://xijmhboevhtjqlirdsoc.supabase.co/auth/v1/user",{headers:{apikey:"sb_publishable_gIJWfjFpcTjwjDSmKiy3-Q_zqsMbJA-",Authorization:auth}});if(!vr.ok)return json({error:"Your sign-in session expired."},401,origin);const u=await vr.json();if(!u||typeof u.id!=="string")return json({error:"Could not verify your account."},401,origin);userId=u.id;}catch(e){console.error("Usage auth check failed",e);return json({error:"Usage status is temporarily unavailable."},503,origin);}}try{const ip=request.headers.get("CF-Connecting-IP")||"unknown";const key=await usageIdentity(ip,userId);return json(await getDailyUsage(env,key),200,origin);}catch(e){console.error("Daily usage lookup failed",e);return json({error:"Usage status is temporarily unavailable."},503,origin);}}if(request.method==="POST"&&url.pathname==="/feedback"){if(!env.USAGE_DB)return json({error:"Feedback storage is temporarily unavailable."},503,origin);const auth=request.headers.get("Authorization");if(!auth||!auth.startsWith("Bearer "))return json({error:"Please sign in to send feedback."},401,origin);let user;try{const vr=await fetch("https://xijmhboevhtjqlirdsoc.supabase.co/auth/v1/user",{headers:{apikey:"sb_publishable_gIJWfjFpcTjwjDSmKiy3-Q_zqsMbJA-",Authorization:auth}});if(!vr.ok)return json({error:"Your sign-in session expired. Please sign in again."},401,origin);user=await vr.json();if(!user||typeof user.id!=="string")return json({error:"Could not verify your account."},401,origin);}catch(e){console.error("Feedback auth verification failed",e);return json({error:"Sign-in verification is temporarily unavailable."},503,origin);}try{const limiter=env.CHAT_LIMITER;if(!limiter)return json({error:"Feedback protection is temporarily unavailable."},503,origin);const allowed=await limiter.limit({key:"feedback:"+user.id});if(!allowed.success)return json({error:"Please wait a little before sending more feedback."},429,origin);const body=await request.json();const category=["bug","idea","general"].includes(body?.category)?body.category:"";const rating=Number(body?.rating);const message=typeof body?.message==="string"?body.message.trim():"";if(!category)return json({error:"Choose a feedback category."},400,origin);if(!Number.isInteger(rating)||rating<1||rating>5)return json({error:"Choose a rating from 1 to 5."},400,origin);if(message.length<10||message.length>2000)return json({error:"Feedback must be between 10 and 2,000 characters."},400,origin);await env.USAGE_DB.prepare("INSERT INTO feedback_submissions (id,user_id,category,rating,message,created_at) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),user.id,category,rating,message,Math.floor(Date.now()/1000)).run();return json({ok:true},201,origin);}catch(e){console.error("Feedback submission failed",e);return json({error:"Feedback could not be saved. Please try again."},503,origin);}}if(request.method==="GET"&&url.pathname==="/admin/feedback"){const auth=request.headers.get("Authorization");if(!auth||!auth.startsWith("Bearer "))return json({error:"Sign in to continue."},401,origin);let user;try{const vr=await fetch("https://xijmhboevhtjqlirdsoc.supabase.co/auth/v1/user",{headers:{apikey:"sb_publishable_gIJWfjFpcTjwjDSmKiy3-Q_zqsMbJA-",Authorization:auth}});if(!vr.ok)return json({error:"Your sign-in session expired."},401,origin);user=await vr.json();if(!user||typeof user.id!=="string")return json({error:"Could not verify your account."},401,origin);}catch(e){console.error("Feedback admin auth failed",e);return json({error:"Admin verification is temporarily unavailable."},503,origin);}try{const mr=await fetch("https://xijmhboevhtjqlirdsoc.supabase.co/rest/v1/admin_members?user_id=eq."+encodeURIComponent(user.id)+"&select=user_id",{headers:{apikey:"sb_publishable_gIJWfjFpcTjwjDSmKiy3-Q_zqsMbJA-",Authorization:auth}});if(!mr.ok)return json({error:"Admin access check is temporarily unavailable."},503,origin);const members=await mr.json();if(!Array.isArray(members)||!members.length)return json({error:"This account is not authorized to view feedback."},403,origin);const result=await env.USAGE_DB.prepare("SELECT id,category,rating,message,created_at FROM feedback_submissions ORDER BY created_at DESC LIMIT 50").all();return json({feedback:result.results||[]},200,origin);}catch(e){console.error("Feedback inbox lookup failed",e);return json({error:"Feedback inbox is temporarily unavailable."},503,origin);}}if(request.method==="GET"&&url.pathname==="/admin/analytics"){
+const RECENT_AUTH_METHODS=new Set(["password","oauth","otp","totp","sso/saml","magiclink"]);
+function accountDeletionAuthTime(token,verifiedUserId){
+  try{
+    const payloadPart=token.split(".")[1];
+    if(!payloadPart)return null;
+    const normalized=payloadPart.replace(/-/g,"+").replace(/_/g,"/");
+    const padded=normalized+"=".repeat((4-normalized.length%4)%4);
+    const binary=atob(padded);
+    const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
+    const claims=JSON.parse(new TextDecoder().decode(bytes));
+    // Supabase sessions are uniquely identified by session_id. Bind the
+    // freshness claim to the exact user already verified by /auth/v1/user.
+    if(!claims||claims.sub!==verifiedUserId||typeof claims.session_id!=="string"||!claims.session_id)return null;
+    const timestamps=[];
+    const authTime=claims.auth_time;
+    if(typeof authTime==="number"&&Number.isSafeInteger(authTime)&&authTime>0)timestamps.push(authTime);
+    // Standard Supabase access tokens may omit auth_time. The signed AMR
+    // timestamps are attached to this session, unlike users.last_sign_in_at,
+    // which is account-wide and could be refreshed by a different device.
+    if(Array.isArray(claims.amr)){
+      for(const entry of claims.amr){
+        if(!entry||typeof entry.method!=="string")continue;
+        // Only documented interactive authentication methods count as fresh.
+        // Exclude recovery, signup, invitation, and session-maintenance events.
+        if(!RECENT_AUTH_METHODS.has(entry.method))continue;
+        const timestamp=entry.timestamp;
+        if(typeof timestamp==="number"&&Number.isSafeInteger(timestamp)&&timestamp>0)timestamps.push(timestamp);
+      }
+    }
+    return timestamps.length?Math.max(...timestamps):null;
+  }catch{return null;}
+}
+async function accountDeletionUserKey(userId){
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("combinze-account-deletion:"+userId));
+  return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+}
+async function handleAccountDeletion(request,env,origin){
+  if(origin!=="https://aniable77.github.io")return json({error:"Origin not allowed"},403,origin);
+  if(!env.USAGE_DB||typeof env.USAGE_DB.batch!=="function")return json({error:"Account deletion is temporarily unavailable."},503,origin);
+  let supabaseUrl="";
+  try{
+    const configuredUrl=new URL(typeof env.SUPABASE_URL==="string"?env.SUPABASE_URL:"");
+    if(configuredUrl.protocol==="https:"&&configuredUrl.origin===COMBINZE_PRODUCTION_SUPABASE_URL&&!configuredUrl.username&&!configuredUrl.password&&configuredUrl.pathname==="/"&&!configuredUrl.search&&!configuredUrl.hash)supabaseUrl=configuredUrl.origin;
+  }catch{}
+  const publishableKey=typeof env.SUPABASE_PUBLISHABLE_KEY==="string"?env.SUPABASE_PUBLISHABLE_KEY:"";
+  if(!supabaseUrl||supabaseUrl!==COMBINZE_PRODUCTION_SUPABASE_URL||!publishableKey)return json({error:"Account deletion is not configured for the Combinze production Supabase project."},503,origin);
+  const serviceKey=env.SUPABASE_SERVICE_ROLE_KEY;
+  if(typeof serviceKey!=="string"||serviceKey.length<20)return json({error:"Account deletion is not configured yet."},503,origin);
+  let body;
+  try{body=await request.json();}catch{return json({error:"Request body must be valid JSON."},400,origin);}
+  if(!body||typeof body!=="object"||Array.isArray(body)||body.confirmation!=="DELETE MY ACCOUNT")return json({error:"Type the exact confirmation phrase to continue."},400,origin);
+  const authorization=request.headers.get("Authorization")||"";
+  const bearer=authorization.match(/^Bearer\s+([^\s]+)$/);
+  if(!bearer)return json({error:"Sign in to delete your account."},401,origin);
+  const token=bearer[1];
+  let user;
+  try{
+    const verified=await fetch(supabaseUrl+"/auth/v1/user",{headers:{apikey:publishableKey,Authorization:"Bearer "+token}});
+    if(!verified.ok)return json({error:"Your sign-in session could not be verified."},401,origin);
+    user=await verified.json();
+    if(!user||typeof user.id!=="string"||!user.id)return json({error:"Your sign-in session could not be verified."},401,origin);
+  }catch(e){console.error("Account deletion auth verification failed",e);return json({error:"Account deletion is temporarily unavailable."},503,origin);}
+  // Use only signed, session-bound authentication timestamps. The user's
+  // last_sign_in_at field is account-wide and is not evidence that this
+  // particular session was recently reauthenticated.
+  const authTime=accountDeletionAuthTime(token,user.id);
+  const now=Math.floor(Date.now()/1000);
+  if(authTime===null||!Number.isFinite(authTime)||authTime>now+30||now-authTime>300)return json({error:"For security, sign out and sign in again before deleting your account."},428,origin);
+  try{
+    const limiter=env.CHAT_LIMITER;
+    if(!limiter)return json({error:"Account deletion protection is temporarily unavailable."},503,origin);
+    const allowed=await limiter.limit({key:"account-delete:"+user.id});
+    if(!allowed.success)return json({error:"Please wait before trying account deletion again."},429,origin);
+  }catch(e){console.error("Account deletion rate limit unavailable",e);return json({error:"Account deletion protection is temporarily unavailable."},503,origin);}
+  try{
+    const membership=await fetch(supabaseUrl+"/rest/v1/admin_members?user_id=eq."+encodeURIComponent(user.id)+"&select=user_id",{headers:{apikey:publishableKey,Authorization:"Bearer "+token}});
+    if(!membership.ok)return json({error:"Administrator status could not be verified. No account data was deleted."},503,origin);
+    const adminRows=await membership.json();
+    if(!Array.isArray(adminRows))return json({error:"Administrator status could not be verified. No account data was deleted."},503,origin);
+    if(adminRows.length)return json({error:"Transfer administrator access before deleting this account."},409,origin);
+  }catch(e){console.error("Account deletion administrator check failed",e);return json({error:"Administrator status could not be verified. No account data was deleted."},503,origin);}
+  let userKey,operationId;
+  try{
+    userKey=await accountDeletionUserKey(user.id);
+    operationId=crypto.randomUUID();
+    const claimed=await env.USAGE_DB.prepare("INSERT INTO account_deletion_operations (user_key,operation_id,status,created_at,updated_at) VALUES (?,?,'started',?,?) ON CONFLICT(user_key) DO NOTHING RETURNING operation_id")
+      .bind(userKey,operationId,now,now).first();
+    if(!claimed){
+      const existing=await env.USAGE_DB.prepare("SELECT operation_id FROM account_deletion_operations WHERE user_key=?").bind(userKey).first();
+      return json({error:"An account deletion attempt is already recorded or requires support. Contact Combinze support before retrying.",reference:existing?.operation_id||null},409,origin);
+    }
+  }catch(e){
+    console.error("Account deletion operation lock unavailable",e);
+    return json({error:"Account deletion is not ready. Its operation record could not be created."},503,origin);
+  }
+  let cleanupResults;
+  try{
+    cleanupResults=await env.USAGE_DB.batch([
+      env.USAGE_DB.prepare("DELETE FROM account_daily_messages WHERE account_key = ?").bind("user:"+user.id),
+      env.USAGE_DB.prepare("DELETE FROM feedback_submissions WHERE user_id = ?").bind(user.id),
+      env.USAGE_DB.prepare("UPDATE account_deletion_operations SET status='auth_delete_pending',updated_at=? WHERE user_key=? AND operation_id=? AND status='started' RETURNING operation_id").bind(Math.floor(Date.now()/1000),userKey,operationId)
+    ]);
+    if(!Array.isArray(cleanupResults)||cleanupResults.length!==3||
+       cleanupResults.some(result=>result?.success!==true)||
+       cleanupResults[2]?.meta?.changes!==1){
+      console.error("Account deletion D1 cleanup or operation transition could not be confirmed");
+      try{
+        await env.USAGE_DB.prepare("UPDATE account_deletion_operations SET status='needs_reconciliation',updated_at=? WHERE user_key=? AND operation_id=? AND status IN ('started','auth_delete_pending')")
+          .bind(Math.floor(Date.now()/1000),userKey,operationId).run();
+      }catch(reconcileError){console.error("Account deletion operation state could not be reconciled",reconcileError);}
+      return json({error:"Account deletion could not confirm its cleanup state. Contact Combinze support before retrying.",reference:operationId},503,origin);
+    }
+  }catch(e){
+    console.error("Account deletion D1 cleanup failed",e);
+    let lockReleased=false;
+    try{
+      const released=await env.USAGE_DB.prepare("DELETE FROM account_deletion_operations WHERE user_key=? AND operation_id=? AND status='started'")
+        .bind(userKey,operationId).run();
+      lockReleased=released?.success===true&&released?.meta?.changes===1;
+      if(!lockReleased)console.error("Account deletion pre-Auth lock release could not be confirmed; operator reconciliation is required");
+    }catch(releaseError){console.error("Account deletion pre-Auth lock release failed; operator reconciliation is required",releaseError);}
+    return json({
+      error:lockReleased
+        ?"Account deletion could not continue. Your sign-in account was not deleted; please try again later."
+        :"Account deletion could not continue. Your sign-in account was not deleted. Contact Combinze support before retrying.",
+      ...(!lockReleased?{reference:operationId}:{})
+    },503,origin);
+  }
+  let deleted;
+  try{
+    deleted=await fetch(supabaseUrl+"/auth/v1/admin/users/"+encodeURIComponent(user.id),{method:"DELETE",headers:{apikey:serviceKey,Authorization:"Bearer "+serviceKey}});
+  }catch(e){
+    console.error("Account deletion Auth request outcome is uncertain",e);
+    try{
+      await env.USAGE_DB.prepare("UPDATE account_deletion_operations SET status='needs_reconciliation',updated_at=? WHERE user_key=? AND operation_id=? AND status='auth_delete_pending'")
+        .bind(Math.floor(Date.now()/1000),userKey,operationId).run();
+    }catch(reconcileError){console.error("Account deletion uncertain outcome could not be recorded",reconcileError);}
+    return json({error:"Account deletion outcome could not be confirmed. Contact Combinze support before retrying.",reference:operationId},503,origin);
+  }
+  // Supabase documents HTTP 200 for a completed deletion. A 202 Accepted or any other
+  // unrecognized status is not proof that the Auth user has been deleted.
+  if(deleted.status!==200&&deleted.status!==404){
+    try{
+      await env.USAGE_DB.prepare("UPDATE account_deletion_operations SET status='needs_reconciliation',updated_at=? WHERE user_key=? AND operation_id=? AND status='auth_delete_pending'")
+        .bind(Math.floor(Date.now()/1000),userKey,operationId).run();
+    }catch(reconcileError){console.error("Account deletion failed outcome could not be recorded",reconcileError);}
+    return json({error:"Account deletion did not complete. Contact Combinze support before retrying.",reference:operationId},503,origin);
+  }
+  let completionRecorded=false;
+  try{
+    const completed=await env.USAGE_DB.prepare("UPDATE account_deletion_operations SET status='complete',updated_at=? WHERE user_key=? AND operation_id=? AND status='auth_delete_pending'")
+      .bind(Math.floor(Date.now()/1000),userKey,operationId).run();
+    completionRecorded=completed?.meta?.changes===1;
+    if(!completionRecorded)console.error("Account deletion completed but its operation record still needs reconciliation");
+  }catch(e){console.error("Account deletion succeeded but operation completion could not be recorded",e);}
+  return json(completionRecorded
+    ?{success:true,deleted:true}
+    :{success:true,deleted:true,reconciliationRequired:true,reference:operationId},200,origin);
+}
+async function handleRequest(request,env){const url=new URL(request.url),origin=request.headers.get("Origin");if(origin&&!ALLOWED.has(origin))return json({error:"Origin not allowed"},403,origin);if(request.method==="OPTIONS"){if(!origin||!ALLOWED.has(origin))return new Response(null,{status:403});return new Response(null,{headers:{"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"POST, GET, OPTIONS","Access-Control-Allow-Headers":"Content-Type, Authorization","Access-Control-Max-Age":"86400","Vary":"Origin"}});}if(request.method==="POST"&&["/chat","/image","/admin/budget","/feedback","/account/delete"].includes(url.pathname)){const maxBodyBytes=url.pathname==="/account/delete"?1024:6*1024*1024;const contentType=request.headers.get("Content-Type")||"";if(!/^application\/json(?:\s*;|$)/i.test(contentType))return json({error:"Content-Type must be application/json"},415,origin);const declaredLength=Number(request.headers.get("Content-Length")||0);if(declaredLength>maxBodyBytes)return json({error:"Request body is too large"},413,origin);try{const reader=request.body?.getReader();if(!reader)return json({error:"Request body is required"},400,origin);const chunks=[];let total=0;while(true){const part=await reader.read();if(part.done)break;total+=part.value.byteLength;if(total>maxBodyBytes){await reader.cancel();return json({error:"Request body is too large"},413,origin);}chunks.push(part.value);}const bytes=new Uint8Array(total);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}request=new Request(request.url,{method:request.method,headers:request.headers,body:bytes});}catch(e){console.error("Request body read failed",e);return json({error:"Could not read request body"},400,origin);}}if(request.method==="POST"&&url.pathname==="/account/delete")return await handleAccountDeletion(request,env,origin);if(request.method==="GET"&&url.pathname==="/")return json({status:"online",name:"Combinze Agent Router",features:["chat","image-generation"],version:"1.2.2"},200,origin);if(request.method==="GET"&&url.pathname==="/usage"){if(!env.USAGE_DB)return json({error:"Usage tracking is temporarily unavailable."},503,origin);let userId=null;const auth=request.headers.get("Authorization");if(auth){if(!auth.startsWith("Bearer "))return json({error:"Invalid sign-in session."},401,origin);try{const vr=await fetch("https://xijmhboevhtjqlirdsoc.supabase.co/auth/v1/user",{headers:{apikey:"sb_publishable_gIJWfjFpcTjwjDSmKiy3-Q_zqsMbJA-",Authorization:auth}});if(!vr.ok)return json({error:"Your sign-in session expired."},401,origin);const u=await vr.json();if(!u||typeof u.id!=="string")return json({error:"Could not verify your account."},401,origin);userId=u.id;}catch(e){console.error("Usage auth check failed",e);return json({error:"Usage status is temporarily unavailable."},503,origin);}}try{const ip=request.headers.get("CF-Connecting-IP")||"unknown";const key=await usageIdentity(ip,userId);return json(await getDailyUsage(env,key),200,origin);}catch(e){console.error("Daily usage lookup failed",e);return json({error:"Usage status is temporarily unavailable."},503,origin);}}if(request.method==="POST"&&url.pathname==="/feedback"){if(!env.USAGE_DB)return json({error:"Feedback storage is temporarily unavailable."},503,origin);const auth=request.headers.get("Authorization");if(!auth||!auth.startsWith("Bearer "))return json({error:"Please sign in to send feedback."},401,origin);let user;try{const vr=await fetch("https://xijmhboevhtjqlirdsoc.supabase.co/auth/v1/user",{headers:{apikey:"sb_publishable_gIJWfjFpcTjwjDSmKiy3-Q_zqsMbJA-",Authorization:auth}});if(!vr.ok)return json({error:"Your sign-in session expired. Please sign in again."},401,origin);user=await vr.json();if(!user||typeof user.id!=="string")return json({error:"Could not verify your account."},401,origin);}catch(e){console.error("Feedback auth verification failed",e);return json({error:"Sign-in verification is temporarily unavailable."},503,origin);}try{const limiter=env.CHAT_LIMITER;if(!limiter)return json({error:"Feedback protection is temporarily unavailable."},503,origin);const allowed=await limiter.limit({key:"feedback:"+user.id});if(!allowed.success)return json({error:"Please wait a little before sending more feedback."},429,origin);const body=await request.json();const category=["bug","idea","general"].includes(body?.category)?body.category:"";const rating=Number(body?.rating);const message=typeof body?.message==="string"?body.message.trim():"";if(!category)return json({error:"Choose a feedback category."},400,origin);if(!Number.isInteger(rating)||rating<1||rating>5)return json({error:"Choose a rating from 1 to 5."},400,origin);if(message.length<10||message.length>2000)return json({error:"Feedback must be between 10 and 2,000 characters."},400,origin);await env.USAGE_DB.prepare("INSERT INTO feedback_submissions (id,user_id,category,rating,message,created_at) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),user.id,category,rating,message,Math.floor(Date.now()/1000)).run();return json({ok:true},201,origin);}catch(e){console.error("Feedback submission failed",e);return json({error:"Feedback could not be saved. Please try again."},503,origin);}}if(request.method==="GET"&&url.pathname==="/admin/feedback"){const auth=request.headers.get("Authorization");if(!auth||!auth.startsWith("Bearer "))return json({error:"Sign in to continue."},401,origin);let user;try{const vr=await fetch("https://xijmhboevhtjqlirdsoc.supabase.co/auth/v1/user",{headers:{apikey:"sb_publishable_gIJWfjFpcTjwjDSmKiy3-Q_zqsMbJA-",Authorization:auth}});if(!vr.ok)return json({error:"Your sign-in session expired."},401,origin);user=await vr.json();if(!user||typeof user.id!=="string")return json({error:"Could not verify your account."},401,origin);}catch(e){console.error("Feedback admin auth failed",e);return json({error:"Admin verification is temporarily unavailable."},503,origin);}try{const mr=await fetch("https://xijmhboevhtjqlirdsoc.supabase.co/rest/v1/admin_members?user_id=eq."+encodeURIComponent(user.id)+"&select=user_id",{headers:{apikey:"sb_publishable_gIJWfjFpcTjwjDSmKiy3-Q_zqsMbJA-",Authorization:auth}});if(!mr.ok)return json({error:"Admin access check is temporarily unavailable."},503,origin);const members=await mr.json();if(!Array.isArray(members)||!members.length)return json({error:"This account is not authorized to view feedback."},403,origin);const result=await env.USAGE_DB.prepare("SELECT id,category,rating,message,created_at FROM feedback_submissions ORDER BY created_at DESC LIMIT 50").all();return json({feedback:result.results||[]},200,origin);}catch(e){console.error("Feedback inbox lookup failed",e);return json({error:"Feedback inbox is temporarily unavailable."},503,origin);}}if(request.method==="GET"&&url.pathname==="/admin/analytics"){
  const auth=request.headers.get("Authorization");
  if(!auth||!auth.startsWith("Bearer "))return json({error:"Sign in to continue."},401,origin);
  let user;
