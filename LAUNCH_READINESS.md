@@ -1677,3 +1677,48 @@ PR #144 `docs/privacy-terms-drafts-dec18` remains open/draft at `eed5d0cf3227d92
 **NO-GO — NOT AUTHORIZED.** In addition to the PostHog and legal/operator decisions above, production still has unresolved Supabase client table/sequence grants and `postgres` default ACLs; production `username-signup` is still Edge Function version 3 without the server-side beta pause (staging is version 6 with the pause); and staging Google OAuth/two-identity cross-device sync and adversarial two-user RLS acceptance remain open. The managed `supabase_admin` default ACL is not a current object exposure because there are no public objects owned by that role in either project.
 
 No PR was merged, no production deployment or migration was made, no production Edge Function or OAuth setting was changed, and no PostHog or Stripe settings were changed. The latest release decision must remain NO-GO until every production security and operator/legal gate is closed and re-verified.
+
+
+## Final operator checkpoint — refreshed staging, current database readback, and publication status — 2026-12-21
+
+### Latest tested beta branch and staging preview
+
+- Before this documentation checkpoint, PR #186 application/test head `db85924bcff2c329a5d63ab9aed728d8dc7c3263` passed frontend validation [run 50923265644](https://github.com/aniable77/ai-squad/actions/runs/50923265644), staging artifact validation [run 50923265729](https://github.com/aniable77/ai-squad/actions/runs/50923265729), and the full local Chromium suite [run 50923265583](https://github.com/aniable77/ai-squad/actions/runs/50923265583).
+- The current Cloudflare isolated Pages deployment is **`af5e5076-e61a-4aba-9bfe-41ba30e917bd`**, at [https://af5e5076.combinze-staging.pages.dev](https://af5e5076.combinze-staging.pages.dev), with stable project alias [https://combinze-staging.pages.dev](https://combinze-staging.pages.dev). Deployment status is `success`; it contains the seven staging-transformed files from tested code head `4f747802637e3eefa923338887a7115c74261e38`, including the consent-first loader and `capture_performance: false`. The staging source has no production Supabase, publishable key, Worker endpoint, or canonical Pages reference, and all HTML pages are noindex.
+- Hosted staging Chromium acceptance [run 50923257501](https://github.com/aniable77/ai-squad/actions/runs/50923257501) passed after the refreshed deployment. The test verifies the served HTML contains `capture_performance: false`, the staging page loads with noindex, guest mode works at a mobile viewport, the staging Worker usage endpoint returns HTTP 200, the build has no PostHog credentials and sends no PostHog requests, and there are zero production endpoint requests or uncaught page errors.
+- One preceding hosted attempt [run 50922996389](https://github.com/aniable77/ai-squad/actions/runs/50922996389) failed only because the test regex had an extra escape; the regex was corrected and the subsequent hosted run above passed. Do not use that superseded failed run as the current status.
+- PR #186 remains open/draft/unmerged and GitHub reports it mergeable. At this checkpoint it is `db85924bcff2c329a5d63ab9aed728d8dc7c3263`, **397 commits ahead and 0 behind** `main`. No merge or production deployment was performed.
+
+### Fresh production-versus-staging database comparison
+
+A fresh read-only SQL comparison on 2026-12-21 rechecked effective table and sequence privileges plus `postgres` default ACLs:
+
+**Production project `xijmhboevhtjqlirdsoc`:**
+- `authenticated` still has SELECT/INSERT/UPDATE/DELETE plus **TRUNCATE, REFERENCES, TRIGGER** on `public.conversations` and `public.projects`.
+- Both `anon` and `authenticated` still have SELECT/INSERT/UPDATE/DELETE plus **TRUNCATE, REFERENCES, TRIGGER** on `public.squad_memories`.
+- The table `public.username_signup_attempts` has no direct client table grants, but both client roles still have **USAGE, SELECT, UPDATE** on `public.username_signup_attempts_id_seq`.
+- The project `postgres` default ACL still grants broad client privileges on future public tables and sequences, and EXECUTE on future public functions. These function defaults are a future-exposure guardrail; a fresh scan returned **zero current public SECURITY DEFINER functions executable by anon/authenticated**. The current direct-table and sequence grants above remain the live production security blocker.
+
+**Staging project `dkpxnlfzmpbszodjfljl`:**
+- `conversations`, `projects`, and `squad_memories`: anon has no direct table grants; authenticated has SELECT/INSERT/UPDATE/DELETE only; TRUNCATE/REFERENCES/TRIGGER are false for both.
+- `admin_members` remains authenticated SELECT only; `app_control` remains anon SELECT and authenticated SELECT/UPDATE.
+- `username_signup_attempts` and its sequence are not present in this current staging snapshot, so equivalent sequence-table acceptance cannot be claimed for staging.
+- Staging `postgres` default ACLs contain no anon/authenticated table, sequence, or function grants; only postgres and service_role appear in the current readback.
+- Staging migration history includes `20261221203113_harden_public_table_privileges`, `20261221214126_harden_public_sequence_privileges`, `20261221225716_harden_public_function_privileges`, and `20261221225818_revoke_global_public_function_execute`. Production migration history contains none of these four versions.
+
+No production SQL, grants, migrations, Edge Functions, or settings were changed during this readback.
+
+### Production username-signup function readback
+
+A direct source read confirms:
+- Production `username-signup` is ACTIVE version **3**, `verify_jwt=false`; its deployed source calls `admin.auth.admin.createUser` and contains no `USERNAME_SIGNUPS_ENABLED` pause flag.
+- Staging `username-signup` is ACTIVE version **6**, `verify_jwt=false`; it contains `USERNAME_SIGNUPS_ENABLED = false` and returns the pause response before its Admin create-user call.
+- The reviewed PR #186 source includes the staging-tested pause guard. The adult/operator must deploy the reviewed source to production through the normal release process, verify Pages-only CORS and the expected 403 for new username/password signup, and confirm existing-account login still works. No production deployment was performed.
+
+### Current legal/publication status
+
+- PR #144 remains open, draft, unmerged at `eed5d0cf3227d92fcd2363eee1e7f8c69a50f82d`. The Privacy Notice and Terms now reflect the disabled beta performance telemetry and default-off billing switch, but operator identity/contact, jurisdiction, minimum age/guardian-consent decision, data retention/deletion, provider terms, user-content license, consumer/payment policies, and qualified legal/privacy approvals remain unresolved.
+- The current production `main` frontend has no Privacy Notice or Terms link. Do not link these drafts or treat them as effective legal terms before qualified review and approval.
+- PR #1 remains open/draft/unmerged at `cf6a374850c216585c34344299c1c2fecce01736`. It has the default-off `STRIPE_BILLING_ENABLED` kill switch; frontend validation [run 50922517035](https://github.com/aniable77/ai-squad/actions/runs/50922517035) and mocked billing tests [run 50922517182](https://github.com/aniable77/ai-squad/actions/runs/50922517182) passed. The module remains unmounted from the production Worker, checkout UI is informational only, and no real Stripe resource or secret was configured.
+
+**Release authorization remains NO-GO.** The current production DB privileges, production username-signup version, live PostHog project settings/privacy decisions, staging two-account OAuth/sync acceptance, and legal/operator approvals remain open. No production deployment, migration, account configuration, analytics setting, payment activation, or user-data mutation was performed.
