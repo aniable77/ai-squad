@@ -1213,3 +1213,46 @@ This is the current checkpoint after the PostHog, billing, and Privacy/Terms rev
 **NOT AUTHORIZED.** The production Supabase table/sequence privilege findings and managed-role default-ACL issue remain unresolved in production; fixes were applied only to isolated staging. Real staging Google OAuth, two-identity sync, cross-device behavior and adversarial two-user RLS acceptance remain open. PostHog consent/privacy and project configuration decisions remain open. Legal approval is absent. PR #186 is draft, diverged, non-mergeable, and has no current-head workflow run verified.
 
 No production Pages or Worker deployment, production Supabase migration or privilege change, production OAuth update, PostHog mutation, Stripe activation/payment, or user-data change was performed. Do not merge or deploy PR #186 until every blocking security, staging, privacy, legal, and current-head CI condition has been satisfied and the responsible adult/operator has explicitly authorized the release.
+
+
+## Task 4 follow-up — consent-first PostHog implementation verified in CI — 2026-12-21
+
+This section supersedes the earlier statement that the beta branch had no consent gate. It records the proposed code and CI evidence only; it does not authorize production analytics or release.
+
+### PostHog consent-first change on PR #186
+
+The open draft beta branch now includes:
+- PostHog initialized opted out by default (`opt_out_capturing_by_default: true`), with automatic pageview capture disabled.
+- A first-visit **Optional analytics** choice with Allow and No thanks. A new visitor who makes no choice or declines stays opted out.
+- Manual pageview emission only after an Allow choice, with a one-shot guard to prevent a duplicate pageview if the SDK finishes loading at the same time as the visitor's choice.
+- A Settings control to enable or withdraw analytics later.
+- Signed-in identity calls only after consent. On sign-out, the old PostHog identity is reset and the saved consent choice is reapplied; on withdrawal, identity reset happens before the opt-out is persisted.
+- Unused PostHog feature-flag requests disabled. Session recording and DOM autocapture remain disabled.
+- Consent wording that discloses PostHog may process IP data to infer approximate location. The project still reports `anonymize_ips=false`; do not describe analytics as anonymous or location-free.
+
+The stored consent choice is origin-local in browser localStorage, not shared automatically across devices or unrelated hostnames. Staging continues to fail closed without PostHog credentials.
+
+### Verification on code head
+
+The exact consent implementation code head `500134a23b7340e2c9e66caa45b39c7b9466452f` passed:
+- Frontend / privacy / security validation: [run 50915323860](https://github.com/aniable77/ai-squad/actions/runs/50915323860).
+- Chromium browser smoke: [run 50915323985](https://github.com/aniable77/ai-squad/actions/runs/50915323985).
+- Isolated staging Pages artifact build and validation: [run 50915323761](https://github.com/aniable77/ai-squad/actions/runs/50915323761).
+
+The Chromium test uses a synthetic PostHog client and blocks PostHog network traffic. It verifies the first-visit no-choice state, explicit decline, enabling analytics from Settings, and later withdrawal, including the reset-then-opt-out order. It does not send real analytics. The staging artifact is validation-only and was not deployed. Later documentation-only commits record this evidence; no application code changed after the tested code head in this note.
+
+### Remaining PostHog operator/privacy gates
+
+The consent implementation does not itself close the whole PostHog release gate:
+- The production `main` build has not received this PR change; PR #186 remains open, draft, and unmerged.
+- `app_urls` remains empty and only a verified, operator-owned app origin may be added.
+- IP anonymization remains off; the responsible operator/privacy reviewer must decide whether to enable it.
+- `capture_console_log_opt_in=true` remains a project setting; runtime console collection remains unconfirmed and should stay off unless a documented need is reviewed.
+- Cohort 766034 still has zero members; default insight filtering remains unconfirmed, and Revenue/Marketing Analytics filtering is disabled.
+- The actual consent approach, audience/age treatment, retention, provider terms, and final disclosure still require responsible adult/operator and qualified privacy review.
+
+### Current release boundary
+
+PR #186 was open and draft at the verified code head. GitHub's branch compare reported **312 commits ahead and 0 behind** `main`, and GitHub reported the PR as mergeable. Mergeability and green CI do not equal release authorization. The production Supabase table/sequence permission findings and managed-role default-ACL issue remain unresolved; real staging Google OAuth, two-identity cloud sync, and adversarial two-user RLS acceptance remain outstanding; and legal approval is still absent.
+
+**Release decision: NO-GO.** No production Pages or Worker deployment, production Supabase migration/privilege change, OAuth update, PostHog project mutation, Stripe activation/payment, or production user-data operation was performed. Do not merge or deploy PR #186 until all blocking security, staging, privacy, legal, and responsible-operator approval conditions are satisfied.
