@@ -256,3 +256,10 @@ Supabase documentation distinguishes AMR `method` values from the Custom Access 
 
 
 The freshness parser deliberately does not coerce timestamp claim values. `auth_time` and accepted `amr[].timestamp` entries must be positive safe-integer JSON numbers; a string containing digits is not treated as a valid timestamp. Production and staging regression suites cover string-typed timestamps.
+
+
+## Latest-source staging deployment status
+
+The successful repeat hosted staging acceptance above verified the session-bound freshness policy that was deployed at that time. The explicit AMR allowlist and strict safe-integer timestamp parsing were added afterward in the PR branch and are covered by automated production/staging Worker tests. **Those later source changes have not been deployed to the hosted staging Worker as part of this work**, so the hosted acceptance result must not be described as testing those exact newest changes.
+
+Before calling the latest source fully hosted-accepted, an authorized operator must deploy the reviewed staging Worker update while preserving its existing isolated Supabase, D1, publishable-key, and protected service-role bindings, then repeat the disposable staging acceptance and capture independent post-delete checks where available. No production environment was changed or deployed.
