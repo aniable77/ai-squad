@@ -1063,3 +1063,17 @@ A read-only Cloudflare Pages inventory returned no existing Pages projects. The 
 No new Pages project was created and no public deployment was made. The current staging Worker still allows only `http://127.0.0.1:4173`, and no staging Google OAuth client/redirect has been configured. Publishing the artifact now would create a public but only partially functional preview; enabling the Pages origin on the staging Worker would also expose the guest AI endpoint on a public host (bounded by its isolated staging D1 budget). The responsible operator should approve the Pages hostname and guest-AI exposure, then update only staging CORS/origin settings and configure staging OAuth before hosting the artifact.
 
 This is a deliberate staging safety gate, not a failed build. The artifact remains available as a seven-day Actions artifact, and the production Pages/Worker environment remains untouched.
+
+
+## Latest staging PWA artifact verification — 2026-12-21 21:49 UTC
+
+The staging artifact was rebuilt after adding explicit staging identity and PWA cache separation. Run [50907160727](https://github.com/aniable77/ai-squad/actions/runs/50907160727) passed and uploaded artifact `combinze-staging-preview-3f38eb9ed61d32df8af1a260b3f61af5e5a9e1e5` (ID `17482044254`, 69,358 bytes, expires 2026-12-28 21:48 UTC).
+
+The ZIP was downloaded and independently inspected:
+- Exactly seven files are present.
+- All four HTML pages have a `[STAGING]` browser-tab title and `noindex,nofollow`.
+- All production Supabase/Worker/Pages markers are absent from the four HTML files.
+- The manifest name and short name are `Combinze Staging`.
+- The service worker cache is `combinze-staging-shell-v31`, distinct from the production cache name.
+
+Current PR head `3f38eb9ed61d32df8af1a260b3f61af5e5a9e1e5` has frontend validation and the staging Pages artifact build green. Chromium browser smoke is still running. The artifact is still not hosted and no Pages project was created.
