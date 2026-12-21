@@ -597,3 +597,15 @@ Analytics collection is active in the connected project and the core SDK integra
 - The draft legal files remain outside the public Pages allowlist. They must not be published or presented as final policies until the responsible adult/operator and qualified legal/privacy reviewer complete and approve them.
 
 **Status: checklist item 6 remains open.** Legal approval and release authorization must come from the responsible operator and qualified reviewer, not from automated CI or this engineering review.
+
+
+### Exact prompt/context regression follow-up — 2026-12-21
+
+A second live Workers AI batch extracted the exact `PRODUCT_CONTEXT`, specialist system prompts, `guard`, and `style` strings from the current PR #186 `worker.js` source, then sent each specialist the same kind of stale conversation context containing long previous introductions followed by the latest user message `Hey`.
+
+- Thinker: passed; 7-word natural greeting.
+- Creator: passed; 7-word natural greeting.
+- Researcher: passed; 7-word natural greeting.
+- Builder: passed; 7-word natural greeting.
+
+All 4/4 calls returned `Hey! How can I help you today?`; automated checks found no specialist/team/capability introduction and each response was within the configured 3–10 word greeting range. These were provider-level model calls with the exact branch prompt strings and synthetic context, not requests through the deployed Worker or browser.
