@@ -16,7 +16,7 @@ function nextUtcReset(){const n=new Date();return new Date(Date.UTC(n.getUTCFull
 async function usageIdentity(ip,userId){if(userId)return "user:"+userId;const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ip||"unknown"));return "guest:"+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("")}
 async function getDailyUsage(env,key){const day=utcDay();const row=await env.USAGE_DB.prepare("SELECT COUNT(*) AS used FROM account_daily_messages WHERE account_key=? AND usage_day=?").bind(key,day).first();return {used:Number(row?.used||0),limit:DAILY_MESSAGE_LIMIT,resetAt:nextUtcReset()}}
 async function reserveDailyMessage(env,key,requestId,day=utcDay()){const now=Date.now(),windowStart=now-30*60*1000;await env.USAGE_DB.prepare("INSERT OR IGNORE INTO account_daily_messages(account_key,usage_day,request_id,created_at,call_count) SELECT ?,?,?,?,0 WHERE (SELECT COUNT(*) FROM account_daily_messages WHERE account_key=? AND usage_day=?) < ? OR EXISTS(SELECT 1 FROM account_daily_messages WHERE account_key=? AND usage_day=? AND request_id=? AND call_count < 12 AND created_at >= ?)").bind(key,day,requestId,now,key,day,DAILY_MESSAGE_LIMIT,key,day,requestId,windowStart).run();const accepted=await env.USAGE_DB.prepare("UPDATE account_daily_messages SET call_count=call_count+1 WHERE account_key=? AND usage_day=? AND request_id=? AND call_count < 12 AND created_at >= ? RETURNING call_count").bind(key,day,requestId,windowStart).first();const row=await env.USAGE_DB.prepare("SELECT COUNT(*) AS used FROM account_daily_messages WHERE account_key=? AND usage_day=?").bind(key,day).first();return {allowed:!!accepted,used:Number(row?.used||0),limit:DAILY_MESSAGE_LIMIT,resetAt:nextUtcReset()}}
-function accountDeletionAuthTime(token){
+function accountDeletionAuthTime(token,verifiedUserId){
   try{
     const payloadPart=token.split(".")[1];
     if(!payloadPart)return null;
@@ -25,8 +25,24 @@ function accountDeletionAuthTime(token){
     const binary=atob(padded);
     const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
     const claims=JSON.parse(new TextDecoder().decode(bytes));
-    const value=Number(claims.auth_time);
-    return Number.isFinite(value)?value:null;
+    // Supabase sessions are uniquely identified by session_id. Bind the
+    // freshness claim to the exact user already verified by /auth/v1/user.
+    if(!claims||claims.sub!==verifiedUserId||typeof claims.session_id!=="string"||!claims.session_id)return null;
+    const timestamps=[];
+    const authTime=Number(claims.auth_time);
+    if(Number.isFinite(authTime)&&authTime>0)timestamps.push(authTime);
+    // Standard Supabase access tokens may omit auth_time. The signed AMR
+    // timestamps are attached to this session, unlike users.last_sign_in_at,
+    // which is account-wide and could be refreshed by a different device.
+    if(Array.isArray(claims.amr)){
+      for(const entry of claims.amr){
+        if(!entry||typeof entry.method!=="string")continue;
+        if(entry.method==="token_refresh"||entry.method==="anonymous"||entry.method==="email_change")continue;
+        const timestamp=Number(entry.timestamp);
+        if(Number.isFinite(timestamp)&&timestamp>0)timestamps.push(timestamp);
+      }
+    }
+    return timestamps.length?Math.max(...timestamps):null;
   }catch{return null;}
 }
 async function accountDeletionUserKey(userId){
@@ -59,12 +75,10 @@ async function handleAccountDeletion(request,env,origin){
     user=await verified.json();
     if(!user||typeof user.id!=="string"||!user.id)return json({error:"Your sign-in session could not be verified."},401,origin);
   }catch(e){console.error("Account deletion auth verification failed",e);return json({error:"Account deletion is temporarily unavailable."},503,origin);}
-  // Supabase access tokens do not guarantee an auth_time claim. Prefer it when
-  // present; otherwise use last_sign_in_at from the server-verified /auth/v1/user
-  // response. Never fall back to iat: refreshes can issue a new JWT for an old session.
-  const tokenAuthTime=accountDeletionAuthTime(token);
-  const verifiedSignInTime=typeof user.last_sign_in_at==="string"?Math.floor(Date.parse(user.last_sign_in_at)/1000):null;
-  const authTime=tokenAuthTime??verifiedSignInTime;
+  // Use only signed, session-bound authentication timestamps. The user's
+  // last_sign_in_at field is account-wide and is not evidence that this
+  // particular session was recently reauthenticated.
+  const authTime=accountDeletionAuthTime(token,user.id);
   const now=Math.floor(Date.now()/1000);
   if(authTime===null||!Number.isFinite(authTime)||authTime>now+30||now-authTime>300)return json({error:"For security, sign out and sign in again before deleting your account."},428,origin);
   try{
