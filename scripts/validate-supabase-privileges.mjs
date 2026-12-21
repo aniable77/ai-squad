@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 
 const sql = readFileSync(
-  "supabase/migrations/20261221210000_harden_public_table_privileges.sql",
+  "supabase/migrations/20261221203113_harden_public_table_privileges.sql",
   "utf8"
 ).toLowerCase().replace(/\s+/g, " ");
 
