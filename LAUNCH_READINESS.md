@@ -945,3 +945,19 @@ These checks complete provider/model, prompt regression, specialist routing, and
 The isolated staging AI smoke run [50899998607](https://github.com/aniable77/ai-squad/actions/runs/50899998607) also passed a real `POST /image` request through the deployed `combinze-chat-staging` Worker. It used the Workers AI FLUX.1 schnell image model, returned a JPEG data URL of 187,941 characters, and completed the post-inference D1 usage read. The same run passed four real specialist greetings (each 7 words) and a Thinker latest-message context regression returning “9 times 9 is 81.” The staging D1 chat usage counter moved from 0 to 5.
 
 This verifies both text and image inference through the isolated staging Worker. The image request uses Cloudflare Workers AI and may consume provider usage; it is isolated from production's D1 usage ledger and production Worker. No customer image or production data was used. Production chat and image routes remain untouched until release approval.
+
+
+## Analytics privacy and host configuration checkpoint — 2026-12-21
+
+A read-only inspection of the connected Combinze PostHog project (772685) confirms the US ingestion host `https://us.i.posthog.com`. Its authorized app URL list is empty, IP anonymization is off, console-log capture is enabled at project level, performance capture is enabled, and session recording is disabled. A test-account cohort filter (766034) exists, but the default-insight exclusion state was not returned. Event schemas include GeoIP-derived location fields.
+
+PR #186 now moves the PostHog API host out of checked-in HTML and injects it as `POSTHOG_API_HOST` from a GitHub Actions repository variable, alongside the existing project-token secret. The app fails closed unless both values are present and the host is a valid HTTPS host. A CI guard checks that no user prompts, chat bodies, attachment content, email, passwords, or raw IP fields are added to custom analytics events; autocapture and session replay remain disabled in frontend source.
+
+Analytics remains **partially configured / operator review required** until the operator:
+- Sets the `POSTHOG_API_HOST` repository variable to the active project's exact returned host.
+- Confirms ownership of `https://aniable77.github.io` and adds it to PostHog's authorized app URLs.
+- Reviews IP anonymization and turns it on if compatible with the intended analytics/privacy basis.
+- Reviews and preferably disables project-level console-log capture; confirms session recording stays off.
+- Confirms cohort 766034 is excluded by default from reports and approves consent, retention, and disclosure with a qualified privacy reviewer.
+
+No PostHog settings, GitHub secrets/variables, or production Pages deployment were changed. If the host variable is missing, the next Pages build will safely disable PostHog rather than use a hard-coded endpoint.
