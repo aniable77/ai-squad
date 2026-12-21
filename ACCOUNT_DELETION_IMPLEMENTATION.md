@@ -125,3 +125,22 @@ At commit `5cd52f7c23f0200abac5a173d012b2cd2cf8b6b4`, GitHub Actions completed s
 A local SQLite sanity check of migration `0005_account_deletion_operations.sql` also passed for schema creation, one-lock-per-user uniqueness, duplicate-lock rejection, conditional state transition, and status CHECK constraints. This is not a Cloudflare D1 transaction test.
 
 The draft remains blocked from hosted acceptance because the connected accounts still expose no disposable Supabase project and no separate D1 database. Keep PR #185 in draft and do not deploy or apply this migration to production.
+
+
+## Disposable staging infrastructure provisioned (2026-12-20)
+
+The following isolated resources were provisioned for the account-deletion acceptance work:
+- Supabase project `combinze-staging`, ref `dkpxnlfzmpbszodjfljl`, in the existing Free-tier Combinze organization, region `us-east-1`. It is `ACTIVE_HEALTHY`.
+- Staging Supabase schema migration `account_deletion_staging_schema` was applied only to this project. It creates the four user-owned tables (`admin_members`, `conversations`, `projects`, `squad_memories`) with RLS policies and Auth-user foreign keys using `ON DELETE CASCADE`. No user fixtures were copied or created.
+- Cloudflare D1 database `combinze-account-deletion-staging`, UUID `c1814892-8d9e-494c-8bed-81c4cc19098d`, with US jurisdiction and read replication disabled.
+- D1 migrations `0001_account_daily_messages.sql`, `0002_feedback_submissions.sql`, `0003_admin_analytics.sql`, and `0005_account_deletion_operations.sql` were applied to that new D1 database only. The file `0004_atomic_username_signup_rate_limit.sql` contains PostgreSQL/PLpgSQL and is not a D1 migration, so it was not applied to D1.
+- Dedicated Cloudflare Worker `combinze-account-deletion-staging` was deployed with the staging D1 binding and staging Supabase URL/publishable key. Its workers.dev subdomain is enabled and preview URLs are disabled. The current Worker source is an intentionally fail-closed placeholder: `GET /health` reports staging configuration, while `POST /account/delete` returns HTTP 503 and does not call Auth or write data.
+- A schema-only staging fixture is committed at `staging/account-deletion-schema.sql`; the fail-closed Worker placeholder is at `staging/account-deletion-worker.js`.
+
+Read-only verification after setup confirmed:
+- All four Supabase app tables have RLS enabled, the expected owner/admin SELECT policies, and Auth-user foreign keys with `ON DELETE CASCADE`.
+- Supabase staging currently has zero app rows and no warnings in the project issue checks.
+- The four D1 operational tables exist and each has zero rows.
+- The staging Worker is bound to only the new D1 database for `USAGE_DB`, plus the staging Supabase URL and publishable key. It has no `SUPABASE_SERVICE_ROLE_KEY` binding.
+
+**Still blocked:** the staging Worker cannot perform real account deletion until a responsible adult/account owner securely configures the staging project's service-role secret in Cloudflare's secret manager. Do not paste this secret into chat, GitHub, source code, or screenshots. The Cloudflare Worker is currently fail-closed; it has no active deletion capability. Disposable Auth users, successful Auth Admin deletion, real D1 cleanup/rollback/concurrency checks, and OAuth acceptance have not been run. No production Worker binding, secret, migration, table, or data was changed.
