@@ -1140,3 +1140,19 @@ A fresh read-only inspection of the active Combinze PostHog project (project 772
 - `is_ai_data_processing_approved=true` is enabled, but this is not a substitute for the separate privacy review, consent/disclosure, retention, and operator authorization decisions.
 
 No PostHog settings were changed. No production domain was added, and no cohort members were modified. The next operator decisions are to confirm the exact owned production app URL, decide IP anonymization and console-log capture (recommended privacy-minimizing posture: enable IP anonymization and disable console-log capture unless a documented need justifies otherwise), and identify approved internal/test identities to add to the cohort. Verify the test-account default exclusion setting in the PostHog UI. Because these are production analytics configuration and identity changes, apply them only after explicit responsible-adult/operator approval. Do not populate the cohort with guessed identities.
+
+
+## Hosted staging guest-browser acceptance — 2026-12-21
+
+The dedicated Chromium hosted staging browser run [50909468875](https://github.com/aniable77/ai-squad/actions/runs/50909468875) passed against `https://combinze-staging.pages.dev` on PR head `33aa06caea99413e257ab2bf911b397c0ab99ab8`.
+
+Verified on a real hosted browser session:
+- Staging home page loaded with `[STAGING]` title and noindex metadata.
+- User entered the real guest path through Get Started → Try Combinze without an account.
+- The app workspace and composer were visible.
+- At a 390 × 844 phone viewport, document width was exactly 390px (no horizontal overflow).
+- A browser-side cross-origin fetch to the dedicated staging Worker's `/usage` endpoint returned HTTP 200 with the expected numeric usage and limit.
+- Zero requests were made to production Pages, production Supabase, or the production Worker.
+- Zero uncaught browser page errors.
+
+This closes the hosted guest-mode/browser-launch smoke for staging. It does not close Google OAuth, two-account cloud sync, cross-device sync, or two-user RLS acceptance; those still require adult/operator-managed staging OAuth and two disposable test identities.
