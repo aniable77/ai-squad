@@ -11,6 +11,8 @@ const ORIGIN = "https://aniable77.github.io";
 const USER_ID = "verified-user-123";
 const USER_KEY = createHash("sha256").update("combinze-account-deletion:" + USER_ID).digest("hex");
 const SERVICE_KEY = "test-service-role-secret-never-return-this";
+const TEST_SUPABASE_URL = "https://combinze-staging-test.supabase.co";
+const TEST_PUBLISHABLE_KEY = "test-publishable-key";
 const now = () => Math.floor(Date.now() / 1000);
 function token(authTime = now()) {
   const payload = Buffer.from(JSON.stringify({ sub: USER_ID, auth_time: authTime })).toString("base64url");
@@ -92,6 +94,8 @@ function harness(options = {}) {
   };
   const env = {
     USAGE_DB: options.noUsageDb ? undefined : db,
+    SUPABASE_URL: options.noSupabaseUrl ? undefined : (options.supabaseUrl || TEST_SUPABASE_URL),
+    SUPABASE_PUBLISHABLE_KEY: options.noPublishableKey ? undefined : TEST_PUBLISHABLE_KEY,
     SUPABASE_SERVICE_ROLE_KEY: options.noServiceKey ? undefined : SERVICE_KEY,
     CHAT_LIMITER: options.noChatLimiter ? undefined : { async limit(args) { calls.push({ type: "limit", args }); if (options.limiterFailure) throw new Error("simulated rate-limit outage"); return { success: options.rateLimited !== true }; } }
   };
@@ -187,6 +191,28 @@ test("fails closed when the D1 cleanup binding is missing", async () => {
   } finally { h.restore(); }
 });
 
+test("fails closed when the Supabase staging URL or publishable key is missing", async () => {
+  for (const options of [{ noSupabaseUrl: true }, { noPublishableKey: true }]) {
+    const h = harness(options);
+    try {
+      const { response } = await h.run();
+      assert.equal(response.status, 503);
+      assert.equal(h.calls.filter(c => c.type === "fetch").length, 0);
+      assert.equal(h.batchCalls, 0);
+    } finally { h.restore(); }
+  }
+});
+
+test("refuses the production Supabase project before any Auth or D1 request", async () => {
+  const h = harness({ supabaseUrl: "https://xijmhboevhtjqlirdsoc.supabase.co" });
+  try {
+    const { response } = await h.run();
+    assert.equal(response.status, 503);
+    assert.equal(h.calls.filter(c => c.type === "fetch").length, 0);
+    assert.equal(h.batchCalls, 0);
+  } finally { h.restore(); }
+});
+
 test("requires a configured service-role secret before any account operation", async () => {
   const h = harness({ noServiceKey: true });
   try {
@@ -274,8 +300,13 @@ test("uses only the verified user ID and deletes only account-linked D1 rows", a
     assert.equal(h.operation.status, "complete", "Successful Auth deletion must leave a durable completed operation");
     const adminDelete = h.calls.find(c => c.type === "fetch" && c.method === "DELETE");
     assert.ok(adminDelete);
-    assert.equal(adminDelete.url, "https://xijmhboevhtjqlirdsoc.supabase.co/auth/v1/admin/users/" + USER_ID);
+    assert.equal(adminDelete.url, TEST_SUPABASE_URL + "/auth/v1/admin/users/" + USER_ID);
     assert.equal(adminDelete.headers.Authorization, "Bearer " + SERVICE_KEY);
+    const supabaseCalls = h.calls.filter(c => c.type === "fetch");
+    assert.ok(supabaseCalls.length >= 3);
+    assert.equal(supabaseCalls.every(c => new URL(c.url).origin === TEST_SUPABASE_URL), true);
+    assert.equal(supabaseCalls.find(c => c.url.endsWith("/auth/v1/user"))?.headers?.apikey, TEST_PUBLISHABLE_KEY);
+    assert.equal(supabaseCalls.find(c => c.url.includes("/rest/v1/admin_members"))?.headers?.apikey, TEST_PUBLISHABLE_KEY);
   } finally { h.restore(); }
 });
 
