@@ -389,7 +389,7 @@ A fresh catalog-level inspection of the production Supabase project on 2026-12-2
 - The isolated staging project had previously applied migration `20261221203113_harden_public_table_privileges`, which removes the direct table-level grants from the six app tables and restores the minimum intended privileges. Read-only ACL inspection confirms the staging tables no longer grant direct privileges to `anon`; authenticated CRUD remains for the owner-scoped user-data tables.
 - The original staging migration removed the broad default privileges for `postgres` but did not remove the defaults for `supabase_admin`. The draft migration now revokes future table defaults for `postgres` only. It intentionally does not attempt the forbidden `supabase_admin` change.
 - The migration preserves existing RLS policies and restores only: authenticated CRUD on conversations/projects/squad memories, authenticated SELECT on admin_members, anon/authenticated SELECT on app_control, and authenticated UPDATE on app_control. username_signup_attempts remains unavailable to browser roles.
-- The existing CI validator `scripts/validate-supabase-privileges.mjs` was extended to require the default-privilege revocations for both roles. The frontend validation workflow already runs this validator.
+- The CI validator `scripts/validate-supabase-privileges.mjs` requires revocation of the `postgres` default grants and explicitly rejects an `ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin` statement. It also checks the conditional current-table grant reset and least-privilege grants. The frontend validation workflow runs this validator.
 
 ### Release gate
 
@@ -407,3 +407,23 @@ An attempt to revoke the `supabase_admin` default table grants on the staging pr
 Current staging application tables are all owned by `postgres`. A fresh effective-privilege check confirmed for the four account-data/admin tables that anon has no SELECT or TRUNCATE, authenticated has no TRUNCATE, authenticated SELECT remains where intended, and the first migration removed the postgres default grants. Staging remains empty. The `supabase_admin` default ACL persists as an internal-role/future-table risk and must not be described as fixed.
 
 Production still has both current table-level privilege findings and both owners' broad defaults. The draft migration addresses existing current app tables and the postgres-owned migration default. It does not and cannot revoke the internal `supabase_admin` default from the project's postgres role. For future public tables, keep migrations under the reviewed postgres owner path and explicitly set least-privilege grants/RLS in every table migration; have Supabase/operator support address the managed-role default if it is in the platform's control. Production remains blocked pending the effective current-table grant fix and a documented plan for the managed-role default.
+
+
+## Final effective-privilege and deployment status — 2026-12-21 21:08 UTC
+
+A fresh read-only comparison of production and staging confirms:
+
+| Effective check | Production | Staging |
+|---|---:|---:|
+| anon TRUNCATE on squad_memories | **true** | false |
+| authenticated TRUNCATE on squad_memories | **true** | false |
+| authenticated TRUNCATE on conversations | **true** | false |
+| authenticated TRUNCATE on projects | **true** | false |
+| broad postgres default table ACL | present | revoked |
+| broad supabase_admin default table ACL | present | present (managed role; not modifiable by the project migration role) |
+
+The production signup function remains ACTIVE v3 with no server-side beta pause guard. Staging has ACTIVE v1 with USERNAME_SIGNUPS_ENABLED = false and the early 403 guard before the Auth Admin create-user path. No production migration, grant change, Edge Function deployment, account change, or data change was performed.
+
+The current PR migration handles current app tables conditionally, revokes direct grants from anon/authenticated/public, grants only intended operations, revokes the postgres-owned future-table defaults, and deliberately does not attempt to mutate Supabase's internal supabase_admin defaults. CI validates that distinction. Current staging app-table privileges remain least-privilege even though the internal supabase_admin default ACL remains visible in catalog metadata.
+
+**Release decision remains blocked:** production table-level TRUNCATE grants must be remediated by the responsible operator under an approved migration, then re-queried; the managed supabase_admin default ACL needs an operator/platform-owned resolution or documented safe ownership strategy. Production username signup must also receive the reviewed function version before the pause can be considered enforced server-side. The PR remains draft and undeployed.
