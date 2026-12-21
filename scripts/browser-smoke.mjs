@@ -235,6 +235,41 @@ try {
     );
   }
 
+  // Analytics begins opted out and asks before recording anything.
+  const analyticsInitial = await page.evaluate(() => {
+    const config = window.posthog?._i?.[0]?.[1] || {};
+    const commands = Array.from(window.posthog || []).filter(Array.isArray);
+    return {
+      available: window.COMBINZE_ANALYTICS_AVAILABLE === true,
+      choice: localStorage.getItem("combinze_analytics_consent_v1"),
+      bannerVisible: !document.getElementById("analyticsConsentBanner")?.hidden,
+      defaultOptOut: config.opt_out_capturing_by_default,
+      flagsDisabled: config.advanced_disable_flags,
+      automaticPageview: config.capture_pageview,
+      captureCalls: commands.filter(call => call[0] === "capture").length
+    };
+  });
+  assert.equal(analyticsInitial.available, true, "The browser test must use the synthetic PostHog configuration.");
+  assert.equal(analyticsInitial.choice, null, "A first visit must have no saved analytics choice.");
+  assert.equal(analyticsInitial.bannerVisible, true, "The first-visit analytics choice must be visible.");
+  assert.equal(analyticsInitial.defaultOptOut, true, "PostHog must default to opted out.");
+  assert.equal(analyticsInitial.flagsDisabled, true, "Unused feature-flag requests must be disabled.");
+  assert.equal(analyticsInitial.automaticPageview, false, "Automatic pageviews must be disabled until consent.");
+  assert.equal(analyticsInitial.captureCalls, 0, "No event may be queued before a consent choice.");
+
+  await page.locator("#analyticsDenyButton").click();
+  await page.locator("#analyticsConsentBanner").waitFor({ state: "hidden" });
+  const analyticsDeclined = await page.evaluate(() => ({
+    choice: localStorage.getItem("combinze_analytics_consent_v1"),
+    commands: Array.from(window.posthog || []).filter(Array.isArray).map(call => call[0]),
+    captureCalls: Array.from(window.posthog || []).filter(call => Array.isArray(call) && call[0] === "capture").length
+  }));
+  assert.equal(analyticsDeclined.choice, "denied", "No thanks must persist the declined choice.");
+  assert.ok(analyticsDeclined.commands.includes("opt_out_capturing"), "Declining must explicitly opt out.");
+  assert.equal(analyticsDeclined.captureCalls, 0, "Declining must not queue analytics events.");
+  assert.equal(mockedPostHogRequests.some(request => request.pathname === "/flags" || request.pathname === "/e/"), false,
+    "An opted-out visitor must not make feature-flag or event requests.");
+
   // Verify the first-run intro uses a genuine one-column phone composition.
   const introLayout = await page.evaluate(() => {
     const hero = document.querySelector(".intro-hero");
