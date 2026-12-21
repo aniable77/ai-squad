@@ -120,7 +120,7 @@ function createHarness(options = {}) {
     const response = await app.fetch(new Request("https://staging.invalid" + path, init), env);
     return { response, payload: await response.json() };
   }
-  return { calls, cleanup, operations, limits, request, restore() { globalThis.fetch = originalFetch; } };
+  return { calls, cleanup, operations, limits, env, request, restore() { globalThis.fetch = originalFetch; } };
 }
 
 test("health reports only configured staging resources and never exposes secret values", async () => {
@@ -280,7 +280,7 @@ test("rejects missing database or publishable-key configuration", async () => {
 test("returns safe preflight headers only for the exact Combinze origin", async () => {
   const h = createHarness();
   try {
-    const allowed = await app.fetch(new Request("https://staging.invalid/account/delete", { method: "OPTIONS", headers: { Origin: ORIGIN } }), h.env || createHarness().env);
+    const allowed = await app.fetch(new Request("https://staging.invalid/account/delete", { method: "OPTIONS", headers: { Origin: ORIGIN } }), h.env);
     assert.equal(allowed.status, 200);
     assert.equal(allowed.headers.get("Access-Control-Allow-Origin"), ORIGIN);
     const blocked = await app.fetch(new Request("https://staging.invalid/account/delete", { method: "OPTIONS", headers: { Origin: "https://attacker.example" } }), {});
