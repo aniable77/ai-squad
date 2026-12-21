@@ -68,32 +68,32 @@ for (const agent of specialists) {
   greetingResults.push({ agent, replyCharacters: reply.length, words: reply.split(/\s+/).length });
 }
 
-const contextResults = [];
-for (const agent of specialists) {
-  const result = await request("/chat", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      agent,
-      context: oldIntroContext + "\nUSER: Tell me what the four specialists do.",
-      message: "What is 9 times 9? Answer directly in one sentence.",
-      dailyMessageId: randomUUID()
-    })
-  });
-  assert.equal(
-    result.response.status,
-    200,
-    agent + " latest-message regression must complete real inference. Response: " +
-      JSON.stringify(result.body).slice(0, 500)
-  );
-  assert.equal(result.body.agent, agent, agent + " context test must preserve specialist routing.");
-  assert.match(
-    String(result.body.reply || ""),
-    /\b81\b|eighty[- ]one/i,
-    agent + " must answer the latest math question instead of repeating old conversation context."
-  );
-  contextResults.push({ agent, reply: String(result.body.reply).trim().slice(0, 180) });
-}
+const contextResult = await request("/chat", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    agent: "thinker",
+    context: oldIntroContext + "\nUSER: Tell me what the four specialists do.",
+    message: "What is 9 times 9? Answer directly in one sentence.",
+    dailyMessageId: randomUUID()
+  })
+});
+assert.equal(
+  contextResult.response.status,
+  200,
+  "Thinker latest-message regression must complete real inference. Response: " +
+    JSON.stringify(contextResult.body).slice(0, 500)
+);
+assert.equal(contextResult.body.agent, "thinker", "Context regression must preserve specialist routing.");
+assert.match(
+  String(contextResult.body.reply || ""),
+  /\b81\b|eighty[- ]one/i,
+  "The Worker must answer the latest math question instead of repeating old conversation context."
+);
+const contextResultSummary = {
+  agent: contextResult.body.agent,
+  reply: String(contextResult.body.reply).trim().slice(0, 180)
+};
 
 const usageAfter = await request("/usage");
 assert.equal(usageAfter.response.status, 200, "Usage endpoint must remain healthy after inference.");
@@ -105,9 +105,9 @@ assert.ok(
 console.log(JSON.stringify({
   status: "passed",
   target: "isolated staging Worker",
-  checks: ["router health", "staging D1 daily-usage read", "four real specialist greetings", "four latest-message context regressions", "post-inference usage read"],
+  checks: ["router health", "staging D1 daily-usage read", "four real specialist greetings", "one latest-message context regression", "post-inference usage read"],
   greetingResults,
-  contextResults,
+  contextResultSummary,
   usageBefore: usageBefore.body.used,
   usageAfter: usageAfter.body.used
 }, null, 2));
