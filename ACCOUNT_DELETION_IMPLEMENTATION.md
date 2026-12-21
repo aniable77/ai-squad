@@ -90,7 +90,11 @@ The synthetic-only staging D1 acceptance run also passed:
 - A controlled batch constraint failure rolled back the earlier delete in that batch.
 - Generated fixtures were removed afterward.
 
-Since that CI run, the production Worker source, core tests, and validator have been updated to align the auth-freshness fallback and exact production URL pin. **CI must be rerun on the current PR head before review can be considered complete.**
+The latest CI run on PR head `45812c2e28ef3a6a7b8d25c22dbf570b89815ab2` completed successfully:
+- Frontend validation run `50720187588`: 36/36 core Worker tests, 21/21 staging Worker tests, 45 static safeguards, and 21 regression-test presence checks passed. Live staging health, deletion-route guards, and acceptance-page security checks passed.
+- Chromium browser-smoke run `50720187540`: passed, including synthetic signed-in deletion UI/reconciliation handling and the wider mobile/tablet/desktop regression suite. Supabase and Worker requests in this browser suite were intercepted.
+
+These runs include the production Worker freshness fallback, exact production Supabase URL pin, corresponding tests, and static-validator changes. Browser smoke remains synthetic UI coverage; the real hosted Supabase Auth deletion evidence is recorded separately above.
 
 ## Scope and limits of deletion
 
