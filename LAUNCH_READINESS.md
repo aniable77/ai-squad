@@ -533,3 +533,12 @@ No Worker deployment, secret change, production Pages deployment, database/D1 mu
 - This confirms the staging database schema and static RLS policy shape are present, but it does **not** prove real Auth, account switching, cross-device conversation sync, project sync, or Squad Memory sync.
 - No test account was created, no OAuth configuration was changed, and no user data was inserted or deleted. The Google OAuth provider configuration for this staging project has not yet been verified.
 - **Beta checklist item 2 remains open:** it needs an operator-approved staging sign-in path and controlled disposable accounts so real session and cross-device sync acceptance can be performed without using production accounts.
+
+
+## Live deployment drift / release boundary — 2026-12-21
+
+- The latest PR #186 head at the time of this note passed both GitHub Actions checks: frontend validation and Chromium browser smoke tests. The browser suite still intentionally mocks Worker/AI requests.
+- A read-only fetch of the currently deployed Cloudflare `combinze-agent-router` source shows that production still has the older greeting guard. It lacks the proposed branch rules for 3–10-word greetings, no unsolicited specialist introductions, and latest-message-only handling.
+- The live Workers AI provider smoke tests recorded above validate provider/model access and proposed prompt behavior only. They do not change or update production Worker behavior.
+- PR #186 remains draft, unmerged, and undeployed. Do not treat the public app as having the new prompt behavior until the Worker change has been reviewed, approved, and deployed by the responsible operator.
+- No production deployment, worker update, secret change, database write, Auth mutation, payment configuration, or user-data operation was performed.
