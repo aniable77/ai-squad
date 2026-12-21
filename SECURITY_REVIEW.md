@@ -303,3 +303,19 @@ The currently deployed `combinze-agent-router` Worker source was read directly f
 ### Scope
 
 All checks in this addendum were read-only. No Worker source, deployment, secret, route, database row, Supabase Auth setting, account, or payment configuration was changed.
+
+
+## Production Supabase authorization recheck — 2026-12-21
+
+Read-only checks against the production Combinze Supabase project returned the following:
+
+- The `conversations`, `projects`, and `squad_memories` tables have owner-scoped SELECT/UPDATE/DELETE policies using `auth.uid() = user_id`; INSERT policies use the same ownership predicate in `WITH CHECK`. UPDATE policies have both `USING` and `WITH CHECK`.
+- `admin_members` allows an authenticated user to read only their own membership row.
+- `app_control` allows public read of the emergency-status control and restricts update to callers whose ID appears in `admin_members`, with both `USING` and `WITH CHECK`.
+- The only active production Edge Function listed is `username-signup`, version 3, with JWT verification disabled at the platform gateway. The function's own request validation and rate-limit controls must therefore remain in place; do not assume the platform gateway is authenticating callers.
+- `combinze_is_admin()` is SECURITY INVOKER, executable by authenticated users but not anon. `combinze_admin_overview()` is SECURITY DEFINER but executable only by postgres/service_role (not anon or authenticated). `reserve_username_signup_attempt()` is SECURITY DEFINER but likewise not executable by anon or authenticated, only postgres/service_role.
+- Current Supabase security/performance/health checks are complete. The only security warning remains disabled leaked-password protection. The no-policy finding on `username_signup_attempts` is informational and intentional because client roles do not have execution/access to its service-only rate-limit path.
+
+### Remaining security acceptance
+
+These static policy and grant checks are positive evidence, not a full adversarial authorization test. No two-user test verified that account A cannot read/update/delete account B's cloud records. No live penetration test, abuse/load test, staging OAuth test, or production data operation was performed. The responsible operator must review the leaked-password protection plan limitation and approve the remaining controls before the security checklist item can be closed.
