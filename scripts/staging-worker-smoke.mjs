@@ -215,3 +215,5 @@ console.log(JSON.stringify({
   usageBefore: usageBefore.body.used,
   usageAfter: usageAfter.body.used
 }, null, 2));
+
+// Recheck the active isolated staging deployment after the latest binding-safe Worker upload.
