@@ -516,3 +516,20 @@ Live synthetic requests were sent through the authenticated Cloudflare Workers A
 - **Beta checklist item 1 is partially verified, not fully closed:** provider inference and prompt behavior passed; an isolated staging Worker/browser acceptance run through the actual `/chat` handler remains outstanding.
 
 No Worker deployment, secret change, production Pages deployment, database/D1 mutation, Supabase account mutation, or payment configuration change was made for these inference tests. PR #186 remains draft and undeployed.
+
+
+## Staging account and cloud-sync readiness — 2026-12-21
+
+### Read-only staging inspection
+
+- Supabase project `combinze-staging` (`dkpxnlfzmpbszodjfljl`) is `ACTIVE_HEALTHY` in `us-east-1`.
+- The staging project contains the expected account-scoped tables: `conversations`, `projects`, and `squad_memories`, plus `admin_members`. RLS is enabled on all four.
+- The inspected ownership policies scope SELECT, UPDATE, and DELETE to `auth.uid() = user_id`; INSERT uses the same ownership predicate in `WITH CHECK`. UPDATE policies include both `USING` and `WITH CHECK`. The admin membership policy only permits reading the caller's own membership row.
+- Staging currently has **0 Auth users and 0 rows** in conversations, projects, squad memories, and admin membership. Only the `account_deletion_staging_schema` migration is recorded, and no Supabase Edge Functions are deployed to this project.
+- The existing Cloudflare `combinze-account-deletion-staging` Worker points to this staging Supabase project. It is an account-deletion test Worker, not a deployed AI chat router.
+
+### Acceptance status
+
+- This confirms the staging database schema and static RLS policy shape are present, but it does **not** prove real Auth, account switching, cross-device conversation sync, project sync, or Squad Memory sync.
+- No test account was created, no OAuth configuration was changed, and no user data was inserted or deleted. The Google OAuth provider configuration for this staging project has not yet been verified.
+- **Beta checklist item 2 remains open:** it needs an operator-approved staging sign-in path and controlled disposable accounts so real session and cross-device sync acceptance can be performed without using production accounts.
