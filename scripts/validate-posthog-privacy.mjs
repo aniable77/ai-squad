@@ -62,6 +62,22 @@ if (!signedOutHandler.includes("window.posthog.reset()") ||
     !signedOutHandler.includes("window.posthog.opt_out_capturing()")) {
   fail("sign-out must reset identity and then reapply the saved analytics consent choice");
 }
+const urlSanitizerStart = html.indexOf("before_send: function (event)");
+const urlSanitizerEnd = html.indexOf("loaded: function", urlSanitizerStart);
+const urlSanitizer = urlSanitizerStart >= 0 && urlSanitizerEnd > urlSanitizerStart
+  ? html.slice(urlSanitizerStart, urlSanitizerEnd)
+  : "";
+if (!html.includes("disable_capture_url_hashes: true") ||
+    !urlSanitizer.includes('"$current_url"') ||
+    !urlSanitizer.includes('"$initial_current_url"') ||
+    !urlSanitizer.includes('"$session_entry_url"') ||
+    !urlSanitizer.includes('"$referrer"') ||
+    !urlSanitizer.includes('url.search = ""') ||
+    !urlSanitizer.includes('url.hash = ""') ||
+    !urlSanitizer.includes("delete properties[name]") ||
+    !urlSanitizer.includes("return { ...event, properties }")) {
+  fail("analytics URL properties must be scrubbed of query strings and fragments before send");
+}
 if (!html.includes("opt_out_capturing_by_default: true") ||
     !html.includes("opt_out_persistence_by_default: true") ||
     !html.includes("advanced_disable_flags: true") ||
