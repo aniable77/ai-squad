@@ -2,29 +2,35 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 // The same function source is used in both projects. Keep browser origins
 // project-scoped so the staging endpoint never needs to permit the production app.
-const functionProjectUrl = (Deno.env.get("SUPABASE_URL") || "");
-const allowedOrigin = functionProjectUrl === "https://dkpxnlfzmpbszodjfljl.supabase.co"
-  ? "http://127.0.0.1:4173"
-  : "https://aniable77.github.io";
-const cors = {
-  "Access-Control-Allow-Origin": allowedOrigin,
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Vary": "Origin",
-};
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
-
-async function sha256(value: string) {
-  const bytes = new TextEncoder().encode(value);
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return [...new Uint8Array(digest)].map(x => x.toString(16).padStart(2, "0")).join("");
-}
-
-const USERNAME_SIGNUPS_ENABLED = false;
+const functionProjectUrl = Deno.env.get("SUPABASE_URL") || "";
+const isStagingProject = functionProjectUrl === "https://dkpxnlfzmpbszodjfljl.supabase.co";
+const allowedOrigins = isStagingProject
+  ? [
+      "http://127.0.0.1:4173",
+      "https://combinze-staging.pages.dev",
+      "https://a4636c34.combinze-staging.pages.dev"
+    ]
+  : ["https://aniable77.github.io"];
 
 Deno.serve(async (req: Request) => {
-  if (req.headers.get("origin") !== allowedOrigin) return json({ error: "Origin not allowed" }, 403);
+  const origin = req.headers.get("origin") || "";
+  if (!allowedOrigins.includes(origin)) {
+    return new Response(JSON.stringify({ error: "Origin not allowed" }), {
+      status: 403,
+      headers: { "Vary": "Origin", "Content-Type": "application/json" }
+    });
+  }
+  const cors = {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin"
+  };
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { ...cors, "Content-Type": "application/json" }
+    });
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   if (!USERNAME_SIGNUPS_ENABLED) {
