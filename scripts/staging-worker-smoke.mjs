@@ -21,7 +21,7 @@ async function request(path, init = {}) {
 }
 
 const health = await request("/");
-assert.equal(health.response.status, 200, "Staging router health endpoint must return HTTP 200.");
+assert.equal(health.response.status, 200, "Staging router health endpoint must return HTTP 200. Actual: " + health.response.status + " " + JSON.stringify(health.body).slice(0, 500));
 assert.equal(health.body.status, "online", "Staging router must report online.");
 
 const usageBefore = await request("/usage");
