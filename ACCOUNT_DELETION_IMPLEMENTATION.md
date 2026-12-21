@@ -183,9 +183,9 @@ The updated staging Worker was deployed to `combinze-account-deletion-staging` o
 
 ## Final session-bound CI verification (2026-12-21)
 
-On latest PR head `a26a9402a58f0e425a7a4a96826def5d3dca0c80`, both GitHub Actions workflows completed successfully:
-- Frontend validation run `50721130262`: **38/38** core Worker tests and **22/22** staging Worker tests passed; **45** static safeguards and **25** regression-test presence checks passed. Live staging health, CORS/request guards, and acceptance-page security checks passed.
-- Chromium browser-smoke run `50721130252`: passed, including the synthetic signed-in deletion UI/reconciliation flow and the wider responsive regression suite. Supabase/Worker requests are intercepted in this suite; it is not hosted Auth deletion acceptance.
+On PR head `1d7322a50c4f382db552735ab8fcc3c82d8c4b6d`, both GitHub Actions workflows completed successfully:
+- Frontend validation run `50721644001`: **39/39** core Worker tests and **22/22** staging Worker tests passed; **45** static safeguards and **26** regression-test presence checks passed. Live staging health, CORS/request guards, and acceptance-page security checks passed.
+- Chromium browser-smoke run `50721643917`: passed, including the synthetic signed-in deletion UI/reconciliation flow and the wider responsive regression suite. Supabase/Worker requests are intercepted in this suite; it is not hosted Auth deletion acceptance.
 
 The current session-bound freshness implementation is deployed on the staging Worker, and its dedicated unit tests pass. The **additional hosted re-acceptance with a newly created disposable staging account remains outstanding** because staging Auth currently has zero users after the earlier successful deletion. Keep PR #185 in draft until that re-acceptance and adult/operator release gates are complete.
 
