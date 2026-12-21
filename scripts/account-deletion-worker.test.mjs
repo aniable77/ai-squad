@@ -111,7 +111,7 @@ function harness(options = {}) {
     if (url.pathname === "/auth/v1/user") {
       if (options.invalidSession) return new Response("{}", { status: 401 });
       const authorization = new Headers(init.headers || {}).get("Authorization") || "";
-      const encodedClaims = authorization.replace(/^Bearer\\s+/, "").split(".")[1] || "";
+      const encodedClaims = (authorization.startsWith("Bearer ") ? authorization.slice(7) : "").split(".")[1] || "";
       let claims = {};
       try { claims = JSON.parse(Buffer.from(encodedClaims, "base64url").toString("utf8")); } catch {}
       const lastSignInAt = options.lastSignInAt ?? new Date((claims.auth_time ?? now()) * 1000).toISOString();
@@ -222,7 +222,7 @@ test("fails closed when the D1 cleanup binding is missing", async () => {
   } finally { h.restore(); }
 });
 
-test("fails closed when the Supabase staging URL or publishable key is missing", async () => {
+test("fails closed when the production Supabase URL or publishable key is missing", async () => {
   for (const options of [{ noSupabaseUrl: true }, { noPublishableKey: true }]) {
     const h = harness(options);
     try {
