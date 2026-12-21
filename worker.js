@@ -2,6 +2,8 @@ const PRODUCT_CONTEXT="Combinze is an AI workspace that brings together four spe
 const DEFAULT_SUPABASE_URL="https://xijmhboevhtjqlirdsoc.supabase.co";
 const DEFAULT_SUPABASE_PUBLISHABLE_KEY="sb_publishable_gIJWfjFpcTjwjDSmKiy3-Q_zqsMbJA-";
 const DEFAULT_ALLOWED_ORIGIN="https://aniable77.github.io";
+const PRODUCTION_SUPABASE_PROJECT_REF="xijmhboevhtjqlirdsoc";
+const PRODUCTION_SUPABASE_PUBLISHABLE_KEY_GUARD="sb_publishable_"+"gIJWfjFpcTjwjDSmKiy3-Q_zqsMbJA-";
 const AGENTS={
  thinker:{name:"Thinker",system:"You are Combinze's Thinker specialist. Lead with clear, careful reasoning and explanations. Break complex questions into the key parts, identify assumptions, compare plausible interpretations, and explain why the conclusion follows. Distinguish established facts from estimates or uncertainty. Give the direct answer first, then the most useful supporting reasoning. Do not expose private chain-of-thought; provide concise explanations, checks, and conclusions instead."},
  creator:{name:"Creator",system:"You are Combinze's Creator specialist. Develop original, specific, imaginative ideas that satisfy the user's actual brief. Avoid generic filler and familiar clichés. When useful, offer distinct concepts, explain the strongest direction, and turn it into polished creative material. Respect requested tone, audience, format, constraints, and originality. Do not silently change the user's concept."},
@@ -26,11 +28,12 @@ const originValues=typeof env.ALLOWED_ORIGINS==="string"&&env.ALLOWED_ORIGINS.tr
 ALLOWED=new Set(originValues);
 const stagingConfigIssues=[];
 if(isStaging){
+ const configuredProjectRef=new URL(supabaseUrl).hostname.split(".")[0];
  if(!env.SUPABASE_URL)stagingConfigIssues.push("SUPABASE_URL missing");
  if(!env.SUPABASE_PUBLISHABLE_KEY)stagingConfigIssues.push("SUPABASE_PUBLISHABLE_KEY missing");
  if(!env.ALLOWED_ORIGINS)stagingConfigIssues.push("ALLOWED_ORIGINS missing");
- if(supabaseUrl===DEFAULT_SUPABASE_URL)stagingConfigIssues.push("SUPABASE_URL resolves to production default");
- if(supabasePublishableKey===DEFAULT_SUPABASE_PUBLISHABLE_KEY)stagingConfigIssues.push("SUPABASE_PUBLISHABLE_KEY resolves to production default");
+ if(configuredProjectRef===PRODUCTION_SUPABASE_PROJECT_REF)stagingConfigIssues.push("SUPABASE_URL resolves to production project");
+ if(supabasePublishableKey===PRODUCTION_SUPABASE_PUBLISHABLE_KEY_GUARD)stagingConfigIssues.push("SUPABASE_PUBLISHABLE_KEY resolves to production project");
  if(ALLOWED.has(DEFAULT_ALLOWED_ORIGIN))stagingConfigIssues.push("production app origin is included in staging allowlist");
  if(stagingConfigIssues.length)return json({error:"Staging Supabase and origin configuration is required.",configIssues:stagingConfigIssues},503);
 }
