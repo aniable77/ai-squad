@@ -28,6 +28,6 @@ jobs:
         run: node scripts/staging-worker-smoke.mjs
         env:
           STAGING_WORKER_URL: https://combinze-chat-staging.reedyjhaddon.workers.dev
-          STAGING_SMOKE_ORIGIN: https://staging.combinze.test
+          STAGING_SMOKE_ORIGIN: https://aniable77.github.io
           STAGING_SUPABASE_URL: https://dkpxnlfzmpbszodjfljl.supabase.co
           STAGING_SUPABASE_PUBLISHABLE_KEY: sb_publishable_FmMhv0H6a_qlLj2EuQwaCQ_t7_5U56l
