@@ -1182,3 +1182,34 @@ This review is a **release hold**, not a launch approval. Do not merge or deploy
 ### PR branch synchronization check — 2026-12-21
 
 A GitHub compare of `main` against `polish/first-public-beta-ui` reports the beta branch as diverged: **284 commits ahead and 2 commits behind main** at the time of review. GitHub's PR metadata currently reports `mergeable=false`. Before any eventual merge review, the branch must be synchronized with current `main`, any conflicts resolved, and the complete required checks rerun on the resulting head. This synchronization was not attempted during the release-authorization review.
+
+
+## Task 4 final go/no-go refresh — 2026-12-21
+
+This is the current checkpoint after the PostHog, billing, and Privacy/Terms reviews. It supersedes stale status wording above where noted. **Decision remains: NO-GO.** This is documentation only; no production release, configuration change, migration, payment activation, or policy publication is authorized by this checkpoint.
+
+### Current pull-request state
+
+- **PR #186 — first public beta:** https://github.com/aniable77/ai-squad/pull/186 remains open, draft, unmerged, and GitHub currently reports `mergeable=false`. Its current head at this checkpoint is `7604e388b80beed85462fec455c2f1043efcde78`.
+- A fresh GitHub compare reports the beta branch as **288 commits ahead and 2 commits behind** `main`, status `diverged`. The current base head is `2a26e4f0e3b2f80a3589a30d12a65d621609b134`. Do not attempt a blind merge. Synchronize deliberately, resolve conflicts, re-run the full check suite on the reconciled head, and repeat release review before any merge decision.
+- No workflow run was returned for the current PR #186 head `7604e388b80beed85462fec455c2f1043efcde78`. Earlier successful hosted staging/browser checks are historical evidence for their exact earlier commit only; do not describe them as checks of this current head.
+- **PR #1 — billing scaffold:** https://github.com/aniable77/ai-squad/pull/1 remains open, draft, and unmerged. The isolated mocked billing route tests and frontend validation passed on its current head `dabc77295d4f11a23f2e4c8969ed94d0d54e568e`; billing workflow runs include [50911774001](https://github.com/aniable77/ai-squad/actions/runs/50911774001) and [50911763139](https://github.com/aniable77/ai-squad/actions/runs/50911763139), and frontend validation [50911774025](https://github.com/aniable77/ai-squad/actions/runs/50911774025). These are mocked/code-level checks, not real Stripe sandbox or Supabase database acceptance.
+- **PR #144 — Privacy & Terms:** https://github.com/aniable77/ai-squad/pull/144 remains open, draft, and unmerged. Both legal documents are internal review drafts, outside the explicit Pages public-file allowlist. Legal/operator placeholders and qualified review remain outstanding.
+
+### Updated PostHog privacy interpretation
+
+- The connected project readback shows `capture_console_log_opt_in=true`; this confirms the project setting, **not that browser console messages are definitely being ingested**. The reviewed browser initialization does not explicitly set `enable_recording_console_log` or `logs.captureConsoleLogs`, and session recording is disabled. Verify remote-config/runtime behavior before describing console capture as active or absent. Keep it disabled unless a documented, reviewed need exists.
+- The project has a `not_in` rule referencing cohort 766034, but `test_account_filters_default_checked` was not returned. The cohort contains zero members, and Revenue Analytics and Marketing Analytics both have `filter_test_accounts=false`. Do not claim test traffic is currently excluded by default.
+- `app_urls` remains empty, IP anonymization remains off, and the browser source has no consent-state gate or explicit opt-out implementation. The current token/host configuration guard is not a user-consent mechanism. The PostHog AI-processing approval flag does not replace the service's own privacy/consent review.
+- No PostHog settings, cohort members, GitHub secrets, or repository variables were changed.
+
+### Updated billing and Privacy/Terms findings
+
+- PR #1 now contains environment-specific billing configuration, restricted-key validation, path-preserving return URLs, explicit subscription-table grants plus RLS, a mocked route test suite, and a dedicated CI workflow. The test suite covers configuration failures, authenticated checkout, redirect construction, invalid/valid webhook signatures, timestamp validation, and migration privilege assertions. The migration remains unapplied. There is still no approved pricing/product model, customer portal, server-side entitlement enforcement, complete invoice/risk webhook handling, verified Customer-to-user ownership mapping, robust event-ledger reconciliation, tax setup, or real sandbox acceptance. Billing remains inactive and is not needed to open the free-first beta.
+- PR #144 remains internal-only. The privacy notice and terms still need an adult operator to supply verified operator/contact/jurisdiction information, decide age/guardian policy and consent, verify provider/subprocessor and retention details, define tested data access/deletion/export procedures, approve the user-content license and consumer terms, and obtain qualified legal/privacy review. Do not publish or present them as effective terms.
+
+### Release authorization result
+
+**NOT AUTHORIZED.** The production Supabase table/sequence privilege findings and managed-role default-ACL issue remain unresolved in production; fixes were applied only to isolated staging. Real staging Google OAuth, two-identity sync, cross-device behavior and adversarial two-user RLS acceptance remain open. PostHog consent/privacy and project configuration decisions remain open. Legal approval is absent. PR #186 is draft, diverged, non-mergeable, and has no current-head workflow run verified.
+
+No production Pages or Worker deployment, production Supabase migration or privilege change, production OAuth update, PostHog mutation, Stripe activation/payment, or user-data change was performed. Do not merge or deploy PR #186 until every blocking security, staging, privacy, legal, and current-head CI condition has been satisfied and the responsible adult/operator has explicitly authorized the release.
