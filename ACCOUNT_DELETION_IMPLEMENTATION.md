@@ -25,7 +25,7 @@ Both the dedicated staging Worker (`staging/account-deletion-worker.js`) and the
 
 - Use a valid numeric `auth_time` claim when present, and/or the most recent accepted `amr[].timestamp` in the signed access token.
 - Require the token's `session_id` and ensure its `sub` matches the user verified by Supabase `/auth/v1/user`.
-- Ignore `token_refresh`, `anonymous`, and `email_change` as proof of fresh authentication.
+- Accept only the explicit interactive-method allowlist: `password`, `oauth`, `otp`, `totp`, `sso/saml`, `magiclink`, and `oauth_provider/authorization_code`. Exclude `recovery`, `invite`, `email/signup`, `email_change`, `token_refresh`, `anonymous`, and unknown method strings as proof of fresh authentication.
 - Reject missing, invalid, future-dated, or older-than-five-minute timestamps with HTTP 428.
 - Never use account-wide `last_sign_in_at` or JWT `iat` as a fallback.
 
@@ -172,7 +172,7 @@ Supabase's published JWT reference documents the optional `amr` array with metho
 
 ## Session-bound freshness upgrade deployed to staging (2026-12-21)
 
-A follow-up security review replaced the account-wide `last_sign_in_at` fallback with signed, session-bound claims in both Worker implementations. The Worker first verifies the bearer token through the project's Supabase `/auth/v1/user` endpoint, then requires the JWT `sub` to match that verified user and requires a non-empty `session_id`. Freshness is determined from a valid `auth_time` claim and/or the newest accepted `amr[].timestamp`; `token_refresh`, `anonymous`, and `email_change` entries are excluded. Neither `last_sign_in_at` nor `iat` is used as a freshness fallback.
+A follow-up security review replaced the account-wide `last_sign_in_at` fallback with signed, session-bound claims in both Worker implementations. The Worker first verifies the bearer token through the project's Supabase `/auth/v1/user` endpoint, then requires the JWT `sub` to match that verified user and requires a non-empty `session_id`. Freshness is determined from a valid `auth_time` claim and/or the newest `amr[].timestamp` whose method is in an explicit allowlist (`password`, `oauth`, `otp`, `totp`, `sso/saml`, `magiclink`, `oauth_provider/authorization_code`). `recovery`, `invite`, `email/signup`, `email_change`, `token_refresh`, `anonymous`, and unknown method strings do not qualify. Neither `last_sign_in_at` nor `iat` is used as a freshness fallback.
 
 This is supported by Supabase's JWT Claims Reference (which identifies `session_id` as a required claim and `amr` as authentication-method/timestamp metadata) and User Sessions guide (which describes `session_id` as the unique session identifier). The implementation's unit tests explicitly cover a stale AMR timestamp despite a recent sign-in on another device, refresh-only AMR, a recent JWT `iat` without a recent authentication method, and missing session ID.
 
@@ -241,4 +241,12 @@ This confirms the updated hosted staging deletion flow completed through the sta
 - Added staging Worker unit tests for a recent `amr[].timestamp` with method `oauth` when `auth_time` is absent, a missing `session_id`, and a JWT subject that differs from the Supabase-verified user. These are claim-level automated tests and do not replace a real hosted Google OAuth sign-in test.
 - Added `ACCOUNT_DELETION_RECONCILIATION_DESIGN.md` with three options: retain candidate enumeration of hashed IDs as a break-glass fallback, use authenticated encryption for an operator-only correlation value, or use an approved private case-management mapping. No option is approved or implemented.
 - No reversible identity field, migration, secret binding, operator endpoint, production setting, or production data change was made.
+
+
+
+## Explicit authentication-method allowlist (2026-12-21)
+
+Both the production-source Worker and isolated staging Worker now count AMR timestamps only for these documented interactive methods: `password`, `oauth`, `otp`, `totp`, `sso/saml`, `magiclink`, and `oauth_provider/authorization_code`. Recovery, invitation, signup, email-change, anonymous, token-refresh, and unrecognized method strings are rejected as freshness evidence. This is a fail-closed allowlist rather than a denylist, so a newly introduced provider method will require deliberate review and test coverage before it can satisfy the deletion freshness check.
+
+Automated tests now cover accepted OAuth methods and rejection of recovery/signup/invitation/maintenance/unknown methods, as well as a Supabase-rejected bearer session. These are mocked/claim-level checks. They do not replace real hosted Google OAuth acceptance.
 
