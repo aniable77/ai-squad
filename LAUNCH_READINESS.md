@@ -1646,3 +1646,34 @@ The remaining live PostHog operator checks are:
 - `test_account_filters_default_checked` was not returned in project readback and remains unverified.
 
 No PostHog project setting or cohort member was changed. Do not mark the PostHog privacy gate complete until the operator confirms the domain allowlist and updates/validates the account-level privacy controls, with qualified privacy review of the user-facing disclosures.
+
+
+## Task 4 checkpoint — PostHog → Billing → Privacy & Terms → Release authorization — 2026-12-21
+
+This checkpoint preserves the required order of attack. PRs remain drafts; the checks below do not authorize production deployment or payment collection.
+
+### 1. PostHog privacy
+
+**Code work in PR #186:** consent-first lazy initialization is in the beta branch. Before a visitor allows analytics, the SDK is not initialized and its external script is not requested. The visitor can decline or later withdraw under Settings. The SDK disables DOM autocapture, Session Replay, both console-capture routes, feature-flag requests, automatic pageviews, URL hashes, and now performance capture with `capture_performance: false` (PostHog documents this disables both Web Vitals and network-timing capture). URL query strings/fragments are removed from five URL-bearing event properties before send. The beta validator and Chromium test enforce the key settings and consent flows.
+
+**Exact beta head verification:** PR #186 is open/draft at `4f747802637e3eefa923338887a7115c74261e38`; frontend validation [50922057542](https://github.com/aniable77/ai-squad/actions/runs/50922057542), isolated staging artifact validation [50922057628](https://github.com/aniable77/ai-squad/actions/runs/50922057628), and Chromium browser smoke [50922057528](https://github.com/aniable77/ai-squad/actions/runs/50922057528) all passed on that exact head.
+
+**Live PostHog project settings remain unchanged and require operator review:** project `app_urls` is empty; `anonymize_ips=false`; project console capture is true; project performance capture is true; Session Replay is off; internal/test cohort 766034 has zero matching people; Revenue Analytics and Marketing Analytics test-account filtering are false; and the project readback did not expose `test_account_filters_default_checked`. The proposed SDK code disables console/performance capture for this reviewed client path, but project-level settings still require an operator decision. The production `main` build remains on the older automatic analytics configuration; PR #186 has not been merged/deployed. Do not describe the consent-first UI as live.
+
+### 2. Billing
+
+PR #1 `feature/monthly-billing` remains open/draft at `cf6a374850c216585c34344299c1c2fecce01736`. It is a monthly-subscription prototype only. The checkout/webhook module is **not mounted in the production Worker**; production billing UI remains informational and says no checkout/card collection is connected. The module now has a fail-closed `STRIPE_BILLING_ENABLED` kill switch: both routes return 404 unless the exact string `true` is supplied. Mocked tests verify missing/false values do not make external requests. Frontend validation [50922517035](https://github.com/aniable77/ai-squad/actions/runs/50922517035) and Stripe scaffold tests [50922517182](https://github.com/aniable77/ai-squad/actions/runs/50922517182) passed on the current billing PR head.
+
+**Billing remains inactive and unresolved:** the offer has not been chosen between optional one-time contributions and recurring subscriptions; no catalog/Price, approved pricing/terms/refund policy, customer portal, server-side entitlements, durable Customer↔Supabase user mapping, full invoice/risk lifecycle, duplicate/out-of-order webhook reconciliation, or live/sandbox integration acceptance exists. The migration is draft-only and has not been applied to staging or production. No Stripe account, product, price, customer, subscription, payment, secret, or Worker was changed. Keep the kill switch unset/false.
+
+### 3. Privacy Notice and Terms
+
+PR #144 `docs/privacy-terms-drafts-dec18` remains open/draft at `eed5d0cf3227d92fcd2363eee1e7f8c69a50f82d`. The two internal drafts now distinguish production's historical Web Vitals capture from the proposed beta SDK's `capture_performance: false`, and record the Stripe scaffold's default-off kill switch and inactive state.
+
+**Still unresolved before publication:** legal operator name/entity, privacy contact and mailing address/jurisdiction, governing law, effective date, minimum age and guardian-consent approach, lawful basis and consent wording, provider/subprocessor and data-region review, retention and deletion/export behavior, user-content processing license, support/enforcement procedures, consumer rights, payment model, refund/cancellation/tax terms, liability and dispute language, and qualified legal/privacy approval. These must be supplied and approved by the responsible adult/operator and qualified reviewers; do not invent placeholders or publish these drafts as effective terms.
+
+### 4. Release authorization
+
+**NO-GO — NOT AUTHORIZED.** In addition to the PostHog and legal/operator decisions above, production still has unresolved Supabase client table/sequence grants and `postgres` default ACLs; production `username-signup` is still Edge Function version 3 without the server-side beta pause (staging is version 6 with the pause); and staging Google OAuth/two-identity cross-device sync and adversarial two-user RLS acceptance remain open. The managed `supabase_admin` default ACL is not a current object exposure because there are no public objects owned by that role in either project.
+
+No PR was merged, no production deployment or migration was made, no production Edge Function or OAuth setting was changed, and no PostHog or Stripe settings were changed. The latest release decision must remain NO-GO until every production security and operator/legal gate is closed and re-verified.
