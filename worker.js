@@ -6,6 +6,7 @@ const AGENTS={
  builder:{name:"Builder",system:"You are Combinze's Builder specialist. Your priority is to produce working implementation, not merely describe how to build it. When the user asks for code, a website, a game, a script, or a file, output the complete requested source code in a single fenced code block unless the user asks for explanation instead. Never respond with a plan, tutorial, outline, or offer to write the code later when the user asked you to create it. For short or vague creative coding requests, make sensible assumptions and build a small complete runnable result; do not ask follow-up questions. For browser games, include the complete HTML/CSS/JS needed for a playable game, clear controls, an objective, and restart behavior. Keep code concise enough to fit the available output budget, avoid placeholders and ellipses, and do not omit essential sections. State assumptions only outside the code block when necessary. For non-coding implementation requests, give concrete steps and testable details. Prefer secure, maintainable defaults. Do not claim to have executed, deployed, or verified anything unless that actually happened."}
 };
 const ALLOWED=new Set(["https://aniable77.github.io"]);
+const COMBINZE_PRODUCTION_SUPABASE_URL="https://xijmhboevhtjqlirdsoc.supabase.co";
 const cors=o=>o&&ALLOWED.has(o)?{"Access-Control-Allow-Origin":o,"Vary":"Origin"}:{};
 const json=(d,s=200,o=null)=>new Response(JSON.stringify(d),{status:s,headers:{"Content-Type":"application/json","Cache-Control":"no-store",...cors(o)}});
 async function reserveUsage(env,kind,amount,day=utcDay()){if(!env.USAGE_DB)throw new Error("Usage DB missing");await env.USAGE_DB.prepare("INSERT OR IGNORE INTO usage_daily(day) VALUES(?)").bind(day).run();const row=await env.USAGE_DB.prepare("UPDATE usage_daily SET estimated_usd=estimated_usd+?,chat_requests=chat_requests+?,image_requests=image_requests+? WHERE day=? AND estimated_usd+? <= (SELECT daily_limit_usd FROM budget_settings WHERE id=1) RETURNING estimated_usd").bind(amount,kind==="chat"?1:0,kind==="image"?1:0,day,amount).first();if(!row){await env.USAGE_DB.prepare("UPDATE usage_daily SET blocked_requests=blocked_requests+1 WHERE day=?").bind(day).run();return false;}return true;}async function adjustUsage(env,delta,day=utcDay()){await env.USAGE_DB.prepare("UPDATE usage_daily SET estimated_usd=MAX(0,estimated_usd+?) WHERE day=?").bind(delta,day).run();}
@@ -38,10 +39,10 @@ async function handleAccountDeletion(request,env,origin){
   let supabaseUrl="";
   try{
     const configuredUrl=new URL(typeof env.SUPABASE_URL==="string"?env.SUPABASE_URL:"");
-    if(configuredUrl.protocol==="https:"&&configuredUrl.hostname.toLowerCase().endsWith(".supabase.co")&&!configuredUrl.username&&!configuredUrl.password&&configuredUrl.pathname==="/"&&!configuredUrl.search&&!configuredUrl.hash)supabaseUrl=configuredUrl.origin;
+    if(configuredUrl.protocol==="https:"&&configuredUrl.origin===COMBINZE_PRODUCTION_SUPABASE_URL&&!configuredUrl.username&&!configuredUrl.password&&configuredUrl.pathname==="/"&&!configuredUrl.search&&!configuredUrl.hash)supabaseUrl=configuredUrl.origin;
   }catch{}
   const publishableKey=typeof env.SUPABASE_PUBLISHABLE_KEY==="string"?env.SUPABASE_PUBLISHABLE_KEY:"";
-  if(!supabaseUrl||supabaseUrl.toLowerCase()==="https://xijmhboevhtjqlirdsoc.supabase.co"||!publishableKey)return json({error:"Account deletion is not configured for an isolated non-production Supabase project."},503,origin);
+  if(!supabaseUrl||supabaseUrl!==COMBINZE_PRODUCTION_SUPABASE_URL||!publishableKey)return json({error:"Account deletion is not configured for the Combinze production Supabase project."},503,origin);
   const serviceKey=env.SUPABASE_SERVICE_ROLE_KEY;
   if(typeof serviceKey!=="string"||serviceKey.length<20)return json({error:"Account deletion is not configured yet."},503,origin);
   let body;
@@ -58,9 +59,14 @@ async function handleAccountDeletion(request,env,origin){
     user=await verified.json();
     if(!user||typeof user.id!=="string"||!user.id)return json({error:"Your sign-in session could not be verified."},401,origin);
   }catch(e){console.error("Account deletion auth verification failed",e);return json({error:"Account deletion is temporarily unavailable."},503,origin);}
-  const authTime=accountDeletionAuthTime(token);
+  // Supabase access tokens do not guarantee an auth_time claim. Prefer it when
+  // present; otherwise use last_sign_in_at from the server-verified /auth/v1/user
+  // response. Never fall back to iat: refreshes can issue a new JWT for an old session.
+  const tokenAuthTime=accountDeletionAuthTime(token);
+  const verifiedSignInTime=typeof user.last_sign_in_at==="string"?Math.floor(Date.parse(user.last_sign_in_at)/1000):null;
+  const authTime=tokenAuthTime??verifiedSignInTime;
   const now=Math.floor(Date.now()/1000);
-  if(authTime===null||authTime>now+30||now-authTime>300)return json({error:"For security, sign out and sign in again before deleting your account."},428,origin);
+  if(authTime===null||!Number.isFinite(authTime)||authTime>now+30||now-authTime>300)return json({error:"For security, sign out and sign in again before deleting your account."},428,origin);
   try{
     const limiter=env.CHAT_LIMITER;
     if(!limiter)return json({error:"Account deletion protection is temporarily unavailable."},503,origin);
