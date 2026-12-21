@@ -154,12 +154,46 @@ assert.ok(
   "Daily usage must not move backwards after a successful inference."
 );
 
+// Verify the actual staging Edge Function rejects new username/password
+// account creation before the privileged Auth Admin create-user path.
+const stagingSupabaseUrl = process.env.STAGING_SUPABASE_URL;
+const stagingPublishableKey = process.env.STAGING_SUPABASE_PUBLISHABLE_KEY;
+assert.equal(
+  stagingSupabaseUrl,
+  "https://dkpxnlfzmpbszodjfljl.supabase.co",
+  "Signup probe must target only the dedicated staging Supabase project."
+);
+assert.ok(stagingPublishableKey?.startsWith("sb_publishable_"),
+  "Staging publishable key must be provided to the signup probe.");
+const signupResponse = await fetch(stagingSupabaseUrl + "/functions/v1/username-signup", {
+  method: "POST",
+  signal: AbortSignal.timeout(30_000),
+  headers: {
+    Origin: origin,
+    "Content-Type": "application/json",
+    apikey: stagingPublishableKey
+  },
+  body: JSON.stringify({})
+});
+const signupBody = await signupResponse.json().catch(() => ({}));
+assert.equal(
+  signupResponse.status,
+  403,
+  "The staging signup Edge Function must reject new signups. Response: " +
+    JSON.stringify(signupBody).slice(0, 400)
+);
+assert.match(
+  signupBody.error || "",
+  /account creation is paused during this beta/i,
+  "The staging function must return the explicit server-side signup pause message."
+);
+
 
 
 console.log(JSON.stringify({
   status: "passed",
   target: "isolated staging Worker",
-  checks: ["router health", "staging D1 daily-usage read", "four real specialist greetings", "latest-message context regression", "real Qwen Think-mode inference", "real Workers AI image generation", "post-inference usage read", "server-side Worker staging configuration"],
+  checks: ["router health", "staging D1 daily-usage read", "four real specialist greetings", "latest-message context regression", "real Qwen Think-mode inference", "real Workers AI image generation", "post-inference usage read", "server-side Worker staging configuration", "server-side staging username-signup pause"],
   greetingResults,
   contextResultSummary,
   thinkModeSummary,
