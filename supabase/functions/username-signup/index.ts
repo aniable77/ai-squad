@@ -1,7 +1,13 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+// The same function source is used in both projects. Keep browser origins
+// project-scoped so the staging endpoint never needs to permit the production app.
+const functionProjectUrl = (Deno.env.get("SUPABASE_URL") || "").replace(/\\/+$/, "");
+const allowedOrigin = functionProjectUrl === "https://dkpxnlfzmpbszodjfljl.supabase.co"
+  ? "http://127.0.0.1:4173"
+  : "https://aniable77.github.io";
 const cors = {
-  "Access-Control-Allow-Origin": "https://aniable77.github.io",
+  "Access-Control-Allow-Origin": allowedOrigin,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin",
@@ -18,7 +24,7 @@ async function sha256(value: string) {
 const USERNAME_SIGNUPS_ENABLED = false;
 
 Deno.serve(async (req: Request) => {
-  if (req.headers.get("origin") !== "https://aniable77.github.io") return json({ error: "Origin not allowed" }, 403);
+  if (req.headers.get("origin") !== allowedOrigin) return json({ error: "Origin not allowed" }, 403);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   if (!USERNAME_SIGNUPS_ENABLED) {
