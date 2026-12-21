@@ -72,6 +72,7 @@ if (!html.includes("disable_capture_url_hashes: true") ||
     !urlSanitizer.includes('"$initial_current_url"') ||
     !urlSanitizer.includes('"$session_entry_url"') ||
     !urlSanitizer.includes('"$referrer"') ||
+    !urlSanitizer.includes('"$initial_referrer"') ||
     !urlSanitizer.includes('url.search = ""') ||
     !urlSanitizer.includes('url.hash = ""') ||
     !urlSanitizer.includes("delete properties[name]") ||
