@@ -36,6 +36,9 @@ for (const file of htmlFiles) {
     /<meta\s+name=["']robots["']\s+content=["']noindex,nofollow["']/i,
     file + " must explicitly be noindex,nofollow"
   );
+  const title = html.match(/<title>([^<]*)<\/title>/i);
+  assert.ok(title && title[1].startsWith("[STAGING]"),
+    file + " title must visibly identify the staging build");
   assert.doesNotMatch(html, /<link\s+rel=["']canonical["']/i, file + " must not carry a production canonical URL");
   assert.doesNotMatch(html, /<meta\s+property=["']og:url["']/i, file + " must not carry a production Open Graph URL");
 }
@@ -47,6 +50,15 @@ assert.ok(index.includes("sb_publishable_FmMhv0H6a_qlLj2EuQwaCQ_t7_5U56l"),
   "Staging app must use the staging project's publishable key");
 assert.ok(index.includes("https://combinze-chat-staging.reedyjhaddon.workers.dev"),
   "Staging app must use the isolated chat Worker");
+
+const serviceWorker = readFileSync(resolve(root, "sw.js"), "utf8");
+assert.ok(serviceWorker.includes('const CACHE="combinze-staging-shell-v31";'),
+  "Staging service worker must use an isolated cache namespace");
+assert.ok(!serviceWorker.includes('const CACHE="combinze-shell-v31";'),
+  "Staging service worker must not reuse the production cache namespace");
+for (const marker of productionMarkers) {
+  assert.ok(!serviceWorker.includes(marker), "Staging service worker contains a production endpoint");
+}
 
 const manifest = readFileSync(resolve(root, "manifest.webmanifest"), "utf8");
 assert.match(manifest, /"name"\s*:\s*"Combinze Staging"/,
