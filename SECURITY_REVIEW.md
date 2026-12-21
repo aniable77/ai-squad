@@ -347,7 +347,7 @@ The separate, empty `combinze-staging` Supabase project received migration `hard
 ### Draft PR implementation
 
 PR #186 now includes:
-- `supabase/migrations/20261221210000_harden_public_table_privileges.sql`, which revokes broad table and default privileges and restores only application-required CRUD, membership read, and public emergency-status read grants.
+- `supabase/migrations/20261221203113_harden_public_table_privileges.sql`, which revokes broad table and default privileges and restores only application-required CRUD, membership read, and public emergency-status read grants.
 - `scripts/validate-supabase-privileges.mjs`, a static guard against reintroducing broad table grants or disabling RLS.
 - Frontend-validation workflow integration so the new SQL privilege intent is checked in CI.
 
