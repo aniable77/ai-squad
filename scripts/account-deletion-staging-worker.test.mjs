@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
+import { webcrypto } from "node:crypto";
 
 const source = readFileSync(new URL("../staging/account-deletion-worker.js", import.meta.url), "utf8");
 const { default: app } = await import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
@@ -28,6 +29,62 @@ const jwtWithoutAuthTime = (authTime = now(), method = "password") => {
   })).toString("base64url");
   return "header." + payload + ".signature";
 };
+
+
+function createAcceptanceBrowser(html, { href, storage = new Map(), fetchImpl = async () => ({ ok: false, json: async () => ({}) }) }) {
+  const elements = new Map();
+  const getElement = id => {
+    if (!elements.has(id)) {
+      elements.set(id, {
+        id, value: "", textContent: "", hidden: false, disabled: false,
+        listeners: new Map(),
+        addEventListener(name, callback) { this.listeners.set(name, callback); },
+        reset() {}
+      });
+    }
+    return elements.get(id);
+  };
+  const parsed = new URL(href);
+  const location = {
+    href: parsed.href,
+    origin: parsed.origin,
+    pathname: parsed.pathname,
+    assignedUrl: null,
+    assign(url) { this.assignedUrl = String(url); }
+  };
+  const sessionStorage = {
+    getItem(key) { return storage.has(key) ? storage.get(key) : null; },
+    setItem(key, value) { storage.set(key, String(value)); },
+    removeItem(key) { storage.delete(key); }
+  };
+  const scriptStart = html.indexOf("<script>");
+  const scriptEnd = html.indexOf("</script>", scriptStart);
+  assert.notEqual(scriptStart, -1);
+  assert.ok(scriptEnd > scriptStart);
+  const script = html.slice(scriptStart + 8, scriptEnd)
+    .replace("void completeGoogleOAuthCallback();", "globalThis.__oauthCallbackPromise = completeGoogleOAuthCallback();");
+  const context = {
+    document: { getElementById: getElement },
+    location,
+    history: {
+      replaceState(_state, _title, path) {
+        const next = new URL(path, location.href);
+        location.href = next.href;
+        location.pathname = next.pathname;
+      }
+    },
+    sessionStorage,
+    window: { addEventListener() {} },
+    crypto: webcrypto,
+    TextEncoder,
+    Uint8Array,
+    URL,
+    btoa(value) { return Buffer.from(value, "binary").toString("base64"); },
+    fetch: fetchImpl
+  };
+  new vm.Script(script).runInNewContext(context);
+  return { context, elements, location, storage };
+}
 
 function createHarness(options = {}) {
   const calls = [];
@@ -200,6 +257,66 @@ test("staging acceptance page offers Google OAuth using PKCE without persisting 
     assert.ok(html.includes("accessToken=token;"));
     assert.equal(html.includes("localStorage"), false);
     assert.equal(html.includes('sessionStorage.setItem("accessToken"'), false);
+  } finally { h.restore(); }
+});
+
+test("Google staging sign-in creates a PKCE redirect and exchanges the callback code in the same tab", async () => {
+  const h = createHarness();
+  try {
+    const pageResponse = await app.fetch(new Request("https://staging.invalid/__acceptance"), h.env);
+    const html = await pageResponse.text();
+    const storage = new Map();
+    const start = createAcceptanceBrowser(html, {
+      href: "https://staging.invalid/__acceptance",
+      storage
+    });
+    await start.elements.get("google-sign-in").listeners.get("click")();
+
+    assert.ok(start.location.assignedUrl, "Google button should navigate to the Supabase authorize endpoint");
+    const authorize = new URL(start.location.assignedUrl);
+    assert.equal(authorize.origin, SUPABASE_URL);
+    assert.equal(authorize.pathname, "/auth/v1/authorize");
+    assert.equal(authorize.searchParams.get("provider"), "google");
+    assert.equal(authorize.searchParams.get("redirect_to"), "https://staging.invalid/__acceptance");
+    assert.equal(authorize.searchParams.get("code_challenge_method"), "s256");
+    assert.equal(authorize.searchParams.has("state"), false, "the page must not override Supabase Auth's state");
+    const verifierKey = "combinze_staging_google_pkce_verifier";
+    const verifier = storage.get(verifierKey);
+    assert.match(verifier || "", /^[a-f0-9]{64}$/);
+    const digest = await webcrypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+    const expectedChallenge = Buffer.from(new Uint8Array(digest)).toString("base64url");
+    assert.equal(authorize.searchParams.get("code_challenge"), expectedChallenge);
+
+    const tokenRequests = [];
+    const callback = createAcceptanceBrowser(html, {
+      href: "https://staging.invalid/__acceptance?code=one-time-test-code",
+      storage,
+      fetchImpl: async (input, init = {}) => {
+        tokenRequests.push({ url: String(input), method: init.method, headers: init.headers, body: init.body });
+        return {
+          ok: true,
+          async json() {
+            return { access_token: "synthetic-staging-access-token", user: { email: "disposable@example.invalid" } };
+          }
+        };
+      }
+    });
+    await callback.context.__oauthCallbackPromise;
+
+    assert.equal(tokenRequests.length, 1);
+    assert.equal(tokenRequests[0].url, SUPABASE_URL + "/auth/v1/token?grant_type=pkce");
+    assert.equal(tokenRequests[0].method, "POST");
+    assert.equal(tokenRequests[0].headers.apikey, PUBLISHABLE_KEY);
+    assert.deepEqual(JSON.parse(tokenRequests[0].body), {
+      auth_code: "one-time-test-code",
+      code_verifier: verifier
+    });
+    assert.equal(storage.has(verifierKey), false, "the verifier should be removed after callback exchange");
+    assert.equal(callback.elements.get("delete-panel").hidden, false);
+    assert.equal(callback.elements.get("delete-account").disabled, false);
+    assert.match(callback.elements.get("signed-in-as").textContent, /disposable@example\.invalid/);
+    assert.match(callback.elements.get("status").textContent, /Google OAuth staging session verified/);
+    assert.equal(tokenRequests.some(x => x.url.endsWith("/account/delete")), false);
   } finally { h.restore(); }
 });
 
