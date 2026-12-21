@@ -1810,6 +1810,7 @@ try {
     await specialistPage.locator("#userInput").waitFor({ state: "visible" });
 
     for (const agent of ["creator", "researcher", "builder"]) {
+      await specialistPage.locator("#menuBtn").click();
       await specialistPage.locator("#newChat").click();
       await specialistPage.locator("#specialistTrigger").click();
       const targetCheckbox = specialistPage.locator('#agentOptions input[value="' + agent + '"]');
