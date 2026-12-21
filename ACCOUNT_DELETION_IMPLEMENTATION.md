@@ -1,6 +1,6 @@
 # Combinze account deletion — release dossier
 
-**Status: initial and repeat hosted staging deletion acceptance have passed; the strengthened session-bound policy is deployed. OAuth claim-level tests have been added, and a privacy-reviewed operator-reconciliation design proposal is drafted but not approved. Independent post-delete Auth/D1 counts for the repeat run and real hosted OAuth-provider verification remain outstanding. Production release is NOT enabled or approved. Keep PR #185 in draft.**
+**Status: repeat hosted staging deletion against the strict session-bound policy has passed, with independent staging Auth, Supabase data-table, D1 cleanup, and operation-ledger checks now captured. The updated Worker is live on staging and current CI is green. OAuth claim-level tests have been added, but a real hosted Google OAuth-provider sign-in has not been exercised. The privacy-reviewed operator-reconciliation proposal remains unapproved, and completed-operation retention still needs a decision. Production release is NOT enabled or approved. Keep PR #185 in draft.**
 
 This document is the current authoritative status for PR #185. Older draft notes that said hosted acceptance had not happened are superseded by the dated results below.
 
@@ -262,6 +262,18 @@ The freshness parser deliberately does not coerce timestamp claim values. `auth_
 
 On 2026-12-21, the stricter source was uploaded to the isolated `combinze-account-deletion-staging` Worker using Cloudflare's content-only script update endpoint. The upload returned success and created active Worker version `84b386d2-ebba-40f2-967e-07039057e1b2`, at 100% traffic in deployment `35c9e6db-89e4-471a-9a3b-58b60b682150`. Post-upload inspection confirmed that the existing bindings remained present: staging `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, the protected `SUPABASE_SERVICE_ROLE_KEY` secret binding, and the same staging D1 `USAGE_DB` binding. The secret value was not read or changed. Read-back source checks confirmed the explicit AMR allowlist and strict positive safe-integer timestamp checks are present in the deployed source.
 
-**A new hosted deletion acceptance against this exact latest Worker version is still outstanding.** The previous hosted acceptance verified the earlier session-bound policy, before the explicit allowlist and strict numeric timestamp parser were deployed. A fresh disposable, non-admin staging account must be used for the next acceptance; no real Combinze account may be used. Independent post-delete Auth/D1 row-count checks should be captured where available. The health endpoint could not be independently fetched from this execution environment, so no live health result is claimed here.
+**Repeat hosted deletion acceptance against this exact latest Worker version passed on 2026-12-21.** A fresh disposable staging identity signed in through the isolated acceptance page and completed the destructive confirmation flow. The page displayed **“Staging disposable account deletion was confirmed.”** The Worker version serving 100% of staging traffic was `84b386d2-ebba-40f2-967e-07039057e1b2` (deployment `35c9e6db-89e4-471a-9a3b-58b60b682150`), which contains the strict session-bound freshness policy, explicit AMR allowlist, and strict numeric timestamp parser.
+
+Independent read-only verification after that run found:
+- Staging Supabase `auth.users`: **0 total users**, and **0** matches for the exact disposable email shown on the acceptance page.
+- Staging Supabase `conversations`, `projects`, `squad_memories`, and `admin_members`: **0 rows** in each table.
+- Staging D1 `account_daily_messages`: **0 rows**; `feedback_submissions`: **0 rows**.
+- Staging D1 `account_deletion_operations`: the latest operation is **`complete`**, created at **2026-12-21 07:56:04 UTC** and updated at **2026-12-21 07:56:05 UTC** (02:56:05 EST, matching the phone screenshot); the ledger contains **3 complete** operations and **0 unresolved** operations.
+
+The Worker source checks show that D1 cleanup runs before Auth deletion and that the operation is marked `complete` only after Supabase Auth Admin DELETE returns the accepted success status (HTTP 200 or idempotent 404) and the completion update succeeds. The D1 ledger intentionally stores only a purpose-prefixed hash of the user ID, so the historical operation key cannot be reverse-joined to the deleted Auth ID; however, the target email is absent from Auth, the staging Auth inventory is empty, all relevant staging user-data tables are empty, and the current operation completed at the matching test time. This is strong independent verification of the hosted staging deletion.
+
+Latest GitHub Actions on PR head `cc95da2a78eed53f4ecf65ff625578dfa3ec6607` both completed successfully: Frontend validation run `50745451674` and Browser smoke run `50745451627`. These remain automated verification; the browser suite is synthetic.
+
+No production Worker, production binding, secret, database, migration, or customer account was changed. The real hosted Google OAuth-provider flow remains a separate release gate; the staging acceptance page exercised password-based sign-in, not Google OAuth. The latest staging health endpoint was not re-run as part of these post-delete checks, so no new health result is claimed.
 
 No production Worker, production binding, secret, database, migration, or customer account was changed.
