@@ -375,6 +375,7 @@ try {
     assert.equal(enabledAnalyticsConfig.logs.captureConsoleLogs, false, "Logs console autocapture must stay disabled.");
     assert.equal(enabledAnalyticsConfig.advanced_disable_flags, true, "Feature-flag requests must stay disabled.");
     assert.equal(enabledAnalyticsConfig.capture_pageview, false, "Automatic pageviews must remain disabled.");
+    assert.equal(enabledAnalyticsConfig.capture_performance, false, "Automatic network timing and Web Vitals must remain disabled.");
     const sanitizedUrlProperties = await page.evaluate(() => {
       const beforeSend = window.__posthogMockState.config.before_send;
       const event = {
