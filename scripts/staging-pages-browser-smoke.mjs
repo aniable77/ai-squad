@@ -24,7 +24,7 @@ page.on("pageerror", error => pageErrors.push(error.message));
 page.on("request", request => {
   const url = request.url();
   if (productionHosts.some(host => url.includes(host))) productionRequests.push(url);
-  if (/posthog\\.com/i.test(new URL(url).hostname)) posthogRequests.push(url);
+  if (url.toLowerCase().includes("posthog.com")) posthogRequests.push(url);
 });
 page.on("response", response => {
   if (response.url() === stagingWorker + "/usage") workerUsageResponses.push(response.status());
@@ -50,7 +50,7 @@ try {
       !document.getElementById("analyticsConsentBanner").hidden,
     sdkLoaded: !!(window.posthog && window.posthog.__loaded),
     posthogScripts: Array.from(document.scripts).filter(script =>
-      /posthog\\.com/i.test(new URL(script.src, location.href).hostname)
+      new URL(script.src, location.href).hostname.toLowerCase().includes("posthog.com")
     ).length
   }));
   assert.equal(analyticsInitial.available, false,
