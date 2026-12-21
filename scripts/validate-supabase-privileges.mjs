@@ -17,13 +17,13 @@ const fail = (message) => {
   throw new Error("Supabase table-privilege validation failed: " + message);
 };
 
-for (const ownerRole of ["postgres", "supabase_admin"]) {
-  if (!sql.includes(
-    "alter default privileges for role " + ownerRole +
-    " in schema public revoke all on tables from anon, authenticated, public;"
-  )) {
-    fail("future public tables created by " + ownerRole + " must not inherit broad client-role grants");
-  }
+if (!sql.includes(
+  "alter default privileges for role postgres in schema public revoke all on tables from anon, authenticated, public;"
+)) {
+  fail("future postgres-owned public tables must not inherit broad client-role grants");
+}
+if (sql.includes("alter default privileges for role supabase_admin")) {
+  fail("supabase_admin is an internal managed role; project migrations cannot alter its defaults");
 }
 
 const revokeStart = sql.indexOf("revoke all privileges on table");
