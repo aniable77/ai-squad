@@ -210,7 +210,7 @@ test("subscription migration explicitly limits table grants", () => {
   assert.match(migration, /create policy/i);
   assert.match(
     migration,
-    /for select\\s+to authenticated\\s+using\\s*\\(\\s*auth\\.uid\\(\\)\\s*=\\s*user_id\\s*\\)/i
+    /for select\s+to authenticated\s+using\s*\(\s*auth\.uid\(\)\s*=\s*user_id\s*\)/i
   );
 });
 
