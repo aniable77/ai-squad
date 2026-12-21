@@ -355,6 +355,11 @@ try {
       localStorage.getItem("combinze_analytics_consent_v1") === "denied" &&
       window.__posthogMockState.optedIn === false
     );
+    const finalConsentCommands = await page.evaluate(() =>
+      Array.from(window.posthog || []).filter(Array.isArray).slice(-2).map(call => call[0])
+    );
+    assert.deepEqual(finalConsentCommands, ["reset", "opt_out_capturing"],
+      "Withdrawal must reset the prior identity before persisting the opt-out choice.");
   }
   await page.locator("#featureClose").click();
 
