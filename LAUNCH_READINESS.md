@@ -838,3 +838,12 @@ A total of **21 live inference requests** were sent through the connected Cloudf
 All 21 calls succeeded with non-empty replies. The greeting checks returned short conversational responses without reintroducing the team; the context-regression questions all answered the latest request (`9 × 9 = 81`) rather than the older context. The requests used synthetic content only and did not call the Combinze Worker, write D1 usage records, or touch Supabase.
 
 **Scope clarification:** This closes live provider/model and prompt-behavior testing. The currently deployed production router still has its older guard; the proposed Worker prompt remains in draft PR #186. A live end-to-end request through an isolated staging Worker is a separate integration/release check, not a reason to call the provider test mocked or incomplete.
+
+
+## Correction: internal supabase_admin default privileges — 2026-12-21
+
+A follow-up query found that production has broad default table privileges for both `postgres` and internal `supabase_admin`. Staging has the same two default ACL sources. The first staging migration removed the postgres defaults and hardened all current staging application tables, but did not remove supabase_admin defaults. A staging attempt to alter defaults for `supabase_admin` failed with PostgreSQL permission denied (42501), because that is an internal Supabase role not administrable by the project's migration role.
+
+Effective privileges on current staging tables remain least-privilege: the four account-data/admin tables are owned by postgres; anon has no SELECT/TRUNCATE; authenticated has no TRUNCATE and only the intended ordinary privileges. Staging remains empty. This is a verified fix for current staging tables and postgres-created future tables—not a full removal of the internal role default ACL.
+
+Update the security gate: production current table grants/TRUNCATE remain a critical release blocker. The managed `supabase_admin` default ACL is a separate future-table risk requiring migration-owner discipline and platform/operator resolution; do not claim it was fixed by the staging migration. Use the postgres-owned migration path for new public app tables and include explicit least-privilege grants and RLS in each migration.
