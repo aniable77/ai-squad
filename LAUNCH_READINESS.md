@@ -542,3 +542,26 @@ No Worker deployment, secret change, production Pages deployment, database/D1 mu
 - The live Workers AI provider smoke tests recorded above validate provider/model access and proposed prompt behavior only. They do not change or update production Worker behavior.
 - PR #186 remains draft, unmerged, and undeployed. Do not treat the public app as having the new prompt behavior until the Worker change has been reviewed, approved, and deployed by the responsible operator.
 - No production deployment, worker update, secret change, database write, Auth mutation, payment configuration, or user-data operation was performed.
+
+
+## PostHog analytics readiness — 2026-12-21
+
+### Confirmed working
+
+- The connected PostHog project is **Combinze**, project ID `772685`, using the US ingestion host `https://us.i.posthog.com`. Its project token is present in PostHog; the token value is intentionally not included in this repository note or chat.
+- The repository's Pages deployment workflow passes `secrets.POSTHOG_PROJECT_TOKEN` to `scripts/stage-pages.mjs`. The build substitutes the token into the HTML artifact at deploy time; source code retains only a placeholder. Missing configuration does not break the app and results in PostHog initialization being skipped.
+- PostHog's data schema confirms recent project events for `$pageview`, `$web_vitals`, `combinze_chat_submission_started`, and `$identify`. The custom chat event schema shows only specialist count, attachment-present boolean, and Maker-mode boolean as custom properties; it does not include chat message text or attachment contents.
+- The source identifies accounts using the stable Supabase user ID and resets PostHog on sign-out. It captures pageviews, page leaves, and Web Vitals. Automatic DOM autocapture is explicitly disabled, which avoids broad automatic capture of UI interactions and is retained as the privacy-preserving choice for a chat product.
+- Event schema also contains automatically derived GeoIP properties such as city, region, and country. Include this processing in privacy review rather than claiming analytics is anonymous or location-free.
+
+### Remaining project configuration
+
+PostHog currently reports two active web-analytics health warnings:
+- **Authorized URLs not configured.** The sampled pageview host is `aniable77.github.io`, but PostHog explicitly treats this setting as an ownership allowlist. Add the production site only after the responsible operator confirms the domain is under their control. Do not add it automatically.
+- **No reverse proxy detected.** This may reduce event delivery when visitors use ad blockers. It is a measurement-reliability improvement, not proof that the current SDK is broken.
+
+Internal/test-user filters should be configured in the PostHog project so development and test traffic can be excluded from production insights. This also needs an operator-approved rule based on actual internal/test identifiers; do not guess personal email domains or add filters that could exclude real users.
+
+### Status
+
+Analytics collection is active in the connected project and the core SDK integration is present. **Beta checklist item 4 is partially complete, not closed:** authorized-URL ownership confirmation, internal/test-user filters, reverse-proxy decision, consent/privacy review, and responsible operator approval remain. No PostHog project settings, authorized URLs, personal API keys, event definitions, or source code were changed in this inspection.
