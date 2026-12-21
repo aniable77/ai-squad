@@ -1424,10 +1424,14 @@ authForm.addEventListener("submit",async e=>{
   const loginEmail=identifier.includes("@")?identifier:await usernameAlias(identifier);
   const result=await authClient.auth.signInWithPassword({email:loginEmail,password});
   if(result.error)throw result.error;
-  // Establish the authenticated account's private storage scope before the
-  // workspace is rendered. The auth-state listener below remains a fallback
-  // for provider-based sign-in and token refresh events.
-  if(result.data.user?.id)activateAccountScope(result.data.user.id);
+  // Establish the authenticated account's private storage scope and start
+  // cloud sync before the workspace is rendered. The auth-state listener below
+  // remains a fallback for provider-based sign-in and token refresh events.
+  if(result.data.user?.id){
+   activateAccountScope(result.data.user.id);
+   syncCloudLibrary();
+   syncCloudProjects();
+  }
   rememberAccount(result.data.user?.user_metadata?.username||identifier);
   localStorage.setItem("combinze_last_auth_method","username");
   if(window.posthog)window.posthog.capture("combinze_login_completed",{method:"username"});
