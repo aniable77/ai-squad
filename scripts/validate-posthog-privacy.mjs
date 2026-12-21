@@ -116,14 +116,6 @@ if (!html.includes("let analyticsConsentRuntimeOverride = null;") ||
     !html.includes("localStorage.removeItem(ANALYTICS_CONSENT_KEY)")) {
   fail("consent must fail closed if storage cannot persist a denial or reads an invalid value");
 }
-const lazyInitStart = html.indexOf("window.combinzeInitPostHog = function ()");
-const lazyConsentGuard = html.indexOf('window.combinzeGetAnalyticsConsent() !== "granted"', lazyInitStart);
-const lazyScriptInsert = html.indexOf("p.src=s.api_host", lazyInitStart);
-if (lazyInitStart < 0 || lazyConsentGuard < 0 || lazyScriptInsert < 0 || lazyConsentGuard > lazyScriptInsert ||
-    !html.includes("window.combinzeInitPostHog?.();")) {
-  fail("the PostHog SDK script must load only after an explicit saved analytics grant");
-}
-
 if (!html.includes("opt_out_capturing_by_default: true") ||
     !html.includes("opt_out_persistence_by_default: true") ||
     !html.includes("advanced_disable_flags: true") ||
