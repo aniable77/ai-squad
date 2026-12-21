@@ -37,7 +37,9 @@ function accountDeletionAuthTime(token,verifiedUserId){
     if(Array.isArray(claims.amr)){
       for(const entry of claims.amr){
         if(!entry||typeof entry.method!=="string")continue;
-        if(entry.method==="token_refresh"||entry.method==="anonymous"||entry.method==="email_change")continue;
+        // Only documented interactive authentication methods count as fresh.
+        // Exclude recovery, signup, invitation, and session-maintenance events.
+        if(!new Set(["password","oauth","otp","totp","sso/saml","magiclink","oauth_provider/authorization_code"]).has(entry.method))continue;
         const timestamp=Number(entry.timestamp);
         if(Number.isFinite(timestamp)&&timestamp>0)timestamps.push(timestamp);
       }
