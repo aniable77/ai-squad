@@ -627,3 +627,22 @@ Production migration history currently contains none of the table, sequence, sch
 4. `20261221225818_revoke_global_public_function_execute.sql`
 
 The responsible adult/operator must review and authorize application to production through the normal Supabase migration process, then verify the effective table/sequence/function grants and defaults. Do not apply these migrations to production from this review.
+
+
+## PostgreSQL function default-privilege hardening — 2026-12-21
+
+Two project-owner default-privilege migrations have now been applied and verified in the isolated staging project only:
+
+- `20261221225716_harden_public_function_privileges` revokes default EXECUTE on future `public` functions from `anon`, `authenticated`, and `PUBLIC`.
+- `20261221225818_revoke_global_public_function_execute` revokes PostgreSQL's global default EXECUTE grant to `PUBLIC` for future functions created by `postgres`.
+
+The repository files use the exact staging-applied migration versions. Direct reads of `supabase_migrations.schema_migrations` confirm that the stored SQL statements match both repository migrations.
+
+The staging `pg_default_acl` now reports:
+- Global function defaults: `{postgres=X/postgres}` — no implicit PUBLIC EXECUTE.
+- `public` schema function defaults: `{postgres=X/postgres,service_role=X/postgres}` — no default EXECUTE for `anon` or `authenticated`.
+- `storage` schema defaults still include `anon` and `authenticated` EXECUTE grants. Those schema-specific Storage API defaults are intentionally preserved; the global PUBLIC revoke does not remove those explicit per-schema grants.
+
+Production remains unchanged. Its current `public` and `storage` schema-specific function default ACLs still include `anon` and `authenticated`. A fresh production audit found **zero current public SECURITY DEFINER functions executable by either client role**, so this is a future-function hardening gap, not a finding that a current SECURITY DEFINER RPC is publicly executable.
+
+The function-default migration is an additional production hardening item to review alongside the table and sequence migrations. It must be reviewed and applied only by the responsible project operator through the normal migration process, followed by a readback of global, `public`, and `storage` defaults and a check of existing function grants. No production SQL, function ACL, migration history, or service configuration was changed during this review.
