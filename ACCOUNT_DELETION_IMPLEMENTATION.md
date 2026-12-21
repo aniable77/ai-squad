@@ -279,7 +279,7 @@ No production Worker, production binding, secret, database, migration, or custom
 
 ## Google OAuth staging acceptance path — implemented, provider run pending (2026-12-21)
 
-The isolated staging acceptance page now offers **Sign in with Google (staging)** in addition to the existing disposable password sign-in. The Google path uses the Supabase Auth provider authorization endpoint with a PKCE S256 challenge, stores only the short-lived PKCE verifier in tab-scoped `sessionStorage` across the redirect, exchanges the returned authorization code at the Supabase Auth PKCE token endpoint, and keeps the resulting access token in page memory only. It does not persist access or refresh tokens and does not use the production Supabase project.
+The isolated staging acceptance page now offers **Sign in with Google (staging)** in addition to the existing disposable password sign-in. The Google path uses the Supabase Auth provider authorization endpoint with a PKCE S256 challenge and a random one-time OAuth `state` value that is verified on callback. It stores only the short-lived PKCE verifier and state value in tab-scoped `sessionStorage` across the redirect, exchanges the returned authorization code at the Supabase Auth PKCE token endpoint, and keeps the resulting access token in page memory only. It does not persist access or refresh tokens and does not use the production Supabase project.
 
 A real provider run still requires an authorized project owner/operator to configure the staging provider outside Git:
 
