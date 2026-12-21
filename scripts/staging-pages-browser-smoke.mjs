@@ -140,7 +140,7 @@ try {
       "Hosted staging page must load before the OAuth availability probe.");
     await oauthPage.locator("#introGetStarted").click();
     await oauthPage.locator("#authScreen").waitFor({ state: "visible", timeout: 10000 });
-    await oauthPage.locator("#googleAuth").click();
+    await oauthPage.locator("#googleAuth").click({ noWaitAfter: true });
     await oauthPage.waitForTimeout(5000);
     const googleAuthorizationUrl = new URL(oauthPage.url());
     const oauthError = (await oauthPage.locator("#authError").textContent().catch(() => ""))?.trim() || "";
