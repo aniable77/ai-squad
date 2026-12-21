@@ -489,3 +489,20 @@ A further read-only SQL comparison used `has_table_privilege`, `has_sequence_pri
 ### Release consequence
 
 Production remains a hard security blocker. The prepared table/sequence migrations are present in PR #186 and have been applied only to staging. They have **not** been applied to production. Before beta authorization, the responsible adult/operator must coordinate the production grant remediation and the managed `supabase_admin` default-ACL resolution with Supabase, then repeat these exact effective-privilege and default-ACL queries against production and verify the least-privilege grants without breaking normal owner-scoped sync or signup rate limiting.
+
+
+## Correction: managed supabase_admin defaults are not a current object exposure — 2026-12-21
+
+A follow-up ownership query was run after reviewing Supabase's current Knowledge Base article, updated 2026-11-04:
+
+https://supabase.com/kb/troubleshooting/cant-change-the-default-privileges-of-supabase_admin-in-the-public-schema-448af9
+
+The broad `supabase_admin` default ACL entries observed earlier are **not, by themselves, a current application-table exposure**. Supabase documents that these defaults apply only to objects that `supabase_admin` creates in `public`; objects created by the project `postgres` role receive `postgres` default privileges instead.
+
+The documented ownership query returned **zero `public` objects owned by `supabase_admin` in both production and staging**. No rows appeared for tables, sequences, views, or functions. Therefore:
+- Do not describe the managed-role ACL as a current production blocker or claim an existing application table is exposed through it.
+- Do not attempt `ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin`, grant role membership, `SET ROLE supabase_admin`, or revoke grants on objects owned by that role. Supabase explicitly documents these attempts as unsupported/ineffective.
+- Keep this as a future-installation guardrail: avoid placing extensions in `public` when they can use the `extensions` schema; if a future `supabase_admin`-owned public object appears, identify its owner/extension and follow the Supabase KB's move-extension or support workflow.
+- The **project `postgres` default ACL remains a separate live issue**. Production still has broad defaults for future postgres-owned tables and sequences, while staging's postgres defaults are already narrowed. This is controlled by the project's own migration and remains part of the production remediation gate.
+
+This correction supersedes earlier notes in this file that treated the `supabase_admin` default ACL itself as an outstanding managed-role support blocker. The direct production table and sequence findings described above remain unchanged; no production SQL or configuration was modified.
