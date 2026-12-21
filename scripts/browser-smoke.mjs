@@ -1630,6 +1630,14 @@ try {
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString()
   };
+  const secondLoginEmail = "u-" + createHash("sha256").update("secondbetauser").digest("hex") + "@users.combinze.invalid";
+  const secondMockUser = {
+    ...mockLoginUser,
+    id: "22222222-2222-4222-8222-222222222222",
+    email: secondLoginEmail,
+    user_metadata: { username: "secondbetauser", auth_method: "username" }
+  };
+  let activeMockUser = mockLoginUser;
   loginPage.on("pageerror", error => loginFailures.push(error.message));
   await loginPage.route("https://xijmhboevhtjqlirdsoc.supabase.co/**", async route => {
     const request = route.request();
@@ -1651,7 +1659,7 @@ try {
       const now = Math.floor(Date.now() / 1000);
       const base64url = value => Buffer.from(JSON.stringify(value)).toString("base64url");
       const accessToken = base64url({ alg: "HS256", typ: "JWT" }) + "." +
-        base64url({ sub: mockLoginUser.id, aud: "authenticated", role: "authenticated", exp: now + 3600, iat: now }) +
+        base64url({ sub: activeMockUser.id, aud: "authenticated", role: "authenticated", exp: now + 3600, iat: now }) +
         ".mock-signature";
       await route.fulfill({
         status: 200,
@@ -1662,7 +1670,7 @@ try {
           expires_in: 3600,
           expires_at: now + 3600,
           refresh_token: "mock-only-refresh-token",
-          user: mockLoginUser
+          user: activeMockUser
         })
       });
       return;
@@ -1673,7 +1681,7 @@ try {
       return;
     }
     if (url.pathname === "/auth/v1/user") {
-      await route.fulfill({ status: 200, headers: corsHeaders, body: JSON.stringify(mockLoginUser) });
+      await route.fulfill({ status: 200, headers: corsHeaders, body: JSON.stringify(activeMockUser) });
       return;
     }
     if (url.pathname === "/auth/v1/logout") {
@@ -1731,6 +1739,74 @@ try {
     assert.equal(forbiddenSignupRequests.length, 0, "An existing-account login must not call either signup endpoint");
     assert.deepEqual(unexpectedAuthRequests, [], "The mocked login test made an unexpected Supabase request");
     assert.deepEqual(loginFailures, [], "The mocked existing-account login reported a browser runtime error");
+
+    // Simulate two existing accounts in the same browser and prove that their
+    // local caches remain partitioned when the user switches accounts.
+    const accountAChat = {
+      id: "account-a-private-chat",
+      title: "Account A private chat",
+      agent: "thinker",
+      agents: ["thinker"],
+      makerMode: false,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      messages: []
+    };
+    const accountAProject = {
+      id: "account-a-private-project",
+      name: "Account A private project",
+      description: "",
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    };
+    await loginPage.evaluate(({ userId, chat, project }) => {
+      localStorage.setItem("combinze_ai_squad_chats_v2_" + userId, JSON.stringify([chat]));
+      localStorage.setItem("combinze_projects_" + userId, JSON.stringify([project]));
+      localStorage.setItem("combinze_squad_memory_" + userId, JSON.stringify([
+        { id: "account-a-private-memory", text: "Private note for account A", source: "user-approved" }
+      ]));
+    }, { userId: mockLoginUser.id, chat: accountAChat, project: accountAProject });
+
+    await loginPage.locator("#menuBtn").click();
+    await loginPage.locator('[data-view="settings"]').click();
+    await loginPage.locator("#featureModal").waitFor({ state: "visible" });
+    const switchRow = loginPage.locator("#featureContent .feature-row").filter({ hasText: "Switch account" });
+    await switchRow.getByRole("button", { name: "Switch" }).click();
+    await loginPage.locator("#authForm").waitFor({ state: "visible", timeout: 10000 });
+
+    activeMockUser = secondMockUser;
+    await loginPage.locator("#authEmail").fill("secondbetauser");
+    await loginPage.locator("#authPassword").fill("mock-only-password");
+    await loginPage.locator("#authSubmit").click();
+    await loginPage.locator("#app").waitFor({ state: "visible", timeout: 15000 });
+
+    const accountBState = await loginPage.evaluate(({ userA, userB }) => ({
+      activeTitle: document.getElementById("currentTitle")?.textContent?.trim() || "",
+      accountAChats: JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2_" + userA) || "[]"),
+      accountBChats: JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2_" + userB) || "[]"),
+      accountAProjects: JSON.parse(localStorage.getItem("combinze_projects_" + userA) || "[]"),
+      accountBProjects: JSON.parse(localStorage.getItem("combinze_projects_" + userB) || "[]"),
+      accountAMemory: JSON.parse(localStorage.getItem("combinze_squad_memory_" + userA) || "[]"),
+      accountBMemory: JSON.parse(localStorage.getItem("combinze_squad_memory_" + userB) || "[]")
+    }), { userA: mockLoginUser.id, userB: secondMockUser.id });
+    assert.equal(accountBState.activeTitle, "New chat",
+      "A newly signed-in account must not display the previous account's active chat");
+    assert.equal(accountBState.accountAChats[0]?.id, accountAChat.id,
+      "Switching accounts must preserve account A's local conversation cache");
+    assert.equal(accountBState.accountBChats.some(chat => chat.id === accountAChat.id), false,
+      "Account B must never load account A's local conversations");
+    assert.equal(accountBState.accountAProjects[0]?.id, accountAProject.id,
+      "Switching accounts must preserve account A's local project cache");
+    assert.equal(accountBState.accountBProjects.some(project => project.id === accountAProject.id), false,
+      "Account B must never load account A's local projects");
+    assert.equal(accountBState.accountAMemory[0]?.id, "account-a-private-memory",
+      "Switching accounts must preserve account A's local memory");
+    assert.equal(accountBState.accountBMemory.some(memory => memory.id === "account-a-private-memory"), false,
+      "Account B must never load account A's saved memories");
+    assert.equal(passwordLoginRequests.length, 2,
+      "The browser should complete both isolated synthetic existing-account logins");
+    assert.equal(passwordLoginRequests[1].email, secondLoginEmail,
+      "The second account should use its own established username alias");
   } finally {
     await loginPage.close();
   }
