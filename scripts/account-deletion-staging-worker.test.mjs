@@ -103,7 +103,11 @@ function createHarness(options = {}) {
     calls.push({ url: url.toString(), method, headers: init.headers || {} });
     if (url.pathname === "/auth/v1/user") {
       if (options.invalidSession) return new Response("invalid", { status: 401 });
-      return Response.json({ id: USER_ID });
+      const token = (init.headers || {}).Authorization?.replace(/^Bearer\\s+/, "") || "";
+      let claims = {};
+      try { claims = JSON.parse(Buffer.from(token.split(".")[1] || "", "base64url").toString("utf8")); } catch {}
+      const signInTime = options.lastSignInAt ?? new Date((claims.auth_time ?? now()) * 1000).toISOString();
+      return Response.json({ id: USER_ID, last_sign_in_at: signInTime });
     }
     if (url.pathname === "/rest/v1/admin_members") {
       if (options.adminLookupFailure) return new Response("unavailable", { status: 503 });
@@ -219,6 +223,28 @@ test("requires a valid bearer session and fresh authentication", async () => {
     assert.equal(noToken.response.status, 401);
     const stale = await h.request("/account/delete", { token: jwt(now() - 301) });
     assert.equal(stale.response.status, 428);
+    assert.equal(h.cleanup.length, 0);
+    assert.equal(h.calls.some(x => x.method === "DELETE"), false);
+  } finally { h.restore(); }
+});
+
+test("uses server-verified last_sign_in_at when Supabase JWT omits auth_time", async () => {
+  const h = createHarness();
+  try {
+    const token = "header." + Buffer.from(JSON.stringify({ sub: USER_ID })).toString("base64url") + ".signature";
+    const { response, payload } = await h.request("/account/delete", { token });
+    assert.equal(response.status, 200);
+    assert.equal(payload.success, true);
+    assert.equal(h.cleanup.length, 1);
+  } finally { h.restore(); }
+});
+
+test("rejects stale server-verified last_sign_in_at when JWT omits auth_time", async () => {
+  const h = createHarness({ lastSignInAt: new Date((now() - 301) * 1000).toISOString() });
+  try {
+    const token = "header." + Buffer.from(JSON.stringify({ sub: USER_ID })).toString("base64url") + ".signature";
+    const { response } = await h.request("/account/delete", { token });
+    assert.equal(response.status, 428);
     assert.equal(h.cleanup.length, 0);
     assert.equal(h.calls.some(x => x.method === "DELETE"), false);
   } finally { h.restore(); }
