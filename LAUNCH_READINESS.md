@@ -726,3 +726,20 @@ The disabled username/password signup function from the PR branch is now deploye
 - The deletion reconciliation identity proposal and completed-operation retention decision remain pending privacy/operator approval.
 - This PR #185 workstream is distinct from the beta account/cloud-sync acceptance gate: its disposable deletion test does not prove cross-device chat/project/memory synchronization for ordinary beta users. Do not count it as a completed Google sign-in or account-sync test.
 - No production account deletion, production Edge Function/Worker deployment, or production user-data change occurred.
+
+
+## Controlled account/cloud-sync acceptance plan — 2026-12-21
+
+**Status: not run.** The staging database is healthy and owner-scoped RLS has been inspected, but staging has no Auth users and the Google provider has not been configured. The synthetic two-account browser test added to this PR checks local-cache partitioning only; it does not substitute for live Supabase acceptance.
+
+When an authorized adult/operator has prepared disposable staging credentials, use only the staging Supabase project and complete these checks:
+
+1. Create two disposable staging identities (Account A and Account B) using the owner-managed staging sign-in provider. Never use personal or production accounts.
+2. Sign in as Account A in one browser session. Create a uniquely named conversation, project, and Squad Memory note; wait for the visible sync status to report success; reload and confirm all three remain.
+3. Sign in as Account A on a separate browser profile/device. Confirm the conversation, project, and memory arrive from staging. Edit each on the second session, reload the first, and confirm the edits synchronize back.
+4. Sign out and sign in as Account B in the same browser. Confirm Account A's local conversation/project/memory caches are retained under A's scope but never displayed or uploaded under B's session. Create unique B records, then switch back to A and confirm neither account sees the other's records.
+5. Verify ownership at the Supabase API boundary: as A, attempt to read/update/delete a known B record and confirm no B data is returned or changed; repeat in the opposite direction. Confirm every tested table still has RLS enabled and only the intended ordinary CRUD grants.
+6. Exercise stale-request cases by switching accounts while a cloud read/write is in flight; confirm late responses from A cannot overwrite B's active UI or cache. Repeat with an expired/invalid bearer token and confirm a clear sync-paused state rather than local data loss.
+7. Confirm guest mode stays device-local and sends no conversations, projects, or memories to Supabase. Record the fact that images and attachment payloads are excluded from the cloud conversation payload where applicable; do not imply that files are never sent to AI providers.
+
+Capture a timestamped, redacted result summary (pass/fail per check, staging project only, no tokens or personal identifiers). Delete disposable test identities/data only after confirming the exact staging scope and operator approval. Keep the beta account/cloud-sync checklist item open until the real two-user and cross-device checks pass.
