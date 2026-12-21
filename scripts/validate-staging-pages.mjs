@@ -44,6 +44,10 @@ for (const file of htmlFiles) {
 }
 
 const index = readFileSync(resolve(root, "index.html"), "utf8");
+assert.ok(index.includes('const token = "__COMBINZE_POSTHOG_TOKEN__";'),
+  "Staging artifact must not inject a PostHog project token");
+assert.ok(index.includes('const apiHost = "__COMBINZE_POSTHOG_API_HOST__";'),
+  "Staging artifact must keep the PostHog host placeholder so analytics initialization fails closed");
 assert.ok(index.includes("https://dkpxnlfzmpbszodjfljl.supabase.co"),
   "Staging app must use the dedicated staging Supabase project");
 assert.ok(index.includes("sb_publishable_FmMhv0H6a_qlLj2EuQwaCQ_t7_5U56l"),
