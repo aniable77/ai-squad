@@ -67,4 +67,16 @@ jobs:
             }
           }
           console.log("Staging route guards passed: foreign origin, incorrect confirmation, and missing bearer session were rejected before cleanup.");
+
+          const acceptance = await fetch(base + "/__acceptance", { headers: { "Cache-Control": "no-cache" } });
+          if (!acceptance.ok) throw new Error(`Staging acceptance page returned HTTP ${acceptance.status}`);
+          const acceptanceHtml = await acceptance.text();
+          const csp = acceptance.headers.get("content-security-policy") || "";
+          if (!acceptanceHtml.includes("STAGING ONLY") ||
+              acceptanceHtml.includes("SUPABASE_SERVICE_ROLE_KEY") ||
+              acceptanceHtml.includes("localStorage") ||
+              !csp.includes("frame-ancestors 'none'")) {
+            throw new Error("Staging acceptance page security checks failed.");
+          }
+          console.log("Staging acceptance page passed: staging project only, no service-role secret, no persisted token, restrictive CSP.");
           NODE
