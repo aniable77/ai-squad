@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { handleBillingRequest } from "../cloudflare/stripe-billing.js";
 
 const baseEnv = {
+  STRIPE_BILLING_ENABLED: "true",
   STRIPE_RESTRICTED_KEY: "rk_test_mock",
   STRIPE_WEBHOOK_SECRET: "webhook-secret-mock",
   SUPABASE_SERVICE_ROLE_KEY: "service-role-mock",
@@ -13,6 +14,28 @@ const baseEnv = {
   SUPABASE_URL: "https://project.example.supabase.co/",
   SUPABASE_PUBLISHABLE_KEY: "publishable-key-mock"
 };
+
+test("checkout and webhook routes stay disabled without explicit operator enablement", async () => {
+  let fetchCalled = false;
+  await withFetch(async () => {
+    fetchCalled = true;
+    throw new Error("disabled billing must not call external services");
+  }, async () => {
+    const disabledEnv = { ...baseEnv, STRIPE_BILLING_ENABLED: "false" };
+    const missingFlagEnv = { ...baseEnv };
+    delete missingFlagEnv.STRIPE_BILLING_ENABLED;
+
+    for (const env of [disabledEnv, missingFlagEnv]) {
+      const checkout = new Request("https://worker.example/billing/checkout", { method: "POST" });
+      const webhook = new Request("https://worker.example/billing/webhook", { method: "POST" });
+      const checkoutResponse = await handleBillingRequest(checkout, env, new URL(checkout.url));
+      const webhookResponse = await handleBillingRequest(webhook, env, new URL(webhook.url));
+      assert.equal(checkoutResponse.status, 404);
+      assert.equal(webhookResponse.status, 404);
+    }
+    assert.equal(fetchCalled, false);
+  });
+});
 
 async function withFetch(mockFetch, run) {
   const originalFetch = globalThis.fetch;
