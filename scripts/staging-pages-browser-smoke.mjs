@@ -100,9 +100,36 @@ try {
   const oauthPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
   try {
     const oauthProductionRequests = [];
+    const oauthFlowDiagnostics = [];
     oauthPage.on("request", request => {
+      const requestUrl = new URL(request.url());
       if (productionHosts.some(host => request.url().includes(host))) {
         oauthProductionRequests.push(request.url());
+      }
+      if (requestUrl.pathname.includes("/auth/v1/authorize")) {
+        oauthFlowDiagnostics.push({
+          event: "request",
+          method: request.method(),
+          host: requestUrl.hostname,
+          path: requestUrl.pathname,
+          queryKeys: Array.from(requestUrl.searchParams.keys())
+        });
+      }
+    });
+    oauthPage.on("response", response => {
+      const responseUrl = new URL(response.url());
+      if (responseUrl.pathname.includes("/auth/v1/authorize")) {
+        let redirectHost = null;
+        try {
+          const location = response.headers()["location"];
+          if (location) redirectHost = new URL(location).hostname;
+        } catch {}
+        oauthFlowDiagnostics.push({
+          event: "response",
+          status: response.status(),
+          host: responseUrl.hostname,
+          redirectHost
+        });
       }
     });
     const oauthLanding = await oauthPage.goto(baseUrl + "/", {
@@ -114,10 +141,19 @@ try {
     await oauthPage.locator("#introGetStarted").click();
     await oauthPage.locator("#authScreen").waitFor({ state: "visible", timeout: 10000 });
     await oauthPage.locator("#googleAuth").click();
-    await oauthPage.waitForURL(url => url.hostname === "accounts.google.com", {
-      timeout: 20000
-    });
+    await oauthPage.waitForTimeout(5000);
     const googleAuthorizationUrl = new URL(oauthPage.url());
+    const oauthError = (await oauthPage.locator("#authError").textContent().catch(() => ""))?.trim() || "";
+    const oauthOutcome = {
+      currentHost: googleAuthorizationUrl.hostname,
+      authError: oauthError,
+      flow: oauthFlowDiagnostics
+    };
+    assert.equal(
+      googleAuthorizationUrl.hostname,
+      "accounts.google.com",
+      "Google OAuth did not reach Google's authorization page. Staging Auth response: " + JSON.stringify(oauthOutcome)
+    );
     assert.ok(googleAuthorizationUrl.searchParams.get("client_id"),
       "Google OAuth redirect must include the configured staging client ID.");
     assert.equal(
