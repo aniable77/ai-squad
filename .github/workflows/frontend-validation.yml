@@ -20,7 +20,7 @@ jobs:
         with:
           node-version: 22
       - name: Validate frontend scripts and app assets
-        run: node --check scripts/browser-smoke.mjs && node scripts/validate-frontend.mjs && node scripts/validate-posthog-privacy.mjs && node scripts/validate-admin-rpc-hardening.mjs && node scripts/validate-signup-rate-limit.mjs && node scripts/validate-supabase-privileges.mjs && node scripts/validate-d1-baseline.mjs && node --check scripts/staging-worker-smoke.mjs && node --check scripts/worker-handler.test.mjs && node --test scripts/worker-handler.test.mjs && if [ -f scripts/validate-account-recovery.mjs ]; then node scripts/validate-account-recovery.mjs; else echo 'Recovery validator not present on this revision; skipped.'; fi
+        run: node --check scripts/browser-smoke.mjs && node scripts/validate-frontend.mjs && node scripts/validate-posthog-privacy.mjs && node scripts/validate-admin-rpc-hardening.mjs && node scripts/validate-signup-rate-limit.mjs && node scripts/validate-supabase-privileges.mjs && node scripts/validate-supabase-sequences.mjs && node scripts/validate-d1-baseline.mjs && node --check scripts/staging-worker-smoke.mjs && node --check scripts/worker-handler.test.mjs && node --test scripts/worker-handler.test.mjs && if [ -f scripts/validate-account-recovery.mjs ]; then node scripts/validate-account-recovery.mjs; else echo 'Recovery validator not present on this revision; skipped.'; fi
       - name: Validate account deletion safeguards and failure paths when present
         run: |
           if [ -f scripts/validate-account-deletion.mjs ] && [ -f scripts/account-deletion-worker.test.mjs ]; then
