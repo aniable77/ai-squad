@@ -293,13 +293,14 @@ try {
       choice: localStorage.getItem("combinze_analytics_consent_v1"),
       optedIn: window.__posthogMockState.optedIn,
       events: window.__posthogMockState.events.length,
-      optOutCalls: window.__posthogMockState.optOutCalls
+      optOutCalls: window.__posthogMockState.optOutCalls,
+      initCalls: window.__posthogMockState.initCalls
     }));
     assert.equal(analyticsDeclined.choice, "denied", "No thanks must persist the declined choice.");
     assert.equal(analyticsDeclined.optedIn, false, "Declining must leave analytics off.");
     assert.equal(analyticsDeclined.events, 0, "Declining must not capture events.");
     assert.equal(analyticsDeclined.optOutCalls, 0, "Declining before SDK initialization must not call the SDK.");
-    assert.equal(window.__posthogMockState.initCalls, 0, "Declining must leave the PostHog SDK uninitialized.");
+    assert.equal(analyticsDeclined.initCalls, 0, "Declining must leave the PostHog SDK uninitialized.");
     assert.equal(mockedPostHogRequests.length, 0, "Declining must not load the PostHog script or call its API.");
     assert.equal(mockedPostHogRequests.some(request => request.pathname === "/flags" || request.pathname === "/e/"), false,
       "An opted-out visitor must not make feature-flag or event requests.");
