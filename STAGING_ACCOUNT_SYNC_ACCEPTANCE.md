@@ -73,3 +73,24 @@ Any cross-account visibility, ambiguous active identity, failed sign-out, stale 
 ## Current status
 
 **Not ready to execute with real accounts.** The repository's Playwright test covers synthetic account-switch/cache isolation only. Staging currently has no test accounts, and the frontend/Worker still hard-code production Supabase configuration. First build and verify the isolated staging frontend plus Worker environment configuration; then the responsible project operator must configure staging OAuth and provide two controlled test identities.
+
+
+## Updated staging resource state — 2026-12-21
+
+The earlier section saying the staging Worker was not wired is superseded by the following verified deployment state:
+
+- The isolated staging Supabase project is `dkpxnlfzmpbszodjfljl`; its publishable key is configured as a Worker binding, not embedded in the Worker source.
+- The staging-only `combinze-chat-staging` Worker has been deployed using the exact current PR branch `worker.js` source (source SHA `dc6af27eb85afba500af0107a86acf8b54e6f3cc` at last verification). It has `RUNTIME_ENV=staging`, `SUPABASE_URL` set to the staging project, `SUPABASE_PUBLISHABLE_KEY` set as an isolated binding, `ALLOWED_ORIGINS=http://127.0.0.1:4173`, the separate `combinze-chat-staging` D1 database, Workers AI, and separate chat/image rate-limit namespaces. Its workers.dev subdomain is enabled and previews are disabled.
+- The Worker source keeps its production Supabase values only as fallback constants. The staging runtime guard returns 503 if the staging URL/key/origin is missing, if the runtime is not staging, or if the staging environment resolves to the production fallback.
+- `scripts/stage-staging-pages.mjs` now builds an isolated `dist-staging` artifact. It requires the staging Supabase URL, staging publishable key, and staging Worker URL from environment variables; replaces production URLs/keys in the staging HTML; rejects any remaining production Supabase or Worker URL; and marks the artifact noindex. It does not deploy the artifact to a public Pages project.
+- The staging Worker has passed real current-PR-source provider acceptance (workflow run [50902924396](https://github.com/aniable77/ai-squad/actions/runs/50902924396), retry attempt 2): four specialist greetings, latest-message/context regression, real Qwen Think-mode inference, real Workers AI image generation, and before/after isolated D1 usage reads. The smoke uses synthetic prompts and a local-preview Origin. This does not create Auth users or test cloud sync.
+
+### Remaining prerequisite before real account sync
+
+The remaining account/cloud-sync acceptance is **not executable yet** because there is no deployed, reachable staging frontend URL and no staging Google OAuth provider/client + redirect allowlist prepared by the responsible owner/operator. The build script is ready to produce a safe artifact, but an artifact build is not a hosted OAuth callback target.
+
+Before continuing, a responsible operator must create or select a staging Pages hosting target, deploy only `dist-staging`, register that staging URL in the staging Supabase Auth redirect allowlist, and configure an operator-owned staging Google OAuth client with the exact callback URL shown by Supabase. The production GitHub Pages URL must not be reused as the staging app Origin or OAuth callback. The Worker currently allows only the local preview origin for the CI smoke; update its staging-only `ALLOWED_ORIGINS` binding to the selected hosted staging URL before browser-based live OAuth acceptance. Keep production bindings unchanged.
+
+At the last read-only inspection, staging still had zero Auth users and zero rows in conversations, projects, squad_memories, and admin_members. The only staging app_control row is the emergency-status flag. The Supabase project has no pgTAP test-helper extension or Auth user-creation test helper installed. No real two-account Auth or cross-device sync test has passed.
+
+Do not create fake rows directly in `auth.users`, disable constraints, grant broad database roles, or bypass Auth internals to simulate two users. Use two operator-managed disposable staging identities, then run Sections A–D above and delete only those staging identities and markers after independent verification.
