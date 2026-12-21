@@ -66,3 +66,17 @@ This is a point-in-time dashboard/API snapshot, not a full security audit. Reche
 - Do not copy this inventory verbatim into a public policy.
 - Do not promise end-to-end encryption, zero retention, immediate deletion, anonymous analytics, or no third-party processing without independent evidence.
 - Have the responsible adult/operator and qualified legal reviewer approve the final policy and terms before publication.
+
+
+## PostHog live configuration recheck — 2026-12-21
+
+This read-only recheck supplements the source-code snapshot above:
+
+- The connected PostHog project is Combinze (project ID 772685) on the US ingestion host.
+- The GitHub Pages deployment workflow injects `POSTHOG_PROJECT_TOKEN` from a GitHub Actions secret at build time. The checked-in HTML intentionally retains a placeholder; the project token value is not committed to source.
+- PostHog's current event schema contains recent `$pageview`, `$web_vitals`, `combinze_chat_submission_started`, and `$identify` events. The chat-submission event's custom properties are specialist count, attachment-present boolean, and Maker-mode boolean; it does not include the prompt text or attachment bytes in those custom properties.
+- The frontend identifies signed-in visitors using the Supabase user UUID, resets on sign-out, captures pageviews/page leaves/Web Vitals, and disables automatic DOM autocapture.
+- PostHog's event schema includes automatically derived GeoIP properties such as city, region, and country from visitor IP data.
+- Current project health has warnings for no authorized URLs configured and no reverse proxy detected. The sampled pageview host is `aniable77.github.io`; domain ownership must be confirmed by the operator before adding it to the authorized URL allowlist.
+
+Revisit consent basis, access controls, retention, GeoIP, and any other live project settings with the responsible operator and qualified privacy reviewer. This note reports observed configuration, not a legal conclusion or retention promise.
