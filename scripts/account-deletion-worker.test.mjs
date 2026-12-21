@@ -11,11 +11,15 @@ const ORIGIN = "https://aniable77.github.io";
 const USER_ID = "verified-user-123";
 const USER_KEY = createHash("sha256").update("combinze-account-deletion:" + USER_ID).digest("hex");
 const SERVICE_KEY = "test-service-role-secret-never-return-this";
-const TEST_SUPABASE_URL = "https://combinze-staging-test.supabase.co";
+const TEST_SUPABASE_URL = "https://xijmhboevhtjqlirdsoc.supabase.co";
 const TEST_PUBLISHABLE_KEY = "test-publishable-key";
 const now = () => Math.floor(Date.now() / 1000);
 function token(authTime = now()) {
   const payload = Buffer.from(JSON.stringify({ sub: USER_ID, auth_time: authTime })).toString("base64url");
+  return "header." + payload + ".signature";
+}
+function tokenWithoutAuthTime() {
+  const payload = Buffer.from(JSON.stringify({ sub: USER_ID })).toString("base64url");
   return "header." + payload + ".signature";
 }
 function harness(options = {}) {
@@ -106,7 +110,12 @@ function harness(options = {}) {
     calls.push({ type: "fetch", url: url.toString(), method, headers: init.headers || {} });
     if (url.pathname === "/auth/v1/user") {
       if (options.invalidSession) return new Response("{}", { status: 401 });
-      return new Response(JSON.stringify({ id: USER_ID }), { status: 200, headers: { "content-type": "application/json" } });
+      const authorization = new Headers(init.headers || {}).get("Authorization") || "";
+      const encodedClaims = authorization.replace(/^Bearer\\s+/, "").split(".")[1] || "";
+      let claims = {};
+      try { claims = JSON.parse(Buffer.from(encodedClaims, "base64url").toString("utf8")); } catch {}
+      const lastSignInAt = options.lastSignInAt ?? new Date((claims.auth_time ?? now()) * 1000).toISOString();
+      return new Response(JSON.stringify({ id: USER_ID, last_sign_in_at: lastSignInAt }), { status: 200, headers: { "content-type": "application/json" } });
     }
     if (url.pathname === "/rest/v1/admin_members") {
       if (options.adminLookupFailure) return new Response("unavailable", { status: 503 });
@@ -181,6 +190,28 @@ test("requires a fresh authentication event", async () => {
   } finally { h.restore(); }
 });
 
+test("uses server-verified last_sign_in_at when Supabase JWT omits auth_time", async () => {
+  const h = harness();
+  try {
+    const { response, payload } = await h.run({ authToken: tokenWithoutAuthTime() });
+    assert.equal(response.status, 200);
+    assert.equal(payload.success, true);
+    assert.equal(payload.deleted, true);
+    assert.equal(h.batchCalls, 1);
+    assert.equal(h.calls.filter(c => c.method === "DELETE" && c.url?.includes("/auth/v1/admin/users/")).length, 1);
+  } finally { h.restore(); }
+});
+
+test("rejects stale server-verified last_sign_in_at when JWT omits auth_time", async () => {
+  const h = harness({ lastSignInAt: new Date((now() - 301) * 1000).toISOString() });
+  try {
+    const { response } = await h.run({ authToken: tokenWithoutAuthTime() });
+    assert.equal(response.status, 428);
+    assert.equal(h.batchCalls, 0);
+    assert.equal(h.calls.some(c => c.url?.includes("/auth/v1/admin/users/")), false);
+  } finally { h.restore(); }
+});
+
 test("fails closed when the D1 cleanup binding is missing", async () => {
   const h = harness({ noUsageDb: true });
   try {
@@ -203,14 +234,31 @@ test("fails closed when the Supabase staging URL or publishable key is missing",
   }
 });
 
-test("refuses the production Supabase project before any Auth or D1 request", async () => {
-  const h = harness({ supabaseUrl: "https://xijmhboevhtjqlirdsoc.supabase.co" });
+test("rejects a non-production Supabase project before any Auth or D1 request", async () => {
+  const h = harness({ supabaseUrl: "https://combinze-staging-test.supabase.co" });
   try {
     const { response } = await h.run();
     assert.equal(response.status, 503);
     assert.equal(h.calls.filter(c => c.type === "fetch").length, 0);
     assert.equal(h.batchCalls, 0);
   } finally { h.restore(); }
+});
+
+test("requires the exact Combinze production Supabase URL", async () => {
+  for (const supabaseUrl of [
+    "https://xijmhboevhtjqlirdsoc.supabase.co.attacker.example",
+    "https://xijmhboevhtjqlirdsoc.supabase.co.evil",
+    "http://xijmhboevhtjqlirdsoc.supabase.co",
+    "https://xijmhboevhtjqlirdsoc.supabase.co/path"
+  ]) {
+    const h = harness({ supabaseUrl });
+    try {
+      const { response } = await h.run();
+      assert.equal(response.status, 503);
+      assert.equal(h.calls.filter(c => c.type === "fetch").length, 0);
+      assert.equal(h.batchCalls, 0);
+    } finally { h.restore(); }
+  }
 });
 
 test("requires a configured service-role secret before any account operation", async () => {
