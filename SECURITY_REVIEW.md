@@ -356,3 +356,10 @@ The migration is **not applied to production**. Production grants and defaults r
 ### Scope limits
 
 The staging acceptance verifies catalog privileges and policy preservation, not a full two-user adversarial RLS test. That test still requires controlled staging accounts. The Auth leaked-password protection warning remains a separate operator review item.
+
+
+## Username-signup deployment drift — 2026-12-21
+
+A fresh read-only inspection of production Supabase shows the `username-signup` Edge Function is ACTIVE version 3 with platform JWT verification disabled. Its deployed source still contains the privileged Auth Admin user-creation path and does not contain the draft branch's `USERNAME_SIGNUPS_ENABLED = false` early-return guard. The endpoint continues to enforce strict origin handling and a database-backed rate limit, but those controls do not implement the intended beta signup pause. A browser-only hidden signup UI is not a server-side disable.
+
+PR #186's source now has the server-side pause guard, and `scripts/validate-signup-rate-limit.mjs` asserts that the guard occurs before the privileged user-creation call. This change has not been deployed to the production Edge Function. Keep this as a release blocker until the responsible operator approves and deploys the exact reviewed function version, then reads back the deployed source and confirms the pause guard is active. No function deployment or Auth mutation occurred in this review.
