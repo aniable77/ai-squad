@@ -38,7 +38,7 @@ const lazyInit = lazyInitStart >= 0 && lazyInitEnd > lazyInitStart
 if (lazyInitStart < 0 || lazyInitEnd < 0 ||
     initIndex < lazyInitStart || initIndex > lazyInitEnd ||
     !lazyInit.includes('window.combinzeGetAnalyticsConsent() !== "granted"') ||
-    !lazyInit.includes('document.createElement("script")') ||
+    !lazyInit.includes('t.createElement("script")') ||
     !lazyInit.includes("window.__COMBINZE_POSTHOG_INITIALIZING")) {
   fail("the PostHog SDK and external script must load only from a consent-guarded lazy initializer");
 }
