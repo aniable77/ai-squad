@@ -1331,3 +1331,46 @@ A later documentation-only commit updated the privacy inventory with these findi
 5. **Billing remains inactive:** PR #1 is a separate monthly-subscription prototype and not part of the free-first beta release gate.
 
 **Release decision: NO-GO.** The latest consent code is validated in CI and a synthetic Chromium run, but production database security, real staging account acceptance, production PostHog project settings, and legal/operator approvals remain blockers. No production settings or deployments were changed during this checkpoint.
+
+
+## PostHog deferred-load consent gate and current release checkpoint — 2026-12-21
+
+This update supersedes earlier notes that described the beta branch as initializing PostHog before consent. It records the proposed PR source and its CI evidence only; it does not authorize enabling production analytics or launching Combinze.
+
+### Consent-first behavior now proposed on PR #186
+
+- Before consent is granted, the browser does **not call `posthog.init()` and does not request the external PostHog SDK asset**. The loader function is defined but only called after an explicit Allow choice or a previously saved `granted` choice.
+- A first-time visitor sees an optional analytics choice only after entering the workspace and dismissing the intro/onboarding. No choice and No thanks both keep analytics off. The origin-local choice can be changed later in Settings.
+- After Allow, the SDK initializes with event capture and persistence opted out by default, then the SDK's `opt_in_capturing()` enables them. Automatic pageview capture remains off; one manual pageview is sent after consent and identity initialization.
+- The source explicitly disables Session Replay console-log capture and Logs console autocapture; DOM autocapture, Session Replay, and feature-flag requests remain disabled.
+- The `before_send` hook strips query strings and URL fragments from `$current_url`, `$initial_current_url`, `$session_entry_url`, `$referrer`, and `$initial_referrer`, while preserving paths and reviewed custom metadata. URL hashes are not captured.
+- Sign-in identity is only sent after consent. On withdrawal or sign-out, identity is reset and the saved choice is reapplied.
+
+### Verification
+
+The exact application-code head `d3ca60dd7e2f753f0354c028b7b95c52b2ca6bc1` passed:
+- Frontend validation: [run 50917820623](https://github.com/aniable77/ai-squad/actions/runs/50917820623).
+- Isolated staging Pages artifact build and validation: [run 50917820568](https://github.com/aniable77/ai-squad/actions/runs/50917820568).
+- Chromium browser smoke: [run 50917820610](https://github.com/aniable77/ai-squad/actions/runs/50917820610).
+
+The Chromium test uses a synthetic PostHog client and blocks PostHog traffic. It verifies zero SDK initialization and zero external asset/API requests before consent, no SDK initialization after declining, one SDK initialization and a pageview after explicit Allow, subsequent Settings withdrawal, URL-query/fragment sanitization, disabled console capture, and the broader existing browser smoke suite. It does not send any real PostHog event or verify production delivery.
+
+The current PR #186 head is `47ec54e0bb074f10703773147f0be0147e238412`; its latest change after that tested application-code head was documentation-only. On the current head, frontend validation [run 50918137295](https://github.com/aniable77/ai-squad/actions/runs/50918137295) and staging artifact validation [run 50918137231](https://github.com/aniable77/ai-squad/actions/runs/50918137231) have passed; Chromium browser smoke [run 50918137196](https://github.com/aniable77/ai-squad/actions/runs/50918137196) was still in progress when this note was written.
+
+### Remaining PostHog operator/privacy gates
+
+- The live project still reports `app_urls=[]`; only an adult operator-confirmed app origin may be allowlisted.
+- `anonymize_ips=false`; decide whether to enable IP anonymization with the qualified privacy reviewer.
+- The project setting `capture_console_log_opt_in=true` has not been changed. The beta SDK explicitly sets both client-side console-capture paths to false; the operator should still disable the project setting as defense in depth.
+- The internal/test cohort 766034 still has zero members; its default-insight filtering state is unconfirmed, and Revenue/Marketing Analytics filtering remains disabled.
+- The consent model, age/guardian approach, disclosure wording, data retention, provider terms, and lawful basis remain subject to adult operator and qualified privacy review.
+- No PostHog project setting, cohort, GitHub secret, repository variable, or production deployment was changed.
+
+### Current PR and release state
+
+- PR #186 remains **open, draft, unmerged**, and GitHub currently reports it as mergeable. The beta branch is **349 commits ahead and 0 behind** `main` at this checkpoint.
+- PR #1 remains open and draft. Billing is still an inactive prototype and is not needed for the free-first beta.
+- PR #144 remains open and draft. Privacy Notice and Terms remain internal review drafts, are excluded from the public Pages allowlist, and are not approved legal policies.
+- Production Supabase table/sequence privilege findings and the managed-role default-ACL issue remain unresolved in production. Fixes exist only in isolated staging. Real staging Google OAuth, two controlled identities, cross-device sync, and adversarial two-user RLS acceptance remain open.
+
+**Release decision: NO-GO.** Consent-first source code and green CI do not close production database security, staging identity/sync, privacy configuration, legal review, or adult-operator authorization. No production Pages/Worker deployment, production Supabase migration or grant change, OAuth update, PostHog setting mutation, Stripe activation/payment, or user-data operation was performed. Do not merge or deploy PR #186 until all blockers are closed and the responsible adult/operator explicitly authorizes release.
