@@ -800,3 +800,12 @@ Before a public beta release, the responsible adult/operator and a qualified leg
 - Review liability, acceptable-use, intellectual-property, user-content, and service-availability terms.
 
 Do not create a public policy by copying the internal inventory verbatim or inventing operator details, retention periods, legal bases, or provider promises. The final legal/operator gate remains open and requires adult/operator approval.
+
+
+## Latest PR validation checkpoint — 2026-12-21
+
+For draft PR #186 head `ba40f6b6c4d34fd2515d7651d1a0dd208f1f3bfd`:
+- Frontend validation, including `scripts/validate-supabase-privileges.mjs` and Worker handler unit tests: **passed**, run [50896227123](https://github.com/aniable77/ai-squad/actions/runs/50896227123).
+- Chromium Playwright browser smoke suite: **passed**, run [50896227124](https://github.com/aniable77/ai-squad/actions/runs/50896227124).
+- The previous memory-ID test expectation was corrected to verify that Account A's note content remains isolated while its legacy ID is normalized to a UUID.
+- These are CI and mocked-browser checks; they do not apply the production database migration, complete real Google OAuth, prove cross-device sync, or deploy the updated Worker.
