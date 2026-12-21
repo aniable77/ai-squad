@@ -73,11 +73,11 @@ for (const file of PUBLIC_FILES) {
     .replaceAll(PRODUCTION_SUPABASE_KEY, supabaseKey)
     .replaceAll(PRODUCTION_WORKER_URL, workerUrl);
 
-  html = html.replace(/<title>([\\s\\S]*?)<\\/title>/i, (_match, title) =>
+  html = html.replace(/<title>([\s\S]*?)<\/title>/i, (_match, title) =>
     "<title>[STAGING] " + title + "</title>"
   );
   html = html.replace(
-    /<meta\\s+name=["']apple-mobile-web-app-title["'][^>]*>/i,
+    /<meta\s+name=["']apple-mobile-web-app-title["'][^>]*>/i,
     '<meta name="apple-mobile-web-app-title" content="Combinze Staging">'
   );
 
