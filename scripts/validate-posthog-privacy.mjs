@@ -64,8 +64,8 @@ if (!html.includes("enable_recording_console_log: false") ||
 }
 if (!html.includes("capture_pageview: false") ||
     !html.includes("capture_pageleave: true") ||
-    !html.includes("capture_performance: { web_vitals: true }")) {
-  fail("pageviews must be emitted manually only after analytics consent; retain pageleave/Web Vitals as the limited baseline");
+    !html.includes("capture_performance: false")) {
+  fail("pageviews must be emitted manually only after consent; pageleave is retained and automatic performance/Web Vitals capture must stay disabled");
 }
 const consentStart = html.indexOf("async function setAnalyticsConsent");
 const consentEnd = html.indexOf("function showAnalyticsConsentIfNeeded", consentStart);
