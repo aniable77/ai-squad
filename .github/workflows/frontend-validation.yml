@@ -49,4 +49,22 @@ jobs:
             throw new Error("Staging Worker health check failed: " + JSON.stringify({ status: health.status, missing }));
           }
           console.log("Staging Worker health passed: isolated Supabase, secret binding, D1, and rate limiter are configured.");
+
+          const base = endpoint.replace(/\\/health$/, "");
+          const requests = [
+            { label: "foreign origin", origin: "https://attacker.invalid", confirmation: "DELETE MY ACCOUNT", expected: 403 },
+            { label: "wrong confirmation", origin: "https://aniable77.github.io", confirmation: "NOT THE CONFIRMATION", expected: 400 },
+            { label: "missing bearer session", origin: "https://aniable77.github.io", confirmation: "DELETE MY ACCOUNT", expected: 401 }
+          ];
+          for (const check of requests) {
+            const result = await fetch(base + "/account/delete", {
+              method: "POST",
+              headers: { "Origin": check.origin, "Content-Type": "application/json" },
+              body: JSON.stringify({ confirmation: check.confirmation })
+            });
+            if (result.status !== check.expected) {
+              throw new Error(`Staging request guard failed (${check.label}): expected HTTP ${check.expected}, received HTTP ${result.status}`);
+            }
+          }
+          console.log("Staging route guards passed: foreign origin, incorrect confirmation, and missing bearer session were rejected before cleanup.");
           NODE
