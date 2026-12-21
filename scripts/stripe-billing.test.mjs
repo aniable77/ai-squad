@@ -1,0 +1,189 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { handleBillingRequest } from "../cloudflare/stripe-billing.js";
+
+const baseEnv = {
+  STRIPE_RESTRICTED_KEY: "restricted-key-mock",
+  STRIPE_WEBHOOK_SECRET: "webhook-secret-mock",
+  SUPABASE_SERVICE_ROLE_KEY: "service-role-mock",
+  STRIPE_PRICE_ID: "price-test-mock",
+  APP_BASE_URL: "https://app.example.test/ai-squad/",
+  SUPABASE_URL: "https://project.example.supabase.co/",
+  SUPABASE_PUBLISHABLE_KEY: "publishable-key-mock"
+};
+
+async function withFetch(mockFetch, run) {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = mockFetch;
+  try {
+    await run();
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
+
+test("checkout fails closed when required configuration is missing", async () => {
+  let fetchCalled = false;
+  await withFetch(async () => {
+    fetchCalled = true;
+    throw new Error("network should not be called");
+  }, async () => {
+    const request = new Request("https://worker.example/billing/checkout", { method: "POST" });
+    const response = await handleBillingRequest(
+      request,
+      { ...baseEnv, APP_BASE_URL: "" },
+      new URL(request.url)
+    );
+    assert.equal(response.status, 503);
+    assert.equal(fetchCalled, false);
+  });
+});
+
+test("checkout rejects non-HTTPS app and Supabase URLs before network access", async () => {
+  let fetchCalled = false;
+  await withFetch(async () => {
+    fetchCalled = true;
+    throw new Error("network should not be called");
+  }, async () => {
+    const request = new Request("https://worker.example/billing/checkout", { method: "POST" });
+    const badApp = await handleBillingRequest(
+      request,
+      { ...baseEnv, APP_BASE_URL: "http://app.example.test/ai-squad" },
+      new URL(request.url)
+    );
+    const badSupabase = await handleBillingRequest(
+      request,
+      { ...baseEnv, SUPABASE_URL: "http://project.example.supabase.co" },
+      new URL(request.url)
+    );
+    assert.equal(badApp.status, 503);
+    assert.equal(badSupabase.status, 503);
+    assert.equal(fetchCalled, false);
+  });
+});
+
+test("checkout verifies the user and creates a path-preserving hosted Checkout Session", async () => {
+  let stripeRequest = null;
+  await withFetch(async (input, init = {}) => {
+    const url = String(input);
+    if (url.endsWith("/auth/v1/user")) {
+      assert.equal(init.headers.Authorization, "Bearer user-access-token");
+      return new Response(JSON.stringify({ id: "user-123" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" }
+      });
+    }
+    if (url === "https://api.stripe.com/v1/checkout/sessions") {
+      stripeRequest = { headers: init.headers, body: new URLSearchParams(init.body) };
+      return new Response(JSON.stringify({ url: "https://checkout.stripe.test/session/mock" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" }
+      });
+    }
+    throw new Error("Unexpected mocked fetch URL: " + url);
+  }, async () => {
+    const request = new Request("https://worker.example/billing/checkout", {
+      method: "POST",
+      headers: { Authorization: "Bearer user-access-token" }
+    });
+    const response = await handleBillingRequest(request, baseEnv, new URL(request.url));
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { url: "https://checkout.stripe.test/session/mock" });
+  });
+
+  assert.ok(stripeRequest, "Stripe Checkout request should be made after user verification");
+  assert.equal(stripeRequest.headers.Authorization, "Bearer restricted-key-mock");
+  assert.equal(stripeRequest.headers["Stripe-Version"], "2026-11-18.endive");
+  assert.equal(stripeRequest.body.get("mode"), "subscription");
+  assert.equal(
+    stripeRequest.body.get("success_url"),
+    "https://app.example.test/ai-squad/?billing=success&session_id={CHECKOUT_SESSION_ID}"
+  );
+  assert.equal(stripeRequest.body.get("cancel_url"), "https://app.example.test/ai-squad/?billing=cancelled");
+  assert.match(stripeRequest.body.get("integration_identifier"), /^combinze_[a-z0-9]{8}$/);
+  assert.equal(stripeRequest.body.has("payment_method_types"), false);
+});
+
+test("checkout returns 401 when Supabase does not authenticate the bearer token", async () => {
+  await withFetch(async input => {
+    assert.ok(String(input).endsWith("/auth/v1/user"));
+    return new Response(JSON.stringify({ message: "invalid token" }), { status: 401 });
+  }, async () => {
+    const request = new Request("https://worker.example/billing/checkout", {
+      method: "POST",
+      headers: { Authorization: "Bearer invalid-token" }
+    });
+    const response = await handleBillingRequest(request, baseEnv, new URL(request.url));
+    assert.equal(response.status, 401);
+  });
+});
+
+test("webhook rejects an invalid signature without writing to Supabase", async () => {
+  let fetchCalled = false;
+  await withFetch(async () => {
+    fetchCalled = true;
+    throw new Error("invalid webhook must not write");
+  }, async () => {
+    const request = new Request("https://worker.example/billing/webhook", {
+      method: "POST",
+      headers: { "Stripe-Signature": "t=1,v1=invalid" },
+      body: JSON.stringify({ type: "customer.subscription.updated", data: { object: {} } })
+    });
+    const response = await handleBillingRequest(request, baseEnv, new URL(request.url));
+    assert.equal(response.status, 400);
+    assert.equal(fetchCalled, false);
+  });
+});
+
+test("webhook verifies the signature before storing a subscription update", async () => {
+  const rawBody = JSON.stringify({
+    type: "customer.subscription.updated",
+    data: {
+      object: {
+        id: "sub-mock-123",
+        customer: "cus-mock-123",
+        metadata: { supabase_user_id: "user-123" },
+        status: "active",
+        current_period_end: 1800000000,
+        cancel_at_period_end: false,
+        items: { data: [{ price: { id: "price-test-mock" } }] }
+      }
+    }
+  });
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(baseEnv.STRIPE_WEBHOOK_SECRET),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const digest = new Uint8Array(
+    await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(timestamp + "." + rawBody))
+  );
+  const signature = Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
+  let savedPayload = null;
+
+  await withFetch(async (input, init = {}) => {
+    const url = String(input);
+    assert.equal(url, "https://project.example.supabase.co/rest/v1/subscriptions?on_conflict=stripe_subscription_id");
+    assert.equal(init.method, "POST");
+    assert.equal(init.headers.Authorization, "Bearer service-role-mock");
+    savedPayload = JSON.parse(init.body);
+    return new Response(null, { status: 204 });
+  }, async () => {
+    const request = new Request("https://worker.example/billing/webhook", {
+      method: "POST",
+      headers: { "Stripe-Signature": `t=${timestamp},v1=${signature}` },
+      body: rawBody
+    });
+    const response = await handleBillingRequest(request, baseEnv, new URL(request.url));
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { received: true });
+  });
+
+  assert.equal(savedPayload.user_id, "user-123");
+  assert.equal(savedPayload.stripe_customer_id, "cus-mock-123");
+  assert.equal(savedPayload.stripe_subscription_id, "sub-mock-123");
+  assert.equal(savedPayload.status, "active");
+});
