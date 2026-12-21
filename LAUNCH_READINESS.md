@@ -685,3 +685,13 @@ Coverage includes:
 - An approved isolated worker/browser path is still needed to exercise the real `/image` handler and verify response decoding, budget reservation/refund, rate limiting, and failure retry behavior.
 
 The current browser CI remains separate from live provider inference and real OAuth/cloud-sync acceptance.
+
+
+## Legal, billing, and release approval gate — 2026-12-21
+
+- The repository contains only the internal `PRIVACY_DATA_INVENTORY_DRAFT.md`; it is not a public policy and is not in the explicit Pages allowlist.
+- The current workspace, Status page, and Support page have no Privacy Policy or Terms page link. There is no `privacy.html` or `terms.html` in the checked-in Pages source/allowlist.
+- The public privacy notice and terms must be written from verified current data-handling, provider, retention, deletion, consent, age/audience, contact, and operator details. These are not established sufficiently to publish accurate legal text. A responsible adult/operator and qualified legal reviewer must approve them before beta release.
+- Billing PR #1 (`feature/monthly-billing`) remains open, draft, and unmerged. The subscription work is not a completed payment path. Optional supporter contributions are also not connected. The deployed router has no Stripe secret bindings, and the Support page does not collect payments.
+- Neither support contributions nor monthly subscriptions may be activated until the responsible adult/operator approves merchant ownership, product/pricing, tax, refunds, cancellation, webhook security, paid-feature entitlements, privacy disclosures, and complete test-mode acceptance.
+- PR #186 remains open, draft, unmerged, and undeployed. Final beta publication, production Supabase grant migration, live Worker prompt update, and payment activation remain separate operator-approved release decisions.
