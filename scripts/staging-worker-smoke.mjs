@@ -9,6 +9,9 @@ const origin = process.env.STAGING_SMOKE_ORIGIN || "https://staging.combinze.tes
 if (!baseUrl || !baseUrl.includes("combinze-chat-staging")) {
   throw new Error("STAGING_WORKER_URL must point to the isolated staging router.");
 }
+if (origin !== "https://staging.combinze.test") {
+  throw new Error("STAGING_SMOKE_ORIGIN must use the reserved staging-only origin.");
+}
 
 async function request(path, init = {}) {
   const response = await fetch(new URL(path, baseUrl), {
