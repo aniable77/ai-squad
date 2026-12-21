@@ -26,7 +26,10 @@ for (const file of PUBLIC_FILES) {
   mkdirSync(dirname(destination), { recursive: true });
   if (file === "index.html") {
     const token = process.env.POSTHOG_PROJECT_TOKEN || "";
-    const html = readFileSync(source, "utf8").replaceAll("__COMBINZE_POSTHOG_TOKEN__", token);
+    const apiHost = process.env.POSTHOG_API_HOST || "";
+    const html = readFileSync(source, "utf8")
+      .replaceAll("__COMBINZE_POSTHOG_TOKEN__", token)
+      .replaceAll("__COMBINZE_POSTHOG_API_HOST__", apiHost);
     writeFileSync(destination, html);
   } else {
     copyFileSync(source, destination);
