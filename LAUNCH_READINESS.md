@@ -1054,3 +1054,12 @@ The production security gate now includes both direct table TRUNCATE grants and 
 - Latest PR CI passed: frontend validation [50906011014](https://github.com/aniable77/ai-squad/actions/runs/50906011014), Chromium browser smoke [50906010524](https://github.com/aniable77/ai-squad/actions/runs/50906010524), and staging Pages artifact build [50906010538](https://github.com/aniable77/ai-squad/actions/runs/50906010538).
 - The most recent Pages artifact is `combinze-staging-preview-575846ec7dfb4b30d15c5b5f41c047caea092ae4` (artifact ID `17482083287`, 69,301 bytes, expires 2026-12-28 21:42 UTC). It contains seven files; all four HTML pages have `noindex,nofollow`, and an independent archive inspection confirmed no production Supabase URL/key, Worker URL, or Pages origin remains.
 - No public staging Pages project has been created or deployed. The artifact is not a hosted OAuth callback target. Do not mark two-account cloud sync complete until an authorized operator chooses/approves a host, configures staging Google OAuth and redirect allowlists, updates only the staging Worker/Edge Function allowed origins, and supplies two controlled disposable staging identities.
+
+
+## Hosting decision after artifact inspection — 2026-12-21 21:48 UTC
+
+A read-only Cloudflare Pages inventory returned no existing Pages projects. The validated staging ZIP was downloaded from the CI run and inspected independently: it contains exactly seven expected files; all four HTML pages have `noindex,nofollow`; no production Supabase URL/key, production Worker URL, or production Pages origin remains.
+
+No new Pages project was created and no public deployment was made. The current staging Worker still allows only `http://127.0.0.1:4173`, and no staging Google OAuth client/redirect has been configured. Publishing the artifact now would create a public but only partially functional preview; enabling the Pages origin on the staging Worker would also expose the guest AI endpoint on a public host (bounded by its isolated staging D1 budget). The responsible operator should approve the Pages hostname and guest-AI exposure, then update only staging CORS/origin settings and configure staging OAuth before hosting the artifact.
+
+This is a deliberate staging safety gate, not a failed build. The artifact remains available as a seven-day Actions artifact, and the production Pages/Worker environment remains untouched.
