@@ -85,6 +85,7 @@ const requiredWorkerTests = [
   "rejects a stale session AMR even when another sign-in made last_sign_in_at recent",
   "does not treat token_refresh or a recent JWT iat as fresh authentication",
   "accepts only explicitly approved interactive AMR methods",
+  "accepts a recent session-scoped OAuth AMR timestamp when auth_time is omitted",
   "rejects recovery, signup, invitation, unknown, and maintenance AMR methods",
   "requires the verified user's matching session_id claim",
   "rejects a session token whose sub differs from the Supabase-verified user",
