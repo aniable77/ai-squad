@@ -71,8 +71,9 @@ const urlSanitizerEnd = html.indexOf("loaded: function", urlSanitizerStart);
 const urlSanitizer = urlSanitizerStart >= 0 && urlSanitizerEnd > urlSanitizerStart
   ? html.slice(urlSanitizerStart, urlSanitizerEnd)
   : "";
-if (!html.includes("disable_capture_url_hashes: true") ||
-    !urlSanitizer.includes('"$current_url"') ||
+if (!html.includes("enable_recording_console_log: false") ||
+    !html.includes("logs: { captureConsoleLogs: false }") ||
+    !html.includes("disable_capture_url_hashes: true") ||    !urlSanitizer.includes('"$current_url"') ||
     !urlSanitizer.includes('"$initial_current_url"') ||
     !urlSanitizer.includes('"$session_entry_url"') ||
     !urlSanitizer.includes('"$referrer"') ||
