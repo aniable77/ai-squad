@@ -27,5 +27,5 @@ jobs:
       - name: Verify staging router with a real AI request
         run: node scripts/staging-worker-smoke.mjs
         env:
-          STAGING_WORKER_URL: https://combinze-agent-router-staging.reedyjhaddon.workers.dev
-          STAGING_SMOKE_ORIGIN: http://127.0.0.1:4173
+          STAGING_WORKER_URL: https://combinze-chat-staging.reedyjhaddon.workers.dev
+          STAGING_SMOKE_ORIGIN: https://aniable77.github.io
