@@ -637,3 +637,10 @@ A read-only `project-get` plus cohort lookup refined the analytics status:
 - No reverse proxy is detected by the project's active health check.
 
 This replaces the earlier blanket note that test-user filters were absent: a filter exists, but its cohort currently has no members. No PostHog setting, cohort, or user record was modified.
+
+
+### Image-generation provider test limitation — 2026-12-21
+
+- The Cloudflare account exposes the Flux model schema for `@cf/black-forest-labs/flux-1-schnell`, but the connected Cloudflare execution interface explicitly refuses image-generation model runs. The direct image inference request was rejected before being sent.
+- No image was generated, no production `/image` request was issued, and no app usage ledger was written.
+- Therefore the text model checks above do not establish that image generation works through the Combinze router. Image provider acceptance remains outstanding and must be tested through an approved isolated path.
