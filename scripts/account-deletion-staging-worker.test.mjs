@@ -189,10 +189,9 @@ test("staging acceptance page offers Google OAuth using PKCE without persisting 
     assert.ok(html.includes('searchParams.set("provider","google")'));
     assert.ok(html.includes('searchParams.set("redirect_to",location.origin+location.pathname)'));
     assert.ok(html.includes('searchParams.set("code_challenge_method","s256")'));
-    assert.ok(html.includes('searchParams.set("state",state)'));
-    assert.ok(html.includes("sessionStorage.setItem(STAGING_OAUTH_STATE_KEY,state)"));
-    assert.ok(html.includes("returnedState!==expectedState"));
-    assert.ok(html.includes("sessionStorage.removeItem(STAGING_OAUTH_STATE_KEY)"));
+    assert.equal(html.includes('searchParams.set("state",state)'), false, "the page must not override Supabase Auth's OAuth state");
+    assert.equal(html.includes("STAGING_OAUTH_STATE_KEY"), false, "the page must leave OAuth state management to Supabase Auth");
+    assert.equal(html.includes("returnedState"), false);
     assert.ok(html.includes('grant_type=pkce'));
     assert.ok(html.includes('JSON.stringify({auth_code:code,code_verifier:verifier})'));
     assert.ok(html.includes("sessionStorage.setItem(STAGING_OAUTH_PKCE_KEY,verifier)"));
