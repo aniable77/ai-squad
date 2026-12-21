@@ -1630,3 +1630,19 @@ A read-only source comparison confirms the consent-first implementation exists o
 5. PR #144 still requires accurate operator/jurisdiction/age-policy/provider/retention details and qualified legal/privacy approval.
 
 No production merge/deployment, production database migration/grant, Edge Function update, OAuth mutation, PostHog settings change, billing activation, or user-data change was performed for this checkpoint.
+
+## PostHog privacy refresh — SDK performance capture disabled — 2026-12-21
+
+The beta SDK now explicitly sets `capture_performance: false`. Current PostHog SDK documentation confirms this disables both Web Vitals and network-timing capture. Static privacy validation requires the setting, and the consented Chromium path asserts it after opt-in. Manual pageviews still occur only after consent; pageleave remains the limited page-activity signal.
+
+This does **not** change the live project setting: PostHog still reports `capture_performance_opt_in=true`. The beta app's SDK override prevents performance capture through this reviewed client configuration; the responsible operator should also turn off the project-level setting so other integrations do not inherit it.
+
+The remaining live PostHog operator checks are:
+- `app_urls` remains empty. Current repo canonical/README pages point to `https://aniable77.github.io/ai-squad/`; candidate origin is `https://aniable77.github.io`, pending owner verification.
+- `anonymize_ips=false`; decide and approve IP anonymization before production.
+- Project `capture_console_log_opt_in=true`; SDK disables both console capture paths but the project-level switch should also be off.
+- Internal/test cohort 766034 currently matches zero persons; it therefore excludes no current test traffic.
+- Revenue Analytics and Marketing Analytics both have `filter_test_accounts=false`.
+- `test_account_filters_default_checked` was not returned in project readback and remains unverified.
+
+No PostHog project setting or cohort member was changed. Do not mark the PostHog privacy gate complete until the operator confirms the domain allowlist and updates/validates the account-level privacy controls, with qualified privacy review of the user-facing disclosures.
