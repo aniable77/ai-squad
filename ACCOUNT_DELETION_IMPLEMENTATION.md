@@ -105,6 +105,10 @@ No Auth Admin deletion request, D1 write, migration, test-account creation, secr
 Before running the checklist, a responsible adult/operator must provision and approve a dedicated non-production Supabase project, a separate D1 database, and a test Worker configured only with those resources. Confirm that no production data or privileged production credentials are shared, keep the service-role secret in the approved secret manager, and obtain any required cost approval before provisioning. Apply migration `0005_account_deletion_operations.sql` only to that isolated D1 database. Do not use the live Combinze project or production D1 database for synthetic deletion tests.
 
 
+## Staging D1 binding requirement
+
+The Worker handler currently uses the generic `USAGE_DB` binding for the D1 cleanup and operation ledger. For any future staging acceptance run, the disposable test Worker must bind `USAGE_DB` to the separately provisioned non-production D1 database. Do not copy the production Worker's `USAGE_DB` binding into the test Worker, and do not add staging Supabase credentials to the production Worker. The current connected inventory has no separate D1 database, so this requirement is not satisfied yet.
+
 ## Staging-target isolation hardening (draft branch)
 
 The account-deletion handler now requires an explicit `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in the Worker environment. It accepts only a hosted Supabase project URL and explicitly refuses the connected production Combinze project ref `xijmhboevhtjqlirdsoc`. It no longer falls back to a production URL or publishable key. The disposable Worker must bind a matching test-project service-role secret and a separately provisioned non-production D1 database.
