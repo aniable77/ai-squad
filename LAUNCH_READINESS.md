@@ -1374,3 +1374,20 @@ The current PR #186 head is `47ec54e0bb074f10703773147f0be0147e238412`; its late
 - Production Supabase table/sequence privilege findings and the managed-role default-ACL issue remain unresolved in production. Fixes exist only in isolated staging. Real staging Google OAuth, two controlled identities, cross-device sync, and adversarial two-user RLS acceptance remain open.
 
 **Release decision: NO-GO.** Consent-first source code and green CI do not close production database security, staging identity/sync, privacy configuration, legal review, or adult-operator authorization. No production Pages/Worker deployment, production Supabase migration or grant change, OAuth update, PostHog setting mutation, Stripe activation/payment, or user-data operation was performed. Do not merge or deploy PR #186 until all blockers are closed and the responsible adult/operator explicitly authorizes release.
+
+
+## Supabase managed-role default ACL clarification — 2026-12-21
+
+This section corrects earlier statements in the release notes that grouped the managed `supabase_admin` default ACL with the current production table exposure.
+
+Supabase's Knowledge Base article (updated 2026-11-04) explains that `supabase_admin` defaults apply **only to objects that `supabase_admin` creates in `public`**, not to project objects created by `postgres`. The article also confirms that project `postgres` cannot change the managed role's defaults and that `SET ROLE`/membership workarounds are unsupported:
+https://supabase.com/kb/troubleshooting/cant-change-the-default-privileges-of-supabase_admin-in-the-public-schema-448af9
+
+A fresh read-only ownership query returned **zero `public` objects owned by `supabase_admin` in both current projects** (production and staging). Accordingly, the managed-role default ACL is **not a current release blocker on its own**. Do not attempt to change the managed role's defaults. Treat it as a future extension-installation guardrail: keep extensions out of `public` when possible and re-check any future `supabase_admin`-owned objects.
+
+The production release blocker remains the **project `postgres`** default ACL and already-existing effective privileges:
+- Production's `postgres` default table/sequence ACLs still grant broad rights to `anon` and `authenticated`.
+- Production `authenticated` still has TRUNCATE/REFERENCES/TRIGGER on `conversations` and `projects`; both `anon` and `authenticated` have broad SELECT/INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER on `squad_memories`.
+- Both client roles still have USAGE/SELECT/UPDATE on `username_signup_attempts_id_seq`, while the table itself has no direct client grants.
+
+The table/sequence migrations remain applied only to staging; production has not been modified. The responsible adult/operator must authorize and coordinate production remediation, then repeat the exact effective-privilege checks. No production SQL or project configuration was changed for this clarification.
