@@ -235,7 +235,8 @@ test("uses server-verified last_sign_in_at when Supabase JWT omits auth_time", a
     const { response, payload } = await h.request("/account/delete", { token });
     assert.equal(response.status, 200);
     assert.equal(payload.success, true);
-    assert.equal(h.cleanup.length, 1);
+    assert.equal(h.cleanup.length, 3);
+    assert.equal(h.calls.filter(x => x.method === "DELETE").length, 1);
   } finally { h.restore(); }
 });
 
