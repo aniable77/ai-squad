@@ -18,11 +18,13 @@ const page = await browser.newPage({
 });
 const pageErrors = [];
 const productionRequests = [];
+const posthogRequests = [];
 const workerUsageResponses = [];
 page.on("pageerror", error => pageErrors.push(error.message));
 page.on("request", request => {
   const url = request.url();
   if (productionHosts.some(host => url.includes(host))) productionRequests.push(url);
+  if (/posthog\\.com/i.test(new URL(url).hostname)) posthogRequests.push(url);
 });
 page.on("response", response => {
   if (response.url() === stagingWorker + "/usage") workerUsageResponses.push(response.status());
@@ -37,6 +39,34 @@ try {
     "noindex,nofollow",
     "Hosted staging page must remain excluded from search indexing."
   );
+
+  const analyticsInitial = await page.evaluate(() => ({
+    available: window.COMBINZE_ANALYTICS_AVAILABLE === true,
+    consent: typeof window.combinzeGetAnalyticsConsent === "function"
+      ? window.combinzeGetAnalyticsConsent()
+      : "missing",
+    storedChoice: localStorage.getItem("combinze_analytics_consent_v1"),
+    bannerVisible: !!document.getElementById("analyticsConsentBanner") &&
+      !document.getElementById("analyticsConsentBanner").hidden,
+    sdkLoaded: !!(window.posthog && window.posthog.__loaded),
+    posthogScripts: Array.from(document.scripts).filter(script =>
+      /posthog\\.com/i.test(new URL(script.src, location.href).hostname)
+    ).length
+  }));
+  assert.equal(analyticsInitial.available, false,
+    "Staging must fail closed when no PostHog credentials are injected.");
+  assert.equal(analyticsInitial.consent, "pending",
+    "A visitor with no saved choice must remain pending when analytics is unavailable.");
+  assert.equal(analyticsInitial.storedChoice, null,
+    "The app must not invent or silently persist an analytics choice.");
+  assert.equal(analyticsInitial.bannerVisible, false,
+    "The consent prompt should not appear when analytics is unavailable.");
+  assert.equal(analyticsInitial.sdkLoaded, false,
+    "The PostHog SDK must remain unloaded in an analytics-disabled staging build.");
+  assert.equal(analyticsInitial.posthogScripts, 0,
+    "The staging page must not include a PostHog script tag.");
+  assert.deepEqual(posthogRequests, [],
+    "The analytics-disabled staging page must not contact PostHog.");
 
   await page.locator("#introGetStarted").click();
   await page.locator("#authScreen").waitFor({ state: "visible", timeout: 10000 });
@@ -80,6 +110,8 @@ try {
     "Worker usage response must include numeric counters.");
   assert.deepEqual(productionRequests, [],
     "The staging guest flow must not send requests to production Pages, Supabase, or Worker endpoints.");
+  assert.deepEqual(posthogRequests, [],
+    "The staging guest flow must not send analytics requests when PostHog is not configured.");
   assert.deepEqual(pageErrors, [], "The hosted staging guest flow must not throw page errors.");
 
   console.log(JSON.stringify({
@@ -87,8 +119,10 @@ try {
     pagesOrigin: new URL(baseUrl).origin,
     viewport,
     guestMode: "entered successfully; device-local mode enabled",
+    analytics: "disabled; no consent choice, SDK load, or PostHog network requests",
     stagingWorkerUsage: { status: directUsage.status, used: directUsage.body.used, limit: directUsage.body.limit },
     productionRequests: productionRequests.length,
+    posthogRequests: posthogRequests.length,
     pageErrors: pageErrors.length
   }, null, 2));
 } finally {
