@@ -576,3 +576,24 @@ Analytics collection is active in the connected project and the core SDK integra
 - The currently deployed main router still accepts guest chat by design, with origin checks, IP rate limiting, budget reservation, and emergency-shutdown check; CORS must not be treated as authentication.
 
 **Status: checklist item 3 is partially complete.** The read-only static review and security findings are documented, but the formal adversarial two-account RLS test, staging Auth test, full live abuse/penetration testing, and responsible-operator review of leaked-password protection are still outstanding. No security setting or production resource was changed.
+
+
+## Billing readiness review — 2026-12-21
+
+- PR #1, `feature/monthly-billing`, remains an open draft and is not merged. It contains only a monthly Stripe Checkout/webhook scaffold and a proposed private `subscriptions` table migration. The migration is not applied, the routes are not mounted in the production Worker, and the frontend has no pricing/checkout UI.
+- The scaffold does not yet enforce paid entitlements in the AI router, provide a customer portal/cancellation path, fully handle invoice/payment-failure lifecycle events, or persist a Stripe webhook event ledger for robust duplicate/out-of-order event handling.
+- The webhook handler currently writes subscription state with an upsert by subscription ID. That makes simple retries less likely to create duplicate rows, but does not by itself prevent an older out-of-order event from overwriting newer state.
+- It has no one-time optional supporter-contribution checkout. That is a separate payment product from recurring monthly subscriptions and needs its own explicit product, accounting, refund, and receipt decisions.
+- No Stripe test-mode account/configuration, payment secret, webhook, migration, checkout, or charge was created or changed.
+
+**Status: checklist item 5 remains open.** The adult account owner must manage the merchant account and approve business/pricing/tax/refund/payout terms. Technical work can proceed only in an isolated draft/test environment after those decisions; no live payments or merchant configuration should be activated as part of this review.
+
+## Legal/operator release review — 2026-12-21
+
+- PR #144 (`docs/privacy-terms-drafts-dec18`) remains draft and unmerged. It adds `PRIVACY_POLICY_DRAFT.md` and `TERMS_OF_SERVICE_DRAFT.md`, each prominently marked draft-only and not approved for publication.
+- Required placeholders remain for the legal operator, monitored privacy/contact method, jurisdiction/governing law, effective date, minimum age/eligibility, guardian-consent decision, data processing/retention, and service-provider details.
+- The internal privacy inventory still needs production confirmation of Cloudflare logs/retention, Supabase Auth/database/backups, Workers AI model processing, PostHog analytics/GeoIP, user deletion/export behavior, incident contact, and any subprocessors.
+- The PostHog project is now confirmed to receive events; the older privacy draft's statement that PostHog is unconfigured must be refreshed before the legal reviewer relies on it.
+- The draft legal files remain outside the public Pages allowlist. They must not be published or presented as final policies until the responsible adult/operator and qualified legal/privacy reviewer complete and approve them.
+
+**Status: checklist item 6 remains open.** Legal approval and release authorization must come from the responsible operator and qualified reviewer, not from automated CI or this engineering review.
