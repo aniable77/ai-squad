@@ -25,6 +25,9 @@ const libraryUploadScopeGuard = librarySync.indexOf("if(accountStorageId!==syncS
 const checks = [
   ["dedicated account deletion route", worker.includes('url.pathname==="/account/delete"')],
   ["strict account deletion origin", worker.includes('origin!=="https://aniable77.github.io"')],
+  ["requires explicit Supabase URL from Worker environment", worker.includes('const supabaseUrl=typeof env.SUPABASE_URL==="string"?env.SUPABASE_URL.replace(/\\\\/+$/,""):""')],
+  ["requires explicit Supabase publishable key from Worker environment", worker.includes("env.SUPABASE_PUBLISHABLE_KEY") && worker.includes("apikey:publishableKey")],
+  ["rejects the production Supabase project for account deletion", worker.includes('supabaseUrl.toLowerCase()==="https://xijmhboevhtjqlirdsoc.supabase.co"')],
   ["verified Supabase session", worker.includes('supabaseUrl+"/auth/v1/user"')],
   ["fresh authentication requirement", worker.includes("now-authTime>300")],
   ["service-role secret guard", worker.includes("SUPABASE_SERVICE_ROLE_KEY")],
@@ -72,6 +75,8 @@ for (const [name, passed] of checks) {
 }
 const workerTests = readFileSync("scripts/account-deletion-worker.test.mjs", "utf8");
 const requiredWorkerTests = [
+  "fails closed when the Supabase staging URL or publishable key is missing",
+  "refuses the production Supabase project before any Auth or D1 request",
   "rejects a bearer token that Supabase cannot verify",
   "rejects a future-dated authentication event before cleanup",
   "fails closed when administrator membership cannot be verified",
