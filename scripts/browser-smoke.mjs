@@ -1803,10 +1803,12 @@ try {
       "Switching accounts must preserve account A's local project cache");
     assert.equal(accountBState.accountBProjects.some(project => project.id === accountAProject.id), false,
       "Account B must never load account A's local projects");
-    assert.equal(accountBState.accountAMemory[0]?.id, "account-a-private-memory",
-      "Switching accounts must preserve account A's local memory");
-    assert.equal(accountBState.accountBMemory.some(memory => memory.id === "account-a-private-memory"), false,
-      "Account B must never load account A's saved memories");
+    assert.equal(accountBState.accountAMemory[0]?.text, "Private note for account A",
+      "Switching accounts must preserve account A's local memory content");
+    assert.match(accountBState.accountAMemory[0]?.id || "", /^[0-9a-f-]{36}$/i,
+      "Legacy memory IDs should be normalized to UUIDs before cloud sync");
+    assert.equal(accountBState.accountBMemory.some(memory => memory.text === "Private note for account A"), false,
+      "Account B must never load account A's saved memory content");
     assert.equal(passwordLoginRequests.length, 2,
       "The browser should complete both isolated synthetic existing-account logins");
     assert.equal(passwordLoginRequests[1].email, secondLoginEmail,
