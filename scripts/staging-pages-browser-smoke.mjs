@@ -116,19 +116,30 @@ try {
         });
       }
     });
-    oauthPage.on("response", response => {
+    oauthPage.on("response", async response => {
       const responseUrl = new URL(response.url());
       if (responseUrl.pathname.includes("/auth/v1/authorize")) {
         let redirectHost = null;
+        let authErrorCode = null;
+        let authErrorMessage = null;
         try {
           const location = response.headers()["location"];
           if (location) redirectHost = new URL(location).hostname;
+        } catch {}
+        try {
+          const payload = await response.json();
+          authErrorCode = typeof payload.code === "string" ? payload.code.slice(0, 100) : null;
+          const message = [payload.msg, payload.message, payload.error_description, payload.error]
+            .find(value => typeof value === "string" && value.length > 0);
+          authErrorMessage = message ? message.slice(0, 240) : null;
         } catch {}
         oauthFlowDiagnostics.push({
           event: "response",
           status: response.status(),
           host: responseUrl.hostname,
-          redirectHost
+          redirectHost,
+          authErrorCode,
+          authErrorMessage
         });
       }
     });
