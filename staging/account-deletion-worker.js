@@ -12,6 +12,7 @@ const json=(data,status=200,origin=null)=>new Response(JSON.stringify(data),{
   headers:{"Content-Type":"application/json","Cache-Control":"no-store",...cors(origin)}
 });
 
+const RECENT_AUTH_METHODS=new Set(["password","oauth","otp","totp","sso/saml","magiclink","oauth_provider/authorization_code"]);
 function accountDeletionAuthTime(token,verifiedUserId){
   try{
     const payloadPart=token.split(".")[1];
@@ -35,7 +36,7 @@ function accountDeletionAuthTime(token,verifiedUserId){
         if(!entry||typeof entry.method!=="string")continue;
         // Only documented interactive authentication methods count as fresh.
         // Exclude recovery, signup, invitation, and session-maintenance events.
-        if(!new Set(["password","oauth","otp","totp","sso/saml","magiclink","oauth_provider/authorization_code"]).has(entry.method))continue;
+        if(!RECENT_AUTH_METHODS.has(entry.method))continue;
         const timestamp=Number(entry.timestamp);
         if(Number.isFinite(timestamp)&&timestamp>0)timestamps.push(timestamp);
       }
