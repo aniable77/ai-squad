@@ -1402,11 +1402,13 @@ A fresh read-only SQL query against the production Supabase project confirms the
 - Both `anon` and `authenticated` also have effective `DELETE` on `public.squad_memories`.
 - Both `anon` and `authenticated` have effective `USAGE` and `UPDATE` on `public.username_signup_attempts_id_seq`.
 
-A read-only `pg_default_acl` inspection for owner `supabase_admin` confirms broad defaults remain in schema `public`:
+A read-only `pg_default_acl` inspection for owner `supabase_admin` confirms broad defaults remain in schema `public` as catalog metadata:
 - Tables (`defaclobjtype='r'`): default ACL contains `arwdDxtm` for `anon`, `authenticated`, and `service_role` (alongside `postgres`).
 - Sequences (`defaclobjtype='S'`): default ACL contains `rwU` for `anon`, `authenticated`, and `service_role`.
 - Functions (`defaclobjtype='f'`): default ACL contains `X` (EXECUTE) for `anon`, `authenticated`, and `service_role`.
 
-These effective grants mean row-level security alone is not enough to make the affected privileges safe; in particular, TRUNCATE is not governed by row policies. The platform-managed `supabase_admin` default ACL must be resolved by the responsible Supabase project owner/operator with Supabase support or the approved platform process. Do not blindly apply per-table revokes as a substitute for resolving the managed default ACL. The least-privilege staging migrations remain staging-only.
+**Ownership qualification added by a later read-only check:** the catalog query found zero public tables, sequences, views, or functions owned by `supabase_admin` in either production or staging. Supabase documents that these managed-role defaults apply only to objects created by that role, not to project objects owned by `postgres`. Therefore, the metadata above does not identify a current application-object exposure and is not itself a release blocker. Do not attempt to alter `supabase_admin` defaults or elevate privileges. Keep extension-created objects out of `public` where possible and re-check ownership if future objects appear.
+
+The confirmed effective application-object issue remains the existing production table and sequence grants described above, plus the broad `postgres` default ACL for future project-owned public tables/sequences. The least-privilege staging migrations remain staging-only.
 
 This inspection was read-only. No production grant, default ACL, migration history, row, user, secret, function, or Worker was changed. **Production database privilege remediation remains a separate critical release gate.**
