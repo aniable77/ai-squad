@@ -12,6 +12,14 @@ assert.match(source, /reserve_username_signup_attempt/,
   "signup must retain its database-backed rate limit");
 
 assert.match(source, /const USERNAME_SIGNUPS_ENABLED = false;/,
+  "username/password signup must remain disabled server-side");
+assert.match(source, /if \(!USERNAME_SIGNUPS_ENABLED\)[\s\S]*?account creation is paused during this beta/i,
+  "the disabled signup branch must return the beta pause response");
+assert.ok(source.indexOf("if (!USERNAME_SIGNUPS_ENABLED)") < source.indexOf("admin.auth.admin.createUser"),
+  "the signup pause must run before privileged user creation");
+
+
+assert.match(source, /const USERNAME_SIGNUPS_ENABLED = false;/,
   "username/password signups must be disabled in the server-side function, not only hidden in the UI");
 assert.match(source, /if \(!USERNAME_SIGNUPS_ENABLED\) \{[\s\S]*?return json\(\{ error: "Username\/password account creation is paused during this beta\.[\s\S]*?\}, 403\);/,
   "the disabled-signup guard must reject requests before any privileged account creation work");
