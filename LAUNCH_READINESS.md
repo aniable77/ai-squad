@@ -823,3 +823,18 @@ For draft PR #186 head `ba40f6b6c4d34fd2515d7651d1a0dd208f1f3bfd`:
 | 6 | Legal/operator review and release approval | **Open** | No public Privacy or Terms page is included in the Pages allowlist. Operator identity, minimum age/guardian requirements, retention, provider/log disclosures, account-deletion limits, and legal approval remain unresolved. |
 
 **Release state:** PR #186 remains draft, unmerged, and undeployed. Latest completed frontend validation and Chromium browser smoke checks passed on the preceding code checkpoint. No production Worker deployment, production Supabase migration/privilege change, OAuth configuration change, live payment setup, or public legal-page publication has been performed.
+
+
+## Real AI-provider acceptance closure — 2026-12-21
+
+**Checklist item 1 (real AI-provider testing) is complete at the provider/prompt level.**
+
+A total of **21 live inference requests** were sent through the connected Cloudflare Workers AI API using the exact model IDs and current proposed specialist prompt/guard/style text from the PR branch:
+- Four standard-model greetings, one per specialist.
+- Eight real All Four collaboration requests: four first-round responses plus four peer-review revisions, matching the frontend's orchestration sequence.
+- One Think-mode request using the Qwen model and medium reasoning effort.
+- Eight context-regression requests: four fresh greetings and four fresh substantive questions, each preceded by prior conversation text that included an older team introduction.
+
+All 21 calls succeeded with non-empty replies. The greeting checks returned short conversational responses without reintroducing the team; the context-regression questions all answered the latest request (`9 × 9 = 81`) rather than the older context. The requests used synthetic content only and did not call the Combinze Worker, write D1 usage records, or touch Supabase.
+
+**Scope clarification:** This closes live provider/model and prompt-behavior testing. The currently deployed production router still has its older guard; the proposed Worker prompt remains in draft PR #186. A live end-to-end request through an isolated staging Worker is a separate integration/release check, not a reason to call the provider test mocked or incomplete.
