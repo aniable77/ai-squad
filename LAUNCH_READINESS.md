@@ -705,3 +705,14 @@ Production still runs `username-signup` Edge Function version 3, whose deployed 
 ### Staging signup-pause checkpoint — 2026-12-21
 
 The disabled username/password signup function from the PR branch is now deployed to the empty staging Supabase project as version 1. A read-back confirms the flag is false and the 403 pause branch precedes the privileged Auth Admin create-user call. The HTTP request probe could not be completed because outbound DNS from this runtime is blocked, so this is deployment/source verification only—not end-to-end HTTP acceptance. Production remains on version 3 without the guard, and the production release gate is still open.
+
+
+## Latest beta draft checkpoint — 2026-12-21 20:38 UTC
+
+- PR #186 head `d815b10762a65cf42b7d642ad7958bda2ac258b0` remains open, **draft**, unmerged, and undeployed.
+- Frontend validation run [50893679519](https://github.com/aniable77/ai-squad/actions/runs/50893679519) completed successfully for that exact head.
+- Browser smoke run [50893679581](https://github.com/aniable77/ai-squad/actions/runs/50893679581) completed successfully for that exact head.
+- These CI results include the new Supabase privilege migration static validator and signup-pause server-guard validator. Browser smoke remains an isolated synthetic/mocked test, not real OAuth/cloud-sync or live image-provider acceptance.
+- Staging-only Supabase privilege hardening is applied and read-back verified. Staging `username-signup` v1 contains the beta pause guard and was read back; the final HTTP request probe was not completed due outbound DNS restrictions in this runtime.
+- Production remains unchanged: the broad SQL table privileges/TRUNCATE release blocker remains present, and production `username-signup` remains v3 without the server-side pause guard. The responsible adult/operator must approve and carry out the production migrations/function deployment, then verify the result.
+- No Pages deployment, production Worker update, production Supabase migration or Edge Function deployment, production account/data change, billing activation, or Stripe secret change was made.
