@@ -1,12 +1,17 @@
 begin;
 
--- This migration owner is postgres. Remove broad defaults so future application
--- tables created by migrations do not inherit non-row-level privileges.
+-- Remove broad defaults so future application tables do not inherit
+-- non-row-level client privileges.
 alter default privileges for role postgres in schema public
-  revoke all on tables from anon, authenticated;
+  revoke all on tables from anon, authenticated, public;
 
--- RLS controls row access, but it does not constrain TRUNCATE, TRIGGER,
--- REFERENCES, or MAINTAIN. Start from no client privileges and grant only the
+-- Tables may also be created by supabase_admin. Remove that role's broad
+-- defaults too, or future tables could regain dangerous grants.
+alter default privileges for role supabase_admin in schema public
+  revoke all on tables from anon, authenticated, public;
+
+-- RLS controls row access, but does not constrain TRUNCATE, TRIGGER,
+-- REFERENCES, or MAINTAIN. Start from no client privileges and grant only
 -- normal application operations required by the current frontend.
 revoke all privileges on table
   public.conversations,
