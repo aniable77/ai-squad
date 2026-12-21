@@ -1025,3 +1025,12 @@ Staging Worker was redeployed from the current PR branch with the immutable prod
 The Edge Function source also uses project-specific CORS: the dedicated staging project is allowed only from the local preview origin, while the production project retains its production Pages origin. The staged function was read back active after deployment; the pause branch still precedes Auth Admin createUser.
 
 This completes staging-side verification of the signup pause. It does **not** deploy the server-side pause to production, whose live Edge Function remains version 3 until an authorized operator deploys the reviewed source. The latest code changes are still in draft PR #186.
+
+
+## Additional security release blocker — public sequence grants — 2026-12-21
+
+A full public-schema privilege sweep found that production `public.username_signup_attempts_id_seq` grants `SELECT`, `UPDATE`, and `USAGE` to anon and authenticated, even though the associated attempts table has RLS enabled, no client policies, and service-role-only INSERT. Sequence privileges bypass table RLS and permit sequence-state manipulation. Default sequence ACLs for postgres and internal supabase_admin also grant client privileges.
+
+PR #186 now includes a least-privilege sequence migration. It was applied and verified on staging using a temporary sequence probe: anon/authenticated had no USAGE, SELECT, or UPDATE; service_role retained USAGE; the probe was dropped. The internal supabase_admin default remains managed by Supabase and cannot be changed by the project migration role.
+
+The production security gate now includes both direct table TRUNCATE grants and the signup-attempt sequence grants. Production remains untouched. An authorized operator must review/apply the postgres-owned sequence migration and current-table/sequence privilege migrations, then re-read effective grants. Platform support/operator review is required for the managed supabase_admin default ACL.
