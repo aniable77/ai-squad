@@ -135,3 +135,12 @@ This is supported by Supabase's JWT Claims Reference (which identifies `session_
 The updated staging Worker was deployed to `combinze-account-deletion-staging` on 2026-12-21. Cloudflare confirmed that the previous staging URL and publishable key, protected service-role secret binding, and dedicated staging D1 binding were inherited unchanged. A read-only source/settings check confirmed the new session-bound claims, exact staging project pin, acceptance route, and no browser local-storage token persistence.
 
 **Re-acceptance remains required:** the earlier hosted deletion removed the disposable test user before this session-bound enhancement was deployed. A new disposable non-admin staging Auth user must sign in, then the updated staging deletion flow must be exercised once and independently verified. Until that additional hosted check is completed, the earlier successful hosted deletion remains evidence for the previous freshness fallback, while the new session-bound logic is covered by mocks/unit tests and the staging deployment inspection only.
+
+
+## Final session-bound CI verification (2026-12-21)
+
+On PR head `bca2b0592d1e7260f5ca3317209f48e00049bd33`, both current GitHub Actions workflows completed successfully:
+- Frontend validation run `50720780368`: 38/38 core Worker tests and 22/22 staging Worker tests passed; 45 static safeguards and 25 regression-test presence checks passed. Live staging health, CORS/request guards, and acceptance-page security checks passed.
+- Chromium browser-smoke run `50720780340`: passed, including the synthetic signed-in deletion UI/reconciliation flow and the wider responsive regression suite. Supabase/Worker requests are intercepted in this suite; it is not hosted Auth deletion acceptance.
+
+The current session-bound freshness implementation is deployed on the staging Worker, and its dedicated unit tests pass. The **additional hosted re-acceptance with a newly created disposable staging account remains outstanding** because staging Auth currently has zero users after the earlier successful deletion. Keep PR #185 in draft until that re-acceptance and adult/operator release gates are complete.
