@@ -1497,8 +1497,8 @@ async function setAnalyticsConsent(choice) {
       window.combinzeCaptureAnalyticsPageviewOnce(window.posthog);
     }
   } else {
-    window.posthog.opt_out_capturing();
     window.posthog.reset();
+    window.posthog.opt_out_capturing();
   }
 }
 function showAnalyticsConsentIfNeeded() {
@@ -1520,6 +1520,11 @@ if (window.posthog) {
       window.posthog.identify(session.user.id);
     } else if (event === "SIGNED_OUT") {
       window.posthog.reset();
+      if (getAnalyticsConsent() === "granted") {
+        window.posthog.opt_in_capturing({ captureEventName: false });
+      } else {
+        window.posthog.opt_out_capturing();
+      }
     }
   });
 }
