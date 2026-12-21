@@ -227,6 +227,20 @@ if (workerCheck.status !== 0) {
 
 const originGuard = worker.indexOf('if(origin&&!ALLOWED.has(origin))');
 const bodyReader = worker.indexOf('request.body?.getReader()');
+
+if (!worker.includes('env.RUNTIME_ENV==="staging"') ||
+    !worker.includes('env.SUPABASE_URL') ||
+    !worker.includes('env.SUPABASE_PUBLISHABLE_KEY') ||
+    !worker.includes('env.ALLOWED_ORIGINS') ||
+    !worker.includes('Staging Supabase and origin configuration is required.') ||
+    !worker.includes('supabaseUrl+"/auth/v1/user"') ||
+    !worker.includes('supabaseUrl+"/rest/v1/app_control')) {
+  throw new Error("Staging Worker must require explicit isolated Supabase and origin bindings and route auth/control calls through them");
+}
+if ((worker.match(/https:\/\/xijmhboevhtjqlirdsoc\\.supabase\\.co/g) || []).length !== 1 ||
+    (worker.match(/sb_publishable_gIJWfjFpcTjwjDSmKiy3-Q_zqsMbJA-/g) || []).length !== 1) {
+  throw new Error("Production Supabase configuration may appear only once as the explicit production fallback");
+}
 if (originGuard < 0 || bodyReader < 0 || originGuard > bodyReader) {
   throw new Error("Worker must reject disallowed origins before reading POST bodies");
 }
