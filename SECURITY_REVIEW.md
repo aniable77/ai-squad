@@ -444,7 +444,7 @@ The public-schema sequence default ACL grants `SELECT`, `UPDATE`, and `USAGE` to
 
 ### Staging fix and verification
 
-PR #186 now includes `supabase/migrations/20261221214000_harden_public_sequence_privileges.sql`:
+PR #186 now includes `supabase/migrations/20261221214126_harden_public_sequence_privileges.sql`:
 - Revoke all privileges on existing public sequences from `anon`, `authenticated`, and `PUBLIC`.
 - Revoke future default sequence privileges from `anon`, `authenticated`, and `PUBLIC` for sequences created by `postgres`.
 - Keep service-role permissions intact.
