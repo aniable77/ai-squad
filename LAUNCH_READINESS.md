@@ -984,3 +984,27 @@ Read-only inspection of the connected PostHog project confirmed the active proje
 - **Regional host:** the project reports https://us.i.posthog.com; this is not hard-coded in frontend HTML and is injected via the repository's host variable.
 
 No PostHog project settings were changed. Project settings updates require explicit owner confirmation, and authorized URLs must not be guessed from incoming pageview hosts. Analytics remains **partially configured** until the responsible operator confirms owned domains, internal/test-user filtering, IP anonymization, and the legal disclosure.
+
+
+## Current-source isolated staging acceptance — 2026-12-21
+
+The earlier origin/configuration failures were resolved by deploying the exact PR-branch Worker source with:
+- `RUNTIME_ENV=staging`
+- staging Supabase URL and publishable key
+- local preview-only allowed origin `http://127.0.0.1:4173`
+- dedicated chat-staging D1 and separate chat/image rate-limit namespaces
+- production Supabase URL/key retained only as code fallback, protected by the staging guard which returns 503 if staging variables are missing or match the production default.
+
+Cloudflare read-back confirmed the active Worker source's fallback remains the production URL, while its runtime binding points to the staging Supabase project; the staging origin is the only configured browser origin. Production Pages and Worker routes were not changed.
+
+The one-shot smoke [50902924396, attempt 2](https://github.com/aniable77/ai-squad/actions/runs/50902924396) passed on PR head `32eff8afd5cbe6931f845f86803bf668f1737a26`. Verified:
+- Worker root health and isolated D1 usage reads before/after inference.
+- One real greeting from each of Thinker, Creator, Researcher, Builder; all four replies were brief (7 words each) and preserved specialist routing.
+- A latest-message/context regression: the Thinker answered the current (9 	imes 9) question with “9 times 9 is 81” despite older team-introduction context.
+- A real Qwen Think-mode inference.
+- A real Workers AI image-generation request returning a JPEG data URL (230,613 characters).
+- D1 usage moved from 0 to 6 for the six chat inferences; image generation is tracked separately in the same isolated D1 ledger.
+
+This completes the live provider acceptance for the **current PR-branch Worker source in isolated staging**: specialist routing, brief greetings, latest-message priority, Think mode, and image generation. It does not deploy any of these changes to production. The smoke used synthetic prompts and no user accounts or production data. The five-cent daily test budget remains configured on the separate staging D1; read back its current amount before any further live calls.
+
+The current smoke does not invoke the staged username-signup Edge Function. Its source read-back previously confirmed the disabled flag and 403 branch precede Auth Admin account creation, but an HTTP request-level test remains separate and is not claimed as passed here.
