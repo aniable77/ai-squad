@@ -15,9 +15,9 @@ assert.doesNotMatch(schemaSql, /grant execute[^;]*to (anon|authenticated|public)
 const globalPath = "supabase/migrations/20261221225818_revoke_global_public_function_execute.sql";
 const globalSql = readFileSync(globalPath, "utf8").toLowerCase().replace(/\s+/g, " ");
 
-assert.ok(
-  globalSql.includes("alter default privileges for role postgres revoke execute on functions from public;"),
-  "future postgres-owned functions must not inherit PUBLIC EXECUTE"
+assert.match(
+  globalSql,
+  /alter default privileges for role postgres revoke execute on functions from public;/
 );
 assert.doesNotMatch(globalSql, /alter default privileges for role supabase_admin/i);
 assert.doesNotMatch(globalSql, /drop function|revoke execute on function public\./i);
