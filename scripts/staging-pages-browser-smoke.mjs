@@ -34,6 +34,11 @@ try {
   const response = await page.goto(baseUrl + "/", { waitUntil: "domcontentloaded", timeout: 45000 });
   assert.ok(response && response.ok(), "Hosted staging page should return HTTP 200.");
   assert.match(await page.title(), /^\[STAGING\]/i, "Browser title must clearly identify staging.");
+  const deployedHtml = await response.text();
+  assert.match(deployedHtml, /capture_performance:\\s*false/,
+    "Hosted staging source must include the beta's explicit performance-telemetry disable.");
+  assert.doesNotMatch(deployedHtml, /capture_performance:\\s*\\{\\s*web_vitals:\\s*true/,
+    "Hosted staging source must not re-enable Web Vitals capture.");
   assert.equal(
     await page.locator('meta[name="robots"]').getAttribute("content"),
     "noindex,nofollow",
