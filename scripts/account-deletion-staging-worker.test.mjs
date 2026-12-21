@@ -187,7 +187,8 @@ test("staging acceptance page offers Google OAuth using PKCE without persisting 
     assert.ok(html.includes('JSON.stringify({auth_code:code,code_verifier:verifier})'));
     assert.ok(html.includes("sessionStorage.setItem(STAGING_OAUTH_PKCE_KEY,verifier)"));
     assert.ok(html.includes("sessionStorage.removeItem(STAGING_OAUTH_PKCE_KEY)"));
-    assert.ok(html.includes("accessToken=result.access_token"));
+    assert.ok(html.includes("activateSession(result.access_token,result.user?.email||\"Google staging account\")"));
+    assert.ok(html.includes("accessToken=token;"));
     assert.equal(html.includes("localStorage"), false);
     assert.equal(html.includes('sessionStorage.setItem("accessToken"'), false);
   } finally { h.restore(); }
