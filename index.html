@@ -28,11 +28,31 @@
   const apiHost = "__COMBINZE_POSTHOG_API_HOST__";
   if (!token || token.startsWith("__") || token.includes("PLACEHOLDER") ||
       !apiHost || apiHost.startsWith("__") || !/^https:\/\/[a-z0-9.-]+$/.test(apiHost)) {
-    if (location.hostname === "localhost" || location.hostname === "127.0.0.1") console.warn("POSTHOG_PROJECT_TOKEN variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once POSTHOG_PROJECT_TOKEN is configured");
+    window.COMBINZE_ANALYTICS_AVAILABLE = false;
+    if (location.hostname === "localhost" || location.hostname === "127.0.0.1") console.warn("PostHog is not configured in this build; analytics remains unavailable.");
     return;
   }
-  !function(t,e){var o,n,p,r;e.__SV||(window.posthog&&window.posthog.__loaded)||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}p||((p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",p.onerror=function(){p=null},(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r));var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],Object.defineProperty(u,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e}}),Object.defineProperty(u.people,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(){return u.toString(1)+".people (stub)"}}),o="init capture register register_once register_for_session unregister unregister_for_session getFeatureFlag getFeatureFlagResult isFeatureEnabled reloadFeatureFlags updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures on onFeatureFlags identify setPersonProperties reset resetGroups captureException opt_out_capturing opt_in_capturing",n=0;n<o.split(" ").length;n++)g(u,o.split(" ")[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
-  posthog.init(token, { api_host: apiHost, defaults: "2026-08-30", capture_pageview: true, capture_pageleave: true, capture_performance: { web_vitals: true }, autocapture: false });
+  window.COMBINZE_ANALYTICS_AVAILABLE = true;
+  !function(t,e){var o,n,p,r;e.__SV||(window.posthog&&window.posthog.__loaded)||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}p||(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",p.onerror=function(){p=null},(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r));var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],Object.defineProperty(u,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e}}),Object.defineProperty(u.people,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(){return u.toString(1)+".people (stub)"}}),o="init capture register register_once register_for_session unregister unregister_for_session getFeatureFlag getFeatureFlagResult isFeatureEnabled reloadFeatureFlags updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures on onFeatureFlags identify setPersonProperties reset resetGroups captureException opt_out_capturing opt_in_capturing",n=0;n<o.split(" ").length;n++)g(u,o.split(" ")[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
+  posthog.init(token, {
+    api_host: apiHost,
+    defaults: "2026-08-30",
+    capture_pageview: false,
+    capture_pageleave: true,
+    capture_performance: { web_vitals: true },
+    autocapture: false,
+    opt_out_capturing_by_default: true,
+    loaded: function (client) {
+      let choice = null;
+      try { choice = localStorage.getItem("combinze_analytics_consent_v1"); } catch (error) {}
+      if (choice === "granted") {
+        client.opt_in_capturing({ captureEventName: false });
+        client.capture("$pageview");
+      } else {
+        client.opt_out_capturing();
+      }
+    }
+  });
 })();
 </script>
 <style>
@@ -1289,6 +1309,14 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
  .mobile-chat-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
  .mobile-chat-actions button{min-height:36px;padding:7px 8px;border:1px solid #30394c;border-radius:9px;background:#1a2232;color:#dce3f2;font-size:11px;font-weight:650}
 }
+
+.analytics-consent{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:60;width:min(720px,calc(100% - 32px));margin:0 auto;padding:16px 18px;border:1px solid rgba(161,139,255,.45);border-radius:16px;background:rgba(16,21,34,.98);box-shadow:0 18px 60px rgba(0,0,0,.52);backdrop-filter:blur(18px);color:var(--text)}
+.analytics-consent[hidden]{display:none!important}
+.analytics-consent h2{margin:0 0 7px;font-size:15px;font-weight:800}
+.analytics-consent p{margin:0;color:#c2cce0;font-size:12px;line-height:1.55}
+.analytics-consent-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:13px}
+.analytics-consent-actions button{min-height:38px;padding:8px 13px;border:1px solid var(--line);border-radius:10px;background:#1a2335;color:var(--text);font-size:12px;font-weight:750;cursor:pointer}
+.analytics-consent-actions button.primary{background:linear-gradient(110deg,#8166d9,#467fc4);border-color:transparent}
 </style>
 <script type="application/ld+json">
 {
@@ -1375,6 +1403,14 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
   </section>
  </main>
 </div>
+<section class="analytics-consent" id="analyticsConsentBanner" role="dialog" aria-labelledby="analyticsConsentTitle" aria-describedby="analyticsConsentDescription" hidden>
+ <h2 id="analyticsConsentTitle">Optional analytics</h2>
+ <p id="analyticsConsentDescription">Combinze can send PostHog page visits, performance measurements, and a small set of feature-use counts. If you are signed in, events may be linked to your Combinze account ID. These events are designed not to include chat text or attachment contents. Analytics stays off unless you choose to allow it. You can change your choice later in Settings.</p>
+ <div class="analytics-consent-actions">
+  <button type="button" class="primary" id="analyticsAllowButton">Allow optional analytics</button>
+  <button type="button" id="analyticsDenyButton">No thanks</button>
+ </div>
+</section>
 <div class="feature-modal" id="featureModal" hidden><section class="feature-card" role="dialog" aria-modal="true" aria-labelledby="featureTitle"><div class="feature-head"><h2 id="featureTitle">Workspace</h2><button class="feature-close" id="featureClose" type="button" aria-label="Close">×</button></div><div class="feature-content" id="featureContent"></div></section></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -1384,10 +1420,49 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 const SUPABASE_URL="https://xijmhboevhtjqlirdsoc.supabase.co";
 const SUPABASE_KEY="sb_publishable_gIJWfjFpcTjwjDSmKiy3-Q_zqsMbJA-";
 const authClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage}});
+const ANALYTICS_CONSENT_KEY = "combinze_analytics_consent_v1";
+function getAnalyticsConsent() {
+  try { return localStorage.getItem(ANALYTICS_CONSENT_KEY) || "pending"; }
+  catch (error) { return "denied"; }
+}
+async function setAnalyticsConsent(choice) {
+  if (choice !== "granted" && choice !== "denied") return;
+  try {
+    localStorage.setItem(ANALYTICS_CONSENT_KEY, choice);
+  } catch (error) {
+    choice = "denied";
+  }
+  const banner = document.getElementById("analyticsConsentBanner");
+  if (banner) banner.hidden = true;
+  if (!window.posthog || !window.COMBINZE_ANALYTICS_AVAILABLE) return;
+  if (choice === "granted") {
+    window.posthog.opt_in_capturing({ captureEventName: false });
+    try {
+      const { data } = await authClient.auth.getSession();
+      if (data.session?.user?.id) window.posthog.identify(data.session.user.id);
+      window.posthog.capture("$pageview");
+    } catch (error) {
+      window.posthog.capture("$pageview");
+    }
+  } else {
+    window.posthog.opt_out_capturing();
+    window.posthog.reset();
+  }
+}
+if (window.COMBINZE_ANALYTICS_AVAILABLE) {
+  const banner = document.getElementById("analyticsConsentBanner");
+  if (banner && getAnalyticsConsent() === "pending") banner.hidden = false;
+  document.getElementById("analyticsAllowButton")?.addEventListener("click", () => { void setAnalyticsConsent("granted"); });
+  document.getElementById("analyticsDenyButton")?.addEventListener("click", () => { void setAnalyticsConsent("denied"); });
+}
 if (window.posthog) {
   authClient.auth.onAuthStateChange((event, session) => {
-    if ((event === "INITIAL_SESSION" || event === "SIGNED_IN") && session?.user?.id) window.posthog.identify(session.user.id);
-    else if (event === "SIGNED_OUT") window.posthog.reset();
+    if ((event === "INITIAL_SESSION" || event === "SIGNED_IN") &&
+        session?.user?.id && getAnalyticsConsent() === "granted") {
+      window.posthog.identify(session.user.id);
+    } else if (event === "SIGNED_OUT") {
+      window.posthog.reset();
+    }
   });
 }
 const rememberedAccounts=document.getElementById("rememberedAccounts"),rememberedAccountList=document.getElementById("rememberedAccountList");const introScreen=document.getElementById("introScreen");function openAuth(mode="login"){introScreen.hidden=true;authScreen.hidden=false;setAuthMode(mode);document.getElementById("authEmail").focus();}document.getElementById("introGetStarted").addEventListener("click",()=>openAuth("login"));document.getElementById("introSignIn").addEventListener("click",()=>openAuth("login"));const authPasswordField=document.getElementById("authPassword"),togglePasswordVisibility=document.getElementById("togglePasswordVisibility");togglePasswordVisibility.addEventListener("click",()=>{const showing=authPasswordField.type==="password";authPasswordField.type=showing?"text":"password";togglePasswordVisibility.innerHTML=showing?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 002.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0112 5c6.4 0 10 7 10 7a15.8 15.8 0 01-3.1 3.8"/><path d="M6.2 6.2C3.5 8.1 2 12 2 12s3.6 7 10 7a10.8 10.8 0 004-.8"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';togglePasswordVisibility.setAttribute("aria-label",showing?"Hide password":"Show password");togglePasswordVisibility.setAttribute("aria-pressed",String(showing));});const rememberedAccountsKey="combinze_recent_accounts_v2";function getRememberedAccounts(){try{const v=JSON.parse(localStorage.getItem(rememberedAccountsKey)||"[]");return Array.isArray(v)?v.filter(x=>typeof x==="string"&&/^[a-z0-9_]{3,20}$|^[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(x)).slice(0,5):[]}catch(e){return []}}function rememberAccount(identifier){if(!identifier)return;const list=[identifier,...getRememberedAccounts().filter(x=>x.toLowerCase()!==identifier.toLowerCase())].slice(0,5);localStorage.setItem(rememberedAccountsKey,JSON.stringify(list));renderRememberedAccounts()}function renderRememberedAccounts(){const list=getRememberedAccounts();rememberedAccounts.hidden=!list.length;rememberedAccountList.replaceChildren();list.forEach(email=>{const button=document.createElement("button");button.type="button";button.className="remembered-account";button.textContent=email;button.addEventListener("click",()=>{document.getElementById("authEmail").value=email;document.getElementById("authPassword").focus();authError.textContent=""});rememberedAccountList.appendChild(button)})}const authScreen=document.getElementById("authScreen"),authForm=document.getElementById("authForm"),authHeading=document.getElementById("authHeading"),authSub=document.getElementById("authSub"),authSubmit=document.getElementById("authSubmit"),authError=document.getElementById("authError");
@@ -2001,6 +2076,14 @@ function openFeature(view){
    row("Usage and limits","AI requests are protected by short-term limits",{label:"Details",run:()=>note("Chat: 60 requests per minute per IP and signed-in account. Images: 12 per minute per IP and signed-in account. These are not daily or monthly spending budgets.")});
    row("Safety & wellbeing","Use Combinze thoughtfully",{label:"Info",run:()=>note("Combinze is an AI tool. Check important information and take breaks when you need them.")});
    row("Security and login","Managed by Supabase Auth",{label:"Info",run:()=>note("Supabase handles sign-in. Signed-in session tokens are checked by the Combinze AI router.")});
+   if (window.COMBINZE_ANALYTICS_AVAILABLE) {
+    const consent = getAnalyticsConsent();
+    const enabled = consent === "granted";
+    row("Optional analytics", enabled ? "Enabled on this browser. You can turn it off any time." : "Off by default on this browser. You can enable it any time.", {
+     label: enabled ? "Turn off" : "Turn on",
+     run: () => { void setAnalyticsConsent(enabled ? "denied" : "granted"); openFeature("settings"); }
+    });
+   }
    row("Storage","Local browser storage",{label:"Check",run:async()=>{let detail="Chats are saved in this browser on this device.";try{if(navigator.storage?.estimate){const x=await navigator.storage.estimate(),used=Number(x.usage||0);detail+=" Approximate site storage used: "+(used<1048576?Math.round(used/1024)+" KB":(used/1048576).toFixed(1)+" MB")+". This includes all site data.";}}catch(e){}note(detail)}});
    row("Data controls","Export or clear this browser's chats",{label:"Open",run:()=>openFeature("dataControls")});
    note("Signed-in conversation text syncs through the private Cloud Library. Guest chats stay local.");
