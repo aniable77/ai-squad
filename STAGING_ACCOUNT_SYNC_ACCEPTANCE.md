@@ -239,3 +239,18 @@ This is a read-only deployment/configuration check. No Cloudflare Pages deployme
 ### Remaining owner-managed OAuth prerequisite
 
 The current stable staging origin and the exact callback information documented above are ready for the responsible operator to configure in the staging-only Google OAuth client and staging Supabase Auth settings. Provider configuration and two disposable identities are still not independently verified. Do not use production OAuth credentials or create test accounts in the production project.
+
+
+### Fresh staging data and signup endpoint check — 2026-12-21
+
+A direct read-only count against the isolated staging Supabase project returned:
+- Auth users: 0
+- conversations: 0
+- projects: 0
+- squad_memories: 0
+- admin_members: 0
+- app_control: 1 (the emergency-status row)
+
+The only deployed staging Edge Function is `username-signup` version 6, ACTIVE, with `verify_jwt=false`; its code performs the explicit beta-pause response before any Auth Admin create-user call. This is consistent with no staging username/password users being created. It is not a check of the Google OAuth provider configuration, and it does not create or authorize test accounts.
+
+**Conclusion:** Do not claim real two-account acceptance. It remains blocked on responsible-operator Google OAuth configuration and two controlled disposable staging identities.
