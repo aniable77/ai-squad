@@ -16,6 +16,7 @@ function nextUtcReset(){const n=new Date();return new Date(Date.UTC(n.getUTCFull
 async function usageIdentity(ip,userId){if(userId)return "user:"+userId;const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ip||"unknown"));return "guest:"+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("")}
 async function getDailyUsage(env,key){const day=utcDay();const row=await env.USAGE_DB.prepare("SELECT COUNT(*) AS used FROM account_daily_messages WHERE account_key=? AND usage_day=?").bind(key,day).first();return {used:Number(row?.used||0),limit:DAILY_MESSAGE_LIMIT,resetAt:nextUtcReset()}}
 async function reserveDailyMessage(env,key,requestId,day=utcDay()){const now=Date.now(),windowStart=now-30*60*1000;await env.USAGE_DB.prepare("INSERT OR IGNORE INTO account_daily_messages(account_key,usage_day,request_id,created_at,call_count) SELECT ?,?,?,?,0 WHERE (SELECT COUNT(*) FROM account_daily_messages WHERE account_key=? AND usage_day=?) < ? OR EXISTS(SELECT 1 FROM account_daily_messages WHERE account_key=? AND usage_day=? AND request_id=? AND call_count < 12 AND created_at >= ?)").bind(key,day,requestId,now,key,day,DAILY_MESSAGE_LIMIT,key,day,requestId,windowStart).run();const accepted=await env.USAGE_DB.prepare("UPDATE account_daily_messages SET call_count=call_count+1 WHERE account_key=? AND usage_day=? AND request_id=? AND call_count < 12 AND created_at >= ? RETURNING call_count").bind(key,day,requestId,windowStart).first();const row=await env.USAGE_DB.prepare("SELECT COUNT(*) AS used FROM account_daily_messages WHERE account_key=? AND usage_day=?").bind(key,day).first();return {allowed:!!accepted,used:Number(row?.used||0),limit:DAILY_MESSAGE_LIMIT,resetAt:nextUtcReset()}}
+const RECENT_AUTH_METHODS=new Set(["password","oauth","otp","totp","sso/saml","magiclink","oauth_provider/authorization_code"]);
 function accountDeletionAuthTime(token,verifiedUserId){
   try{
     const payloadPart=token.split(".")[1];
@@ -39,7 +40,7 @@ function accountDeletionAuthTime(token,verifiedUserId){
         if(!entry||typeof entry.method!=="string")continue;
         // Only documented interactive authentication methods count as fresh.
         // Exclude recovery, signup, invitation, and session-maintenance events.
-        if(!new Set(["password","oauth","otp","totp","sso/saml","magiclink","oauth_provider/authorization_code"]).has(entry.method))continue;
+        if(!RECENT_AUTH_METHODS.has(entry.method))continue;
         const timestamp=Number(entry.timestamp);
         if(Number.isFinite(timestamp)&&timestamp>0)timestamps.push(timestamp);
       }
