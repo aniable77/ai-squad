@@ -42,6 +42,12 @@ button:disabled{opacity:.55;cursor:not-allowed}
  button,a.btn{min-height:42px;padding:10px 12px}
  .notice{font-size:12px;padding:12px}
 }
+.feedback-list{display:grid;gap:10px;margin-top:12px}
+.feedback-item{min-width:0;border:1px solid var(--line);border-radius:12px;padding:14px;background:#ffffff05}
+.feedback-item-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.feedback-item-category{font-size:12px;font-weight:800;letter-spacing:.06em;color:#d5c8ff}
+.feedback-item-meta{font-size:11px;color:var(--muted)}
+.feedback-message{margin:10px 0 0;color:var(--text);font-size:13px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
 </style>
@@ -117,6 +123,15 @@ button:disabled{opacity:.55;cursor:not-allowed}
 </div>
 <div class="notice" id="productAnalyticsNote">Aggregate event counts only. PostHog receives no chat prompts, message text, or personal details through these metrics.</div>
 </section>
+<section class="card" style="margin-top:14px" id="feedbackInbox" aria-labelledby="feedbackInboxTitle">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+<h2 id="feedbackInboxTitle">FEEDBACK INBOX · MOST RECENT 50</h2>
+<button id="refreshFeedback" type="button">Refresh inbox</button>
+</div>
+<div id="feedbackInboxStatus" class="muted" role="status" aria-live="polite">Loading recent feedback…</div>
+<div id="feedbackRows" class="feedback-list" aria-labelledby="feedbackInboxTitle"></div>
+<div class="muted" style="margin-top:12px">Feedback is visible only to authorized admins. Treat submitted messages as private and do not repost them publicly.</div>
+</section>
 <div class="notice" id="notice"></div>
 </section>
 <div id="denied" class="hidden card"><h2>Access unavailable</h2><p class="muted" id="deniedText">This account is not authorized.</p></div>
@@ -179,7 +194,7 @@ async function load(){
  document.getElementById("limits").textContent=result.services.chatRateLimit&&result.services.imageRateLimit?"Active":"Incomplete";
  document.getElementById("notice").textContent=result.notice;
  if(result.usage){document.getElementById("costToday").textContent="$"+Number(result.usage.estimatedUsd||0).toFixed(4);document.getElementById("chatToday").textContent=result.usage.chatRequests||0;document.getElementById("imageToday").textContent=result.usage.imageRequests||0;document.getElementById("blockedToday").textContent=result.usage.blockedRequests||0;document.getElementById("dailyBudget").value=Number(result.usage.dailyLimitUsd||1).toFixed(2)}
- state.textContent="Admin access verified.";dash.classList.remove("hidden");await Promise.all([loadShutdown(),loadAnalytics(),loadProductAnalytics()]);
+ state.textContent="Admin access verified.";dash.classList.remove("hidden");await Promise.all([loadShutdown(),loadAnalytics(),loadProductAnalytics(),loadFeedback()]);
  }catch(e){state.textContent="Could not reach the admin service. Try again.";denied.classList.remove("hidden");document.getElementById("deniedText").textContent="The admin service could not be reached."}
 }
 async function loadProductAnalytics(){
@@ -206,6 +221,38 @@ async function loadProductAnalytics(){
   body.replaceChildren();const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=7;td.className="muted";td.style.padding="12px";td.textContent="Product analytics unavailable until the secure PostHog connection is configured.";tr.append(td);body.append(tr);
  }
 }
+async function loadFeedback(){
+ const status=document.getElementById("feedbackInboxStatus"),body=document.getElementById("feedbackRows");
+ status.textContent="Loading recent feedback…";body.replaceChildren();
+ try{
+  const response=await fetch(ROUTER+"/admin/feedback",{headers:{Authorization:"Bearer "+currentSession.access_token}});
+  const result=await response.json();
+  if(!response.ok)throw new Error(result.error||"Could not load the feedback inbox.");
+  const items=Array.isArray(result.feedback)?result.feedback:[];
+  if(!items.length){
+   const empty=document.createElement("p");empty.className="muted";empty.textContent="No feedback submissions yet.";body.append(empty);
+   status.textContent="Inbox is up to date.";return;
+  }
+  for(const item of items){
+   const card=document.createElement("article");card.className="feedback-item";
+   const head=document.createElement("div");head.className="feedback-item-head";
+   const category=document.createElement("strong");category.className="feedback-item-category";category.textContent=String(item.category||"general").toUpperCase();
+   const rating=document.createElement("span");rating.className="feedback-item-meta";
+   const score=Number(item.rating);rating.textContent="Rating: "+(Number.isInteger(score)&&score>=1&&score<=5?score:"—")+"/5";
+   const created=document.createElement("time");created.className="feedback-item-meta";
+   const seconds=Number(item.created_at),date=Number.isFinite(seconds)?new Date(seconds*1000):null;
+   if(date&&!Number.isNaN(date.getTime())){created.dateTime=date.toISOString();created.textContent=date.toLocaleString()}else{created.textContent="Date unavailable"}
+   head.append(category,rating,created);
+   const message=document.createElement("p");message.className="feedback-message";message.textContent=String(item.message||"");
+   card.append(head,message);body.append(card);
+  }
+  status.textContent="Showing "+items.length+" of the most recent 50 submissions.";
+ }catch(error){
+  status.textContent=error?.message||"The feedback inbox is temporarily unavailable.";
+  const retry=document.createElement("p");retry.className="muted";retry.textContent="Use Refresh inbox to try again.";
+  body.append(retry);
+ }
+}
 async function loadAnalytics(){
  const note=document.getElementById("analyticsNote"),body=document.getElementById("analyticsRows");
  try{
@@ -225,6 +272,7 @@ async function loadAnalytics(){
  }catch(e){note.textContent="Analytics could not load: "+e.message;body.replaceChildren();const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=7;td.className="muted";td.style.padding="12px";td.textContent="Analytics unavailable.";tr.append(td);body.append(tr)}
 }
 document.getElementById("refresh").addEventListener("click",load);
+document.getElementById("refreshFeedback").addEventListener("click",loadFeedback);
 load();
 </script>
 </body>
