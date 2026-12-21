@@ -452,11 +452,11 @@ test("rejects recovery, signup, invitation, unknown, and maintenance AMR methods
   }
 });
 
-test("accepts the documented OAuth authorization-code AMR method", async () => {
+test("accepts the documented SAML AMR method", async () => {
   const h = createHarness({ lastSignInAt: new Date((now() - 3600) * 1000).toISOString() });
   try {
     const { response, payload } = await h.request("/account/delete", {
-      token: jwtWithoutAuthTime(now(), "oauth_provider/authorization_code")
+      token: jwtWithoutAuthTime(now(), "sso/saml")
     });
     assert.equal(response.status, 200);
     assert.equal(payload.success, true);
