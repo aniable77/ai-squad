@@ -12,8 +12,19 @@ const SUPABASE_URL = "https://dkpxnlfzmpbszodjfljl.supabase.co";
 const PUBLISHABLE_KEY = "test-staging-publishable";
 const SERVICE_KEY = "test-staging-service-role";
 const now = () => Math.floor(Date.now() / 1000);
+const SESSION_ID = "a905e2c1-65c7-44eb-85b8-d1132b8a109a";
 const jwt = (authTime = now()) => {
-  const payload = Buffer.from(JSON.stringify({ sub: USER_ID, auth_time: authTime })).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({
+    sub: USER_ID, session_id: SESSION_ID, auth_time: authTime,
+    amr: [{ method: "password", timestamp: authTime }]
+  })).toString("base64url");
+  return "header." + payload + ".signature";
+};
+const jwtWithoutAuthTime = (authTime = now(), method = "password") => {
+  const payload = Buffer.from(JSON.stringify({
+    sub: USER_ID, session_id: SESSION_ID, iat: now(),
+    amr: [{ method, timestamp: authTime }]
+  })).toString("base64url");
   return "header." + payload + ".signature";
 };
 
@@ -228,11 +239,10 @@ test("requires a valid bearer session and fresh authentication", async () => {
   } finally { h.restore(); }
 });
 
-test("uses server-verified last_sign_in_at when Supabase JWT omits auth_time", async () => {
-  const h = createHarness();
+test("uses session-scoped AMR timestamp when Supabase JWT omits auth_time", async () => {
+  const h = createHarness({ lastSignInAt: new Date((now() - 3600) * 1000).toISOString() });
   try {
-    const token = "header." + Buffer.from(JSON.stringify({ sub: USER_ID })).toString("base64url") + ".signature";
-    const { response, payload } = await h.request("/account/delete", { token });
+    const { response, payload } = await h.request("/account/delete", { token: jwtWithoutAuthTime() });
     assert.equal(response.status, 200);
     assert.equal(payload.success, true);
     assert.equal(h.cleanup.length, 3);
@@ -240,11 +250,20 @@ test("uses server-verified last_sign_in_at when Supabase JWT omits auth_time", a
   } finally { h.restore(); }
 });
 
-test("rejects stale server-verified last_sign_in_at when JWT omits auth_time", async () => {
-  const h = createHarness({ lastSignInAt: new Date((now() - 301) * 1000).toISOString() });
+test("rejects stale session AMR even when another sign-in made last_sign_in_at recent", async () => {
+  const h = createHarness({ lastSignInAt: new Date(now() * 1000).toISOString() });
   try {
-    const token = "header." + Buffer.from(JSON.stringify({ sub: USER_ID })).toString("base64url") + ".signature";
-    const { response } = await h.request("/account/delete", { token });
+    const { response } = await h.request("/account/delete", { token: jwtWithoutAuthTime(now() - 301) });
+    assert.equal(response.status, 428);
+    assert.equal(h.cleanup.length, 0);
+    assert.equal(h.calls.some(x => x.method === "DELETE"), false);
+  } finally { h.restore(); }
+});
+
+test("does not treat token_refresh or a recent JWT iat as fresh authentication", async () => {
+  const h = createHarness({ lastSignInAt: new Date(now() * 1000).toISOString() });
+  try {
+    const { response } = await h.request("/account/delete", { token: jwtWithoutAuthTime(now(), "token_refresh") });
     assert.equal(response.status, 428);
     assert.equal(h.cleanup.length, 0);
     assert.equal(h.calls.some(x => x.method === "DELETE"), false);
