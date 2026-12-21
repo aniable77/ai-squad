@@ -80,3 +80,37 @@ This read-only recheck supplements the source-code snapshot above:
 - Current project health has warnings for no authorized URLs configured and no reverse proxy detected. The sampled pageview host is `aniable77.github.io`; domain ownership must be confirmed by the operator before adding it to the authorized URL allowlist.
 
 Revisit consent basis, access controls, retention, GeoIP, and any other live project settings with the responsible operator and qualified privacy reviewer. This note reports observed configuration, not a legal conclusion or retention promise.
+
+
+## Analytics privacy settings recheck — 2026-12-21
+
+A read-only PostHog project-settings inspection was performed against the Combinze project (project ID 772685). No project settings were changed.
+
+Observed settings:
+- Project ingestion host: `https://us.i.posthog.com`.
+- Authorized app URL list (`app_urls`): empty. The sampled event host is `aniable77.github.io`, but the operator must confirm ownership and approve the exact authorized URL before adding it.
+- IP anonymization (`anonymize_ips`): false. PostHog event schemas include GeoIP-derived city, region, and country properties. Do not describe analytics as anonymous or IP-anonymized.
+- Console-log capture project setting: enabled. Session recording is currently disabled (`session_recording_opt_in=false`), and the frontend source does not enable session replay. Have the operator/privacy reviewer decide whether console-log capture is needed; the data-minimizing default is to turn it off.
+- Performance capture project setting: enabled. The frontend SDK captures pageviews, page leaves, and Web Vitals only.
+- Session recording: disabled. No session replay configuration or recording start call is present in the frontend source.
+- An internal/test cohort filter is configured (cohort ID 766034). The read response did not include a definitive value for whether test-account exclusion is selected by default; verify it in the PostHog project UI.
+- The frontend identifies authenticated people by Supabase user UUID and resets the analytics identity on sign-out. Reviewed custom events are login method, specialist count, attachment-present boolean, Maker-mode boolean, and image-generation-requested. Prompt text, chat contents, attachment bytes, passwords, and email addresses are not included in those custom event properties.
+- Automatic DOM autocapture remains disabled in the frontend SDK.
+
+### Ingestion configuration change in draft PR #186
+
+The checked-in HTML no longer hard-codes the regional PostHog host. GitHub Pages build now expects:
+- `POSTHOG_PROJECT_TOKEN` from the existing GitHub Actions secret.
+- `POSTHOG_API_HOST` from a GitHub Actions repository variable, using the exact host returned by the active PostHog project (`https://us.i.posthog.com`).
+
+The frontend initializes PostHog only if both values are present and the host is a valid HTTPS hostname. Missing configuration fails closed and disables analytics instead of silently sending to a hard-coded host. A new CI privacy validator checks the guard, build-time injection, no-autocapture/no-session-recording settings in source, identity reset, and metadata-only custom events.
+
+The `POSTHOG_API_HOST` repository variable has not been independently verified as configured. Until an authorized operator sets it to the exact active project's ingestion host and confirms the authorized Pages URL, the next Pages build will intentionally leave PostHog inactive. No PostHog project setting, GitHub secret, GitHub variable, or production Pages deployment was modified in this review.
+
+### Operator/privacy review still required
+
+1. Confirm ownership of `https://aniable77.github.io` and add it to PostHog's authorized app URL allowlist.
+2. Decide whether to enable IP anonymization. The current setting is false and GeoIP enrichment is present.
+3. Disable console-log capture unless a documented requirement exists. Session recording is currently off.
+4. Verify that cohort 766034 is excluded by default in reports.
+5. Confirm a suitable consent/disclosure basis and retention/deletion requirements for the intended teen/everyone-first audience.
