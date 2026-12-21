@@ -407,9 +407,10 @@ if (html.includes("Maker Pro")) {
 
 
 if (/id="supportForm"|id="customAmount"|data-amount=|Preview contribution/i.test(supportHtml) ||
-    !/No contributions, subscriptions, or paid upgrades are being accepted during this beta/.test(supportHtml) ||
+    !/Optional support contributions are planned/.test(supportHtml) ||
+    !/payment processing is not connected yet/.test(supportHtml) ||
     !/Report a bug or suggest an idea/.test(supportHtml)) {
-  throw new Error("Support page must remain a feedback-first beta page with no pretend payment controls");
+  throw new Error("Support page must describe planned contributions honestly and keep nonfunctional payment controls out of the beta");
 }
 
 if (!/id="accountRecoveryNotice"/.test(html) ||
