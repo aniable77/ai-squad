@@ -275,6 +275,29 @@ try {
     assert.equal(analyticsInitial.events, 0, "No analytics event may be sent before a choice.");
     assert.equal(analyticsInitial.captureCalls, 0, "No capture call may be queued before consent.");
 
+    const sanitizedUrlProperties = await page.evaluate(() => {
+      const beforeSend = window.__posthogMockState.config.before_send;
+      const event = {
+        event: "$pageview",
+        properties: {
+          "$current_url": "https://combinze.example/ai-squad/?code=oauth-secret&state=state-secret#access_token=fragment-secret",
+          "$initial_current_url": "https://combinze.example/ai-squad/?refresh_token=refresh-secret",
+          "$session_entry_url": "https://combinze.example/ai-squad/?access_token=access-secret",
+          "$referrer": "https://auth.example.test/callback?code=provider-secret",
+          custom_test_property: "preserved"
+        }
+      };
+      return beforeSend(event).properties;
+    });
+    for (const key of ["$current_url", "$initial_current_url", "$session_entry_url", "$referrer"]) {
+      assert.equal(new URL(sanitizedUrlProperties[key]).search, "", key + " must not retain query parameters.");
+      assert.equal(new URL(sanitizedUrlProperties[key]).hash, "", key + " must not retain URL fragments.");
+    }
+    assert.equal(new URL(sanitizedUrlProperties["$current_url"]).pathname, "/ai-squad/",
+      "URL redaction must preserve the useful page path.");
+    assert.equal(sanitizedUrlProperties.custom_test_property, "preserved",
+      "URL redaction must preserve unrelated reviewed event properties.");
+
     await page.locator("#analyticsDenyButton").click();
     await page.locator("#analyticsConsentBanner").waitFor({ state: "hidden" });
     const analyticsDeclined = await page.evaluate(() => ({
