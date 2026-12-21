@@ -368,3 +368,8 @@ PR #186's source now has the server-side pause guard, and `scripts/validate-sign
 ### Staging verification of the signup pause — 2026-12-21
 
 The branch's `username-signup` source was deployed to the empty `combinze-staging` Supabase project as Edge Function version 1. Read-back confirmed the function is ACTIVE, the `USERNAME_SIGNUPS_ENABLED = false` constant is present, and the 403 pause guard appears before the Auth Admin create-user call. This validates the deployed staging source and deployment artifact, but not an HTTP invocation: the runtime used for this session could not resolve the staging Supabase hostname for the final POST probe. No Auth users were created, and production version 3 was not changed.
+
+
+## CI status for reviewed beta draft — 2026-12-21 20:38 UTC
+
+PR #186 head `d815b10762a65cf42b7d642ad7958bda2ac258b0` is still a draft and both its Frontend validation run `50893679519` and Browser smoke run `50893679581` completed successfully. The validation workflow includes the new least-privilege Supabase SQL validator and server-side username-signup pause validator. The browser test still uses mocked Worker/Supabase responses and is not a real OAuth or cloud-sync acceptance test. These CI results do not remediate either production finding: production table grants still allow TRUNCATE, and production `username-signup` version 3 lacks the new early-return pause guard. No production changes were made.
