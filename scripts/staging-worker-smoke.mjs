@@ -95,6 +95,26 @@ const contextResultSummary = {
   reply: String(contextResult.body.reply).trim().slice(0, 180)
 };
 
+const imageResult = await request("/image", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    prompt: "A simple friendly flat illustration of four colorful geometric shapes arranged like a small team, plain light background, no words, no logos."
+  })
+});
+assert.equal(
+  imageResult.response.status,
+  200,
+  "The staging image route must complete real Workers AI image generation. Response: " +
+    JSON.stringify(imageResult.body).slice(0, 500)
+);
+assert.equal(typeof imageResult.body.image, "string", "The image provider must return a data URL.");
+assert.ok(
+  imageResult.body.image.startsWith("data:image/jpeg;charset=utf-8;base64,") &&
+    imageResult.body.image.length > 1000,
+  "The image provider must return a non-empty encoded image."
+);
+
 const usageAfter = await request("/usage");
 assert.equal(usageAfter.response.status, 200, "Usage endpoint must remain healthy after inference.");
 assert.ok(
@@ -105,9 +125,10 @@ assert.ok(
 console.log(JSON.stringify({
   status: "passed",
   target: "isolated staging Worker",
-  checks: ["router health", "staging D1 daily-usage read", "four real specialist greetings", "one latest-message context regression", "post-inference usage read"],
+  checks: ["router health", "staging D1 daily-usage read", "four real specialist greetings", "one latest-message context regression", "real Workers AI image generation", "post-inference usage read"],
   greetingResults,
   contextResultSummary,
+  imageDataUrlCharacters: imageResult.body.image.length,
   usageBefore: usageBefore.body.used,
   usageAfter: usageAfter.body.used
 }, null, 2));
