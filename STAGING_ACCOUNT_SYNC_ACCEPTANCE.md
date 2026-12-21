@@ -320,3 +320,16 @@ The hosted browser smoke script now includes a second isolated browser context t
 This probe distinguishes a configured provider/redirect from a disabled or broken provider, without handling OAuth secrets or authenticating a test identity. The code is committed in the current draft branch. **It has not yet been executed by GitHub Actions**; the GitHub connection did not return a new workflow run/status for the latest generated commit. Do not treat this probe as passed until a run of the updated script completes.
 
 The separate two-account acceptance still requires the responsible operator to configure the staging OAuth client and provide two controlled disposable identities. No credentials or personal accounts are requested in this test.
+
+### First live OAuth redirect probe result — 2026-12-21
+
+The first hosted Chromium run with the credential-free Google redirect probe failed at the expected handoff boundary (workflow [50929889412](https://github.com/aniable77/ai-squad/actions/runs/50929889412)):
+
+- The app sent a GET request to the staging project's `/auth/v1/authorize` endpoint with provider=google, the app's staging `redirect_to`, and prompt=select_account.
+- The staging Auth endpoint returned HTTP 400.
+- It did not provide a redirect to `accounts.google.com`.
+- No production Supabase/Worker/Pages request was reported; no Google credentials were entered; no user or session was created.
+
+This proves the hosted staging app can initiate the OAuth request, but the staging Auth service rejects it before Google. This result does not yet distinguish a disabled/unconfigured Google provider from a rejected staging redirect or another Auth configuration error.
+
+A follow-up diagnostic browser test records only the Auth response status, redirect host, error code/message, and query-parameter names (no credentials or tokens) so the exact reason can be identified. That follow-up is committed in the current PR branch and its hosted run is pending. Keep Google sign-in, two-account sync, and real RLS acceptance as release blockers until the staging provider and redirect pass, followed by the two-identity acceptance procedure.
