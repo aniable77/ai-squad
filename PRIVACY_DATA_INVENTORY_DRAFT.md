@@ -114,3 +114,36 @@ The `POSTHOG_API_HOST` repository variable has not been independently verified a
 3. Disable console-log capture unless a documented requirement exists. Session recording is currently off.
 4. Verify that cohort 766034 is excluded by default in reports.
 5. Confirm a suitable consent/disclosure basis and retention/deletion requirements for the intended teen/everyone-first audience.
+
+
+## PostHog project settings refresh — 2026-12-21
+
+A further read-only `project-get` and cohort readback was completed for Combinze project 772685. This supplements, rather than replaces, the earlier checks. No PostHog settings, cohort membership, GitHub secrets/variables, or production deployments were changed.
+
+The current project response reports:
+- `app_urls` is still empty.
+- `anonymize_ips=false`; GeoIP-derived location fields may therefore be present in analytics.
+- `capture_console_log_opt_in=true`; project-level console-log capture remains enabled.
+- `capture_performance_opt_in=true`; performance capture remains enabled.
+- `session_recording_opt_in=false`; session recording remains disabled. The configured session-recording retention period is `30d`, which is not evidence that recordings are currently being collected.
+- `test_account_filters` still contains cohort 766034 with operator `not_in`.
+- `revenue_analytics_config.filter_test_accounts=false` and `marketing_analytics_config.filter_test_accounts=false`. These product-specific settings do not currently enable test-account filtering in Revenue Analytics or Marketing Analytics.
+- `is_ai_data_processing_approved=true` remains set. This is one PostHog approval flag only; it is not a substitute for the separate privacy, disclosure, retention, or operator review.
+- `access_control=false` is returned by the project API. The practical project-member access policy should be reviewed in the PostHog UI; this flag alone is not enough to infer who can see the project's data.
+
+The cohort readback confirms:
+- Cohort 766034 is named **Internal / Test users** and dynamically matches people whose person property `$internal_or_test_user` is `true`.
+- The cohort's latest available calculation is dated 2026-12-21 and its count is **0**. The configured exclusion therefore currently matches no people.
+
+The source review on this PR branch also confirms that the browser SDK fails closed when either the build-time token or host is missing/invalid, disables DOM autocapture, does not enable session recording, and limits custom analytics events to the reviewed metadata properties. The Pages build reads the project token from a GitHub Actions secret and the regional host from a repository variable. The values of those GitHub settings were not exposed by the read-only repository interface, so their live configuration remains unverified.
+
+### Required decisions before enabling or relying on production analytics
+
+1. A responsible adult/operator must confirm the exact production origin and ownership before adding an authorized URL.
+2. Decide whether to enable IP anonymization and disable console-log capture unless a documented need justifies retaining it.
+3. Add only approved internal/test identities to the cohort; do not guess identities. Then verify cohort population and the project-wide test-account default in the PostHog UI.
+4. Enable test-account filtering in Revenue Analytics and Marketing Analytics only if those products are used and the operator approves.
+5. Review PostHog project-member access, consent/disclosure, data retention, and deletion obligations with the responsible adult/operator and qualified privacy reviewer.
+6. Verify that the intended GitHub Actions secret and repository variable are configured without exposing their values, then use a controlled production pageview check only after authorization.
+
+These are open operator/privacy gates, not completed configuration changes. Analytics must not be described as anonymous, fully privacy-approved, or verified to be live merely from these settings.
