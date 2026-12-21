@@ -50,7 +50,20 @@ for (const file of PUBLIC_FILES) {
   const destination = resolve(output, file);
   mkdirSync(dirname(destination), { recursive: true });
   if (!HTML_FILES.has(file)) {
-    copyFileSync(source, destination);
+    if (file === "sw.js") {
+      const serviceWorker = readFileSync(source, "utf8");
+      const productionCache = 'const CACHE="combinze-shell-v31";';
+      if (!serviceWorker.includes(productionCache)) {
+        throw new Error("Expected production service-worker cache version was not found.");
+      }
+      const stagingServiceWorker = serviceWorker.replace(
+        productionCache,
+        'const CACHE="combinze-staging-shell-v31";'
+      );
+      writeFileSync(destination, stagingServiceWorker, "utf8");
+    } else {
+      copyFileSync(source, destination);
+    }
     continue;
   }
 
@@ -59,6 +72,14 @@ for (const file of PUBLIC_FILES) {
     .replaceAll(PRODUCTION_SUPABASE_URL, supabaseUrl)
     .replaceAll(PRODUCTION_SUPABASE_KEY, supabaseKey)
     .replaceAll(PRODUCTION_WORKER_URL, workerUrl);
+
+  html = html.replace(/<title>([\\s\\S]*?)<\\/title>/i, (_match, title) =>
+    "<title>[STAGING] " + title + "</title>"
+  );
+  html = html.replace(
+    /<meta\\s+name=["']apple-mobile-web-app-title["'][^>]*>/i,
+    '<meta name="apple-mobile-web-app-title" content="Combinze Staging">'
+  );
 
   if (html.includes(PRODUCTION_SUPABASE_URL) ||
       html.includes(PRODUCTION_SUPABASE_KEY) ||
