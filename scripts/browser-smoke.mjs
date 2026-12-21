@@ -1765,38 +1765,30 @@ try {
       localStorage.setItem("combinze_ai_squad_chats_v2_" + userId, JSON.stringify([chat]));
       localStorage.setItem("combinze_projects_" + userId, JSON.stringify([project]));
       localStorage.setItem("combinze_squad_memory_" + userId, JSON.stringify([
-        { id: "account-a-private-memory", text: "Private note for account A", source: "user-approved" }
+        { id: "33333333-3333-4333-8333-333333333333", text: "Private note for account A", source: "user-approved" }
       ]));
     }, { userId: mockLoginUser.id, chat: accountAChat, project: accountAProject });
 
-    // Update the same in-memory account scope the app uses, not just
-    // localStorage. A background sync then merges this cache instead of
-    // overwriting a hand-written fixture with an older in-memory snapshot.
+    // Wait for both initial cloud reads to finish before seeding the fixture;
+    // otherwise a successful empty response could overwrite this local cache.
     await loginPage.waitForFunction(
-      ({ userId }) => typeof accountStorageId !== "undefined" && accountStorageId === userId,
-      { userId: mockLoginUser.id },
+      () => document.getElementById("cloudSyncStatus")?.textContent?.startsWith("Cloud synced"),
+      null,
       { timeout: 15000 }
     );
-    await loginPage.evaluate(async ({ userId, chat, project }) => {
-      if (squadMemoryLoadTask) await squadMemoryLoadTask;
-      if (squadMemorySyncTask) await squadMemorySyncTask;
-      if (accountStorageId !== userId) throw new Error("Account A is not the active storage scope");
-      chats = [chat];
-      projects = [project];
-      persist();
-      persistProjects();
-      writeSquadMemory([
-        { id: "account-a-private-memory", text: "Private note for account A", source: "user-approved" }
-      ]);
-      if (cloudSyncTimer) {
-        clearTimeout(cloudSyncTimer);
-        cloudSyncTimer = null;
-      }
-      await syncSquadMemoryToCloud();
-      await syncCloudLibrary();
-      await syncCloudProjects();
+    await loginPage.locator("#menuBtn").click();
+    await loginPage.locator('[data-view="projects"]').click();
+    await loginPage.locator("#featureContent .feature-note")
+      .filter({ hasText: "Cloud synced" })
+      .waitFor({ state: "visible", timeout: 15000 });
+    await loginPage.locator("#featureClose").click();
+    await loginPage.evaluate(({ userId, chat, project }) => {
+      localStorage.setItem("combinze_ai_squad_chats_v2_" + userId, JSON.stringify([chat]));
+      localStorage.setItem("combinze_projects_" + userId, JSON.stringify([project]));
+      localStorage.setItem("combinze_squad_memory_" + userId, JSON.stringify([
+        { id: "33333333-3333-4333-8333-333333333333", text: "Private note for account A", source: "user-approved" }
+      ]));
     }, { userId: mockLoginUser.id, chat: accountAChat, project: accountAProject });
-    await loginPage.waitForFunction(() => !cloudSyncBusy && !projectSyncBusy, { timeout: 15000 });
 
     await loginPage.locator("#menuBtn").click();
     await loginPage.locator('[data-view="settings"]').click();
