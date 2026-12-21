@@ -56,14 +56,17 @@ if (denialReset < 0 || denialOptOut < 0 || denialReset > denialOptOut) {
   fail("withdrawing consent must reset identity first, then persist the opt-out choice");
 }
 const signedOutStart = html.indexOf('} else if (event === "SIGNED_OUT") {');
-const signedOutEnd = html.indexOf("\n    }", signedOutStart);
+const signedOutEnd = html.indexOf("\n});", signedOutStart);
 const signedOutHandler = signedOutStart >= 0 && signedOutEnd > signedOutStart
   ? html.slice(signedOutStart, signedOutEnd)
   : "";
-if (!signedOutHandler.includes("window.posthog.reset()") ||
-    !signedOutHandler.includes('getAnalyticsConsent() === "granted"') ||
-    !signedOutHandler.includes("window.posthog.opt_in_capturing({ captureEventName: false })") ||
-    !signedOutHandler.includes("window.posthog.opt_out_capturing()")) {
+const signOutReset = signedOutHandler.indexOf("window.posthog.reset()");
+const signOutOptIn = signedOutHandler.indexOf("window.posthog.opt_in_capturing({ captureEventName: false })");
+const signOutOptOut = signedOutHandler.indexOf("window.posthog.opt_out_capturing()");
+if (signOutReset < 0 ||
+    !signedOutHandler.includes("const savedConsent = getAnalyticsConsent()") ||
+    !signedOutHandler.includes('savedConsent === "granted"') ||
+    signOutOptIn < signOutReset || signOutOptOut < signOutReset) {
   fail("sign-out must reset identity and then reapply the saved analytics consent choice");
 }
 const urlSanitizerStart = html.indexOf("before_send: function (event)");
@@ -90,6 +93,14 @@ if (!html.includes("let analyticsConsentRuntimeOverride = null;") ||
     !html.includes("localStorage.removeItem(ANALYTICS_CONSENT_KEY)")) {
   fail("consent must fail closed if storage cannot persist a denial or reads an invalid value");
 }
+const lazyInitStart = html.indexOf("window.combinzeInitPostHog = function ()");
+const lazyConsentGuard = html.indexOf('window.combinzeGetAnalyticsConsent() !== "granted"', lazyInitStart);
+const lazyScriptInsert = html.indexOf("p.src=s.api_host", lazyInitStart);
+if (lazyInitStart < 0 || lazyConsentGuard < 0 || lazyScriptInsert < 0 || lazyConsentGuard > lazyScriptInsert ||
+    !html.includes("window.combinzeInitPostHog?.();")) {
+  fail("the PostHog SDK script must load only after an explicit saved analytics grant");
+}
+
 if (!html.includes("opt_out_capturing_by_default: true") ||
     !html.includes("opt_out_persistence_by_default: true") ||
     !html.includes("advanced_disable_flags: true") ||
