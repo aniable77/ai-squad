@@ -618,7 +618,7 @@ test("accepts only explicitly approved interactive AMR methods", async () => {
   const h = harness({ lastSignInAt: new Date((now() - 3600) * 1000).toISOString() });
   try {
     const { response, payload } = await h.run({
-      authToken: tokenWithoutAuthTime(now(), "oauth_provider/authorization_code")
+      authToken: tokenWithoutAuthTime(now(), "sso/saml")
     });
     assert.equal(response.status, 200);
     assert.equal(payload.deleted, true);
