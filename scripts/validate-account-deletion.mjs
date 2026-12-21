@@ -86,6 +86,7 @@ const requiredWorkerTests = [
   "does not treat token_refresh or a recent JWT iat as fresh authentication",
   "accepts only explicitly approved interactive AMR methods",
   "accepts a recent session-scoped OAuth AMR timestamp when auth_time is omitted",
+  "rejects string-typed auth_time and AMR timestamps",
   "rejects recovery, signup, invitation, unknown, and maintenance AMR methods",
   "requires the verified user's matching session_id claim",
   "rejects a session token whose sub differs from the Supabase-verified user",
@@ -118,7 +119,8 @@ for (const testName of [
   "rejects a session-bound timestamp when the JWT subject differs from the verified user",
   "rejects recovery, signup, invitation, unknown, and maintenance AMR methods",
   "accepts the documented SAML AMR method",
-  "stops before cleanup when Supabase rejects the bearer session"
+  "stops before cleanup when Supabase rejects the bearer session",
+  "rejects string-typed auth_time and AMR timestamps"
 ]) {
   assert.ok(stagingWorkerTests.includes(testName), "Staging account-deletion regression test missing: " + testName);
 }
