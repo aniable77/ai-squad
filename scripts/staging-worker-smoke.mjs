@@ -31,24 +31,69 @@ assert.equal(usageBefore.response.status, 200, "Staging daily usage endpoint mus
 assert.ok(Number.isFinite(usageBefore.body.used), "Usage response must include a numeric used count.");
 assert.ok(Number.isFinite(usageBefore.body.limit), "Usage response must include a numeric daily limit.");
 
-const inference = await request("/chat", {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({
-    agent: "thinker",
-    message: "In one short sentence, explain what the Thinker specialist is designed to do.",
-    dailyMessageId: randomUUID()
-  })
-});
-assert.equal(
-  inference.response.status,
-  200,
-  "The staging chat route must complete a real Workers AI request. Response: " +
-    JSON.stringify(inference.body).slice(0, 600)
-);
-assert.equal(inference.body.agent, "thinker", "The Worker must preserve the requested specialist.");
-assert.equal(typeof inference.body.reply, "string", "The provider must return a text reply.");
-assert.ok(inference.body.reply.trim().length >= 12, "The provider reply must not be empty or trivial.");
+const specialists = ["thinker", "creator", "researcher", "builder"];
+const oldIntroContext = [
+  "USER: What do the Combinze assistants do?",
+  "ASSISTANT: Combinze has four specialists: Thinker, Creator, Researcher, and Builder. They help with reasoning, original ideas, factual investigation, and practical implementation."
+].join("\n");
+
+const greetingResults = [];
+for (const agent of specialists) {
+  const result = await request("/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      agent,
+      context: oldIntroContext,
+      message: "Hey again.",
+      dailyMessageId: randomUUID()
+    })
+  });
+  assert.equal(
+    result.response.status,
+    200,
+    agent + " staging greeting must complete real Workers AI inference. Response: " +
+      JSON.stringify(result.body).slice(0, 500)
+  );
+  assert.equal(result.body.agent, agent, agent + " response must preserve specialist routing.");
+  assert.equal(typeof result.body.reply, "string", agent + " must return a text reply.");
+  const reply = result.body.reply.trim();
+  assert.ok(reply.length > 0, agent + " greeting must not be empty.");
+  assert.ok(reply.split(/\s+/).length <= 16, agent + " greeting should stay brief.");
+  assert.doesNotMatch(
+    reply,
+    /\b(Thinker|Creator|Researcher|Builder)\b|I am (the )?(Thinker|Creator|Researcher|Builder)|I specialize in/i,
+    agent + " must not repeat the team introduction in response to a greeting."
+  );
+  greetingResults.push({ agent, replyCharacters: reply.length, words: reply.split(/\s+/).length });
+}
+
+const contextResults = [];
+for (const agent of specialists) {
+  const result = await request("/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      agent,
+      context: oldIntroContext + "\nUSER: Tell me what the four specialists do.",
+      message: "What is 9 times 9? Answer directly in one sentence.",
+      dailyMessageId: randomUUID()
+    })
+  });
+  assert.equal(
+    result.response.status,
+    200,
+    agent + " latest-message regression must complete real inference. Response: " +
+      JSON.stringify(result.body).slice(0, 500)
+  );
+  assert.equal(result.body.agent, agent, agent + " context test must preserve specialist routing.");
+  assert.match(
+    String(result.body.reply || ""),
+    /\b81\b|eighty[- ]one/i,
+    agent + " must answer the latest math question instead of repeating old conversation context."
+  );
+  contextResults.push({ agent, reply: String(result.body.reply).trim().slice(0, 180) });
+}
 
 const usageAfter = await request("/usage");
 assert.equal(usageAfter.response.status, 200, "Usage endpoint must remain healthy after inference.");
@@ -60,9 +105,9 @@ assert.ok(
 console.log(JSON.stringify({
   status: "passed",
   target: "isolated staging Worker",
-  checks: ["router health", "staging D1 daily-usage read", "real Workers AI chat inference", "post-inference usage read"],
-  specialist: inference.body.agent,
-  replyCharacters: inference.body.reply.trim().length,
+  checks: ["router health", "staging D1 daily-usage read", "four real specialist greetings", "four latest-message context regressions", "post-inference usage read"],
+  greetingResults,
+  contextResults,
   usageBefore: usageBefore.body.used,
   usageAfter: usageAfter.body.used
 }, null, 2));
