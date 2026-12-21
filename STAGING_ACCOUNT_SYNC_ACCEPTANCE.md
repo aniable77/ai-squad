@@ -173,3 +173,12 @@ The previous OAuth blocker is now reduced to the owner-managed OAuth setup and a
 5. Create two disposable staging identities and run the two-account/cross-device synchronization and RLS ownership tests in Sections A–D above.
 
 Until those steps are completed, guest mode and static page delivery are accepted, but Google sign-in, cross-device cloud sync, and two-user RLS acceptance remain open. No Auth users have been created in staging yet.
+
+
+## Hosted staging guest-browser check passed — 2026-12-21
+
+The hosted staging browser acceptance run [50909468875](https://github.com/aniable77/ai-squad/actions/runs/50909468875) passed using Chromium against `https://combinze-staging.pages.dev`.
+
+The browser completed Get Started → guest mode, showed the app workspace and composer, and reported `innerWidth=390` and `documentWidth=390` on the 390px mobile viewport. It performed a browser-side fetch to the dedicated staging Worker's `/usage` route and received HTTP 200 with numeric counters. It made zero requests to production Pages/Supabase/Worker hosts and logged zero uncaught page errors.
+
+This verifies hosted staging delivery and guest-mode browser operation. It is not a Google OAuth acceptance and does not test real signed-in cloud sync or row-level access between two Auth users.
