@@ -50,7 +50,7 @@ jobs:
           }
           console.log("Staging Worker health passed: isolated Supabase, secret binding, D1, and rate limiter are configured.");
 
-          const base = endpoint.replace(/\\/health$/, "");
+          const base = endpoint.slice(0, endpoint.lastIndexOf("/health"));
           const requests = [
             { label: "foreign origin", origin: "https://attacker.invalid", confirmation: "DELETE MY ACCOUNT", expected: 403 },
             { label: "wrong confirmation", origin: "https://aniable77.github.io", confirmation: "NOT THE CONFIRMATION", expected: 400 },
