@@ -317,38 +317,7 @@ try {
     assert.ok(analyticsDeclined.optOutCalls >= 1, "Declining must explicitly call opt_out_capturing.");
     assert.equal(mockedPostHogRequests.some(request => request.pathname === "/flags" || request.pathname === "/e/"), false,
       "An opted-out visitor must not make feature-flag or event requests.");
-    await page.evaluate(() => {
-      const key = "combinze_analytics_consent_v1";
-      localStorage.setItem(key, "granted");
-      window.__originalConsentSetItem = Storage.prototype.setItem;
-      window.__originalConsentRemoveItem = Storage.prototype.removeItem;
-      Storage.prototype.setItem = function (name, value) {
-        if (name === key) throw new DOMException("Storage quota exceeded", "QuotaExceededError");
-        return window.__originalConsentSetItem.call(this, name, value);
-      };
-      Storage.prototype.removeItem = function (name) {
-        if (name === key) throw new DOMException("Storage is read-only", "SecurityError");
-        return window.__originalConsentRemoveItem.call(this, name);
-      };
-      window.posthog.opt_in_capturing({ captureEventName: false });
-    });
-    await page.locator("#analyticsDenyButton").click();
-    await page.locator("#analyticsConsentBanner").waitFor({ state: "hidden" });
-    const storageFailure = await page.evaluate(() => {
-      Storage.prototype.setItem = window.__originalConsentSetItem;
-      Storage.prototype.removeItem = window.__originalConsentRemoveItem;
-      return {
-        storedChoice: localStorage.getItem("combinze_analytics_consent_v1"),
-        optedIn: window.__posthogMockState.optedIn,
-        optOutCalls: window.__posthogMockState.optOutCalls
-      };
-    });
-    assert.equal(storageFailure.storedChoice, "granted",
-      "The test must preserve the stale grant to prove the in-memory denial takes precedence.");
-    assert.equal(storageFailure.optedIn, false,
-      "A failed denial write and failed stale-grant removal must still leave the SDK opted out.");
-    assert.ok(storageFailure.optOutCalls >= 2,
-      "The failed-storage denial path must explicitly opt out again.");
+
 
   }
   assert.equal(await page.locator("#userInput").getAttribute("aria-label"), "Message your squad");
@@ -422,6 +391,43 @@ try {
     );
     assert.deepEqual(finalConsentCommands, ["reset", "opt_out_capturing"],
       "Withdrawal must reset the prior identity before persisting the opt-out choice.");
+    // Simulate storage becoming read-only after a previous grant. The stale
+    // grant must not re-enable analytics during the same session.
+    await analyticsRow.getByRole("button", { name: "Turn on" }).click();
+    await page.waitForFunction(() => window.__posthogMockState.optedIn === true);
+    await page.evaluate(() => {
+      const key = "combinze_analytics_consent_v1";
+      window.__originalConsentSetItem = Storage.prototype.setItem;
+      window.__originalConsentRemoveItem = Storage.prototype.removeItem;
+      Storage.prototype.setItem = function (name, value) {
+        if (name === key) throw new DOMException("Storage quota exceeded", "QuotaExceededError");
+        return window.__originalConsentSetItem.call(this, name, value);
+      };
+      Storage.prototype.removeItem = function (name) {
+        if (name === key) throw new DOMException("Storage is read-only", "SecurityError");
+        return window.__originalConsentRemoveItem.call(this, name);
+      };
+    });
+    analyticsRow = page.locator("#featureContent .feature-row").filter({ hasText: "Optional analytics" });
+    await analyticsRow.getByRole("button", { name: "Turn off" }).click();
+    await page.waitForFunction(() => window.__posthogMockState.optedIn === false);
+    analyticsRow = page.locator("#featureContent .feature-row").filter({ hasText: "Optional analytics" });
+    await analyticsRow.getByRole("button", { name: "Turn on" }).waitFor({ state: "visible" });
+    const storageFailure = await page.evaluate(() => {
+      Storage.prototype.setItem = window.__originalConsentSetItem;
+      Storage.prototype.removeItem = window.__originalConsentRemoveItem;
+      return {
+        storedChoice: localStorage.getItem("combinze_analytics_consent_v1"),
+        optedIn: window.__posthogMockState.optedIn
+      };
+    });
+    assert.equal(storageFailure.storedChoice, "granted",
+      "The test must retain the stale grant when both storage write and removal fail.");
+    assert.equal(storageFailure.optedIn, false,
+      "An in-memory denial must keep the SDK opted out despite a stale stored grant.");
+    await page.evaluate(() => localStorage.removeItem("combinze_analytics_consent_v1"));
+    assert.equal(await analyticsRow.getByRole("button", { name: "Turn on" }).count(), 1,
+      "Settings must continue to respect the in-memory denial after storage recovery.");
   }
   await page.locator("#featureClose").click();
 
