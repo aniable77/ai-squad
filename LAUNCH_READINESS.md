@@ -1509,3 +1509,33 @@ Staging currently reports the intended least-privilege table grants and narrowed
 **NO-GO remains in effect.** Production table/sequence grants and `postgres` default privileges remain unresolved. The exact production migration and post-migration query sequence must be authorized by the responsible adult/operator. Staging Google OAuth, two disposable identities, cross-device sync, and adversarial two-user RLS acceptance remain open. PostHog operator settings, audience/consent and retention decisions, and qualified Privacy/Terms review remain open. Billing remains inactive and is not needed for the free-first beta.
 
 No production SQL, migration, table grant, sequence grant, PostHog setting, OAuth configuration, Pages/Worker deployment, payment configuration, or user data was changed during this verification.
+
+
+## Latest database ACL and migration-history reconciliation — 2026-12-21
+
+This section supersedes earlier statements that the managed `supabase_admin` default ACL is an active production blocker and earlier descriptions that omitted the `MAINTAIN` grants. It is read-only evidence; no production SQL was run.
+
+**Fresh production effective-grant matrix:**
+- `authenticated` has SELECT/INSERT/UPDATE/DELETE plus TRUNCATE/REFERENCES/TRIGGER/MAINTAIN on `public.conversations` and `public.projects`.
+- Both `anon` and `authenticated` have SELECT/INSERT/UPDATE/DELETE plus TRUNCATE/REFERENCES/TRIGGER/MAINTAIN on `public.squad_memories`.
+- `anon` has SELECT only plus MAINTAIN on `public.app_control`; `authenticated` has SELECT/UPDATE plus MAINTAIN there.
+- `authenticated` has SELECT only on `public.admin_members`; `anon` has no direct grant.
+- Neither `anon` nor `authenticated` has direct privileges on `public.username_signup_attempts`.
+- Both client roles still have USAGE/SELECT/UPDATE on `public.username_signup_attempts_id_seq`.
+- All six tables are `postgres`-owned and RLS-enabled. Existing row policies remain owner-scoped and unchanged.
+
+The extra TRUNCATE/REFERENCES/TRIGGER/MAINTAIN grants are SQL-level privileges and do not prove that an anonymous visitor can invoke those operations through the normal Data API. They remain excessive privileges on client roles; in particular, RLS does not constrain TRUNCATE.
+
+**Staging comparison:** the table hardening migration has been applied to staging. Effective privileges for anon/authenticated show no TRUNCATE/REFERENCES/TRIGGER/MAINTAIN on the five app tables currently present. The signup-attempt table and sequence are absent from the staging schema, so there is no staging equivalent for the production sequence readback. Staging `postgres` default table/sequence ACLs are narrowed.
+
+**Migration consistency:** staging records sequence hardening version `20261221214126`; the repository file is now `20261221214126_harden_public_sequence_privileges.sql`, with SQL matching the staging `schema_migrations.statements` record. The previous mismatched `20261221214000` filename has been removed, and the static sequence validator points to the applied version. Production migration history still does not include either the table or sequence hardening migration.
+
+**Managed role:** the catalog ownership query found zero `supabase_admin`-owned public objects in both projects. Its managed default ACL is not a current object exposure; do not attempt role escalation or change that internal role. Treat it only as future extension-placement hygiene.
+
+### Exact-head status at time of this update
+
+- PR #186 remains open, draft, unmerged, and GitHub reports it mergeable; branch compare is 365 commits ahead and 0 behind `main`.
+- On current code head `7b534519792dedaca429c644418ef423c9411f57`, frontend validation passed [run 50919363840](https://github.com/aniable77/ai-squad/actions/runs/50919363840), and the isolated staging artifact passed [run 50919363879](https://github.com/aniable77/ai-squad/actions/runs/50919363879). Chromium browser smoke [run 50919363852](https://github.com/aniable77/ai-squad/actions/runs/50919363852) was still in progress when checked.
+- The static sequence-validator path was corrected after the earlier failure on the previous head; the next exact-head CI must confirm it passes.
+
+**Release decision remains NO-GO.** Production table/sequence grants and postgres-owned default privileges remain unresolved. The adult/operator must review and authorize production migrations, then verify grants and policies after application. Real staging Google OAuth, two-identity cross-device sync, and two-user RLS acceptance remain open. Privacy/legal sign-off remains open. No production migration, grant, OAuth, PostHog, deployment, payment, or user-data change was performed.
