@@ -333,3 +333,20 @@ The first hosted Chromium run with the credential-free Google redirect probe fai
 This proves the hosted staging app can initiate the OAuth request, but the staging Auth service rejects it before Google. This result does not yet distinguish a disabled/unconfigured Google provider from a rejected staging redirect or another Auth configuration error.
 
 A follow-up diagnostic browser test records only the Auth response status, redirect host, error code/message, and query-parameter names (no credentials or tokens) so the exact reason can be identified. That follow-up is committed in the current PR branch and its hosted run is pending. Keep Google sign-in, two-account sync, and real RLS acceptance as release blockers until the staging provider and redirect pass, followed by the two-identity acceptance procedure.
+
+### Confirmed Google provider-disabled finding — 2026-12-21
+
+The follow-up diagnostic hosted Chromium run confirmed the exact Auth error (workflow [50930141674](https://github.com/aniable77/ai-squad/actions/runs/50930141674)):
+
+- The staging app requested `GET https://dkpxnlfzmpbszodjfljl.supabase.co/auth/v1/authorize?provider=google...`.
+- Supabase Auth returned HTTP 400 with the response message: `Unsupported provider: provider is not enabled`.
+- The browser remained on the staging Supabase Auth host; no redirect to Google occurred.
+- No Google client ID or client secret was sent to the browser; no sign-in, consent, session, or Auth user was created.
+
+**Root cause confirmed: Google is disabled in the staging Supabase Auth provider configuration.** This is no longer just an unknown redirect/client setting. The next corrective action belongs in the staging Supabase dashboard: the responsible operator must enable the Google provider with a dedicated staging-only OAuth Web client, save its Client ID and Secret in the staging Auth provider settings, and ensure the exact redirect/site URL values in the operator setup table above. Never enable Google in production as part of this staging fix.
+
+The connected Supabase tools available to this workflow do not provide Auth provider secret or URL-allowlist configuration management, so no credential-bearing change was attempted. The Google OAuth configuration remains a manual operator prerequisite.
+
+The hosted browser test now retains the failure diagnostics while exposing no tokens or secrets. Once the operator enables Google in staging, the same smoke must reach `accounts.google.com` and assert the callback URI before the two controlled identities are used. Until then, Google sign-in and the two-account cloud-sync / RLS acceptance remain blocked.
+
+This finding supersedes the earlier statement that the connected tooling could not establish whether Google was enabled: the hosted request itself now confirms the provider is disabled.
