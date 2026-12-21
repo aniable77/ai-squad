@@ -637,3 +637,16 @@ test("rejects recovery, signup, invitation, unknown, and maintenance AMR methods
     } finally { h.restore(); }
   }
 });
+
+ 
+test("accepts a recent session-scoped OAuth AMR timestamp when auth_time is omitted", async () => {
+  const h = harness({ lastSignInAt: new Date((now() - 3600) * 1000).toISOString() });
+  try {
+    const { response, payload } = await h.run({
+      authToken: tokenWithoutAuthTime(now(), "oauth")
+    });
+    assert.equal(response.status, 200);
+    assert.equal(payload.deleted, true);
+    assert.equal(h.batchCalls, 1);
+  } finally { h.restore(); }
+});
