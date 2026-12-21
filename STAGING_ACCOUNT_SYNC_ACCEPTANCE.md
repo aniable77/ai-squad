@@ -350,3 +350,15 @@ The connected Supabase tools available to this workflow do not provide Auth prov
 The hosted browser test now retains the failure diagnostics while exposing no tokens or secrets. Once the operator enables Google in staging, the same smoke must reach `accounts.google.com` and assert the callback URI before the two controlled identities are used. Until then, Google sign-in and the two-account cloud-sync / RLS acceptance remain blocked.
 
 This finding supersedes the earlier statement that the connected tooling could not establish whether Google was enabled: the hosted request itself now confirms the provider is disabled.
+
+### Definitive Google-provider diagnostic — 2026-12-21
+
+The follow-up diagnostic run [50930141674](https://github.com/aniable77/ai-squad/actions/runs/50930141674) captured the staging Auth response body:
+
+- Request reached `https://dkpxnlfzmpbszodjfljl.supabase.co/auth/v1/authorize` with `provider=google`.
+- Auth returned HTTP 400 with `Unsupported provider: provider is not enabled`.
+- No redirect host was returned; Google was never contacted.
+- This is definitive evidence that **Google is disabled/not configured as an enabled external Auth provider in the staging Supabase project**. The general redirect allowlist and Google OAuth client callback still need checking after the provider is enabled; this probe does not validate them because Auth rejected the request first.
+- No account credentials were entered and no user/session was created. Production was not contacted.
+
+The next operator action is to enable Google in the staging Supabase Auth provider settings using a dedicated operator-owned Google OAuth Web client, and configure the exact callback URI documented above. Once the operator has confirmed the staging-only configuration is saved, rerun the hosted OAuth redirect probe. Only after that probe passes should two operator-controlled disposable identities be used for acceptance procedures A–D.
