@@ -663,3 +663,25 @@ A read-only production check found that RLS ownership policies were present but 
 The same privilege hardening was applied to the empty `combinze-staging` database and verified: anon has no privileges on the four app tables; authenticated keeps ordinary CRUD only on conversations/projects/squad_memories and SELECT only on admin_members; TRUNCATE is false for both roles; and postgres default privileges no longer grant to anon/authenticated. Existing RLS policies remain intact.
 
 PR #186 now contains the production migration and CI validator. The migration remains unapplied in production pending responsible-operator review and approval. Do not close the security checklist or approve beta launch until production grants and defaults are rechecked after the authorized migration and controlled two-user RLS tests pass.
+
+
+## Browser/device coverage and image-provider gap — 2026-12-21
+
+### Existing Playwright coverage reviewed
+
+The current Playwright browser-smoke suite is deliberately isolated: the deployed router and Supabase endpoints are intercepted so automated browser testing cannot spend real AI usage or touch account data.
+
+Coverage includes:
+- Phone viewport at 390 × 844 with touch emulation, including intro layout, sidebar, docked composer, specialist picker, visible-element overflow checks, mobile chat controls, and drawer rename/delete flows.
+- Additional phone/tablet viewport sizing checks and a separate 1440 × 900 desktop workspace check.
+- Guest-mode local chat lifecycle, reload persistence, feedback controls, All Four request orchestration (all eight first-round/peer-review calls intercepted), image-request validation and retry (mocked image payload), attachments, guest Squad Memory, Projects, Saved Prompts, export/import, and error-free page runtime.
+- Existing username/password login is tested with a mocked Supabase token response. Google sign-in visibility is checked, but the OAuth handoff is not completed. This does not replace real account/cloud-sync acceptance.
+
+### Image provider acceptance
+
+- The browser suite verifies only the client flow using a mocked image response.
+- The live Workers AI management API tool used for provider smoke tests explicitly does not support models returning images, video, or audio. The attempted direct Flux request was rejected by the tool before sending a model request.
+- Consequently, there is **no verified live image-generation result** from this round. Do not mark the Image Creator provider path complete based on mock browser tests or the text-model inference checks.
+- An approved isolated worker/browser path is still needed to exercise the real `/image` handler and verify response decoding, budget reservation/refund, rate limiting, and failure retry behavior.
+
+The current browser CI remains separate from live provider inference and real OAuth/cloud-sync acceptance.
