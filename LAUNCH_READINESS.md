@@ -695,3 +695,8 @@ The current browser CI remains separate from live provider inference and real OA
 - Billing PR #1 (`feature/monthly-billing`) remains open, draft, and unmerged. The subscription work is not a completed payment path. Optional supporter contributions are also not connected. The deployed router has no Stripe secret bindings, and the Support page does not collect payments.
 - Neither support contributions nor monthly subscriptions may be activated until the responsible adult/operator approves merchant ownership, product/pricing, tax, refunds, cancellation, webhook security, paid-feature entitlements, privacy disclosures, and complete test-mode acceptance.
 - PR #186 remains open, draft, unmerged, and undeployed. Final beta publication, production Supabase grant migration, live Worker prompt update, and payment activation remain separate operator-approved release decisions.
+
+
+## Additional release blocker — production username signup function — 2026-12-21
+
+Production still runs `username-signup` Edge Function version 3, whose deployed source has no server-side signup-pause guard. The draft branch now includes `USERNAME_SIGNUPS_ENABLED = false` and CI verifies the early return occurs before the privileged account-creation call. Because the production function has not been redeployed, the beta signup pause is currently enforced in the browser UI but not in the backend endpoint. Keep beta release blocked until an authorized operator deploys the reviewed function source and verifies the live version by reading it back. No production deployment occurred.
