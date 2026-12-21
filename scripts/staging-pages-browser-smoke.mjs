@@ -51,6 +51,7 @@ page.on("response", response => {
   if (response.url() === stagingWorker + "/usage") workerUsageResponses.push(response.status());
 });
 
+let googleOAuthRedirectVerified = false;
 try {
   const response = await page.goto(baseUrl + "/", { waitUntil: "domcontentloaded", timeout: 45000 });
   assert.ok(response && response.ok(), "Hosted staging page should return HTTP 200.");
@@ -126,6 +127,7 @@ try {
     );
     assert.deepEqual(oauthProductionRequests, [],
       "The staging OAuth flow must not contact production Supabase, Worker, or Pages hosts.");
+    googleOAuthRedirectVerified = true;
   } finally {
     await oauthPage.close();
   }
@@ -181,6 +183,7 @@ try {
     pagesOrigin: new URL(baseUrl).origin,
     viewport,
     guestMode: "entered successfully; device-local mode enabled",
+    googleOAuth: googleOAuthRedirectVerified ? "staging provider redirect and callback verified; no account login attempted" : "not verified",
     analytics: "disabled; no consent choice, SDK load, or PostHog network requests",
     stagingWorkerUsage: { status: directUsage.status, used: directUsage.body.used, limit: directUsage.body.limit },
     productionRequests: productionRequests.length,
