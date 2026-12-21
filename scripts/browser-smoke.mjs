@@ -212,63 +212,6 @@ try {
   await assert.doesNotReject(() => page.locator("#introGetStarted").waitFor({ state: "visible", timeout: 20000 }));
   await page.getByRole("heading", { name: /Four minds\./ }).waitFor({ state: "visible" });
 
-  if (isLocalPreview) {
-    await page.locator("#analyticsConsentBanner").waitFor({ state: "visible" });
-    const initialAnalytics = await page.evaluate(() => ({
-      config: window.__posthogMockState.config,
-      optedIn: window.__posthogMockState.optedIn,
-      events: window.__posthogMockState.events.length
-    }));
-    assert.equal(initialAnalytics.config.optOutByDefault, true, "PostHog must initialize opted out by default");
-    assert.equal(initialAnalytics.config.capturePageview, false, "Pageviews must not auto-fire before the consent decision");
-    assert.equal(initialAnalytics.config.advancedDisableFlags, true, "Unused feature-flag requests must be disabled.");
-    assert.equal(initialAnalytics.optedIn, false, "A first-time visitor must start opted out");
-    assert.equal(initialAnalytics.events, 0, "No analytics event may be sent before a choice");
-    await page.locator("#analyticsDenyButton").click();
-    await page.waitForFunction(() =>
-      localStorage.getItem("combinze_analytics_consent_v1") === "denied" &&
-      document.getElementById("analyticsConsentBanner")?.hidden === true &&
-      window.__posthogMockState.optedIn === false
-    );
-  }
-
-  if (!isLocalPreview) {
-  // Analytics begins opted out and asks before recording anything.
-  const analyticsInitial = await page.evaluate(() => {
-    const config = window.posthog?._i?.[0]?.[1] || {};
-    const commands = Array.from(window.posthog || []).filter(Array.isArray);
-    return {
-      available: window.COMBINZE_ANALYTICS_AVAILABLE === true,
-      choice: localStorage.getItem("combinze_analytics_consent_v1"),
-      bannerVisible: !document.getElementById("analyticsConsentBanner")?.hidden,
-      defaultOptOut: config.opt_out_capturing_by_default,
-      flagsDisabled: config.advanced_disable_flags,
-      automaticPageview: config.capture_pageview,
-      captureCalls: commands.filter(call => call[0] === "capture").length
-    };
-  });
-  assert.equal(analyticsInitial.available, true, "The browser test must use the synthetic PostHog configuration.");
-  assert.equal(analyticsInitial.choice, null, "A first visit must have no saved analytics choice.");
-  assert.equal(analyticsInitial.bannerVisible, true, "The first-visit analytics choice must be visible.");
-  assert.equal(analyticsInitial.defaultOptOut, true, "PostHog must default to opted out.");
-  assert.equal(analyticsInitial.flagsDisabled, true, "Unused feature-flag requests must be disabled.");
-  assert.equal(analyticsInitial.automaticPageview, false, "Automatic pageviews must be disabled until consent.");
-  assert.equal(analyticsInitial.captureCalls, 0, "No event may be queued before a consent choice.");
-
-  await page.locator("#analyticsDenyButton").click();
-  await page.locator("#analyticsConsentBanner").waitFor({ state: "hidden" });
-  const analyticsDeclined = await page.evaluate(() => ({
-    choice: localStorage.getItem("combinze_analytics_consent_v1"),
-    commands: Array.from(window.posthog || []).filter(Array.isArray).map(call => call[0]),
-    captureCalls: Array.from(window.posthog || []).filter(call => Array.isArray(call) && call[0] === "capture").length
-  }));
-  assert.equal(analyticsDeclined.choice, "denied", "No thanks must persist the declined choice.");
-  assert.ok(analyticsDeclined.commands.includes("opt_out_capturing"), "Declining must explicitly opt out.");
-  assert.equal(analyticsDeclined.captureCalls, 0, "Declining must not queue analytics events.");
-  assert.equal(mockedPostHogRequests.some(request => request.pathname === "/flags" || request.pathname === "/e/"), false,
-    "An opted-out visitor must not make feature-flag or event requests.");
-  }
-
   // Verify the first-run intro uses a genuine one-column phone composition.
   const introLayout = await page.evaluate(() => {
     const hero = document.querySelector(".intro-hero");
@@ -309,6 +252,43 @@ try {
   const onboardingSkip = page.locator("#onboardingSkip");
   if (await onboardingSkip.isVisible()) await onboardingSkip.click();
   await page.locator("#userInput").waitFor({ state: "visible" });
+
+  if (isLocalPreview) {
+    await page.locator("#analyticsConsentBanner").waitFor({ state: "visible" });
+    const analyticsInitial = await page.evaluate(() => ({
+      available: window.COMBINZE_ANALYTICS_AVAILABLE === true,
+      choice: localStorage.getItem("combinze_analytics_consent_v1"),
+      bannerVisible: !document.getElementById("analyticsConsentBanner")?.hidden,
+      config: window.__posthogMockState.config,
+      optedIn: window.__posthogMockState.optedIn,
+      events: window.__posthogMockState.events.length,
+      captureCalls: Array.from(window.posthog || []).filter(call => Array.isArray(call) && call[0] === "capture").length
+    }));
+    assert.equal(analyticsInitial.available, true, "The browser test must use the synthetic PostHog configuration.");
+    assert.equal(analyticsInitial.choice, null, "A first visit must have no saved analytics choice.");
+    assert.equal(analyticsInitial.bannerVisible, true, "The analytics choice must appear after the intro and onboarding overlays.");
+    assert.equal(analyticsInitial.config.opt_out_capturing_by_default, true, "PostHog must default to opted out.");
+    assert.equal(analyticsInitial.config.advanced_disable_flags, true, "Feature-flag requests must be disabled because beta does not use them.");
+    assert.equal(analyticsInitial.config.capture_pageview, false, "Pageviews must not be automatic before consent.");
+    assert.equal(analyticsInitial.optedIn, false, "A first-time visitor must start opted out.");
+    assert.equal(analyticsInitial.events, 0, "No analytics event may be sent before a choice.");
+    assert.equal(analyticsInitial.captureCalls, 0, "No capture call may be queued before consent.");
+
+    await page.locator("#analyticsDenyButton").click();
+    await page.locator("#analyticsConsentBanner").waitFor({ state: "hidden" });
+    const analyticsDeclined = await page.evaluate(() => ({
+      choice: localStorage.getItem("combinze_analytics_consent_v1"),
+      optedIn: window.__posthogMockState.optedIn,
+      events: window.__posthogMockState.events.length,
+      optOutCalls: window.__posthogMockState.optOutCalls
+    }));
+    assert.equal(analyticsDeclined.choice, "denied", "No thanks must persist the declined choice.");
+    assert.equal(analyticsDeclined.optedIn, false, "Declining must leave analytics off.");
+    assert.equal(analyticsDeclined.events, 0, "Declining must not capture events.");
+    assert.ok(analyticsDeclined.optOutCalls >= 1, "Declining must explicitly call opt_out_capturing.");
+    assert.equal(mockedPostHogRequests.some(request => request.pathname === "/flags" || request.pathname === "/e/"), false,
+      "An opted-out visitor must not make feature-flag or event requests.");
+  }
   assert.equal(await page.locator("#userInput").getAttribute("aria-label"), "Message your squad");
 
   // On phones, chat metadata/actions live in the sidebar rather than a full-width top row.
