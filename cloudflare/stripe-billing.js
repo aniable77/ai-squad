@@ -54,7 +54,7 @@ async function getUser(request, env) {
 }
 
 function randomIdentifierSuffix() {
-  const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
+  const alphabet = "abcdefghijklmnopqrstuvwxyz";
   const bytes = new Uint8Array(8);
   crypto.getRandomValues(bytes);
   return Array.from(bytes, value => alphabet[value % alphabet.length]).join("");
@@ -80,8 +80,9 @@ async function verifyStripeSignature(rawBody, signatureHeader, secret) {
   const parts = signatureHeader.split(",").map(x => x.split("="));
   const timestamp = parts.find(x => x[0] === "t")?.[1];
   const signatures = parts.filter(x => x[0] === "v1").map(x => x[1]);
-  if (!timestamp || !signatures.length ||
-      Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return false;
+  const timestampSeconds = Number(timestamp);
+  if (!timestamp || !/^\\d+$/.test(timestamp) || !Number.isSafeInteger(timestampSeconds) ||
+      Math.abs(Date.now() / 1000 - timestampSeconds) > 300 || !signatures.length) return false;
   const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey(
     "raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
@@ -139,8 +140,10 @@ export async function handleBillingRequest(request, env, url) {
   if (url.pathname === "/billing/checkout" && request.method === "POST") {
     const appBaseUrl = getAppBaseUrl(env);
     const supabaseUrl = getSupabaseBaseUrl(env);
-    if (!env.STRIPE_RESTRICTED_KEY || !env.STRIPE_PRICE_ID ||
-        !appBaseUrl || !supabaseUrl || !env.SUPABASE_PUBLISHABLE_KEY) {
+    if (typeof env.STRIPE_RESTRICTED_KEY !== "string" ||
+        !/^rk_(?:test|live)_/.test(env.STRIPE_RESTRICTED_KEY) ||
+        !env.STRIPE_PRICE_ID || !appBaseUrl || !supabaseUrl ||
+        !env.SUPABASE_PUBLISHABLE_KEY) {
       return billingJson({ error: "Monthly billing is not configured yet." }, 503);
     }
     const user = await getUser(request, env);
