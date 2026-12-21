@@ -473,3 +473,19 @@ test("stops before cleanup when Supabase rejects the bearer session", async () =
     assert.equal(h.calls.some(x => x.method === "DELETE"), false);
   } finally { h.restore(); }
 });
+
+test("rejects string-typed auth_time and AMR timestamps", async () => {
+  const h = createHarness();
+  try {
+    const payload = Buffer.from(JSON.stringify({
+      sub: USER_ID,
+      session_id: SESSION_ID,
+      auth_time: String(now()),
+      amr: [{ method: "oauth", timestamp: String(now()) }]
+    })).toString("base64url");
+    const { response } = await h.request("/account/delete", { token: "header." + payload + ".signature" });
+    assert.equal(response.status, 428);
+    assert.equal(h.cleanup.length, 0);
+    assert.equal(h.calls.some(x => x.method === "DELETE"), false);
+  } finally { h.restore(); }
+});
