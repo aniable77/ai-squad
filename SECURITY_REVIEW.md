@@ -506,3 +506,62 @@ The documented ownership query returned **zero `public` objects owned by `supaba
 - The **project `postgres` default ACL remains a separate live issue**. Production still has broad defaults for future postgres-owned tables and sequences, while staging's postgres defaults are already narrowed. This is controlled by the project's own migration and remains part of the production remediation gate.
 
 This correction supersedes earlier notes in this file that treated the `supabase_admin` default ACL itself as an outstanding managed-role support blocker. The direct production table and sequence findings described above remain unchanged; no production SQL or configuration was modified.
+
+
+## Exact production/staging privilege matrix and migration-version reconciliation — 2026-12-21
+
+This read-only checkpoint supersedes older table/sequence summaries above where more precise. No SQL was applied during this review.
+
+### Production effective grants
+
+All six application tables are owned by `postgres` and report RLS enabled. The fresh `has_table_privilege` matrix for `anon` and `authenticated` found:
+
+| Object | Role | Row-level privileges | Extra SQL-level privileges |
+|---|---|---|---|
+| `conversations` | `authenticated` | SELECT, INSERT, UPDATE, DELETE | TRUNCATE, REFERENCES, TRIGGER, MAINTAIN |
+| `projects` | `authenticated` | SELECT, INSERT, UPDATE, DELETE | TRUNCATE, REFERENCES, TRIGGER, MAINTAIN |
+| `squad_memories` | `anon` | SELECT, INSERT, UPDATE, DELETE | TRUNCATE, REFERENCES, TRIGGER, MAINTAIN |
+| `squad_memories` | `authenticated` | SELECT, INSERT, UPDATE, DELETE | TRUNCATE, REFERENCES, TRIGGER, MAINTAIN |
+| `app_control` | `anon` | SELECT | MAINTAIN |
+| `app_control` | `authenticated` | SELECT, UPDATE | MAINTAIN |
+| `admin_members` | `authenticated` | SELECT | none |
+| `username_signup_attempts` | `anon`, `authenticated` | none | none |
+
+The `anon` role has no direct table privileges on `conversations` or `projects`. The service-role grants are intentionally broad and are not client privileges.
+
+Production `public.username_signup_attempts_id_seq` also grants `USAGE`, `SELECT`, and `UPDATE` to both `anon` and `authenticated`. The table itself has no client grants.
+
+RLS policies remain enabled and preserve owner-scoped CRUD for conversations, projects, and Squad Memories, admin self-read on `admin_members`, and public emergency-status read/admin update on `app_control`. The signup-attempt table intentionally has no client policies and is service-role-only.
+
+**Interpretation:** `TRUNCATE`, `REFERENCES`, `TRIGGER`, and `MAINTAIN` are SQL-level grants; they are not ordinary PostgREST row CRUD operations. Supabase documents that these privileges require a SQL session, and the `anon`/`authenticated` API roles cannot directly connect as database users. This finding does not prove that an unauthenticated visitor can issue a TRUNCATE request through the normal Data API. It is nevertheless excessive privilege on client roles and must be removed as least-privilege defense-in-depth. RLS does not constrain SQL-level TRUNCATE.
+
+### Staging effective grants
+
+On the separate staging project:
+- `anon` and `authenticated` have no TRUNCATE, REFERENCES, TRIGGER, or MAINTAIN on any of the five current app tables.
+- `authenticated` has only SELECT/INSERT/UPDATE/DELETE on conversations, projects, and Squad Memories; `anon` has no direct privileges on those user-data tables.
+- `authenticated` has SELECT only on admin membership; `app_control` retains anon SELECT and authenticated SELECT/UPDATE.
+- Staging has no `username_signup_attempts` table or `username_signup_attempts_id_seq`, so it cannot directly verify the corresponding production object grants.
+- Staging's `postgres` default table and sequence ACLs no longer grant privileges to anon/authenticated.
+
+### Migration history now matches the repository
+
+The staging migration table records:
+- `20261221203113_harden_public_table_privileges`
+- `20261221214126_harden_public_sequence_privileges`
+
+The repository now contains matching files:
+- `supabase/migrations/20261221203113_harden_public_table_privileges.sql`
+- `supabase/migrations/20261221214126_harden_public_sequence_privileges.sql`
+
+The staging `schema_migrations.statements` record for sequence migration `20261221214126` was read directly and matches the SQL in the renamed repository file. The previous local filename `20261221214000_harden_public_sequence_privileges.sql` was removed, and `scripts/validate-supabase-sequences.mjs` now targets the exact applied migration version. This resolves the local/staging version mismatch; it does not apply either migration to production.
+
+Production migration history still contains neither hardening migration. Production `postgres` default table/sequence privileges remain broad for future objects. No production migration or grant change was made.
+
+### Managed-role ACL correction
+
+A catalog ownership query returned zero `public` objects owned by `supabase_admin` in both production and staging. Its managed default ACL is therefore not a current app-object exposure and is not an active release blocker on its own. Do not attempt to alter that managed role through project SQL, role membership, or `SET ROLE`. Keep it as a future extension-placement guardrail only.
+
+### Release consequence
+
+Production remains a hard release blocker until the responsible operator reviews and authorizes the postgres-owned table/sequence hardening migrations, applies them through the normal migration process, and repeats the effective-grant/RLS/default-ACL checks against production. Do not use production as a test environment. The staging results are evidence of the intended ACL outcome, not evidence that production is fixed.
