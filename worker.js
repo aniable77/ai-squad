@@ -35,6 +35,9 @@ async function accountDeletionUserKey(userId){
 async function handleAccountDeletion(request,env,origin){
   if(origin!=="https://aniable77.github.io")return json({error:"Origin not allowed"},403,origin);
   if(!env.USAGE_DB||typeof env.USAGE_DB.batch!=="function")return json({error:"Account deletion is temporarily unavailable."},503,origin);
+  const supabaseUrl=typeof env.SUPABASE_URL==="string"?env.SUPABASE_URL.replace(/\\/+$/,""):"";
+  const publishableKey=typeof env.SUPABASE_PUBLISHABLE_KEY==="string"?env.SUPABASE_PUBLISHABLE_KEY:"";
+  if(!/^https:\\/\\/[a-z0-9-]+\\.supabase\\.co$/i.test(supabaseUrl)||supabaseUrl.toLowerCase()==="https://xijmhboevhtjqlirdsoc.supabase.co"||!publishableKey)return json({error:"Account deletion is not configured for an isolated non-production Supabase project."},503,origin);
   const serviceKey=env.SUPABASE_SERVICE_ROLE_KEY;
   if(typeof serviceKey!=="string"||serviceKey.length<20)return json({error:"Account deletion is not configured yet."},503,origin);
   let body;
@@ -44,10 +47,9 @@ async function handleAccountDeletion(request,env,origin){
   const bearer=authorization.match(/^Bearer\s+([^\s]+)$/);
   if(!bearer)return json({error:"Sign in to delete your account."},401,origin);
   const token=bearer[1];
-  const supabaseUrl="https://xijmhboevhtjqlirdsoc.supabase.co";
   let user;
   try{
-    const verified=await fetch(supabaseUrl+"/auth/v1/user",{headers:{apikey:"sb_publishable_gIJWfjFpcTjwjDSmKiy3-Q_zqsMbJA-",Authorization:"Bearer "+token}});
+    const verified=await fetch(supabaseUrl+"/auth/v1/user",{headers:{apikey:publishableKey,Authorization:"Bearer "+token}});
     if(!verified.ok)return json({error:"Your sign-in session could not be verified."},401,origin);
     user=await verified.json();
     if(!user||typeof user.id!=="string"||!user.id)return json({error:"Your sign-in session could not be verified."},401,origin);
@@ -62,7 +64,7 @@ async function handleAccountDeletion(request,env,origin){
     if(!allowed.success)return json({error:"Please wait before trying account deletion again."},429,origin);
   }catch(e){console.error("Account deletion rate limit unavailable",e);return json({error:"Account deletion protection is temporarily unavailable."},503,origin);}
   try{
-    const membership=await fetch(supabaseUrl+"/rest/v1/admin_members?user_id=eq."+encodeURIComponent(user.id)+"&select=user_id",{headers:{apikey:"sb_publishable_gIJWfjFpcTjwjDSmKiy3-Q_zqsMbJA-",Authorization:"Bearer "+token}});
+    const membership=await fetch(supabaseUrl+"/rest/v1/admin_members?user_id=eq."+encodeURIComponent(user.id)+"&select=user_id",{headers:{apikey:publishableKey,Authorization:"Bearer "+token}});
     if(!membership.ok)return json({error:"Administrator status could not be verified. No account data was deleted."},503,origin);
     const adminRows=await membership.json();
     if(!Array.isArray(adminRows))return json({error:"Administrator status could not be verified. No account data was deleted."},503,origin);
