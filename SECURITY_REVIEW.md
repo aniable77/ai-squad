@@ -452,3 +452,40 @@ PR #186 now includes `supabase/migrations/20261221214000_harden_public_sequence_
 The migration was applied to the empty staging project. A temporary `public.combinze_sequence_privilege_probe` sequence was created and read back: anon USAGE/SELECT/UPDATE were all false; authenticated USAGE/SELECT/UPDATE were all false; service_role USAGE remained true. The probe sequence was then dropped. This proves the postgres-owned sequence default path and current-sequence revocation in staging.
 
 The internal `supabase_admin` sequence default ACL remains outside the project's migration privileges, just like its table default ACL. A staging attempt to alter that internal role's defaults is not authorized; do not elevate roles or attempt to modify Supabase-managed role privileges. For application-owned sequences, keep migrations under the postgres owner path and explicitly revoke default grants. Production is unchanged: `username_signup_attempts_id_seq` and both owner default ACLs still require the authorized production migration/platform resolution before beta approval.
+
+
+## Direct production-versus-staging privilege readback — 2026-12-21
+
+A further read-only SQL comparison used `has_table_privilege`, `has_sequence_privilege`, `pg_default_acl`, and table-owner metadata. No SQL mutation or migration was run.
+
+### Effective privileges on current application tables
+
+**Production (`xijmhboevhtjqlirdsoc`):**
+
+- `public.conversations` and `public.projects`: `authenticated` has `TRUNCATE` in addition to expected row CRUD; `anon` does not have `TRUNCATE`. Authenticated has INSERT/SELECT as expected, but TRUNCATE bypasses RLS and must be removed.
+- `public.squad_memories`: both `anon` and `authenticated` have SELECT, INSERT, UPDATE, DELETE, and TRUNCATE. This is the most severe current app-table grant finding.
+- `public.admin_members`: `authenticated` has SELECT only; `anon` has no direct table grant.
+- `public.app_control`: `anon` has SELECT; `authenticated` has SELECT/UPDATE. No client TRUNCATE, INSERT, DELETE, REFERENCES, or TRIGGER privileges were observed in this check.
+- `public.username_signup_attempts`: no direct table privilege was observed for `anon` or `authenticated`; its no-policy RLS state remains intentional for service-role access.
+
+**Staging (`dkpxnlfzmpbszodjfljl`):**
+
+- `conversations`, `projects`, and `squad_memories` are owned by `postgres`; `authenticated` has SELECT/INSERT/UPDATE/DELETE only; `anon` has no direct table grant; TRUNCATE/REFERENCES/TRIGGER are false for both client roles.
+- `admin_members` is authenticated SELECT only.
+- `app_control` permits anon SELECT and authenticated SELECT/UPDATE.
+- `username_signup_attempts` is absent from this staging snapshot, so staging does not currently provide an equivalent live table/sequence check for that rate-limit table.
+
+### Sequence ACL
+
+- Production has `public.username_signup_attempts_id_seq`; `anon` and `authenticated` both have USAGE, SELECT, and UPDATE.
+- The same sequence is absent in the current staging project, so do not claim its current-sequence revoke was directly verified by this latest comparison. A prior temporary staging probe was removed after testing the postgres-owned default path.
+
+### Default privileges for future objects
+
+- Production `postgres` default ACLs still grant broad table and sequence privileges to `anon` and `authenticated`; the project migration that revokes future postgres-owned defaults has not been applied in production.
+- Staging `postgres` default ACLs now show no anon/authenticated grants for tables or sequences; service-role defaults remain.
+- The `supabase_admin` default ACL still includes broad client table and sequence grants in **both** production and staging. This is a Supabase-managed internal owner; do not try to change its defaults through a project migration, `SET ROLE`, or privilege escalation. Obtain Supabase platform/operator resolution for that separate managed-role behavior.
+
+### Release consequence
+
+Production remains a hard security blocker. The prepared table/sequence migrations are present in PR #186 and have been applied only to staging. They have **not** been applied to production. Before beta authorization, the responsible adult/operator must coordinate the production grant remediation and the managed `supabase_admin` default-ACL resolution with Supabase, then repeat these exact effective-privilege and default-ACL queries against production and verify the least-privilege grants without breaking normal owner-scoped sync or signup rate limiting.
