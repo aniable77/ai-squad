@@ -100,48 +100,56 @@ try {
   const oauthPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
   try {
     const oauthProductionRequests = [];
-    const oauthFlowDiagnostics = [];
+    let oauthEndpointResult = null;
+    let resolveOAuthEndpoint;
+    const oauthEndpointResponse = new Promise(resolve => { resolveOAuthEndpoint = resolve; });
     oauthPage.on("request", request => {
-      const requestUrl = new URL(request.url());
       if (productionHosts.some(host => request.url().includes(host))) {
         oauthProductionRequests.push(request.url());
       }
-      if (requestUrl.pathname.includes("/auth/v1/authorize")) {
-        oauthFlowDiagnostics.push({
-          event: "request",
-          method: request.method(),
-          host: requestUrl.hostname,
-          path: requestUrl.pathname,
-          queryKeys: Array.from(requestUrl.searchParams.keys())
-        });
-      }
     });
-    oauthPage.on("response", async response => {
-      const responseUrl = new URL(response.url());
-      if (responseUrl.pathname.includes("/auth/v1/authorize")) {
+    await oauthPage.route("**/auth/v1/authorize**", async route => {
+      try {
+        const response = await route.fetch({ maxRedirects: 0 });
+        const headers = response.headers();
         let redirectHost = null;
+        let clientIdPresent = false;
+        let redirectUri = null;
         let authErrorCode = null;
         let authErrorMessage = null;
         try {
-          const location = response.headers()["location"];
-          if (location) redirectHost = new URL(location).hostname;
+          const location = headers.location;
+          if (location) {
+            const destination = new URL(location);
+            redirectHost = destination.hostname;
+            clientIdPresent = !!destination.searchParams.get("client_id");
+            redirectUri = destination.searchParams.get("redirect_uri");
+          }
         } catch {}
         try {
-          const payload = await response.json();
+          const payload = JSON.parse(await response.text());
           authErrorCode = typeof payload.code === "string" ? payload.code.slice(0, 100) : null;
           const message = [payload.msg, payload.message, payload.error_description, payload.error]
             .find(value => typeof value === "string" && value.length > 0);
           authErrorMessage = message ? message.slice(0, 240) : null;
         } catch {}
-        oauthFlowDiagnostics.push({
-          event: "response",
+        oauthEndpointResult = {
           status: response.status(),
-          host: responseUrl.hostname,
           redirectHost,
+          clientIdPresent,
+          redirectUri,
           authErrorCode,
           authErrorMessage
-        });
+        };
+      } catch (error) {
+        oauthEndpointResult = { requestError: String(error).slice(0, 240) };
       }
+      resolveOAuthEndpoint(oauthEndpointResult);
+      await route.fulfill({
+        status: 200,
+        contentType: "text/plain",
+        body: "Staging OAuth availability probe captured. No sign-in was completed."
+      });
     });
     const oauthLanding = await oauthPage.goto(baseUrl + "/", {
       waitUntil: "domcontentloaded",
@@ -152,23 +160,27 @@ try {
     await oauthPage.locator("#introGetStarted").click();
     await oauthPage.locator("#authScreen").waitFor({ state: "visible", timeout: 10000 });
     await oauthPage.locator("#googleAuth").click({ noWaitAfter: true });
-    await oauthPage.waitForTimeout(5000);
-    const googleAuthorizationUrl = new URL(oauthPage.url());
-    const oauthError = (await oauthPage.locator("#authError").textContent().catch(() => ""))?.trim() || "";
-    const oauthOutcome = {
-      currentHost: googleAuthorizationUrl.hostname,
-      authError: oauthError,
-      flow: oauthFlowDiagnostics
-    };
+    await Promise.race([
+      oauthEndpointResponse,
+      oauthPage.waitForTimeout(10000).then(() => null)
+    ]);
+    const oauthOutcome = oauthEndpointResult || { requestError: "No staging Auth response was captured." };
+    assert.ok(oauthEndpointResult,
+      "Google OAuth did not reach the staging Auth endpoint: " + JSON.stringify(oauthOutcome));
     assert.equal(
-      googleAuthorizationUrl.hostname,
-      "accounts.google.com",
-      "Google OAuth did not reach Google's authorization page. Staging Auth response: " + JSON.stringify(oauthOutcome)
+      oauthEndpointResult.status,
+      302,
+      "Staging Auth did not issue an OAuth redirect. Response: " + JSON.stringify(oauthOutcome)
     );
-    assert.ok(googleAuthorizationUrl.searchParams.get("client_id"),
+    assert.equal(
+      oauthEndpointResult.redirectHost,
+      "accounts.google.com",
+      "Staging Auth did not redirect to Google. Response: " + JSON.stringify(oauthOutcome)
+    );
+    assert.equal(oauthEndpointResult.clientIdPresent, true,
       "Google OAuth redirect must include the configured staging client ID.");
     assert.equal(
-      googleAuthorizationUrl.searchParams.get("redirect_uri"),
+      oauthEndpointResult.redirectUri,
       "https://dkpxnlfzmpbszodjfljl.supabase.co/auth/v1/callback",
       "Google OAuth must return to the dedicated staging Supabase callback."
     );
