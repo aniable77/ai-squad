@@ -199,6 +199,14 @@ if (!worker.includes("Do not expose private chain-of-thought") ||
   throw new Error("Specialist instructions must enforce transparent, safe response boundaries");
 }
 
+if (!worker.includes("Only explain Combinze or describe the specialist team when the user directly asks") ||
+    !worker.includes("Do not volunteer product introductions, team biographies, capability lists") ||
+    !worker.includes("The latest user message is the only request to answer") ||
+    !worker.includes("do not list the four specialists or repeat a previous introduction") ||
+    !worker.includes("ordinary greetings and small talk normally need one short sentence")) {
+  throw new Error("Specialist prompts must answer the latest request without repeating unsolicited team introductions");
+}
+
 
 if (worker.includes("@cf/qwen/qwq-32b") ||
     !worker.includes("@cf/qwen/qwen3.8-27b") ||
