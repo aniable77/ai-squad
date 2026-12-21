@@ -19,7 +19,7 @@ Combinze is an AI workspace that provides chat and related features through a we
 
 **[REQUIRED LEGAL/OPERATOR DECISION]** The operator must set a lawful minimum age, determine whether parental/guardian consent is required, and implement any necessary age-appropriate protections before accepting users. Do not publish or rely on a minimum-age statement until reviewed for the service's intended audience and applicable law.
 
-Users must provide accurate account information, keep credentials and recovery codes private, and promptly report suspected account compromise. Google sign-in and username/password accounts may have different account-recovery options.
+Users must provide accurate account information, keep sign-in credentials private, and promptly report suspected account compromise through the verified support contact once the operator supplies it.
 
 ## 4. Acceptable use
 
@@ -49,6 +49,8 @@ The service is provided on an evolving basis. The operator may change, suspend, 
 ## 7. Contributions and payments
 
 The current support page states checkout is not connected and does not collect payment details or charge users. Verify that remains true. No contribution, subscription, or paid feature should be represented as available until the payment provider, prices, refund/cancellation terms, taxes, and adult-managed merchant account are configured and reviewed.
+
+**Internal engineering note — not a public promise:** open draft PR #1 contains a technical scaffold for recurring monthly subscriptions only. It has no approved product/price, no pricing UI or customer self-service portal, no server-side paid-feature entitlement enforcement, and incomplete webhook/ownership/reconciliation handling. It has not been connected to the live Worker or production Supabase database; no payment has been accepted. The product decision between an optional one-time contribution and a recurring subscription remains unresolved and must be made by the responsible adult/operator before any payment flow is presented to users.
 
 ## 8. Privacy
 
