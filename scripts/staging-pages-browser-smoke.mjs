@@ -9,6 +9,27 @@ const productionHosts = [
   "aniable77.github.io"
 ];
 
+const stagingSupabaseUrl = "https://dkpxnlfzmpbszodjfljl.supabase.co";
+const stagingSupabasePublishableKey = "sb_publishable_FmMhv0H6a_qlLj2EuQwaCQ_t7_5U56l";
+
+async function readStagingGoogleProviderStatus() {
+  try {
+    const response = await fetch(stagingSupabaseUrl + "/auth/v1/settings", {
+      headers: { apikey: stagingSupabasePublishableKey },
+      signal: AbortSignal.timeout(10000)
+    });
+    const settings = response.ok ? await response.json() : {};
+    const googleEnabled = typeof settings.external?.google === "boolean"
+      ? settings.external.google
+      : null;
+    return { httpStatus: response.status, googleProviderEnabled: googleEnabled };
+  } catch {
+    return { httpStatus: null, googleProviderEnabled: null };
+  }
+}
+
+const stagingAuth = await readStagingGoogleProviderStatus();
+
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({
   viewport: { width: 390, height: 844 },
@@ -128,6 +149,7 @@ try {
     stagingWorkerUsage: { status: directUsage.status, used: directUsage.body.used, limit: directUsage.body.limit },
     productionRequests: productionRequests.length,
     posthogRequests: posthogRequests.length,
+    stagingAuth,
     pageErrors: pageErrors.length
   }, null, 2));
 } finally {
