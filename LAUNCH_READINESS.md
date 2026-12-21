@@ -1391,3 +1391,22 @@ The production release blocker remains the **project `postgres`** default ACL an
 - Both client roles still have USAGE/SELECT/UPDATE on `username_signup_attempts_id_seq`, while the table itself has no direct client grants.
 
 The table/sequence migrations remain applied only to staging; production has not been modified. The responsible adult/operator must authorize and coordinate production remediation, then repeat the exact effective-privilege checks. No production SQL or project configuration was changed for this clarification.
+
+
+## Production database privilege recheck — exact effective grants — 2026-12-21
+
+A fresh read-only SQL query against the production Supabase project confirms the separate database security gate remains critical:
+
+- `has_table_privilege('anon', 'public.squad_memories', 'TRUNCATE') = true`.
+- `has_table_privilege('authenticated', 'public.squad_memories', 'TRUNCATE') = true`.
+- Both `anon` and `authenticated` also have effective `DELETE` on `public.squad_memories`.
+- Both `anon` and `authenticated` have effective `USAGE` and `UPDATE` on `public.username_signup_attempts_id_seq`.
+
+A read-only `pg_default_acl` inspection for owner `supabase_admin` confirms broad defaults remain in schema `public`:
+- Tables (`defaclobjtype='r'`): default ACL contains `arwdDxtm` for `anon`, `authenticated`, and `service_role` (alongside `postgres`).
+- Sequences (`defaclobjtype='S'`): default ACL contains `rwU` for `anon`, `authenticated`, and `service_role`.
+- Functions (`defaclobjtype='f'`): default ACL contains `X` (EXECUTE) for `anon`, `authenticated`, and `service_role`.
+
+These effective grants mean row-level security alone is not enough to make the affected privileges safe; in particular, TRUNCATE is not governed by row policies. The platform-managed `supabase_admin` default ACL must be resolved by the responsible Supabase project owner/operator with Supabase support or the approved platform process. Do not blindly apply per-table revokes as a substitute for resolving the managed default ACL. The least-privilege staging migrations remain staging-only.
+
+This inspection was read-only. No production grant, default ACL, migration history, row, user, secret, function, or Worker was changed. **Production database privilege remediation remains a separate critical release gate.**
