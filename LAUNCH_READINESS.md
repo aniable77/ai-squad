@@ -1156,3 +1156,24 @@ Verified on a real hosted browser session:
 - Zero uncaught browser page errors.
 
 This closes the hosted guest-mode/browser-launch smoke for staging. It does not close Google OAuth, two-account cloud sync, cross-device sync, or two-user RLS acceptance; those still require adult/operator-managed staging OAuth and two disposable test identities.
+
+
+
+## Task 4 release authorization review — 2026-12-21
+
+**Release decision: NOT AUTHORIZED.** This is a read-only release-gate review. PR #186 remains a draft and is not approved for merge or production deployment. Passing CI and isolated staging acceptance do not override the open production security, privacy, billing, and legal gates.
+
+### Verified gate status
+
+- **Production database privileges — BLOCKED:** Production still has client-visible privilege findings, including direct `TRUNCATE` on `public.squad_memories` and client privileges on `public.username_signup_attempts_id_seq`. The least-privilege table and sequence migrations were applied only to isolated staging. The managed `supabase_admin` default ACL requires a Supabase platform/operator resolution; no production grant migration or privilege change was applied.
+- **Identity and cloud-sync acceptance — OPEN:** Hosted staging guest-mode/browser smoke passed. Real staging Google OAuth, two controlled identities, cross-browser/cross-device sync, and two-user RLS acceptance are not yet complete. Staging OAuth client and redirect allowlists still require responsible operator setup.
+- **PostHog privacy — OPEN:** The current project readback shows an empty `app_urls` list, `anonymize_ips=false`, `capture_console_log_opt_in=true`, session recording disabled, and an Internal / Test users cohort with zero members. Revenue Analytics and Marketing Analytics both report test-account filtering disabled. The main-branch frontend initializes PostHog automatically when a non-placeholder build token is supplied; no user-consent gate or explicit opt-out call was found. The GitHub Actions secret/variable values cannot be independently inspected through the connected read interface, so current production event delivery is not asserted as verified. No PostHog settings, cohort members, GitHub secrets, or variables were changed.
+- **Billing — INACTIVE / NOT READY:** PR #1 remains a draft monthly-subscription scaffold. Its environment-specific config and mocked route tests are improved and the current frontend validation plus billing tests passed, but there is no approved pricing/product decision, customer self-service portal, server-side paid-feature enforcement, complete subscription/risk webhook handling, verified Customer-to-user ownership mapping, tax setup, or live Stripe configuration. The support page's voluntary-contribution idea is not the same as a monthly subscription product. No payments, products, prices, customers, or production billing configuration were created.
+- **Privacy Notice and Terms — INTERNAL DRAFTS ONLY:** PR #144 remains open and draft. The current internal drafts reflect the verified analytics and billing findings, but legal operator/contact, jurisdiction, age/guardian approach, consent model, provider terms/subprocessors, retention/deletion commitments, content license, consumer-rights terms, and final legal approval remain unresolved. They are not in the public Pages allowlist and must not be published or treated as effective terms.
+- **Production deployment boundary — UNCHANGED:** No PR was merged. No production Pages or Worker deployment, production Supabase migration/privilege change, production OAuth update, payment activation, PostHog configuration mutation, or production user-data change was performed.
+
+### Authorization conditions
+
+A responsible adult/operator must coordinate the production database and managed-role remediation with Supabase, complete the remaining isolated staging identity/sync acceptance, approve the PostHog privacy and consent configuration, decide the actual billing model and any merchant/tax requirements, and complete qualified privacy/legal review of the audience and final policies. Only after those reviews and documented operator authorization should the release checklist be reevaluated.
+
+This review is a **release hold**, not a launch approval. Do not merge or deploy PR #186 while the above gates remain open.
