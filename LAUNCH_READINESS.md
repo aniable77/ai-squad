@@ -1468,3 +1468,44 @@ The prepared privilege migrations revoke/re-grant table privileges only; they do
 **NO-GO remains in effect.** The current production table/sequence grants and `postgres` default ACL remain unresolved. The hardening migrations have only been applied to staging. Real staging Google OAuth, two-account/cross-device sync, and adversarial two-user RLS acceptance remain open. PostHog project settings, consent wording/age approach, and retention still require responsible adult/operator and qualified privacy review. PR #144 remains draft/unapproved; PR #1 remains draft/inactive and is not needed for the free-first beta.
 
 No production migration, privilege change, OAuth update, PostHog setting mutation, Pages/Worker deployment, payment activation, or user-data operation was performed.
+
+
+## Latest exact release verification — 2026-12-21
+
+This is the latest read-only verification for PR #186. It supersedes earlier status wording where noted.
+
+### Beta branch and CI
+
+- PR #186 head: `0bb72a08358c9347baee17fea524dccbb83d231b`; open, draft, unmerged, and GitHub reports mergeable.
+- Compare against `main`: **355 commits ahead, 0 behind**; status `ahead`.
+- Current-head frontend validation passed: [run 50918671016](https://github.com/aniable77/ai-squad/actions/runs/50918671016).
+- Current-head isolated staging Pages artifact validation passed: [run 50918671027](https://github.com/aniable77/ai-squad/actions/runs/50918671027).
+- Current-head Chromium browser smoke passed: [run 50918671069](https://github.com/aniable77/ai-squad/actions/runs/50918671069).
+- The current application-code SHA is `91673c70a6882a7917e014295dc9eefa9c67f579`. Comparing that code SHA with the current PR head shows only documentation changes to `LAUNCH_READINESS.md` and `SECURITY_REVIEW.md`. The consent-first app code is therefore unchanged since its passing frontend, Chromium, and staging artifact checks. Hosted staging guest-browser acceptance also passed on that code revision: [run 50918539496](https://github.com/aniable77/ai-squad/actions/runs/50918539496).
+
+### Fresh production database security readback
+
+The current read-only effective privilege and default ACL query confirms:
+- `authenticated` still has `TRUNCATE`, `REFERENCES`, and `TRIGGER` on `conversations` and `projects`, in addition to normal CRUD.
+- Both `anon` and `authenticated` still have SELECT/INSERT/UPDATE/DELETE plus `TRUNCATE`, `REFERENCES`, and `TRIGGER` on `squad_memories`.
+- Both client roles still have USAGE/SELECT/UPDATE on `username_signup_attempts_id_seq`.
+- Production `postgres` default ACLs still grant broad client privileges on future public tables and sequences.
+- These findings remain the production database release blocker. The table and sequence hardening migrations are present and applied in staging only; production migration history does not contain either hardening migration.
+
+Staging currently reports the intended least-privilege table grants and narrowed `postgres` defaults for tables/sequences. It has no equivalent `username_signup_attempts` table/sequence in its current schema, so the exact production rate-limit sequence cannot be validated by that staging snapshot.
+
+### RLS and function authorization readback
+
+- RLS is enabled on the current application tables in production and staging.
+- Conversations, projects, and Squad Memories retain owner-scoped SELECT/INSERT/UPDATE/DELETE policies. UPDATE policies include both USING and WITH CHECK.
+- Admin membership remains authenticated self-read only; emergency status remains public SELECT with admin-scoped UPDATE.
+- The current production public-function audit found **zero SECURITY DEFINER functions executable by anon or authenticated**. `combinze_admin_overview`, `reserve_username_signup_attempt(text)`, and `rls_auto_enable()` are SECURITY DEFINER but service-role-only. `combinze_is_admin()` is SECURITY INVOKER and authenticated-executable.
+- The current default function ACL for future `postgres`-owned public functions still includes client EXECUTE. No current SECURITY DEFINER function is exposed through that ACL; treat this as a future-function guardrail and explicitly review/grant any new public RPC rather than adding blanket access.
+- The current Supabase production security checks show one warning: leaked-password protection is disabled. There is also one informational no-policy finding for `username_signup_attempts`, whose service-role-only access is intentional. Staging currently reports no security issues.
+- There are zero `supabase_admin`-owned public relations in either project. Its managed-role default ACL is not a current object exposure and must not be altered via project SQL or role escalation.
+
+### Release decision
+
+**NO-GO remains in effect.** Production table/sequence grants and `postgres` default privileges remain unresolved. The exact production migration and post-migration query sequence must be authorized by the responsible adult/operator. Staging Google OAuth, two disposable identities, cross-device sync, and adversarial two-user RLS acceptance remain open. PostHog operator settings, audience/consent and retention decisions, and qualified Privacy/Terms review remain open. Billing remains inactive and is not needed for the free-first beta.
+
+No production SQL, migration, table grant, sequence grant, PostHog setting, OAuth configuration, Pages/Worker deployment, payment configuration, or user data was changed during this verification.
