@@ -19,4 +19,14 @@ const pauseGuard = source.indexOf("if (!USERNAME_SIGNUPS_ENABLED)");
 const adminCreate = source.indexOf("admin.auth.admin.createUser");
 assert.ok(pauseGuard >= 0 && adminCreate > pauseGuard,
   "the signup pause must execute before the privileged Auth Admin createUser call");
-console.log("Signup trusted-client-IP checks passed.");
+
+assert.match(source, /const functionProjectUrl = \(Deno\.env\.get\("SUPABASE_URL"\) \|\| ""\)/,
+  "signup CORS must be selected from the function's own Supabase project");
+assert.match(source, /functionProjectUrl === "https:\/\/dkpxnlfzmpbszodjfljl\.supabase\.co"/,
+  "only the dedicated staging project may use the isolated local-preview origin");
+assert.match(source, /const allowedOrigin = functionProjectUrl ===[\s\S]*?"http:\/\/127\.0\.0\.1:4173"[\s\S]*?: "https:\/\/aniable77\.github\.io"/,
+  "staging and production signup CORS origins must remain project-scoped");
+assert.match(source, /req\.headers\.get\("origin"\) !== allowedOrigin/,
+  "the server must enforce the selected project-specific origin");
+
+console.log("Signup trusted-client-IP and project-specific Origin checks passed.");
