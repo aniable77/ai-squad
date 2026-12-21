@@ -31,7 +31,7 @@ async function handleAccountDeletion(request,env,origin){
   let supabaseUrl="";
   try{
     const configuredUrl=new URL(typeof env.SUPABASE_URL==="string"?env.SUPABASE_URL:"");
-    if(configuredUrl.protocol==="https:"&&configuredUrl.hostname.toLowerCase().endsWith(".supabase.co")&&!configuredUrl.username&&!configuredUrl.password&&configuredUrl.pathname==="/"&&!configuredUrl.search&&!configuredUrl.hash)supabaseUrl=configuredUrl.origin;
+    if(configuredUrl.protocol==="https:"&&configuredUrl.origin===STAGING_SUPABASE_URL&&!configuredUrl.username&&!configuredUrl.password&&configuredUrl.pathname==="/"&&!configuredUrl.search&&!configuredUrl.hash)supabaseUrl=configuredUrl.origin;
   }catch{}
   const publishableKey=typeof env.SUPABASE_PUBLISHABLE_KEY==="string"?env.SUPABASE_PUBLISHABLE_KEY:"";
   if(!supabaseUrl||supabaseUrl.toLowerCase()==="https://xijmhboevhtjqlirdsoc.supabase.co"||!publishableKey)return json({error:"Account deletion is not configured for an isolated non-production Supabase project."},503,origin);
