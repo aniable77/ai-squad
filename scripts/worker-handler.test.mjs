@@ -109,8 +109,9 @@ async function invoke(path, payload, fixture, extra = {}) {
       ]), { status: 200, headers: { "Content-Type": "application/json" } });
     }
     if (String(url).includes("/auth/v1/user")) {
+      const status = fixture.env.__authStatus ?? 200;
       return new Response(JSON.stringify({ id: "verified-unit-user" }), {
-        status: 200, headers: { "Content-Type": "application/json" }
+        status, headers: { "Content-Type": "application/json" }
       });
     }
     return new Response("unexpected external request", { status: 500 });
@@ -219,6 +220,48 @@ test("Think mode uses Qwen with medium reasoning effort", async () => {
   assert.equal(response.status, 200);
   assert.equal(fixture.aiCalls[0].model, "@cf/qwen/qwen3.8-27b");
   assert.equal(fixture.aiCalls[0].input.reasoning_effort, "medium");
+});
+
+
+test("verifies a signed-in session and applies both IP and user rate limits", async () => {
+  const fixture = makeEnv();
+  const response = await invoke("/chat", {
+    agent: "thinker", message: "A signed-in synthetic request."
+  }, fixture, { headers: { Authorization: "Bearer synthetic-valid-session" } });
+  assert.equal(response.status, 200);
+  assert.equal(fixture.limiterCalls.length, 2);
+  assert.ok(fixture.limiterCalls.some(item => String(item.key).startsWith("user:verified-unit-user")));
+  assert.equal(fixture.aiCalls.length, 1);
+});
+
+test("rejects an expired signed-in session before model inference", async () => {
+  const fixture = makeEnv();
+  fixture.env.__authStatus = 401;
+  const response = await invoke("/chat", {
+    agent: "thinker", message: "This request must not reach the model."
+  }, fixture, { headers: { Authorization: "Bearer synthetic-expired-session" } });
+  assert.equal(response.status, 401);
+  assert.equal(fixture.aiCalls.length, 0);
+});
+
+test("forwards text and image attachments as structured model content", async () => {
+  const fixture = makeEnv();
+  const imageData = "data:image/png;base64,c3ludGhldGlj";
+  const response = await invoke("/chat", {
+    agent: "creator",
+    message: "Please review these files.",
+    attachments: [
+      { name: "brief.txt", type: "text/plain", kind: "text", data: "Keep the answer concise." },
+      { name: "mock.png", type: "image/png", kind: "image", data: imageData }
+    ]
+  }, fixture);
+  assert.equal(response.status, 200);
+  const content = fixture.aiCalls[0].input.messages.at(-1).content;
+  assert.equal(content[0].type, "image_url");
+  assert.equal(content[0].image_url.url, imageData);
+  assert.equal(content.at(-1).type, "text");
+  assert.match(content.at(-1).text, /Attached file brief\.txt:/);
+  assert.match(content.at(-1).text, /Keep the answer concise\./);
 });
 
 test("rejects invalid agents and blank/oversized messages", async () => {
