@@ -202,6 +202,49 @@ test("OPTIONS preflight permits the single configured app origin", async () => {
   assert.equal(response.headers.get("Access-Control-Allow-Origin"), ORIGIN);
 });
 
+test("staging guard rejects production fallback URL, key, and public origin", async () => {
+  const blockedConfigs = [
+    {
+      SUPABASE_URL: "https://xijmhboevhtjqlirdsoc.supabase.co",
+      SUPABASE_PUBLISHABLE_KEY: "sb_publishable_prod_test",
+      ALLOWED_ORIGINS: "http://127.0.0.1:4173"
+    },
+    {
+      SUPABASE_URL: "https://staging-example.supabase.co",
+      SUPABASE_PUBLISHABLE_KEY: "sb_publishable_gIJWfjFpcTjwjDSmKiy3-Q_zqsMbJA-",
+      ALLOWED_ORIGINS: "http://127.0.0.1:4173"
+    },
+    {
+      SUPABASE_URL: "https://staging-example.supabase.co",
+      SUPABASE_PUBLISHABLE_KEY: "sb_publishable_staging_test",
+      ALLOWED_ORIGINS: "https://aniable77.github.io"
+    }
+  ];
+  for (const bindings of blockedConfigs) {
+    const fixture = makeEnv();
+    Object.assign(fixture.env, { RUNTIME_ENV: "staging", ...bindings });
+    const response = await invoke("/", {}, fixture, {
+      method: "GET",
+      headers: { Origin: "http://127.0.0.1:4173" }
+    });
+    assert.equal(response.status, 503, "Staging must reject any production fallback configuration");
+  }
+
+  const valid = makeEnv();
+  Object.assign(valid.env, {
+    RUNTIME_ENV: "staging",
+    SUPABASE_URL: "https://staging-example.supabase.co",
+    SUPABASE_PUBLISHABLE_KEY: "sb_publishable_staging_test",
+    ALLOWED_ORIGINS: "http://127.0.0.1:4173"
+  });
+  const response = await invoke("/", {}, valid, {
+    method: "GET",
+    headers: { Origin: "http://127.0.0.1:4173" }
+  });
+  assert.equal(response.status, 200, "Complete isolated staging bindings should pass the safety guard");
+  assert.equal(response.headers.get("Access-Control-Allow-Origin"), "http://127.0.0.1:4173");
+});
+
 test("rejects disallowed browser origins before parsing requests", async () => {
   const fixture = makeEnv();
   const response = await invoke("/chat", {}, fixture, {
