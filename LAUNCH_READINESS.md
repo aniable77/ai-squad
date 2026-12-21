@@ -1086,3 +1086,22 @@ PR #186 remains draft, unmerged, and undeployed. Current head ec00ed936b07ff3de7
 - Staging Pages artifact build and validation: https://github.com/aniable77/ai-squad/actions/runs/50907657123.
 
 The three gates above are code/CI checks only. Real provider acceptance has separately passed against the exact current PR Worker source in isolated staging; real Google OAuth and cross-device cloud sync remain open. The combinze-staging Pages project exists as an empty direct-upload host target, with a reserved pages.dev subdomain but zero deployments and no custom domains. The latest validated artifact includes staging-specific titles, manifest identity, noindex HTML, production URL/key removal, and a dedicated staging PWA cache. It is not hosted. Production remains untouched.
+
+## Hosted staging preview operational checkpoint — 2026-12-21
+
+A separate Cloudflare Pages project `combinze-staging` is now deployed and reachable at:
+- Stable project URL: `https://combinze-staging.pages.dev`
+- Deployment URL: `https://a4636c34.combinze-staging.pages.dev`
+
+This is an isolated direct-upload Pages project with no Git integration or automatic production deployment. It hosts the PR's seven approved static files only. All HTML pages have `noindex,nofollow`, a `[STAGING]` title prefix, and no canonical production URL. Its HTML points only to the dedicated staging Supabase project and `combinze-chat-staging` Worker; production Supabase and Worker endpoint strings are rejected by the staging build validator.
+
+The staging Worker now allows only these Origins: local preview, the stable staging Pages URL, and the current hashed staging deployment URL. The staging `username-signup` Edge Function has matching project-scoped CORS for those same origins and retains the server-side false signup flag. The production function still permits only its production Pages origin; it has not been redeployed.
+
+Hosted staging acceptance run [50908685952](https://github.com/aniable77/ai-squad/actions/runs/50908685952) passed on PR branch head `6a59314124d374ab48fe4baa49aa338018863eb5`:
+- Root, admin, status, and support pages returned HTTP 200 and noindex metadata.
+- Page source contained only the staging Worker/Supabase references; production endpoints were absent.
+- Worker health and `/usage` returned HTTP 200 with CORS echoing `https://combinze-staging.pages.dev`.
+- Signup CORS preflight passed from the hosted staging Origin.
+- Staging signup returned the expected HTTP 403 pause response with matching CORS. No user was created.
+
+**Account acceptance remains open**: the staging frontend now has a hosted callback target, but a responsible adult/operator still needs to create a staging Google OAuth client and allowlist the exact Supabase callback/Pages URLs. Two disposable staging identities and real two-browser/cross-device sync/RLS checks have not yet been completed. The separate staging site does not change public production Pages, production Worker routes, production Supabase, or Stripe.
