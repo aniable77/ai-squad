@@ -179,7 +179,7 @@ test("staging acceptance page offers Google OAuth using PKCE without persisting 
   try {
     const response = await app.fetch(new Request("https://staging.invalid/__acceptance"), h.env);
     const html = await response.text();
-    assert.match(html, /Sign in with Google \\(staging\\)/);
+    assert.match(html, /Sign in with Google \(staging\)/);
     assert.ok(html.includes('searchParams.set("provider","google")'));
     assert.ok(html.includes('searchParams.set("redirect_to",location.origin+location.pathname)'));
     assert.ok(html.includes('searchParams.set("code_challenge_method","s256")'));
@@ -189,7 +189,7 @@ test("staging acceptance page offers Google OAuth using PKCE without persisting 
     assert.ok(html.includes("sessionStorage.removeItem(STAGING_OAUTH_PKCE_KEY)"));
     assert.ok(html.includes("accessToken=result.access_token"));
     assert.equal(html.includes("localStorage"), false);
-    assert.equal(html.includes("sessionStorage.setItem("accessToken""), false);
+    assert.equal(html.includes('sessionStorage.setItem("accessToken"'), false);
   } finally { h.restore(); }
 });
 
