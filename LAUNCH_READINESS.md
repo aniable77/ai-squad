@@ -1298,3 +1298,36 @@ This read-only checkpoint supersedes earlier broad wording about which client ro
 ### Release decision
 
 **NO-GO.** Production privilege remediation/platform resolution, staging OAuth and two-identity sync/RLS acceptance, PostHog project and legal/privacy approvals, and qualified legal/operator sign-off remain open. No production deployment or production database/settings mutation was performed.
+
+
+## Consent-first analytics implementation and final beta checkpoint — 2026-12-21
+
+This refresh supersedes the earlier launch-note wording that described the beta consent flow as only an SDK initialized in an opted-out state. The current beta proposal is stronger: **before an explicit Allow choice or a previously stored grant, it does not initialize PostHog or request the external PostHog SDK asset at all.**
+
+### Exact code verification
+
+The consent-first implementation passed all three required code checks on application-code head `d3ca60dd7e2f753f0354c028b7b95c52b2ca6bc1`:
+
+- Frontend validation: [run 50917820623](https://github.com/aniable77/ai-squad/actions/runs/50917820623) — passed.
+- Isolated staging Pages artifact build and validation: [run 50917820568](https://github.com/aniable77/ai-squad/actions/runs/50917820568) — passed; CI artifact only, not deployed.
+- Chromium browser smoke: [run 50917820610](https://github.com/aniable77/ai-squad/actions/runs/50917820610) — passed.
+
+The browser suite verifies that a first-time visitor receives no PostHog initialization, asset request, capture call, or event before a choice; No thanks leaves the SDK unloaded; later Settings opt-in loads the SDK and sends the first manually triggered pageview; Settings withdrawal disables capture; and storage-write/removal failure cannot override the in-memory denial during the current session. It also checks consent reapplication on sign-out, URL query/fragment removal for all five PostHog URL properties using synthetic OAuth-like values, and the disabled SDK console-capture paths. The browser uses a synthetic PostHog client and blocks external PostHog network traffic; **no real PostHog events were sent**.
+
+A later documentation-only commit updated the privacy inventory with these findings. At this checkpoint PR #186 is at `baa352e005fb35ad6db565e2715334de2600f5ea`; that commit documents the already-verified `d3ca60d...` code head and does not change the tested frontend or browser-smoke source.
+
+### Current PR and release boundary
+
+- PR #186 remains open, draft, unmerged, and reported mergeable by GitHub: https://github.com/aniable77/ai-squad/pull/186
+- The beta branch compare reports **348 commits ahead and 0 behind** `main`. The branch is synchronized with its base; the large ahead count is accumulated beta work, not an instruction to merge automatically.
+- No PR was merged. No production Pages or Worker deployment, production Supabase migration/grant change, staging or production OAuth update, PostHog project setting change, Stripe activation, or production user-data mutation was performed.
+
+### Remaining hard release blockers
+
+1. **Production database privileges:** the direct production readback still shows authenticated TRUNCATE/REFERENCES/TRIGGER on `conversations` and `projects`, broad direct client privileges including TRUNCATE on `squad_memories`, and anon/authenticated USAGE/SELECT/UPDATE on `username_signup_attempts_id_seq`. Production postgres-owned default ACLs remain broad. Staging has the prepared least-privilege defaults/tables, but the Supabase-managed `supabase_admin` default ACL remains broad in both projects and needs platform/operator resolution. Do not attempt role escalation or modify the managed role through project SQL.
+2. **Account acceptance:** the hosted staging guest-browser path has passed on earlier verified heads, but staging Google OAuth is not configured/verified and the project has zero Auth users. Two disposable identities, cross-browser/cross-device cloud sync, and adversarial two-user RLS acceptance remain open.
+3. **PostHog production project configuration:** `app_urls` remains empty, IP anonymization remains off, the project console-log setting remains true (both SDK console paths are explicitly disabled by proposed code), cohort 766034 has zero members, default-insight exclusion is unconfirmed, and Revenue/Marketing Analytics test filtering is disabled. The production app still does not have the consent-first code until PR #186 is approved and deployed.
+4. **Privacy and legal approval:** PR #144 remains draft-only. Operator identity/contact, jurisdiction, audience/age treatment, guardian-consent approach, privacy basis and disclosures, provider terms/subprocessors, retention, deletion/export support, user-content license, consumer terms, and qualified legal/privacy review are still outstanding.
+5. **Billing remains inactive:** PR #1 is a separate monthly-subscription prototype and not part of the free-first beta release gate.
+
+**Release decision: NO-GO.** The latest consent code is validated in CI and a synthetic Chromium run, but production database security, real staging account acceptance, production PostHog project settings, and legal/operator approvals remain blockers. No production settings or deployments were changed during this checkpoint.
