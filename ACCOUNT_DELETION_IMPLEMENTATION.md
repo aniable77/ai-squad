@@ -23,7 +23,7 @@ The target user ID is obtained from the server-verified Supabase session, never 
 
 Both the dedicated staging Worker (`staging/account-deletion-worker.js`) and the production Worker source (`worker.js`) now use the same freshness policy:
 
-- Use a valid numeric `auth_time` claim when present, and/or the most recent accepted `amr[].timestamp` in the signed access token.
+- Use a valid numeric `auth_time` claim when present, and/or the most recent accepted `amr[].timestamp` in the signed access token. Both claim values must be actual positive safe-integer JSON numbers; numeric strings and fractional values are rejected.
 - Require the token's `session_id` and ensure its `sub` matches the user verified by Supabase `/auth/v1/user`.
 - Accept only the explicit interactive-method allowlist: `password`, `oauth`, `otp`, `totp`, `sso/saml`, `magiclink`. Exclude `recovery`, `invite`, `email/signup`, `email_change`, `token_refresh`, `anonymous`, and unknown method strings as proof of fresh authentication.
 - Reject missing, invalid, future-dated, or older-than-five-minute timestamps with HTTP 428.
@@ -253,3 +253,6 @@ Automated tests now cover accepted OAuth methods and rejection of recovery/signu
 
 
 Supabase documentation distinguishes AMR `method` values from the Custom Access Token Hook's `authentication_method` input values. The latter may include `oauth_provider/authorization_code`, but that is not listed as an AMR method in the JWT Claims Reference and is intentionally not included in this Worker's AMR allowlist. Social provider sign-in is represented by the documented AMR method `oauth`.
+
+
+The freshness parser deliberately does not coerce timestamp claim values. `auth_time` and accepted `amr[].timestamp` entries must be positive safe-integer JSON numbers; a string containing digits is not treated as a valid timestamp. Production and staging regression suites cover string-typed timestamps.
