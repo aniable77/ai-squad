@@ -12,7 +12,7 @@ const json=(data,status=200,origin=null)=>new Response(JSON.stringify(data),{
   headers:{"Content-Type":"application/json","Cache-Control":"no-store",...cors(origin)}
 });
 
-const RECENT_AUTH_METHODS=new Set(["password","oauth","otp","totp","sso/saml","magiclink","oauth_provider/authorization_code"]);
+const RECENT_AUTH_METHODS=new Set(["password","oauth","otp","totp","sso/saml","magiclink"]);
 function accountDeletionAuthTime(token,verifiedUserId){
   try{
     const payloadPart=token.split(".")[1];
