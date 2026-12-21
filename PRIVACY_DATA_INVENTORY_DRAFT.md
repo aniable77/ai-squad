@@ -184,3 +184,23 @@ The current PostHog docs recommend initializing opted out and applying the visit
 The latest consent-first implementation passed all three required checks on current beta head `d3ca60dd7e2f753f0354c028b7b95c52b2ca6bc1`: frontend validation [run 50917820623](https://github.com/aniable77/ai-squad/actions/runs/50917820623), isolated staging Pages artifact validation [run 50917820568](https://github.com/aniable77/ai-squad/actions/runs/50917820568), and Chromium browser smoke [run 50917820610](https://github.com/aniable77/ai-squad/actions/runs/50917820610). The browser test asserts that a first-time visitor has no SDK initialization, no PostHog asset/API request, and no capture before a choice; declining leaves the SDK unloaded; selecting Allow in Settings initializes it once, loads the blocked synthetic asset URL, enables capture/persistence, and sends one pageview. It also verifies URL query/fragment redaction, SDK console-capture disable, consent withdrawal, and storage-failure behavior. The browser uses a synthetic PostHog client and blocks all external PostHog network traffic; no real analytics event is sent. The staging artifact is validation-only and not deployed. PR #186 remains open, draft, unmerged, and undeployed. These checks verify code behavior only; they do not verify production PostHog delivery, operator configuration, or legal sufficiency. No live PostHog settings, cohorts, production secrets, or production deployment were changed.
 
 This implementation is an engineering proposal, not a legal conclusion. The responsible adult/operator and qualified privacy reviewer must still approve the audience/age approach, consent model, exact wording, data retention, provider terms, and remaining project configuration before production enablement.
+
+
+## PostHog performance telemetry minimization — 2026-12-21
+
+A current PostHog JavaScript SDK documentation search confirms that `capture_performance: false` disables both Web Vitals and network-timing capture. In the current beta branch, `index.html` now explicitly sets `capture_performance: false` while preserving manually triggered pageviews after explicit analytics consent. `capture_pageleave: true` remains enabled for the consented page-activity baseline; it is distinct from performance capture.
+
+The privacy validator now requires the explicit false setting, and the Chromium consent test checks the resolved SDK init config after opt-in. This is defense-in-depth for the beta browser SDK.
+
+**Important distinction:** the live PostHog project still reports `capture_performance_opt_in=true`. The client SDK override now suppresses the feature in this app's reviewed browser integration, but the account-level project switch remains on and should be changed to false by the responsible project operator after approval, so other SDK clients/integrations do not inherit unnecessary performance capture. No PostHog project setting was changed.
+
+Other live project privacy state remains:
+- `app_urls` is empty. The repository's current canonical/main app origin is `https://aniable77.github.io`; this is a proposed allowlist candidate for the operator to verify before saving.
+- `anonymize_ips=false`; GeoIP-derived city/region/country properties may therefore be present.
+- `capture_console_log_opt_in=true`; both console-capture paths remain explicitly disabled in the beta SDK config, but the project-level switch still requires operator review.
+- Session Replay remains off.
+- The internal/test cohort 766034 is configured as `$internal_or_test_user = true` with a not-in filter, but currently matches **zero** persons, so it excludes no one at present.
+- Revenue Analytics and Marketing Analytics each report `filter_test_accounts=false`.
+- The project readback does not expose a value for `test_account_filters_default_checked`; treat that default as unverified, not as enabled.
+
+The operator must still confirm the owned production app origin, decide IP anonymization, turn off project-level console/performance capture, mark test identities correctly, enable the appropriate test-account defaults/product filters where applicable, and review access/retention before production analytics approval. No project setting, cohort member, production event, or user record was changed during this audit.
