@@ -198,7 +198,7 @@ export default {
     }
     if(url.pathname!=="/account/delete")return json({error:"Not found"},404,origin);
     if(request.method!=="POST")return json({error:"Method not allowed"},405,origin);
-    if(!/^application\\/json(?:\\s*;|$)/i.test(request.headers.get("Content-Type")||"")){
+    if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get("Content-Type")||"")){
       return json({error:"Content-Type must be application/json"},415,origin);
     }
     if(Number(request.headers.get("Content-Length")||0)>1024)return json({error:"Request body is too large"},413,origin);
