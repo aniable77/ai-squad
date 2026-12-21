@@ -75,7 +75,7 @@ for (const [name, passed] of checks) {
 }
 const workerTests = readFileSync("scripts/account-deletion-worker.test.mjs", "utf8");
 const requiredWorkerTests = [
-  "fails closed when the Supabase staging URL or publishable key is missing",
+  "fails closed when the production Supabase URL or publishable key is missing",
   "rejects a non-production Supabase project before any Auth or D1 request",
   "rejects a bearer token that Supabase cannot verify",
   "rejects a future-dated authentication event before cleanup",
