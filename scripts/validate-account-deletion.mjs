@@ -83,6 +83,7 @@ const requiredWorkerTests = [
   "rejects a stale session AMR even when another sign-in made last_sign_in_at recent",
   "does not treat token_refresh or a recent JWT iat as fresh authentication",
   "requires the verified user's matching session_id claim",
+  "rejects a session token whose sub differs from the Supabase-verified user",
   "fails closed when administrator membership cannot be verified",
   "fails closed when the account-deletion rate limiter is missing or unavailable",
   "fails closed when the D1 cleanup binding is missing",
