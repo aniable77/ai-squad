@@ -6,6 +6,7 @@ const source = readFileSync(new URL("../staging/account-deletion-worker.js", imp
 const { default: app } = await import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
 
 const ORIGIN = "https://aniable77.github.io";
+const STAGING_WORKER_ORIGIN = "https://combinze-account-deletion-staging.reedyjhaddon.workers.dev";
 const USER_ID = "d97a0a91-bac7-4fc2-8763-9df1711aa234";
 const SUPABASE_URL = "https://dkpxnlfzmpbszodjfljl.supabase.co";
 const PUBLISHABLE_KEY = "test-staging-publishable";
@@ -138,6 +139,36 @@ test("health reports only configured staging resources and never exposes secret 
     assert.equal(payload.serviceRoleConfigured, true);
     assert.equal(payload.databaseConfigured, true);
     assert.equal(JSON.stringify(payload).includes(SERVICE_KEY), false);
+  } finally { h.restore(); }
+});
+
+test("serves the isolated acceptance page with public config only and no persisted token", async () => {
+  const h = createHarness();
+  try {
+    const response = await app.fetch(new Request("https://staging.invalid/__acceptance"), h.env);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("content-type") || "", /text\/html/i);
+    assert.match(response.headers.get("content-security-policy") || "", /frame-ancestors 'none'/);
+    const html = await response.text();
+    assert.match(html, /STAGING ONLY/);
+    assert.ok(html.includes(SUPABASE_URL));
+    assert.ok(html.includes(PUBLISHABLE_KEY));
+    assert.equal(html.includes(SERVICE_KEY), false);
+    assert.equal(html.includes("SUPABASE_SERVICE_ROLE_KEY"), false);
+    assert.equal(html.includes("localStorage"), false);
+  } finally { h.restore(); }
+});
+
+test("accepts the staging Worker origin for its own acceptance-page deletion flow", async () => {
+  const h = createHarness();
+  try {
+    const { response } = await h.request("/account/delete", {
+      origin: STAGING_WORKER_ORIGIN,
+      confirmation: "NOT THE PHRASE"
+    });
+    assert.equal(response.status, 400);
+    assert.equal(h.calls.length, 0);
+    assert.equal(h.cleanup.length, 0);
   } finally { h.restore(); }
 });
 
@@ -303,12 +334,14 @@ test("rejects missing database or publishable-key configuration", async () => {
   }
 });
 
-test("returns safe preflight headers only for the exact Combinze origin", async () => {
+test("returns preflight headers only for the Combinze and staging acceptance origins", async () => {
   const h = createHarness();
   try {
-    const allowed = await app.fetch(new Request("https://staging.invalid/account/delete", { method: "OPTIONS", headers: { Origin: ORIGIN } }), h.env);
-    assert.equal(allowed.status, 200);
-    assert.equal(allowed.headers.get("Access-Control-Allow-Origin"), ORIGIN);
+    for (const origin of [ORIGIN, STAGING_WORKER_ORIGIN]) {
+      const allowed = await app.fetch(new Request("https://staging.invalid/account/delete", { method: "OPTIONS", headers: { Origin: origin } }), h.env);
+      assert.equal(allowed.status, 200);
+      assert.equal(allowed.headers.get("Access-Control-Allow-Origin"), origin);
+    }
     const blocked = await app.fetch(new Request("https://staging.invalid/account/delete", { method: "OPTIONS", headers: { Origin: "https://attacker.example" } }), {});
     assert.equal(blocked.status, 403);
   } finally { h.restore(); }
