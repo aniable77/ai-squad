@@ -94,6 +94,7 @@
     autocapture: false,
     advanced_disable_flags: true,
     opt_out_capturing_by_default: true,
+    opt_out_persistence_by_default: true,
     loaded: function (client) {
       let choice = null;
       try { choice = localStorage.getItem("combinze_analytics_consent_v1"); } catch (error) {}
