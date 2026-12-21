@@ -70,6 +70,12 @@ for (const file of PUBLIC_FILES) {
   // to the production Pages URL.
   html = html.replace(/<meta\s+name=["']robots["'][^>]*>/i, '<meta name="robots" content="noindex,nofollow">');
   html = html.replace(/<link\s+rel=["']canonical["'][^>]*>/i, "");
+  html = html.replace(/<meta\s+property=["']og:url["'][^>]*>/i, "");
+
+  if (html.includes("https://aniable77.github.io/ai-squad") ||
+      html.includes("https://aniable77.github.io")) {
+    throw new Error(\`Production Pages origin remains in staging artifact: \${file}\`);
+  }
   writeFileSync(destination, html, "utf8");
 }
 
