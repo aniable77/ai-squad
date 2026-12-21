@@ -2,7 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 // The same function source is used in both projects. Keep browser origins
 // project-scoped so the staging endpoint never needs to permit the production app.
-const functionProjectUrl = Deno.env.get("SUPABASE_URL") || "";
+const functionProjectUrl = (Deno.env.get("SUPABASE_URL") || "");
 const allowedOrigin = functionProjectUrl === "https://dkpxnlfzmpbszodjfljl.supabase.co"
   ? "http://127.0.0.1:4173"
   : "https://aniable77.github.io";
