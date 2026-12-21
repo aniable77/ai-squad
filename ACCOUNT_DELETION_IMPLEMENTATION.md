@@ -68,7 +68,7 @@ The D1 cleanup deletes and transition from `started` to `auth_delete_pending` ru
 
 There is deliberately no automatic expiry for `auth_delete_pending` or `needs_reconciliation`: expiring a lock based only on age could allow a second destructive request while the first request is still completing. An authorized operator must reconcile the Supabase Auth account state and D1 operation row before any manual release or retention cleanup. Completed and unresolved rows contain a deterministic pseudonymous key and require an approved retention period; none has been invented. When an Auth outcome is uncertain, the API response also returns the random operation ID as a support reference; the browser displays that reference so an operator can locate the D1 row without the user sharing an account ID or token.
 
-The new `migrations/0005_account_deletion_operations.sql` is not deployed. The updated route fails closed if that table is absent. The 31 Worker tests and static validator checks (42 safeguards plus 19 regression-test presence guards) are isolated mocks/source checks; they do not replace a live D1 transaction/uniqueness test or disposable Supabase Auth acceptance.
+The new `migrations/0005_account_deletion_operations.sql` is not deployed. The updated route fails closed if that table is absent. The 33 Worker tests and static validator checks (45 safeguards plus 21 regression-test presence guards) are isolated mocks/source checks; they do not replace a live D1 transaction/uniqueness test or disposable Supabase Auth acceptance.
 
 The Chromium browser smoke suite verifies that guest mode does not expose the delete-account action and now also exercises the signed-in deletion UI with a synthetic Supabase session. The signed-in test intercepts all Supabase and Worker requests; it checks the exact confirmation and bearer header, displays a mocked reconciliation support reference, and verifies account-scoped local cleanup while preserving another valid remembered username. This is isolated UI coverage only: it does not exercise a disposable hosted Supabase account, the real Auth Admin DELETE, D1 transaction/uniqueness behavior, or actual server-side deletion. Before any release, verify D1 concurrent insert behavior and rollback in an approved non-production database; test Auth deletion timeouts and manual reconciliation; verify the five-minute `auth_time` rule with Google OAuth and username/password sessions; measure residual access-token lifetime; and approve operation-row retention. Keep the endpoint disabled and PR in draft until those gates are closed.
 
@@ -110,3 +110,14 @@ Before running the checklist, a responsible adult/operator must provision and ap
 The account-deletion handler now requires an explicit `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in the Worker environment. It accepts only a hosted Supabase project URL and explicitly refuses the connected production Combinze project ref `xijmhboevhtjqlirdsoc`. It no longer falls back to a production URL or publishable key. The disposable Worker must bind a matching test-project service-role secret and a separately provisioned non-production D1 database.
 
 Regression coverage verifies that missing staging configuration and the production project URL both fail closed before any upstream Auth request or D1 operation, and that a successful mocked request uses only the configured staging host and publishable key. This is code-level isolation hardening, not proof that a staging project/database exists or that live Auth/D1 acceptance has passed. The hosted destructive checklist remains blocked until an authorized adult/operator provisions and verifies isolated resources.
+
+
+## Latest draft-branch CI verification (2026-12-20)
+
+At commit `5cd52f7c23f0200abac5a173d012b2cd2cf8b6b4`, GitHub Actions completed successfully:
+- Frontend validation run `50700601451`: 33 Worker tests, 45 static safeguards, and 21 regression-test presence guards passed.
+- Chromium browser-smoke run `50700601335`: passed, including the synthetic signed-in deletion UI and account-scoped local cleanup. Supabase and Worker requests were intercepted; this does not exercise hosted Auth or D1 deletion.
+
+A local SQLite sanity check of migration `0005_account_deletion_operations.sql` also passed for schema creation, one-lock-per-user uniqueness, duplicate-lock rejection, conditional state transition, and status CHECK constraints. This is not a Cloudflare D1 transaction test.
+
+The draft remains blocked from hosted acceptance because the connected accounts still expose no disposable Supabase project and no separate D1 database. Keep PR #185 in draft and do not deploy or apply this migration to production.
