@@ -26,8 +26,8 @@ function accountDeletionAuthTime(token,verifiedUserId){
     // freshness claim to the exact user already verified by /auth/v1/user.
     if(!claims||claims.sub!==verifiedUserId||typeof claims.session_id!=="string"||!claims.session_id)return null;
     const timestamps=[];
-    const authTime=Number(claims.auth_time);
-    if(Number.isFinite(authTime)&&authTime>0)timestamps.push(authTime);
+    const authTime=claims.auth_time;
+    if(typeof authTime==="number"&&Number.isSafeInteger(authTime)&&authTime>0)timestamps.push(authTime);
     // Standard Supabase access tokens may omit auth_time. The signed AMR
     // timestamps are attached to this session, unlike users.last_sign_in_at,
     // which is account-wide and could be refreshed by a different device.
@@ -37,8 +37,8 @@ function accountDeletionAuthTime(token,verifiedUserId){
         // Only documented interactive authentication methods count as fresh.
         // Exclude recovery, signup, invitation, and session-maintenance events.
         if(!RECENT_AUTH_METHODS.has(entry.method))continue;
-        const timestamp=Number(entry.timestamp);
-        if(Number.isFinite(timestamp)&&timestamp>0)timestamps.push(timestamp);
+        const timestamp=entry.timestamp;
+        if(typeof timestamp==="number"&&Number.isSafeInteger(timestamp)&&timestamp>0)timestamps.push(timestamp);
       }
     }
     return timestamps.length?Math.max(...timestamps):null;
