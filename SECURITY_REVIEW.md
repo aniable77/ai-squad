@@ -272,3 +272,34 @@ PR #123 changed the GitHub Actions retry/failure conditions in `.github/workflow
 PR #123 was merged as `6494a690d68c9df26f52c761fa19ccbc34239ddd`. Frontend validation run `49947098100` and Pages deployment run `49947098130` both completed successfully for that commit. This verifies CI and deployment workflow behavior, not browser-level functionality.
 
 Recovery PR #116 remains a draft, 18 commits ahead and 9 behind main, and is reported as not mergeable. Its static checks do not establish end-to-end correctness. Production recovery migration/functions/pepper remain absent. Do not release until the disposable-account, session, failure-path, and staging gates in the recovery review are complete.
+
+
+## Current-state security refresh — 2026-12-21
+
+This addendum supersedes the earlier description of the deployed legacy `ai-squad-backend` endpoint. It records read-only checks only.
+
+### Legacy Worker retirement verification
+
+The deployed `ai-squad-backend` Worker was fetched from Cloudflare's Worker Script Content API. Its current source is a retirement responder:
+- CORS is restricted to `https://aniable77.github.io`.
+- It only handles `GET / ` (returns a retired status), `POST /chat` (returns HTTP 410), OPTIONS preflight, and 404 for other routes.
+- It does not call `env.AI.run`, does not accept AI chat requests, and does not contain the prior wildcard CORS behavior.
+- Its AI binding remains configured but is not used by this retirement source.
+
+Therefore the older finding that this deployed endpoint still provides unauthenticated wildcard-CORS AI chat is no longer accurate for the source read on 2026-12-21. Keep the retirement Worker in place until any remaining external callers are understood; do not delete it solely because the current app uses the newer router.
+
+### Current Supabase security issues
+
+A fresh production Supabase security-issues query on 2026-12-21 completed and returned:
+- **Warning:** Auth leaked-password protection remains disabled. This remains an operator decision; no plan upgrade or Auth setting change was made.
+- **Informational:** `public.username_signup_attempts` has RLS enabled and no policies. This is intentional because the signup Edge Function uses service-role access; do not grant client access merely to clear the informational finding.
+
+A fresh staging Supabase query returned no reported issues; security, performance, and health checks were complete. Staging has no Auth test users yet, so this is not an end-to-end acceptance result.
+
+### Live router prompt drift
+
+The currently deployed `combinze-agent-router` Worker source was read directly from Cloudflare on 2026-12-21. Its deployed guard is older than the proposed PR #186 version: it does not contain the new short-greeting rule, the no-unsolicited-introduction rule, or the “latest user message only” rule. The provider-level inference tests for the proposed branch prompts do not update the deployed Worker. PR #186 remains draft and undeployed; the public app may therefore continue to show the old greeting/introduction behavior until an authorized operator approves and deploys the reviewed Worker change.
+
+### Scope
+
+All checks in this addendum were read-only. No Worker source, deployment, secret, route, database row, Supabase Auth setting, account, or payment configuration was changed.
