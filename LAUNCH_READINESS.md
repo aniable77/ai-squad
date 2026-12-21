@@ -644,3 +644,13 @@ This replaces the earlier blanket note that test-user filters were absent: a fil
 - The Cloudflare account exposes the Flux model schema for `@cf/black-forest-labs/flux-1-schnell`, but the connected Cloudflare execution interface explicitly refuses image-generation model runs. The direct image inference request was rejected before being sent.
 - No image was generated, no production `/image` request was issued, and no app usage ledger was written.
 - Therefore the text model checks above do not establish that image generation works through the Combinze router. Image provider acceptance remains outstanding and must be tested through an approved isolated path.
+
+
+### Live Worker configuration cross-check — 2026-12-21
+
+A read-only inspection of deployed `combinze-agent-router` settings and secret names found only the AI, chat/image rate-limit, and D1 usage bindings. No Worker variables or secret bindings were listed:
+- `POSTHOG_PERSONAL_API_KEY` is not configured on the deployed router. The client-side PostHog SDK is collecting events, but the protected server-side `/admin/product-analytics` integration cannot authenticate to PostHog and remains unavailable until an authorized operator configures that secret.
+- No `STRIPE_*` Worker secrets are configured. This independently confirms that the monthly billing scaffold is not live.
+- No secret values were retrieved or displayed.
+
+This separates active client-side analytics collection from the not-yet-configured admin analytics integration, and confirms that payment processing is not activated in the production router.
