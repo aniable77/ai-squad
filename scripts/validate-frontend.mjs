@@ -83,6 +83,17 @@ const adminDeclaredIds = new Set([...adminHtml.matchAll(/\bid=["']([^"']+)["']/g
 const adminReferencedIds = [...adminHtml.matchAll(/getElementById\(["']([^"']+)["']\)/g)].map(match => match[1]);
 const missingAdminIds = [...new Set(adminReferencedIds.filter(id => !adminDeclaredIds.has(id)))];
 if (missingAdminIds.length) throw new Error(`Admin dashboard references missing DOM id(s): ${missingAdminIds.join(", ")}`);
+if (!/id="feedbackInbox"/.test(adminHtml) ||
+    !/id="feedbackRows"/.test(adminHtml) ||
+    !/id="refreshFeedback"/.test(adminHtml) ||
+    !/fetch\(ROUTER\+"\\/admin\\/feedback"/.test(adminHtml) ||
+    !/Authorization:"Bearer "\\+currentSession\\.access_token/.test(adminHtml) ||
+    !/message\.textContent=String\(item\.message\|\|""\)/.test(adminHtml) ||
+    !/refreshFeedback"\)\.addEventListener\("click",loadFeedback\)/.test(adminHtml) ||
+    !/await Promise\.all\(\[loadShutdown\(\),loadAnalytics\(\),loadProductAnalytics\(\),loadFeedback\(\)\]\)/.test(adminHtml)) {
+  throw new Error("Admin feedback inbox must use the protected endpoint and render submitted messages as text");
+}
+
 
 for (const [label, source] of [["status page", statusHtml], ["support page", supportHtml]]) {
   const declared = new Set([...source.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]));
