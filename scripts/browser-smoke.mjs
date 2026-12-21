@@ -284,6 +284,7 @@ try {
           "$initial_current_url": "https://combinze.example/ai-squad/?refresh_token=refresh-secret",
           "$session_entry_url": "https://combinze.example/ai-squad/?access_token=access-secret",
           "$referrer": "https://auth.example.test/callback?code=provider-secret",
+          "$initial_referrer": "https://auth.example.test/start?state=initial-secret",
           custom_test_property: "preserved"
         }
       };
