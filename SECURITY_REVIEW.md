@@ -578,3 +578,52 @@ A fresh read-only Supabase Edge Function inventory and source retrieval found:
 This is a real production/deployment gap: the proposed server-side pause is present in staging and PR source, but is not active in production while version 3 remains deployed. The responsible adult/operator must review and explicitly deploy the reviewed PR function to the production Supabase project through the normal release process, preserving the production Pages-only CORS origin and existing username/password **sign-in** for current accounts. Do not change production provider settings or account data as part of this review.
 
 No test account, Auth user, rate-limit row, production Edge Function, secret, or project setting was modified during this inspection. Account recovery remains a separate future project, not part of this signup-pause task.
+
+## Future public-function EXECUTE defaults — staging-tested hardening — 2026-12-21
+
+A fresh read-only production catalog audit shows the current public functions are individually safe from client execution, but the defaults for future functions created by `postgres` are too permissive.
+
+### Existing production functions
+
+| Function | SECURITY DEFINER | anon EXECUTE | authenticated EXECUTE | service_role EXECUTE |
+|---|---:|---:|---:|---:|
+| `combinze_admin_overview()` | yes | no | no | yes |
+| `reserve_username_signup_attempt(text)` | yes | no | no | yes |
+| `rls_auto_enable()` | yes | no | no | yes |
+| `combinze_is_admin()` | no (SECURITY INVOKER) | no | yes | yes |
+
+No existing production SECURITY DEFINER function was found executable by `anon` or `authenticated` in this readback. Preserve the explicit service-role-only grants and the authenticated invoker grant for `combinze_is_admin()`.
+
+### Future-function defaults in production
+
+- PostgreSQL's implicit global default grants EXECUTE to PUBLIC for new functions unless revoked.
+- Production's `postgres`-owned `public` function default ACL also lists EXECUTE for `anon` and `authenticated` (as well as owner/service role).
+- This is a future-object privilege hazard, not evidence that a currently existing SECURITY DEFINER function is exposed.
+
+### Staging hardening applied and verified
+
+Two staging migrations were applied and are now represented by matching repository files:
+- `20261221225716_harden_public_function_privileges.sql`: revokes schema-specific default EXECUTE from anon, authenticated, and public for future postgres-owned functions in `public`.
+- `20261221225818_revoke_global_public_function_execute.sql`: revokes PostgreSQL's global default EXECUTE from PUBLIC for future postgres-owned functions. This is a separate statement because a schema-specific default revoke cannot cancel the global default. Explicit schema-specific Storage defaults for anon/authenticated remain in place.
+
+Staging default-ACL readback now shows:
+- Global function default: postgres only.
+- `public` schema function defaults: postgres and service_role only.
+- `storage` schema retains its explicit anon/authenticated grants and was not changed by the public-schema migration.
+
+A disposable staging SECURITY DEFINER probe function, owned by postgres, was created after both migrations. Effective checks returned:
+- anon EXECUTE: false
+- authenticated EXECUTE: false
+- service_role EXECUTE: true
+
+The probe function was immediately dropped. No application data was written.
+
+### Production release gate
+
+Production migration history currently contains none of the table, sequence, schema-function, or global-function hardening migrations. The complete staging-tested release migration set is:
+1. `20261221203113_harden_public_table_privileges.sql`
+2. `20261221214126_harden_public_sequence_privileges.sql`
+3. `20261221225716_harden_public_function_privileges.sql`
+4. `20261221225818_revoke_global_public_function_execute.sql`
+
+The responsible adult/operator must review and authorize application to production through the normal Supabase migration process, then verify the effective table/sequence/function grants and defaults. Do not apply these migrations to production from this review.
