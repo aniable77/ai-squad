@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { handleBillingRequest } from "../cloudflare/stripe-billing.js";
 
 const baseEnv = {
@@ -186,4 +188,27 @@ test("webhook verifies the signature before storing a subscription update", asyn
   assert.equal(savedPayload.stripe_customer_id, "cus-mock-123");
   assert.equal(savedPayload.stripe_subscription_id, "sub-mock-123");
   assert.equal(savedPayload.status, "active");
+});
+
+
+test("subscription migration explicitly limits table grants", () => {
+  const migrationPath = fileURLToPath(
+    new URL("../supabase/migrations/202611280001_subscriptions.sql", import.meta.url)
+  );
+  const migration = readFileSync(migrationPath, "utf8");
+  assert.match(
+    migration,
+    /revoke all on table public\\.subscriptions from public, anon, authenticated, service_role;/i
+  );
+  assert.match(migration, /grant select on table public\\.subscriptions to authenticated;/i);
+  assert.match(
+    migration,
+    /grant select, insert, update on table public\\.subscriptions to service_role;/i
+  );
+  assert.doesNotMatch(migration, /grant [^;]*(?:insert|update|delete|truncate)[^;]* to (?:public|anon|authenticated)\\s*;/i);
+  assert.match(migration, /alter table public\\.subscriptions enable row level security;/i);
+  assert.match(
+    migration,
+    /create policy[\\s\\S]*?for select[\\s\\S]*?to authenticated[\\s\\S]*?using\\s*\\(\\s*auth\\.uid\\(\\)\\s*=\\s*user_id\\s*\\)/i
+  );
 });
