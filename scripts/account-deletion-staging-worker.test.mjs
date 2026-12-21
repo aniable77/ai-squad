@@ -180,9 +180,11 @@ test("staging acceptance page offers Google OAuth using PKCE without persisting 
   try {
     const response = await app.fetch(new Request("https://staging.invalid/__acceptance"), h.env);
     const html = await response.text();
-    const script = html.match(/<script>([\\s\\S]*?)<\\/script>/);
-    assert.ok(script, "staging acceptance page must include its script");
-    assert.doesNotThrow(() => new vm.Script(script[1]), "embedded staging page JavaScript must parse");
+    const scriptStart = html.indexOf("<script>");
+    const scriptEnd = html.indexOf("</script>", scriptStart);
+    assert.notEqual(scriptStart, -1, "staging acceptance page must include its script");
+    assert.ok(scriptEnd > scriptStart, "staging acceptance page script must close");
+    assert.doesNotThrow(() => new vm.Script(html.slice(scriptStart + 8, scriptEnd)), "embedded staging page JavaScript must parse");
     assert.match(html, /Sign in with Google \(staging\)/);
     assert.ok(html.includes('searchParams.set("provider","google")'));
     assert.ok(html.includes('searchParams.set("redirect_to",location.origin+location.pathname)'));
