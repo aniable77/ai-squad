@@ -207,9 +207,10 @@ test("subscription migration explicitly limits table grants", () => {
   );
   assert.doesNotMatch(migration, /grant [^;]*(?:insert|update|delete|truncate)[^;]* to (?:public|anon|authenticated)\s*;/i);
   assert.match(migration, /alter table public\.subscriptions enable row level security;/i);
+  assert.match(migration, /create policy/i);
   assert.match(
     migration,
-    /create policy[\s\\S]*?for select[\s\\S]*?to authenticated[\s\\S]*?using\s*\(\s*auth\.uid\(\)\s*=\s*user_id\s*\)/i
+    /for select\\s+to authenticated\\s+using\\s*\\(\\s*auth\\.uid\\(\\)\\s*=\\s*user_id\\s*\\)/i
   );
 });
 
