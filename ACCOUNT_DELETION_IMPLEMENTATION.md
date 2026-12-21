@@ -7,7 +7,7 @@ This branch adds a fail-closed self-service account-deletion path. It is not liv
 ## Request flow
 
 1. The signed-in user must type the exact phrase `DELETE MY ACCOUNT`.
-2. The Worker accepts the request only from the Combinze Pages origin and verifies the bearer token with Supabase Auth.
+2. The Worker accepts the request only from the Combinze Pages origin. It requires explicit `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` Worker bindings for a dedicated non-production Supabase project; it refuses the live Combinze project URL rather than falling back to a hardcoded production endpoint. The bearer token is verified against that configured project.
 3. The Worker checks the signed token's `auth_time` claim and requires authentication within the previous five minutes. An older session must sign out and sign in again.
 4. A per-user rate-limit check runs before account data cleanup.
 5. The Worker checks the authenticated user's own `admin_members` row. Administrator accounts are blocked until administrator access is transferred or removed separately; this prevents accidental deletion of the final administrator.
@@ -36,7 +36,8 @@ After the server confirms Auth deletion, the browser clears the account-scoped c
 
 ## Configuration required before any non-production deployment
 
-- Configure `SUPABASE_SERVICE_ROLE_KEY` as a Cloudflare Worker secret using the approved secret manager. Never put it in Git, browser code, or chat.
+- Configure `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` as non-secret Worker variables for the dedicated disposable Supabase project. The deletion handler rejects the live Combinze project URL and does not contain a production URL/key fallback.
+- Configure `SUPABASE_SERVICE_ROLE_KEY` as a Cloudflare Worker secret for that same disposable project using the approved secret manager. Never put it in Git, browser code, or chat.
 - Verify the live `admin_members` self-select policy and the Supabase Auth Admin delete endpoint in a disposable non-production project.
 - Confirm that the deployed D1 binding includes the two inventoried cleanup tables and the operation-ledger table.
 - Apply `migrations/0005_account_deletion_operations.sql` only to an approved non-production D1 database first; this migration has not been applied to production.
@@ -102,3 +103,10 @@ A fresh inventory of the resources visible through the connected provider accoun
 No Auth Admin deletion request, D1 write, migration, test-account creation, secret change, Worker deployment, or production mutation was performed during this check. The real acceptance checklist above is therefore **not executable safely with the currently visible resources**. The mock Worker tests and intercepted Chromium tests remain useful regression coverage, but they are not a substitute for hosted acceptance.
 
 Before running the checklist, a responsible adult/operator must provision and approve a dedicated non-production Supabase project, a separate D1 database, and a test Worker configured only with those resources. Confirm that no production data or privileged production credentials are shared, keep the service-role secret in the approved secret manager, and obtain any required cost approval before provisioning. Apply migration `0005_account_deletion_operations.sql` only to that isolated D1 database. Do not use the live Combinze project or production D1 database for synthetic deletion tests.
+
+
+## Staging-target isolation hardening (draft branch)
+
+The account-deletion handler now requires an explicit `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in the Worker environment. It accepts only a hosted Supabase project URL and explicitly refuses the connected production Combinze project ref `xijmhboevhtjqlirdsoc`. It no longer falls back to a production URL or publishable key. The disposable Worker must bind a matching test-project service-role secret and a separately provisioned non-production D1 database.
+
+Regression coverage verifies that missing staging configuration and the production project URL both fail closed before any upstream Auth request or D1 operation, and that a successful mocked request uses only the configured staging host and publishable key. This is code-level isolation hardening, not proof that a staging project/database exists or that live Auth/D1 acceptance has passed. The hosted destructive checklist remains blocked until an authorized adult/operator provisions and verifies isolated resources.
