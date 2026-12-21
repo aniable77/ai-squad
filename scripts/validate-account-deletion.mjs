@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 
 const worker = readFileSync("worker.js", "utf8");
+const stagingWorker = readFileSync("staging/account-deletion-worker.js", "utf8");
 const html = readFileSync("index.html", "utf8");
 const operationMigration = readFileSync("migrations/0005_account_deletion_operations.sql", "utf8");
 
@@ -31,6 +32,7 @@ const checks = [
   ["verified Supabase session", worker.includes('supabaseUrl+"/auth/v1/user"')],
   ["session-bound fresh authentication requirement", worker.includes("now-authTime>300") && worker.includes("claims.amr") && worker.includes("claims.session_id") && worker.includes("RECENT_AUTH_METHODS.has(entry.method)") && worker.includes('const RECENT_AUTH_METHODS=new Set(["password","oauth","otp","totp","sso/saml","magiclink","oauth_provider/authorization_code"]);') && !worker.includes("typeof user.last_sign_in_at") && !worker.includes("Number(claims.iat)")],
   ["service-role secret guard", worker.includes("SUPABASE_SERVICE_ROLE_KEY")],
+  ["production and staging Workers share the same explicit AMR allowlist", worker.match(/const RECENT_AUTH_METHODS=[^;]+;/)?.[0] === stagingWorker.match(/const RECENT_AUTH_METHODS=[^;]+;/)?.[0]],
   ["D1 cleanup binding guard", worker.includes('if(!env.USAGE_DB||typeof env.USAGE_DB.batch!=="function")return json({error:"Account deletion is temporarily unavailable."},503,origin)')],
   ["per-user request limiter", worker.includes('"account-delete:"+user.id')],
   ["account deletion fails closed when its rate limiter is missing", worker.includes("const limiter=env.CHAT_LIMITER") && worker.includes("if(!limiter)return json({error:\"Account deletion protection is temporarily unavailable.\"},503,origin)")],
@@ -108,4 +110,16 @@ for (const testName of requiredWorkerTests) {
   assert.ok(workerTests.includes(testName), "Account-deletion regression test missing: " + testName);
 }
 
-console.log("Account deletion static safeguards passed (" + checks.length + " checks + " + requiredWorkerTests.length + " regression-test presence guards).");
+const stagingWorkerTests = readFileSync("scripts/account-deletion-staging-worker.test.mjs", "utf8");
+for (const testName of [
+  "accepts a recent session-scoped OAuth AMR timestamp when auth_time is omitted",
+  "rejects a fresh-looking AMR timestamp when the signed JWT has no session_id",
+  "rejects a session-bound timestamp when the JWT subject differs from the verified user",
+  "rejects recovery, signup, invitation, unknown, and maintenance AMR methods",
+  "accepts the documented OAuth authorization-code AMR method",
+  "stops before cleanup when Supabase rejects the bearer session"
+]) {
+  assert.ok(stagingWorkerTests.includes(testName), "Staging account-deletion regression test missing: " + testName);
+}
+
+console.log("Account deletion static safeguards passed (" + checks.length + " checks + " + requiredWorkerTests.length + " production + 6 staging regression-test presence guards).");
