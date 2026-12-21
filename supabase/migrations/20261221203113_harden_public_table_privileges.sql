@@ -46,16 +46,12 @@ begin
     end if;
   end loop;
 
-  -- Admin membership: only self-row SELECT is needed by the browser.
-  if to_regclass('public.admin_members') is not null then
-    grant_command := 'grant select on table public.admin_members to authenticated';
-  end if;
 end
-$$;
+$;
 
 -- These explicit grants are conditional too, so staging may validate the
 -- migration even before the app_control table is part of its schema.
-do $$
+do $
 begin
   if to_regclass('public.admin_members') is not null then
     execute 'grant select on table public.admin_members to authenticated';
