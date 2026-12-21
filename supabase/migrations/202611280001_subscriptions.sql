@@ -17,6 +17,16 @@ create index if not exists subscriptions_user_id_idx on public.subscriptions(use
 
 alter table public.subscriptions enable row level security;
 
+-- Remove automatic/default client grants. RLS does not replace table privileges.
+revoke all on table public.subscriptions from public, anon, authenticated, service_role;
+
+-- A signed-in user may read only their own row through the RLS policy below.
+grant select on table public.subscriptions to authenticated;
+
+-- The webhook service needs only the operations required for upsert/read.
+grant select, insert, update on table public.subscriptions to service_role;
+
+
 drop policy if exists "Users can read their own subscription" on public.subscriptions;
 create policy "Users can read their own subscription"
   on public.subscriptions for select
