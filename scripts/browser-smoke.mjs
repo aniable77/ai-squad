@@ -1742,6 +1742,21 @@ try {
     assert.deepEqual(unexpectedAuthRequests, [], "The mocked login test made an unexpected Supabase request");
     assert.deepEqual(loginFailures, [], "The mocked existing-account login reported a browser runtime error");
 
+    // Wait for both background cloud reads to finish before seeding the
+    // synthetic Account A cache. Otherwise an already-started empty cloud
+    // response can legitimately persist the pre-seed in-memory cache and
+    // overwrite the test fixture, making this a timing test rather than an
+    // account-switch isolation test.
+    await loginPage.waitForFunction(
+      () => document.getElementById("cloudSyncStatus")?.textContent?.startsWith("Cloud synced"),
+      { timeout: 15000 }
+    );
+    await loginPage.locator("#menuBtn").click();
+    await loginPage.locator('[data-view="projects"]').click();
+    await loginPage.locator("#featureContent .feature-note")
+      .filter({ hasText: "Cloud synced" })
+      .waitFor({ state: "visible", timeout: 15000 });
+
     // Simulate two existing accounts in the same browser and prove that their
     // local caches remain partitioned when the user switches accounts.
     const accountAChat = {
