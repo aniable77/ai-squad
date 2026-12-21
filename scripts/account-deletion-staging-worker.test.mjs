@@ -392,3 +392,50 @@ test("returns preflight headers only for the Combinze and staging acceptance ori
     assert.equal(blocked.status, 403);
   } finally { h.restore(); }
 });
+
+
+test("accepts a recent session-scoped OAuth AMR timestamp when auth_time is omitted", async () => {
+  const h = createHarness({ lastSignInAt: new Date((now() - 3600) * 1000).toISOString() });
+  try {
+    const { response, payload } = await h.request("/account/delete", {
+      token: jwtWithoutAuthTime(now(), "oauth")
+    });
+    assert.equal(response.status, 200);
+    assert.equal(payload.success, true);
+    assert.equal(h.cleanup.length, 3);
+    assert.equal(h.calls.filter(x => x.method === "DELETE").length, 1);
+  } finally { h.restore(); }
+});
+
+test("rejects a fresh-looking AMR timestamp when the signed JWT has no session_id", async () => {
+  const h = createHarness();
+  try {
+    const payload = Buffer.from(JSON.stringify({
+      sub: USER_ID,
+      amr: [{ method: "oauth", timestamp: now() }]
+    })).toString("base64url");
+    const { response } = await h.request("/account/delete", {
+      token: "header." + payload + ".signature"
+    });
+    assert.equal(response.status, 428);
+    assert.equal(h.cleanup.length, 0);
+    assert.equal(h.calls.some(x => x.method === "DELETE"), false);
+  } finally { h.restore(); }
+});
+
+test("rejects a session-bound timestamp when the JWT subject differs from the verified user", async () => {
+  const h = createHarness();
+  try {
+    const payload = Buffer.from(JSON.stringify({
+      sub: "different-user",
+      session_id: SESSION_ID,
+      amr: [{ method: "oauth", timestamp: now() }]
+    })).toString("base64url");
+    const { response } = await h.request("/account/delete", {
+      token: "header." + payload + ".signature"
+    });
+    assert.equal(response.status, 428);
+    assert.equal(h.cleanup.length, 0);
+    assert.equal(h.calls.some(x => x.method === "DELETE"), false);
+  } finally { h.restore(); }
+});
