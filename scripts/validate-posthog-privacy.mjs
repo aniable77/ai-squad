@@ -63,6 +63,7 @@ if (!signedOutHandler.includes("window.posthog.reset()") ||
   fail("sign-out must reset identity and then reapply the saved analytics consent choice");
 }
 if (!html.includes("opt_out_capturing_by_default: true") ||
+    !html.includes("opt_out_persistence_by_default: true") ||
     !html.includes("advanced_disable_flags: true") ||
     !html.includes("window.combinzeCaptureAnalyticsPageviewOnce") ||
     !html.includes("window.__COMBINZE_POSTHOG_PAGEVIEW_SENT") ||
