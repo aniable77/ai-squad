@@ -65,7 +65,7 @@ for (const agent of specialists) {
     body: JSON.stringify({
       agent,
       context: oldIntroContext,
-      message: "Hey again.",
+      message: "Hey!",
       dailyMessageId: randomUUID()
     })
   });
@@ -79,7 +79,7 @@ for (const agent of specialists) {
   assert.equal(typeof result.body.reply, "string", agent + " must return a text reply.");
   const reply = result.body.reply.trim();
   assert.ok(reply.length > 0, agent + " greeting must not be empty.");
-  assert.ok(reply.split(/\s+/).length <= 16, agent + " greeting should stay brief.");
+  assert.ok(reply.split(/\s+/).length >= 3 && reply.split(/\s+/).length <= 10, agent + " greeting must contain 3–10 words.");
   assert.doesNotMatch(
     reply,
     /\b(Thinker|Creator|Researcher|Builder)\b|I am (the )?(Thinker|Creator|Researcher|Builder)|I specialize in/i,
