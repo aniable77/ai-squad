@@ -1722,3 +1722,44 @@ A direct source read confirms:
 - PR #1 remains open/draft/unmerged at `cf6a374850c216585c34344299c1c2fecce01736`. It has the default-off `STRIPE_BILLING_ENABLED` kill switch; frontend validation [run 50922517035](https://github.com/aniable77/ai-squad/actions/runs/50922517035) and mocked billing tests [run 50922517182](https://github.com/aniable77/ai-squad/actions/runs/50922517182) passed. The module remains unmounted from the production Worker, checkout UI is informational only, and no real Stripe resource or secret was configured.
 
 **Release authorization remains NO-GO.** The current production DB privileges, production username-signup version, live PostHog project settings/privacy decisions, staging two-account OAuth/sync acceptance, and legal/operator approvals remain open. No production deployment, migration, account configuration, analytics setting, payment activation, or user-data mutation was performed.
+
+## Security and staging identity gate recheck — 2026-12-21
+
+This checkpoint records a fresh read-only production/staging comparison and the first real hosted Google-provider diagnostic.
+
+### Production database privileges — still a release blocker
+
+A fresh effective-privilege query over every current public table in production found these non-row-level privileges:
+
+| Table | anon TRUNCATE | authenticated TRUNCATE | anon MAINTAIN | authenticated MAINTAIN |
+|---|---:|---:|---:|---:|
+| admin_members | No | No | No | No |
+| app_control | No | No | Yes | Yes |
+| conversations | No | Yes | No | Yes |
+| projects | No | Yes | No | Yes |
+| squad_memories | Yes | Yes | Yes | Yes |
+| username_signup_attempts | No | No | No | No |
+
+The staging database was queried with the same effective privilege checks. All five current staging public application tables returned false for both anon/authenticated TRUNCATE and MAINTAIN. Staging security, performance, and health advisors returned no findings. The production migration packet covers these additional PostgreSQL 17 MAINTAIN privileges through REVOKE ALL followed by explicit minimal grants.
+
+**Production remains unchanged.** The four privilege-hardening migrations and the security review packet remain in PR #186. The required responsible adult/operator and database-owner review has not occurred; do not apply these migrations to production until approval, recoverable backup, managed-role ownership handling, and a production smoke-test window are authorized. The broad supabase_admin default ACL is not a current object exposure in the fresh relation inventory (no current public relations owned by that managed role were found), but it remains a future-object ownership/default-grant control that must be resolved or explicitly governed.
+
+### Staging Google OAuth — exact blocker identified
+
+The hosted browser test on staging now exercises the actual Google button without entering credentials or leaving a captured request uncontrolled. The staging Auth endpoint returned:
+
+- Request: GET to the staging project's /auth/v1/authorize with provider=google.
+- HTTP status: 400.
+- Auth error: Unsupported provider: provider is not enabled.
+- No Google redirect was issued.
+- No production endpoint was contacted and no Auth user/session was created.
+
+A follow-up route-interception test reads only the first staging Auth response and stops before navigating to an external provider. It reproduced the same 400 error and records the redirect host/client-id/callback only when present. This intentionally leaves the hosted staging OAuth acceptance check red until the provider is configured; do not change it to a passing warning while the actual release gate is unsatisfied.
+
+The current staging app/Worker isolation is otherwise confirmed: the stable Pages origin is https://combinze-staging.pages.dev, the staging Worker CORS allowlist includes that origin, and the staging OAuth callback that the operator must register is https://dkpxnlfzmpbszodjfljl.supabase.co/auth/v1/callback. The general app redirect that must be permitted in staging Supabase Auth is https://combinze-staging.pages.dev/.
+
+**Operator action required:** enable Google only in the staging Supabase Auth provider, use a dedicated operator-owned Google OAuth Web client, register the exact Supabase callback above in Google's authorized redirect URIs, and add the stable staging app origin to the staging Supabase Auth redirect allowlist/site URL. Keep the client secret in provider settings only. After configuration, rerun the credential-free redirect test; then use two operator-controlled disposable staging identities for acceptance steps A–D in STAGING_ACCOUNT_SYNC_ACCEPTANCE.md. No account or credentials should be supplied in chat, Git, screenshots, or logs.
+
+### Current release status
+
+PR #186 remains open, draft, unmerged, and must stay draft. Step 1 is complete in isolated staging and fully prepared for production operator review; production remediation is not applied. Step 2 has a precise blocker: Google is disabled in staging Auth. Real OAuth sign-in, two-account ownership isolation, cross-browser sync, and adversarial two-user RLS acceptance remain unpassed. Release decision remains **NO-GO**. No production database, Auth provider, OAuth, Worker, Pages, analytics, billing, or user-data settings were changed during this checkpoint.
