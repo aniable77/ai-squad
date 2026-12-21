@@ -1,3 +1,4 @@
+// Final real-provider and server-side signup acceptance against staging-only bindings.
 // One-shot acceptance probe for the isolated staging Worker only.
 // Re-run against the current PR-branch Worker revision after isolated staging deploy.
 // Uses a synthetic guest prompt and verifies a real Workers AI reply; never production.
