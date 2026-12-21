@@ -381,13 +381,13 @@ A fresh catalog-level inspection of the production Supabase project on 2026-12-2
 
 - The production `public.squad_memories` table has direct table privileges for the `anon` role, including `TRUNCATE`, `INSERT`, `UPDATE`, `DELETE`, and `SELECT`. The `authenticated` role also has non-row-level privileges including `TRUNCATE`.
 - The existing `squad_memories` RLS policies are owner-scoped, but PostgreSQL row-level security does not constrain `TRUNCATE`. The direct grant therefore creates a table-wide data-loss risk that is not mitigated by the row ownership policies.
-- A catalog inspection also found broad default table privileges for both `postgres` and `supabase_admin` in the production `public` schema. Without correcting both, future tables created by either role may inherit unsafe client-role grants.
+- A catalog inspection also found broad default table privileges for both `postgres` and the internal `supabase_admin` role in the production `public` schema. The project migration role can revoke the `postgres` defaults; a staging attempt to alter `supabase_admin` defaults failed with permission denied (42501), so that managed-role ACL requires a separate platform/operator resolution.
 - The production catalog currently reports the expected app tables: `conversations`, `projects`, `squad_memories`, `admin_members`, `app_control`, and `username_signup_attempts`. RLS remains enabled on these tables.
 
 ### Mitigation prepared in draft PR #186
 
 - The isolated staging project had previously applied migration `20261221203113_harden_public_table_privileges`, which removes the direct table-level grants from the six app tables and restores the minimum intended privileges. Read-only ACL inspection confirms the staging tables no longer grant direct privileges to `anon`; authenticated CRUD remains for the owner-scoped user-data tables.
-- The original staging migration removed the broad default privileges for `postgres` but did not remove the defaults for `supabase_admin`. This draft update now revokes future table defaults for both roles.
+- The original staging migration removed the broad default privileges for `postgres` but did not remove the defaults for `supabase_admin`. The draft migration now revokes future table defaults for `postgres` only. It intentionally does not attempt the forbidden `supabase_admin` change.
 - The migration preserves existing RLS policies and restores only: authenticated CRUD on conversations/projects/squad memories, authenticated SELECT on admin_members, anon/authenticated SELECT on app_control, and authenticated UPDATE on app_control. username_signup_attempts remains unavailable to browser roles.
 - The existing CI validator `scripts/validate-supabase-privileges.mjs` was extended to require the default-privilege revocations for both roles. The frontend validation workflow already runs this validator.
 
