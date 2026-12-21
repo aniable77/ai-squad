@@ -650,3 +650,19 @@ test("accepts a recent session-scoped OAuth AMR timestamp when auth_time is omit
     assert.equal(h.batchCalls, 1);
   } finally { h.restore(); }
 });
+
+test("rejects string-typed auth_time and AMR timestamps", async () => {
+  const h = harness();
+  try {
+    const payload = Buffer.from(JSON.stringify({
+      sub: USER_ID,
+      session_id: SESSION_ID,
+      auth_time: String(now()),
+      amr: [{ method: "oauth", timestamp: String(now()) }]
+    })).toString("base64url");
+    const { response } = await h.run({ authToken: "header." + payload + ".signature" });
+    assert.equal(response.status, 428);
+    assert.equal(h.batchCalls, 0);
+    assert.equal(h.calls.some(c => c.type === "fetch" && c.method === "DELETE"), false);
+  } finally { h.restore(); }
+});
