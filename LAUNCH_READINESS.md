@@ -1412,3 +1412,59 @@ A read-only `pg_default_acl` inspection for owner `supabase_admin` confirms broa
 The confirmed effective application-object issue remains the existing production table and sequence grants described above, plus the broad `postgres` default ACL for future project-owned public tables/sequences. The least-privilege staging migrations remain staging-only.
 
 This inspection was read-only. No production grant, default ACL, migration history, row, user, secret, function, or Worker was changed. **Production database privilege remediation remains a separate critical release gate.**
+
+
+## Fresh production/staging privilege and release verification — 2026-12-21
+
+This read-only checkpoint supersedes earlier privilege wording and records the latest exact release state. No SQL writes, migrations, project setting changes, or production operations were performed.
+
+### Effective privilege comparison
+
+Fresh `has_table_privilege`, `has_sequence_privilege`, `pg_default_acl`, object-owner, and RLS-policy reads were run against production `xijmhboevhtjqlirdsoc` and staging `dkpxnlfzmpbszodjfljl`.
+
+**Production still has direct client privilege exposure:**
+- `authenticated` has normal row CRUD plus `TRUNCATE`, `REFERENCES`, and `TRIGGER` on `public.conversations` and `public.projects`.
+- Both `anon` and `authenticated` have SELECT/INSERT/UPDATE/DELETE plus `TRUNCATE`, `REFERENCES`, and `TRIGGER` on `public.squad_memories`.
+- Both client roles have USAGE/SELECT/UPDATE on `public.username_signup_attempts_id_seq`.
+- Production `postgres` default ACLs still grant broad privileges on future public tables and sequences to `anon` and `authenticated`.
+- `public.username_signup_attempts` itself has no direct client table grants. Its RLS-enabled/no-policy state remains intentional because the signup Edge Function uses the server-side service-role path.
+
+**Staging has the expected least-privilege state:**
+- `authenticated` has SELECT/INSERT/UPDATE/DELETE only on `conversations`, `projects`, and `squad_memories`; anon has no direct grants.
+- Client TRUNCATE/REFERENCES/TRIGGER are false on those user-data tables.
+- `admin_members` is authenticated SELECT only; `app_control` remains anon SELECT and authenticated SELECT/UPDATE.
+- The staging snapshot has no public signup-attempt sequence, so it does not provide a live counterpart check for the production `username_signup_attempts_id_seq`.
+
+### RLS policy preservation
+
+Both environments report RLS enabled on `conversations`, `projects`, `squad_memories`, `admin_members`, and `app_control`; production also has RLS enabled on `username_signup_attempts`.
+
+The current policies preserve:
+- owner-scoped SELECT/INSERT/UPDATE/DELETE for conversations, projects, and Squad Memories, with both USING and WITH CHECK on UPDATE;
+- authenticated self-read for admin membership;
+- public emergency-status SELECT and admin-scoped UPDATE for `app_control`.
+
+The prepared privilege migrations revoke/re-grant table privileges only; they do not drop or rewrite these RLS policies.
+
+### Migration history and Supabase security checks
+
+- Production migration history does **not** contain `20261221203113_harden_public_table_privileges` or `20261221214126_harden_public_sequence_privileges`.
+- Staging migration history contains both hardening migrations.
+- Current Supabase production security issues are: one warning, **Leaked Password Protection Disabled**, and one informational finding for `username_signup_attempts` having RLS with no client policy (intentional service-role-only access).
+- Staging reports no current security issues.
+- The read-only ownership query reports **zero public relations owned by `supabase_admin` in both production and staging**. Its default ACL is a future object-creation guardrail, not a current application-object exposure. Do not attempt to alter that managed role's defaults. The current production blocker is the project `postgres` default ACL plus the existing table/sequence grants listed above.
+
+### Current beta PR and tests
+
+- PR #186 is open, draft, unmerged, and GitHub reports it mergeable. Current head: `c269562d7ce9c882551e2ebe6d35449cbc286e54`.
+- Branch compare: **355 commits ahead, 0 behind** `main` (main head `2a26e4f0e3b2f80a3589a30d12a65d621609b134`).
+- The application-code head containing consent-deferred PostHog initialization, URL sanitization, explicit console-capture disable, and current-consent checks on all custom analytics events is `91673c70a6882a7917e014295dc9eefa9c67f579`.
+- The compare from `91673c70a6882a7917e014295dc9eefa9c67f579` to current PR head `c269562d7ce9c882551e2ebe6d35449cbc286e54` contains only documentation changes to `LAUNCH_READINESS.md` and `SECURITY_REVIEW.md`.
+- Current PR-head CI all passed: frontend validation [run 50918671016](https://github.com/aniable77/ai-squad/actions/runs/50918671016), isolated staging artifact build/validation [run 50918671027](https://github.com/aniable77/ai-squad/actions/runs/50918671027), and Chromium browser smoke [run 50918671069](https://github.com/aniable77/ai-squad/actions/runs/50918671069).
+- The tested app's consent browser test uses a mock PostHog client and blocks external PostHog requests. It proves the SDK is not initialized and its external asset is not requested before consent; decline keeps it unloaded; explicit Allow initializes it and sends one pageview; custom events require a current granted choice. This is code-level evidence, not a live PostHog event-delivery test.
+
+### Release consequence
+
+**NO-GO remains in effect.** The current production table/sequence grants and `postgres` default ACL remain unresolved. The hardening migrations have only been applied to staging. Real staging Google OAuth, two-account/cross-device sync, and adversarial two-user RLS acceptance remain open. PostHog project settings, consent wording/age approach, and retention still require responsible adult/operator and qualified privacy review. PR #144 remains draft/unapproved; PR #1 remains draft/inactive and is not needed for the free-first beta.
+
+No production migration, privilege change, OAuth update, PostHog setting mutation, Pages/Worker deployment, payment activation, or user-data operation was performed.
