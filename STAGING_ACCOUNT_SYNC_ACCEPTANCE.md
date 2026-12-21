@@ -146,3 +146,11 @@ The staging builder now also:
 - Fails validation unless every HTML title is visibly marked staging and the service worker uses the staging-only cache key.
 
 The latest artifact build [50907160727](https://github.com/aniable77/ai-squad/actions/runs/50907160727) passed. Artifact `combinze-staging-preview-3f38eb9ed61d32df8af1a260b3f61af5e5a9e1e5` (ID `17482044254`, 69,358 bytes, expires 2026-12-28 21:48 UTC) was downloaded and inspected: seven files, four staging-titled/noindex HTML pages, isolated staging PWA name/cache, and no production endpoint markers. No hosting or Pages project has been created.
+
+## Final staging hosting and CI state — 2026-12-21 21:51 UTC
+
+A read-only Pages list initially returned no projects; direct lookup then found an existing empty project named combinze-staging, subdomain combinze-staging.pages.dev, direct-upload source, no deployments, and no custom domains. No Pages settings were changed. The artifact has not been uploaded or deployed to this project.
+
+Current PR head ec00ed936b07ff3de774ab057647be2bbfd09532 passed frontend validation (run 50907657164), Chromium browser smoke (run 50907657264), and staging Pages artifact build (run 50907657123). The browser run covers synthetic account-switch/cache isolation only. The artifact builder separately checks noindex, staging title, staging manifest identity, no production endpoint markers, and unique PWA cache namespace.
+
+The remaining live cloud-sync gate is not a software-build blocker; it requires the responsible operator to approve hosting and guest-AI exposure, deploy the artifact to the existing empty staging Pages project, configure the staging Supabase Auth URL/redirect and operator-owned Google OAuth client, update only staging Worker/Edge Function CORS origins, and provide two controlled disposable staging accounts. Keep all production configuration untouched.
