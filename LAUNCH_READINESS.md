@@ -448,3 +448,40 @@ This documentation change is internal-only. `LAUNCH_READINESS.md` remains outsid
 - Neither PR #185 nor PR #186 is merged or deployed.
 - No production Supabase setting, schema, secret, account, or data was changed for these changes.
 - No billing, checkout, paid plan, ad provider, or contribution processing was activated.
+
+
+## Verified completion-list checkpoint — 2026-12-21
+
+### Beta and AI workflow tests
+
+- Draft PR #186 head `7adb24741045210a4ac480c02ebd36d13586e96c` passed Frontend validation run [50763880393](https://github.com/aniable77/ai-squad/actions/runs/50763880393) and Chromium Browser smoke run [50763880747](https://github.com/aniable77/ai-squad/actions/runs/50763880747).
+- The browser suite now independently selects Creator, Researcher, and Builder and verifies that each request is routed to the selected specialist, the matching prompt is sent, and the correctly attributed reply is saved in guest chat history.
+- Existing suite coverage also exercises default Thinker and All Four collaboration (four first-round calls plus four peer-review calls), attachment validation/send, image-generation retry behavior, guest Library/Projects/Memory/export/import behavior, and phone/tablet/desktop layouts.
+- These tests use intercepted/mocked Worker, model, image, and Supabase responses. They establish browser routing and UI behavior, **not** live model quality, provider uptime, real OAuth acceptance, or production cloud-sync correctness.
+
+### Read-only live Supabase review
+
+- Public `conversations`, `projects`, `squad_memories`, `admin_members`, `app_control`, and `username_signup_attempts` tables all reported Row Level Security enabled.
+- Live policies restrict conversation, project, and Squad Memory CRUD to the authenticated row owner using `auth.uid()`; update policies include both `USING` and `WITH CHECK`. Admin membership reads are limited to the caller's own row. Emergency-control updates require admin membership; emergency status is publicly readable.
+- `username_signup_attempts` intentionally has no client policies and remains service-role-only.
+- Supabase's security advisor reports leaked-password protection disabled (warning). This was not changed and remains for the responsible project operator to review. The no-policy finding for the service-only signup-attempt ledger is informational and intentional.
+- This was a read-only inspection; no rows, Auth users, policies, settings, or migrations were changed. No two-user adversarial RLS acceptance test was performed.
+
+### Read-only deployed Cloudflare and usage review
+
+- The deployed `combinze-agent-router` was inspected at Worker version 27 (100% of the latest listed deployment). Its version has the Workers AI binding, D1 usage ledger, chat rate-limit binding (60 requests per 60 seconds), and image rate-limit binding (12 requests per 60 seconds).
+- The deployed router source includes request-size/content-type checks, per-IP and signed-in per-user request limiting, an emergency-shutdown check, the 20-message daily quota, and estimated-cost reservations in D1. Guest chat remains supported; browser origin filtering is not treated as authentication.
+- The D1 budget guard is enabled with a $1 daily **estimated AI usage** limit. At the time of the read-only query on 2026-12-21, the day's aggregate estimate and chat/image counters were zero. This estimate is not Cloudflare's invoice total or a guaranteed hard billing cap; actual Cloudflare charges still need operator-side reconciliation and billing alerts.
+- Worker invocation logs are enabled and persisted; traces are disabled. Confirm actual log contents and retention with the responsible operator before completing public privacy disclosures.
+- No Worker version, binding, secret, route, budget setting, D1 record, or production service was changed.
+
+### Billing and support status
+
+- Billing remains inactive. Draft PR #1 is a monthly-subscription scaffold only; it has no finished pricing UI, server-side paid-feature entitlement enforcement, complete payment-failure/cancellation lifecycle, or end-to-end Stripe test-mode acceptance.
+- The current scaffold does not implement one-time optional supporter contributions. Decide whether support means contributions, subscriptions, or both before extending it; the responsible adult/operator must own merchant setup and approve pricing, tax, refunds, payout, legal, and test-mode arrangements.
+- Do not activate checkout, add live payment secrets, apply the billing migration, or merge/deploy billing until those requirements are approved and the complete test plan passes.
+
+### Scope and release boundary
+
+- PR #186 remains a draft and is not merged or deployed. PR #185 remains a separate draft account-deletion workstream. Account Recovery remains a future project and is not a beta blocker.
+- All checks in this checkpoint were read-only except for adding the isolated browser tests to the PR branch and recording this internal note. Production services and customer data remain untouched.
