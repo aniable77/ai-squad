@@ -1488,7 +1488,7 @@ try {
     const body = await result.text();
     assert.ok(body.includes("<title>"), `${path} is missing a document title`);
     if (path === "/support.html") {
-      assert.ok(body.includes("No contributions, subscriptions, or paid upgrades are being accepted during this beta"), "Support page must clearly state that beta payments are unavailable");
+      assert.ok(body.includes("Optional support contributions are planned") && body.includes("payments are not available yet"), "Support page must distinguish planned contributions from unavailable checkout");
       assert.ok(body.includes("Report a bug or suggest an idea"), "Support page must direct testers to feedback");
       assert.equal(/id="supportForm"|id="customAmount"|data-amount=|Preview contribution/i.test(body), false, "Support page must not show nonfunctional payment controls");
     }
@@ -1512,7 +1512,7 @@ try {
   assert.match(supportPhone.title, /Support Combinze/);
   assert.equal(supportPhone.columns, 1, "Support cards should stack on phone screens");
   assert.ok(supportPhone.width <= supportPhone.viewport + 1, `Support page has phone overflow: ${JSON.stringify(supportPhone)}`);
-  assert.match(supportPhone.disclaimer, /No contributions, subscriptions, or paid upgrades/);
+  assert.match(supportPhone.disclaimer, /Optional support contributions are planned/);
   assert.equal(supportPhone.reportHref, "https://github.com/aniable77/ai-squad/issues");
   assert.equal(supportPhone.workspaceHref, "./index.html");
   await page.setViewportSize({ width: 1440, height: 900 });
