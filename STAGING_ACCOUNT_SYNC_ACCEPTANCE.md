@@ -94,3 +94,10 @@ Before continuing, a responsible operator must create or select a staging Pages 
 At the last read-only inspection, staging still had zero Auth users and zero rows in conversations, projects, squad_memories, and admin_members. The only staging app_control row is the emergency-status flag. The Supabase project has no pgTAP test-helper extension or Auth user-creation test helper installed. No real two-account Auth or cross-device sync test has passed.
 
 Do not create fake rows directly in `auth.users`, disable constraints, grant broad database roles, or bypass Auth internals to simulate two users. Use two operator-managed disposable staging identities, then run Sections A–D above and delete only those staging identities and markers after independent verification.
+
+
+## Updated live signup-pause test result — 2026-12-21
+
+Staging `username-signup` is now deployed with project-specific CORS and the existing early 403 beta-pause guard. The branch-push smoke [50905146657](https://github.com/aniable77/ai-squad/actions/runs/50905146657) sent a real HTTP POST to the staging function from `http://127.0.0.1:4173`, using only the staging project URL and publishable key. It returned HTTP 403 with the explicit “account creation is paused during this beta” response. The guard runs before any Auth Admin createUser call, so no test user was created.
+
+This is a staging endpoint test only. Production username-signup has not been deployed or modified. Real Google OAuth/cross-device sync remains open until a hosted staging frontend, owner-managed staging OAuth client/redirect, and two controlled disposable accounts are available.
