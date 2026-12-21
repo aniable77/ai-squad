@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { handleBillingRequest } from "../cloudflare/stripe-billing.js";
 
 const baseEnv = {
-  STRIPE_RESTRICTED_KEY: "restricted-key-mock",
+  STRIPE_RESTRICTED_KEY: "rk_test_mock",
   STRIPE_WEBHOOK_SECRET: "webhook-secret-mock",
   SUPABASE_SERVICE_ROLE_KEY: "service-role-mock",
   STRIPE_PRICE_ID: "price-test-mock",
@@ -94,7 +94,7 @@ test("checkout verifies the user and creates a path-preserving hosted Checkout S
   });
 
   assert.ok(stripeRequest, "Stripe Checkout request should be made after user verification");
-  assert.equal(stripeRequest.headers.Authorization, "Bearer restricted-key-mock");
+  assert.equal(stripeRequest.headers.Authorization, "Bearer rk_test_mock");
   assert.equal(stripeRequest.headers["Stripe-Version"], "2026-11-18.endive");
   assert.equal(stripeRequest.body.get("mode"), "subscription");
   assert.equal(
@@ -102,7 +102,7 @@ test("checkout verifies the user and creates a path-preserving hosted Checkout S
     "https://app.example.test/ai-squad/?billing=success&session_id={CHECKOUT_SESSION_ID}"
   );
   assert.equal(stripeRequest.body.get("cancel_url"), "https://app.example.test/ai-squad/?billing=cancelled");
-  assert.match(stripeRequest.body.get("integration_identifier"), /^combinze_[a-z0-9]{8}$/);
+  assert.match(stripeRequest.body.get("integration_identifier"), /^combinze_[a-z]{8}$/);
   assert.equal(stripeRequest.body.has("payment_method_types"), false);
 });
 
@@ -198,17 +198,52 @@ test("subscription migration explicitly limits table grants", () => {
   const migration = readFileSync(migrationPath, "utf8");
   assert.match(
     migration,
-    /revoke all on table public\\.subscriptions from public, anon, authenticated, service_role;/i
+    /revoke all on table public\.subscriptions from public, anon, authenticated, service_role;/i
   );
-  assert.match(migration, /grant select on table public\\.subscriptions to authenticated;/i);
+  assert.match(migration, /grant select on table public\.subscriptions to authenticated;/i);
   assert.match(
     migration,
-    /grant select, insert, update on table public\\.subscriptions to service_role;/i
+    /grant select, insert, update on table public\.subscriptions to service_role;/i
   );
-  assert.doesNotMatch(migration, /grant [^;]*(?:insert|update|delete|truncate)[^;]* to (?:public|anon|authenticated)\\s*;/i);
-  assert.match(migration, /alter table public\\.subscriptions enable row level security;/i);
+  assert.doesNotMatch(migration, /grant [^;]*(?:insert|update|delete|truncate)[^;]* to (?:public|anon|authenticated)\s*;/i);
+  assert.match(migration, /alter table public\.subscriptions enable row level security;/i);
   assert.match(
     migration,
-    /create policy[\\s\\S]*?for select[\\s\\S]*?to authenticated[\\s\\S]*?using\\s*\\(\\s*auth\\.uid\\(\\)\\s*=\\s*user_id\\s*\\)/i
+    /create policy[\s\\S]*?for select[\s\\S]*?to authenticated[\s\\S]*?using\s*\(\s*auth\.uid\(\)\s*=\s*user_id\s*\)/i
   );
+});
+
+
+test("checkout rejects a non-restricted Stripe key before network access", async () => {
+  let fetchCalled = false;
+  await withFetch(async () => {
+    fetchCalled = true;
+    throw new Error("network should not be called");
+  }, async () => {
+    const request = new Request("https://worker.example/billing/checkout", { method: "POST" });
+    const response = await handleBillingRequest(
+      request,
+      { ...baseEnv, STRIPE_RESTRICTED_KEY: "sk_test_not-allowed" },
+      new URL(request.url)
+    );
+    assert.equal(response.status, 503);
+    assert.equal(fetchCalled, false);
+  });
+});
+
+test("webhook rejects a malformed timestamp before doing any write", async () => {
+  let fetchCalled = false;
+  await withFetch(async () => {
+    fetchCalled = true;
+    throw new Error("malformed timestamp must not write");
+  }, async () => {
+    const request = new Request("https://worker.example/billing/webhook", {
+      method: "POST",
+      headers: { "Stripe-Signature": "t=not-a-number,v1=invalid" },
+      body: JSON.stringify({ type: "customer.subscription.updated", data: { object: {} } })
+    });
+    const response = await handleBillingRequest(request, baseEnv, new URL(request.url));
+    assert.equal(response.status, 400);
+    assert.equal(fetchCalled, false);
+  });
 });
