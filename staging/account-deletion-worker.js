@@ -34,7 +34,7 @@ async function handleAccountDeletion(request,env,origin){
     if(configuredUrl.protocol==="https:"&&configuredUrl.origin===STAGING_SUPABASE_URL&&!configuredUrl.username&&!configuredUrl.password&&configuredUrl.pathname==="/"&&!configuredUrl.search&&!configuredUrl.hash)supabaseUrl=configuredUrl.origin;
   }catch{}
   const publishableKey=typeof env.SUPABASE_PUBLISHABLE_KEY==="string"?env.SUPABASE_PUBLISHABLE_KEY:"";
-  if(!supabaseUrl||supabaseUrl.toLowerCase()==="https://xijmhboevhtjqlirdsoc.supabase.co"||!publishableKey)return json({error:"Account deletion is not configured for an isolated non-production Supabase project."},503,origin);
+  if(!supabaseUrl||supabaseUrl!==STAGING_SUPABASE_URL||!publishableKey)return json({error:"Account deletion is not configured for an isolated non-production Supabase project."},503,origin);
   const serviceKey=env.SUPABASE_SERVICE_ROLE_KEY;
   if(typeof serviceKey!=="string"||serviceKey.length<20)return json({error:"Account deletion is not configured yet."},503,origin);
   let body;
