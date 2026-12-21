@@ -700,3 +700,8 @@ The current browser CI remains separate from live provider inference and real OA
 ## Additional release blocker — production username signup function — 2026-12-21
 
 Production still runs `username-signup` Edge Function version 3, whose deployed source has no server-side signup-pause guard. The draft branch now includes `USERNAME_SIGNUPS_ENABLED = false` and CI verifies the early return occurs before the privileged account-creation call. Because the production function has not been redeployed, the beta signup pause is currently enforced in the browser UI but not in the backend endpoint. Keep beta release blocked until an authorized operator deploys the reviewed function source and verifies the live version by reading it back. No production deployment occurred.
+
+
+### Staging signup-pause checkpoint — 2026-12-21
+
+The disabled username/password signup function from the PR branch is now deployed to the empty staging Supabase project as version 1. A read-back confirms the flag is false and the 403 pause branch precedes the privileged Auth Admin create-user call. The HTTP request probe could not be completed because outbound DNS from this runtime is blocked, so this is deployment/source verification only—not end-to-end HTTP acceptance. Production remains on version 3 without the guard, and the production release gate is still open.
