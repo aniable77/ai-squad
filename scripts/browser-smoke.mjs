@@ -1735,6 +1735,126 @@ try {
     await loginPage.close();
   }
 
+  // Independently exercise each single-specialist route with isolated mock traffic.
+  // This supplements the default Thinker and All Four collaboration scenarios above.
+  const specialistPage = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 3,
+    isMobile: true,
+    hasTouch: true
+  });
+  const specialistRequests = [];
+  const specialistPageErrors = [];
+  const specialistUnexpectedWorkerRequests = [];
+  specialistPage.on("pageerror", error => specialistPageErrors.push(error.message));
+  await specialistPage.route("https://combinze-agent-router.reedyjhaddon.workers.dev/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const corsHeaders = {
+      "access-control-allow-origin": new URL(baseURL).origin,
+      "access-control-allow-methods": "GET, POST, OPTIONS",
+      "access-control-allow-headers": "Content-Type, Authorization",
+      "content-type": "application/json",
+      "vary": "Origin"
+    };
+    if (request.method() === "OPTIONS") {
+      await route.fulfill({ status: 200, headers: corsHeaders, body: "" });
+      return;
+    }
+    if (url.pathname === "/usage" && request.method() === "GET") {
+      await route.fulfill({
+        status: 200,
+        headers: corsHeaders,
+        body: JSON.stringify({ used: 0, limit: 20, resetAt: new Date(Date.now() + 3600000).toISOString() })
+      });
+      return;
+    }
+    if (url.pathname === "/chat" && request.method() === "POST") {
+      const payload = request.postDataJSON();
+      specialistRequests.push(payload);
+      await route.fulfill({
+        status: 200,
+        headers: corsHeaders,
+        body: JSON.stringify({ reply: "Isolated mock reply from " + payload.agent + "." })
+      });
+      return;
+    }
+    specialistUnexpectedWorkerRequests.push(request.method() + " " + url.pathname);
+    await route.fulfill({
+      status: 404,
+      headers: corsHeaders,
+      body: JSON.stringify({ error: "Unexpected request in isolated specialist test." })
+    });
+  });
+  // Guest mode must not read or write account data during specialist routing tests.
+  await specialistPage.route("https://xijmhboevhtjqlirdsoc.supabase.co/**", async route => {
+    await route.fulfill({
+      status: 503,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ error: "Supabase is blocked in the isolated guest specialist test." })
+    });
+  });
+  try {
+    const specialistResponse = await specialistPage.goto(baseURL + "/", {
+      waitUntil: "domcontentloaded",
+      timeout: 60000
+    });
+    assert.ok(specialistResponse && specialistResponse.ok(),
+      `Specialist test workspace returned HTTP ${specialistResponse?.status()}`);
+    await specialistPage.locator("#introGetStarted").click();
+    await specialistPage.locator("#guestMode").waitFor({ state: "visible", timeout: 10000 });
+    await specialistPage.locator("#guestMode").click();
+    await specialistPage.locator("#app").waitFor({ state: "visible", timeout: 15000 });
+    const specialistOnboardingSkip = specialistPage.locator("#onboardingSkip");
+    if (await specialistOnboardingSkip.isVisible()) await specialistOnboardingSkip.click();
+    await specialistPage.locator("#userInput").waitFor({ state: "visible" });
+
+    for (const agent of ["creator", "researcher", "builder"]) {
+      await specialistPage.locator("#newChat").click();
+      await specialistPage.locator("#specialistTrigger").click();
+      const targetCheckbox = specialistPage.locator('#agentOptions input[value="' + agent + '"]');
+      await targetCheckbox.check();
+      for (const otherAgent of ["thinker", "creator", "researcher", "builder"]) {
+        if (otherAgent === agent) continue;
+        const otherCheckbox = specialistPage.locator('#agentOptions input[value="' + otherAgent + '"]');
+        if (await otherCheckbox.isChecked()) await otherCheckbox.uncheck();
+      }
+      const selected = await specialistPage.locator("#agentOptions input:checked").evaluateAll(nodes =>
+        nodes.map(node => node.value)
+      );
+      assert.deepEqual(selected, [agent], agent + " should be the only selected specialist");
+      await specialistPage.locator("#specialistTrigger").click();
+
+      const prompt = "Route this isolated test to " + agent + ".";
+      const requestCountBefore = specialistRequests.length;
+      await specialistPage.locator("#userInput").fill(prompt);
+      await specialistPage.locator("#sendBtn").click();
+      await specialistPage.locator("#messages .turn.assistant-turn .turn-text")
+        .filter({ hasText: "Isolated mock reply from " + agent + "." })
+        .waitFor({ state: "visible", timeout: 20000 });
+      await specialistPage.waitForFunction(() => document.getElementById("sendBtn")?.disabled === false);
+      assert.equal(specialistRequests.length, requestCountBefore + 1,
+        agent + " should make exactly one isolated specialist request");
+      assert.equal(specialistRequests.at(-1).agent, agent,
+        "The chat request should be routed to " + agent);
+      assert.equal(specialistRequests.at(-1).message, prompt,
+        agent + " should receive the exact submitted prompt");
+      const saved = await specialistPage.evaluate(title => {
+        const chats = JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]");
+        return chats.find(chat => chat.title === title);
+      }, prompt);
+      assert.ok(saved, agent + " conversation should be saved locally");
+      assert.equal(saved.messages.at(-1).agent, agent,
+        agent + " reply should retain the correct specialist attribution");
+    }
+    assert.deepEqual(specialistUnexpectedWorkerRequests, [],
+      "The single-specialist tests must not call any unexpected Worker routes");
+    assert.deepEqual(specialistPageErrors, [],
+      "The single-specialist tests must not produce browser runtime errors");
+  } finally {
+    await specialistPage.close();
+  }
+
   console.log("Browser smoke checks passed: intro/auth/guest entry; mocked specialist and All Four collaboration; chat rename/search/switch/clear/delete; Enter/Shift+Enter and multiline persistence; mocked image validation/generation/retry; guest memory and Saved Prompts; feedback and Projects CRUD; attachment preview/validation/send/persistence; guest backup export/import/cancel/unsupported/size-limit handling; phone/tablet/desktop layouts; mocked responsive status checks and responsive support page; no uncaught page errors.");
 } finally {
   await browser.close();
