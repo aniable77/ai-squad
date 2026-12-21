@@ -1,6 +1,6 @@
 # Combinze billing scaffold — internal draft
 
-**Status: incomplete, not live, and not approved for deployment.** This branch is a monthly-subscription prototype only. It does not configure a Stripe account, create a Price, collect payments, deploy a Worker, or apply a database migration.
+**Status: incomplete, not live, and not approved for deployment.** This branch is a monthly-subscription prototype only. It does not configure a Stripe account, create a Price, collect payments, deploy a Worker, or apply a database migration. Both billing routes return 404 unless the explicit Worker variable `STRIPE_BILLING_ENABLED` is exactly `true`; missing/false values keep Checkout and the webhook disabled even if other secrets are present.
 
 ## What's included
 
@@ -16,6 +16,7 @@
 - `SUPABASE_SERVICE_ROLE_KEY`: server-only key used to persist subscription updates. Never expose it to the browser.
 
 **Cloudflare Worker variables**
+- `STRIPE_BILLING_ENABLED`: must remain unset or `false` in all current environments; only set to the exact string `true` after adult/operator approval, a selected business model, and completed acceptance tests.
 - `STRIPE_PRICE_ID`: the approved recurring Price ID.
 - `APP_BASE_URL`: the exact HTTPS app base URL, including any path prefix, with no query or fragment. For example, the repository currently declares `https://aniable77.github.io/ai-squad` as its Pages canonical URL; the responsible operator must confirm the active production URL before configuring it. The isolated staging site uses a different host and needs separate staging values.
 - `SUPABASE_URL`: the HTTPS URL for the environment's Supabase project.
