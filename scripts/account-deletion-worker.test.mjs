@@ -241,6 +241,20 @@ test("requires the verified user's matching session_id claim", async () => {
   } finally { h.restore(); }
 });
 
+test("rejects a session token whose sub differs from the Supabase-verified user", async () => {
+  const payload = Buffer.from(JSON.stringify({
+    sub: "different-user-id", session_id: SESSION_ID, iat: now(),
+    amr: [{ method: "password", timestamp: now() }]
+  })).toString("base64url");
+  const h = harness();
+  try {
+    const { response } = await h.run({ authToken: "header." + payload + ".signature" });
+    assert.equal(response.status, 428);
+    assert.equal(h.batchCalls, 0);
+    assert.equal(h.calls.some(c => c.url?.includes("/auth/v1/admin/users/")), false);
+  } finally { h.restore(); }
+});
+
 test("fails closed when the D1 cleanup binding is missing", async () => {
   const h = harness({ noUsageDb: true });
   try {
