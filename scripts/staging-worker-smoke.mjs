@@ -1,3 +1,5 @@
+// One-shot acceptance probe for the isolated staging Worker only.
+// Uses a synthetic guest prompt and verifies a real Workers AI reply; never production.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
