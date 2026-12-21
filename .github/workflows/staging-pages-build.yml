@@ -52,7 +52,7 @@ jobs:
         run: node scripts/stage-staging-pages.mjs
       - name: Validate staging artifact
         run: node scripts/validate-staging-pages.mjs
-      - name: Upload private CI artifact (not deployed)
+      - name: Upload CI artifact (not deployed)
         uses: actions/upload-artifact@v4
         with:
           name: combinze-staging-preview-${{ github.sha }}
