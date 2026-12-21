@@ -99,7 +99,7 @@
     before_send: function (event) {
       if (!event || !event.properties) return event;
       const properties = { ...event.properties };
-      for (const name of ["$current_url", "$initial_current_url", "$session_entry_url", "$referrer"]) {
+      for (const name of ["$current_url", "$initial_current_url", "$session_entry_url", "$referrer", "$initial_referrer"]) {
         const value = properties[name];
         if (typeof value !== "string" || (!value.includes("?") && !value.includes("#"))) continue;
         try {
