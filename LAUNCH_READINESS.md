@@ -785,3 +785,18 @@ A separate open draft PR #1, `feature/monthly-billing`, contains only a monthly 
 The public Support page is intentionally feedback-first. It states optional support contributions are planned but unavailable, does not offer an amount picker or checkout, and does not collect payment details. Keep one-time support contributions and monthly subscriptions as two separate product tracks. Do not combine a donation/contribution payment with recurring subscription entitlements.
 
 Any merchant account, pricing, tax, payout, refund, legal, and production payment decision must be owned and approved by the responsible adult/operator. No Stripe account, customer, payment, secret, billing migration, or checkout was changed or tested.
+
+
+## Legal and operator release gate — 2026-12-21
+
+A repository-tree and Pages-build inspection found no public Privacy or Terms page. The Pages build allowlist currently publishes only `index.html`, `admin.html`, `status.html`, `support.html`, and four static app assets. The internal `PRIVACY_DATA_INVENTORY_DRAFT.md` is intentionally not published and explicitly remains an engineering inventory rather than a privacy policy.
+
+Before a public beta release, the responsible adult/operator and a qualified legal reviewer must:
+- Identify the legal operator and a monitored privacy/support contact.
+- Decide the intended minimum age and any guardian/consent requirements for an everyone-first audience.
+- Verify current Cloudflare, Supabase, Workers AI, and PostHog processing, including request/log retention and data-subprocessor terms.
+- Approve the actual retention, account deletion, backup deletion, incident-response, and support procedures.
+- Approve the final Privacy and Terms documents, publish them through the explicit Pages allowlist, and verify that the public app links to them.
+- Review liability, acceptable-use, intellectual-property, user-content, and service-availability terms.
+
+Do not create a public policy by copying the internal inventory verbatim or inventing operator details, retention periods, legal bases, or provider promises. The final legal/operator gate remains open and requires adult/operator approval.
