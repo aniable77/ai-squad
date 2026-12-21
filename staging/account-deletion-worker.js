@@ -55,9 +55,14 @@ async function handleAccountDeletion(request,env,origin){
     user=await verified.json();
     if(!user||typeof user.id!=="string"||!user.id)return json({error:"Your sign-in session could not be verified."},401,origin);
   }catch(e){console.error("Account deletion auth verification failed",e);return json({error:"Account deletion is temporarily unavailable."},503,origin);}
-  const authTime=accountDeletionAuthTime(token);
+  // Supabase access tokens do not guarantee an auth_time claim. Prefer it when
+  // present; otherwise use last_sign_in_at from the server-verified /auth/v1/user
+  // response. Never fall back to iat: refreshes can issue a new JWT for an old session.
+  const tokenAuthTime=accountDeletionAuthTime(token);
+  const verifiedSignInTime=typeof user.last_sign_in_at==="string"?Math.floor(Date.parse(user.last_sign_in_at)/1000):null;
+  const authTime=tokenAuthTime??verifiedSignInTime;
   const now=Math.floor(Date.now()/1000);
-  if(authTime===null||authTime>now+30||now-authTime>300)return json({error:"For security, sign out and sign in again before deleting your account."},428,origin);
+  if(authTime===null||!Number.isFinite(authTime)||authTime>now+30||now-authTime>300)return json({error:"For security, sign out and sign in again before deleting your account."},428,origin);
   // Staging-only strict per-user limiter. The key is a purpose-prefixed SHA-256
   // digest; D1 serializes the UPSERT so concurrent attempts share one counter.
   try{
