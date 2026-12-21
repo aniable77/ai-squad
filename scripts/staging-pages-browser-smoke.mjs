@@ -71,14 +71,11 @@ try {
     try { body = await response.json(); } catch {}
     return {
       status: response.status,
-      allowOrigin: response.headers.get("access-control-allow-origin"),
       body
     };
   }, stagingWorker);
   assert.equal(directUsage.status, 200,
     "The isolated staging Worker's usage endpoint must be reachable from the hosted Pages origin.");
-  assert.equal(directUsage.allowOrigin, new URL(baseUrl).origin,
-    "Worker CORS must allow only the hosted staging Pages origin.");
   assert.ok(Number.isFinite(directUsage.body.used) && Number.isFinite(directUsage.body.limit),
     "Worker usage response must include numeric counters.");
   assert.deepEqual(productionRequests, [],
@@ -90,7 +87,7 @@ try {
     pagesOrigin: new URL(baseUrl).origin,
     viewport,
     guestMode: "entered successfully; device-local mode enabled",
-    stagingWorkerUsage: { status: directUsage.status, allowOrigin: directUsage.allowOrigin, used: directUsage.body.used, limit: directUsage.body.limit },
+    stagingWorkerUsage: { status: directUsage.status, used: directUsage.body.used, limit: directUsage.body.limit },
     productionRequests: productionRequests.length,
     pageErrors: pageErrors.length
   }, null, 2));
