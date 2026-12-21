@@ -117,7 +117,7 @@ for (const testName of [
   "rejects a fresh-looking AMR timestamp when the signed JWT has no session_id",
   "rejects a session-bound timestamp when the JWT subject differs from the verified user",
   "rejects recovery, signup, invitation, unknown, and maintenance AMR methods",
-  "accepts the documented OAuth authorization-code AMR method",
+  "accepts the documented SAML AMR method",
   "stops before cleanup when Supabase rejects the bearer session"
 ]) {
   assert.ok(stagingWorkerTests.includes(testName), "Staging account-deletion regression test missing: " + testName);
