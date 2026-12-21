@@ -613,3 +613,27 @@ test("rejects malformed JSON before upstream calls or D1 writes", async () => {
     assert.equal(h.calls.length, 0);
   } finally { h.restore(); }
 });
+
+test("accepts only explicitly approved interactive AMR methods", async () => {
+  const h = harness({ lastSignInAt: new Date((now() - 3600) * 1000).toISOString() });
+  try {
+    const { response, payload } = await h.run({
+      authToken: tokenWithoutAuthTime(now(), "oauth_provider/authorization_code")
+    });
+    assert.equal(response.status, 200);
+    assert.equal(payload.deleted, true);
+    assert.equal(h.batchCalls, 1);
+  } finally { h.restore(); }
+});
+
+test("rejects recovery, signup, invitation, unknown, and maintenance AMR methods", async () => {
+  for (const method of ["recovery", "invite", "email/signup", "email_change", "anonymous", "token_refresh", "custom_unknown"]) {
+    const h = harness({ lastSignInAt: new Date(now() * 1000).toISOString() });
+    try {
+      const { response } = await h.run({ authToken: tokenWithoutAuthTime(now(), method) });
+      assert.equal(response.status, 428, method);
+      assert.equal(h.batchCalls, 0, method);
+      assert.equal(h.calls.some(c => c.type === "fetch" && c.method === "DELETE"), false, method);
+    } finally { h.restore(); }
+  }
+});
