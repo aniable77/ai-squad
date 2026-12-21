@@ -1,6 +1,6 @@
 # Combinze account deletion — release dossier
 
-**Status: repeat hosted staging deletion against the strict session-bound policy has passed, with independent staging Auth, Supabase data-table, D1 cleanup, and operation-ledger checks now captured. The updated Worker is live on staging and current CI is green. OAuth claim-level tests have been added, but a real hosted Google OAuth-provider sign-in has not been exercised. The privacy-reviewed operator-reconciliation proposal remains unapproved, and completed-operation retention still needs a decision. Production release is NOT enabled or approved. Keep PR #185 in draft.**
+**Status: repeat hosted staging deletion against the strict session-bound policy has passed, with independent staging Auth, Supabase data-table, D1 cleanup, and operation-ledger checks captured. The latest staging acceptance page now includes a Google OAuth PKCE path and regression coverage, but a real hosted Google provider sign-in remains unverified pending owner-managed provider configuration. The privacy-reviewed operator-reconciliation proposal remains unapproved, and completed-operation retention still needs a decision. Production release is NOT enabled or approved. Keep PR #185 in draft.**
 
 This document is the current authoritative status for PR #185. Older draft notes that said hosted acceptance had not happened are superseded by the dated results below.
 
@@ -53,11 +53,9 @@ At the last read-only production settings check, `combinze-agent-router` had onl
 
 The production Worker uses its existing `CHAT_LIMITER` namespace for per-user deletion-attempt limiting, with the distinct key prefix `account-delete:` plus the verified user ID. At the last read-only settings check, that namespace was configured for **60 requests per 60 seconds**; this is the existing shared binding policy, not a deletion-specific cap. The owner/operator must explicitly review whether that limit is appropriate or provision a dedicated deletion limiter before release. The separate D1 rate-limit table in migration `0006_account_deletion_rate_limits.sql` is used by the staging Worker only; do not apply or bind the staging rate-limit setup to production without a separately reviewed design.
 
-## Hosted staging acceptance — completed 2026-12-21
+## Initial hosted staging acceptance — historical interim policy (2026-12-21)
 
-A disposable, non-admin user was created in `combinze-staging`, authenticated through the isolated acceptance page, and deleted using the real staging Worker and Supabase Auth Admin API. The first attempt exposed the missing-`auth_time` behavior. After the server-verified `last_sign_in_at` fallback was added and deployed to staging, a fresh sign-in succeeded and the page reported:
-
-**“Staging disposable account deletion was confirmed.”**
+An initial disposable, non-admin staging account was deleted through the isolated acceptance page and the real staging Worker/Supabase Auth Admin API. That first attempt exposed that the access token could omit `auth_time`. An interim revision then used the server-verified `last_sign_in_at` value as a fallback and completed a hosted run. **That fallback was later rejected and removed** because `last_sign_in_at` is account-wide rather than bound to the exact session; it is not part of the current security policy. Treat this section as historical evidence only. The release-relevant repeat acceptance is the later run against the strict session-bound policy documented in “Latest-source staging deployment status” below.
 
 Independent read-only checks immediately afterward found:
 
@@ -277,3 +275,23 @@ Latest GitHub Actions on PR head `cc95da2a78eed53f4ecf65ff625578dfa3ec6607` both
 No production Worker, production binding, secret, database, migration, or customer account was changed. The real hosted Google OAuth-provider flow remains a separate release gate; the staging acceptance page exercised password-based sign-in, not Google OAuth. The latest staging health endpoint was not re-run as part of these post-delete checks, so no new health result is claimed.
 
 No production Worker, production binding, secret, database, migration, or customer account was changed.
+
+
+## Google OAuth staging acceptance path — implemented, provider run pending (2026-12-21)
+
+The isolated staging acceptance page now offers **Sign in with Google (staging)** in addition to the existing disposable password sign-in. The Google path uses the Supabase Auth provider authorization endpoint with a PKCE S256 challenge, stores only the short-lived PKCE verifier in tab-scoped `sessionStorage` across the redirect, exchanges the returned authorization code at the Supabase Auth PKCE token endpoint, and keeps the resulting access token in page memory only. It does not persist access or refresh tokens and does not use the production Supabase project.
+
+A real provider run still requires an authorized project owner/operator to configure the staging provider outside Git:
+
+1. In the **staging Supabase project only**, enable the Google provider and configure its Google OAuth Client ID and Client Secret in the Supabase dashboard. Keep the client secret in the provider configuration; do not put it in this repository, a Worker binding, a screenshot, a support ticket, or chat.
+2. In Google Cloud, add the staging acceptance page's origin as an authorized JavaScript origin. Add the exact Supabase callback URI displayed on the staging project's Google provider page as the authorized redirect URI.
+3. In the staging Supabase Auth URL configuration, add the exact application callback URL to the redirect allowlist:
+   `https://combinze-account-deletion-staging.reedyjhaddon.workers.dev/__acceptance`.
+4. Open the staging acceptance page, select **Sign in with Google (staging)**, and use only a dedicated disposable Google identity intended for staging. Never use a personal or production identity. Complete the flow and confirm the page reports a verified staging session.
+5. Before any destructive confirmation, the operator should verify that this is the disposable staging identity and that the page is still served by the isolated staging Worker. Only then may the exact deletion flow be exercised; inspect staging Auth, linked data, D1 cleanup, and the operation ledger independently afterward.
+
+The Worker accepts the request only when the Supabase-verified user matches the signed JWT subject and its non-empty session ID, and the signed token contains a recent accepted interactive authentication event. A successful hosted deletion after Google sign-in therefore exercises the OAuth-provider path through the same strict session-bound freshness guard. Do not copy JWTs, access tokens, refresh tokens, verifier values, or provider credentials into chat or logs.
+
+Provider setup and the hosted Google sign-in/deletion have **not** been performed by this code change. OAuth claim-level automated tests and static acceptance-page tests are not a substitute for that real provider run.
+
+References: [Supabase Google sign-in setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google), [Supabase PKCE flow](https://supabase.com/docs/guides/auth/sessions/pkce-flow).
