@@ -1761,14 +1761,6 @@ try {
       createdAt: Date.now(),
       updatedAt: Date.now()
     };
-    await loginPage.evaluate(({ userId, chat, project }) => {
-      localStorage.setItem("combinze_ai_squad_chats_v2_" + userId, JSON.stringify([chat]));
-      localStorage.setItem("combinze_projects_" + userId, JSON.stringify([project]));
-      localStorage.setItem("combinze_squad_memory_" + userId, JSON.stringify([
-        { id: "33333333-3333-4333-8333-333333333333", text: "Private note for account A", source: "user-approved" }
-      ]));
-    }, { userId: mockLoginUser.id, chat: accountAChat, project: accountAProject });
-
     // Wait for both initial cloud reads to finish before seeding the fixture;
     // otherwise a successful empty response could overwrite this local cache.
     await loginPage.waitForFunction(
