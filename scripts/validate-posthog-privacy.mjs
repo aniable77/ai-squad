@@ -30,6 +30,28 @@ if (guardIndex < 0 || initIndex < 0 || guardIndex > initIndex ||
     !html.slice(guardIndex, initIndex).includes("return;")) {
   fail("the missing-configuration guard must return before loading or initializing PostHog");
 }
+const lazyInitStart = html.indexOf("window.combinzeInitPostHog = function ()");
+const lazyInitEnd = html.indexOf("\\n  };", lazyInitStart);
+const lazyInit = lazyInitStart >= 0 && lazyInitEnd > lazyInitStart
+  ? html.slice(lazyInitStart, lazyInitEnd)
+  : "";
+if (lazyInitStart < 0 || lazyInitEnd < 0 ||
+    initIndex < lazyInitStart || initIndex > lazyInitEnd ||
+    !lazyInit.includes("window.combinzeGetAnalyticsConsent() !== \\"granted\\") ||
+    !lazyInit.includes("document.createElement(\\"script\\") ||
+    !lazyInit.includes("window.__COMBINZE_POSTHOG_INITIALIZING")) {
+  fail("the PostHog SDK and external script must load only from a consent-guarded lazy initializer");
+}
+const consentInitStart = html.indexOf("async function setAnalyticsConsent");
+const consentInitEnd = html.indexOf("function showAnalyticsConsentIfNeeded", consentInitStart);
+const consentInit = consentInitStart >= 0 && consentInitEnd > consentInitStart
+  ? html.slice(consentInitStart, consentInitEnd)
+  : "";
+if (!consentInit.includes('if (choice === "granted")') ||
+    !consentInit.includes("window.combinzeInitPostHog?.()") ||
+    !html.includes('if (window.COMBINZE_ANALYTICS_AVAILABLE && getAnalyticsConsent() === "granted") {\\n  window.combinzeInitPostHog?.();')) {
+  fail("only an explicit or previously stored grant may initialize PostHog");
+}
 if (html.includes("https://us.i.posthog.com") || html.includes("https://eu.i.posthog.com")) {
   fail("regional PostHog hosts must not be hard-coded in the public HTML source");
 }
