@@ -20,7 +20,7 @@ const adminCreate = source.indexOf("admin.auth.admin.createUser");
 assert.ok(pauseGuard >= 0 && adminCreate > pauseGuard,
   "the signup pause must execute before the privileged Auth Admin createUser call");
 
-assert.match(source, /const functionProjectUrl = \(Deno\.env\.get\("SUPABASE_URL"\) \|\| ""\)/,
+assert.match(source, /const functionProjectUrl = (?:\(Deno\.env\.get\("SUPABASE_URL"\) \|\| ""\)|Deno\.env\.get\("SUPABASE_URL"\) \|\| "")/,
   "signup CORS must be selected from the function's own Supabase project");
 assert.match(source, /functionProjectUrl === "https:\/\/dkpxnlfzmpbszodjfljl\.supabase\.co"/,
   "only the dedicated staging project may use the isolated local-preview origin");
