@@ -1642,7 +1642,7 @@ authForm.addEventListener("submit",async e=>{
   }
   rememberAccount(result.data.user?.user_metadata?.username||identifier);
   localStorage.setItem("combinze_last_auth_method","username");
-  if(window.posthog&&getAnalyticsConsent()==="granted")window.posthog.capture("combinze_login_completed",{method:"username"});
+  if (window.posthog && getAnalyticsConsent() === "granted") window.posthog.capture("combinze_login_completed",{method:"username"});
   showCombinze();
  }catch(error){
   authError.textContent=error.message||"Unable to sign in right now.";
@@ -2049,7 +2049,7 @@ async function sendMessage(raw,files=selectedAttachments){
  if(!activeChat())makeChat();
  const c=activeChat();if(!c)return;
  const chosen=selectedAgents();if(!chosen.length&&!makerMode){statusAgentHint();return;}
- try{if(window.posthog&&getAnalyticsConsent()==="granted")window.posthog.capture("combinze_chat_submission_started",{specialist_count:chosen.length,has_attachments:files.length>0,maker_mode:Boolean(makerMode)});}catch(error){console.warn("Analytics capture unavailable");}
+ try{if (window.posthog && getAnalyticsConsent() === "granted") window.posthog.capture("combinze_chat_submission_started",{specialist_count:chosen.length,has_attachments:files.length>0,maker_mode:Boolean(makerMode)});}catch(error){console.warn("Analytics capture unavailable");}
  c.agents=chosen;c.makerMode=makerMode;c.agent=makerMode?"maker":chosen.length===1?chosen[0]:"squad";const agent=makerMode?AGENTS.maker:chosen.length===1?AGENTS[chosen[0]]:AGENTS.squad;
  c.messages.push({role:"user",content:value||"Please review the attached files.",attachments:files.map(x=>({name:x.name,type:x.type,size:x.size})),at:Date.now()});
  if(c.messages.length===1&&c.title==="New chat")c.title=titleFrom(value);
