@@ -961,3 +961,26 @@ Analytics remains **partially configured / operator review required** until the 
 - Confirms cohort 766034 is excluded by default from reports and approves consent, retention, and disclosure with a qualified privacy reviewer.
 
 No PostHog settings, GitHub secrets/variables, or production Pages deployment were changed. If the host variable is missing, the next Pages build will safely disable PostHog rather than use a hard-coded endpoint.
+
+
+## Analytics project configuration review — 2026-12-21
+
+Read-only inspection of the connected PostHog project confirmed the active project is **Combinze** (project ID 772685, US Cloud). The production Pages build continues to inject the token and host at build time; the public HTML source contains placeholders only, and CI validates that secrets are not committed.
+
+### Verified code and observed events
+
+- The frontend initializes PostHog only when both injected token and HTTPS host are present; missing configuration fails closed in production.
+- Pageviews, page leaves, and Web Vitals are enabled.
+- DOM autocapture and session recording remain disabled as deliberate data-minimization choices.
+- The custom event allowlist is limited to login completion, chat submission start, and image-generation request, with metadata-only fields. Stable Supabase user IDs are used for identify; sign-out calls reset. No message text, image prompt, file content, email, password, token, or IP is sent in these custom events.
+- The project's event schema currently shows $pageview, $web_vitals, $identify, and combinze_chat_submission_started. The source includes combinze_login_completed and combinze_image_generation_requested, but those two custom events have not yet appeared in the observed event schema. This is an observation, not proof the code paths are broken.
+
+### Project settings still need responsible-owner review
+
+- **Authorized URLs:** the PostHog project currently has an empty app_urls list. PostHog treats this as a warning and uses the list as a toolbar redirect boundary. Only domains the operator confirms they control should be added. Do not add the reserved staging.combinze.test test origin.
+- **Internal/test accounts:** an Internal / Test users cohort (ID 766034) exists and is configured for people with $internal_or_test_user = true, but it currently matches zero people. The project readback did not confirm that the internal/test-user filter is enabled by default for new insights or applied to existing insights. Do not claim test traffic is currently excluded.
+- **IP privacy:** project-level anonymize_ips is currently false. The responsible operator should review this alongside the required GeoIP/Web Analytics behavior and the final privacy notice before changing it.
+- **Session recordings:** project-level session recording opt-in is false, consistent with the frontend's no-recording posture.
+- **Regional host:** the project reports https://us.i.posthog.com; this is not hard-coded in frontend HTML and is injected via the repository's host variable.
+
+No PostHog project settings were changed. Project settings updates require explicit owner confirmation, and authorized URLs must not be guessed from incoming pageview hosts. Analytics remains **partially configured** until the responsible operator confirms owned domains, internal/test-user filtering, IP anonymization, and the legal disclosure.
