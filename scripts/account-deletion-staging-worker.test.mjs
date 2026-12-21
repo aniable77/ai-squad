@@ -439,3 +439,37 @@ test("rejects a session-bound timestamp when the JWT subject differs from the ve
     assert.equal(h.calls.some(x => x.method === "DELETE"), false);
   } finally { h.restore(); }
 });
+
+test("rejects recovery, signup, invitation, unknown, and maintenance AMR methods", async () => {
+  for (const method of ["recovery", "invite", "email/signup", "email_change", "anonymous", "token_refresh", "custom_unknown"]) {
+    const h = createHarness({ lastSignInAt: new Date(now() * 1000).toISOString() });
+    try {
+      const { response } = await h.request("/account/delete", { token: jwtWithoutAuthTime(now(), method) });
+      assert.equal(response.status, 428, method);
+      assert.equal(h.cleanup.length, 0, method);
+      assert.equal(h.calls.some(x => x.method === "DELETE"), false, method);
+    } finally { h.restore(); }
+  }
+});
+
+test("accepts the documented OAuth authorization-code AMR method", async () => {
+  const h = createHarness({ lastSignInAt: new Date((now() - 3600) * 1000).toISOString() });
+  try {
+    const { response, payload } = await h.request("/account/delete", {
+      token: jwtWithoutAuthTime(now(), "oauth_provider/authorization_code")
+    });
+    assert.equal(response.status, 200);
+    assert.equal(payload.success, true);
+    assert.equal(h.cleanup.length, 3);
+  } finally { h.restore(); }
+});
+
+test("stops before cleanup when Supabase rejects the bearer session", async () => {
+  const h = createHarness({ invalidSession: true });
+  try {
+    const { response } = await h.request();
+    assert.equal(response.status, 401);
+    assert.equal(h.cleanup.length, 0);
+    assert.equal(h.calls.some(x => x.method === "DELETE"), false);
+  } finally { h.restore(); }
+});
