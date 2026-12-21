@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const path = "supabase/migrations/20261221215000_harden_public_function_privileges.sql";
+const path = "supabase/migrations/20261221225716_harden_public_function_privileges.sql";
 const sql = readFileSync(path, "utf8").toLowerCase().replace(/\s+/g, " ");
 
 assert.match(
