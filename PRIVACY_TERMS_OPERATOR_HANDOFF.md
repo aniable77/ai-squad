@@ -43,7 +43,7 @@ For each provider, record its current terms, subprocessors, processing region, s
 The PR #186 implementation intentionally defers the SDK asset until consent rather than following PostHog's usual recommendation to load the SDK opted out at startup. Visitors who decline or never choose are not represented in event analytics; metrics describe only the consented subset and may be selection-biased. The responsible operator should explicitly approve this privacy/measurement trade-off with the qualified reviewer, and any resulting analytics should be labelled as consented-user data.
 
 
-The draft beta implementation is designed so no PostHog SDK asset, event, or feature-flag request is made while consent is pending, denied, or unavailable. A saved or explicit grant loads the SDK; the SDK still initializes opted out before the app calls opt-in and sends a manual pageview. The browser choice is origin-local. This describes PR #186, not production main.
+The draft beta implementation is designed so no PostHog SDK asset, event, or feature-flag request is made while consent is pending, denied, or unavailable. A saved or explicit grant loads the SDK; the SDK still initializes opted out before the app calls opt-in and sends a manual pageview, while `capture_pageleave: true` permits page-leave (`$pageleave`) events after consent. The browser choice is origin-local. This describes PR #186, not production main.
 
 Decisions to record:
 - Is optional analytics needed for this beta? **[OPERATOR TO DECIDE]**
