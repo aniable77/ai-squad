@@ -2056,3 +2056,17 @@ PR #193 remains open, Draft, unmerged, default-off, and unmounted. Latest head: 
 This extends disposable-PostgreSQL concurrency coverage for the proposed database functions. It does not prove Stripe sandbox behavior, real Supabase staging parity, the external Stripe Customer-create/database-registration interruption path, exhaustive webhook/snapshot race coverage, or complete billing lifecycle and entitlement enforcement. Billing remains unnecessary for the free-first beta and stays disabled.
 
 No Stripe objects, customer records, payments, live webhook endpoints, production secrets, production Worker routes, or staging/production database migrations were created or changed. Gate 2 remains open for release; Gate 4 remains NO-GO / NOT AUTHORIZED.
+
+
+## Task 4 beta browser-smoke verification update — 2026-12-22 22:08 UTC
+
+This addendum supersedes the immediately preceding PR #186 browser-smoke status and head references.
+
+PR #186 remains open, Draft, unmerged, and mergeable. Latest head: `fa0de4d1f2c8c952b35246cfacdab420c0645101`.
+- Frontend validation [run 51182270701](https://github.com/aniable77/ai-squad/actions/runs/51182270701) — success.
+- Isolated staging Pages artifact build [run 51182270689](https://github.com/aniable77/ai-squad/actions/runs/51182270689) — success; artifact upload only, not deployed.
+- Chromium browser smoke [run 51182270659](https://github.com/aniable77/ai-squad/actions/runs/51182270659) — success.
+
+The browser-smoke harness was tightened to normalize optional trailing slashes for the mocked Squad Memory REST path and to include the actual request URL in any missed-route diagnostic. This is a test-harness change; no production application code or endpoint was altered to make the test pass. The prior run failed in the smoke assertion because the expected mock DELETE record was absent; the latest exact-head rerun passes.
+
+These checks establish source validation and isolated preview behavior only. They do not establish live Supabase account isolation, staging Google OAuth acceptance, production database remediation, qualified privacy/legal approval, or release authorization. **Gate 4 remains NO-GO / NOT AUTHORIZED.** No deployment, production migration, billing activation, or policy publication occurred.
