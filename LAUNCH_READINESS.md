@@ -2039,3 +2039,20 @@ This addendum supersedes earlier Gate 1–4 snapshots and PR/test references abo
 - PR #186 remains open, Draft, unmerged. Latest head: `c29897a57fa7d7c238a10660a01a004deda62165`; GitHub reports a clean merge state. Exact-head frontend validation [run 51178473302](https://github.com/aniable77/ai-squad/actions/runs/51178473302), isolated staging Pages artifact build [run 51178473616](https://github.com/aniable77/ai-squad/actions/runs/51178473616), and Chromium browser smoke [run 51178473448](https://github.com/aniable77/ai-squad/actions/runs/51178473448) all passed. The staging artifact was uploaded for review only and was **not deployed**.
 - Green CI and GitHub mergeability do not clear production security, live staging identity acceptance, unresolved operator data decisions, qualified privacy/legal review, or release authorization.
 - **NO-GO / NOT AUTHORIZED.** No PR was merged, no production migration/deployment was performed, no Google OAuth provider was enabled, no billing was activated, and no public policy was published during this checkpoint.
+
+
+## Task 4 billing concurrency verification update — 2026-12-22 22:03 UTC
+
+This addendum supersedes the Gate 2 PR-head and CI references above where they conflict. It does not change the release decision.
+
+PR #193 remains open, Draft, unmerged, default-off, and unmounted. Latest head: `a071d605cd1605a0d8050bbcfd27e6af52f12f32`.
+- Billing workflow [run 51180930792](https://github.com/aniable77/ai-squad/actions/runs/51180930792) — success.
+- Frontend validation [run 51180930810](https://github.com/aniable77/ai-squad/actions/runs/51180930810) — success.
+- The disposable PostgreSQL 17 job applied all five proposed migrations and passed grants/RLS/RPC, duplicate event, stale/same-second ordering, and reconciliation assertions.
+- Focused two-session event ordering passed; a newer event persisted and an older waiting event was marked stale.
+- Parallel webhook ordering passed with 24 independent clients and 24 observed lock waiters; event 324 remained the final persisted state.
+- New concurrent Customer mapping registration passed with 24 independent clients and 24 observed lock waiters. All calls converged on one durable synthetic Customer mapping; attempts to rebind the user or map the same Stripe Customer to another user were rejected.
+
+This extends disposable-PostgreSQL concurrency coverage for the proposed database functions. It does not prove Stripe sandbox behavior, real Supabase staging parity, the external Stripe Customer-create/database-registration interruption path, exhaustive webhook/snapshot race coverage, or complete billing lifecycle and entitlement enforcement. Billing remains unnecessary for the free-first beta and stays disabled.
+
+No Stripe objects, customer records, payments, live webhook endpoints, production secrets, production Worker routes, or staging/production database migrations were created or changed. Gate 2 remains open for release; Gate 4 remains NO-GO / NOT AUTHORIZED.
