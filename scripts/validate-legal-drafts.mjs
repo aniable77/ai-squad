@@ -90,8 +90,11 @@ assert.ok(
 assert.ok(
   reviewChecklist.includes("Post-grant provider request") &&
     reviewChecklist.includes("GeoIP transformation state") &&
-    !reviewChecklist.includes("pre-choice SDK asset request"),
-  "The review checklist must not describe the previous pre-choice SDK request as current"
+    !reviewChecklist.includes("pre-choice SDK asset request") &&
+    reviewChecklist.includes("capture_pageleave: true") &&
+    privacyNotice.includes("page-leave (`$pageleave`) events") &&
+    operatorHandoff.includes("page-leave (`$pageleave`) events"),
+  "The review checklist must describe post-consent page-leave capture and must not describe the previous pre-choice SDK request as current"
 );
 for (const heading of [
   "## 1. Operator and contact",
