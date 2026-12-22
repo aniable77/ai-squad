@@ -1900,6 +1900,12 @@ try {
   const mockedCloudConversations = [];
   let failSignedInConversationDelete = false;
   let delaySignedInConversationDelete = false;
+  const signedInMemoryDeleteRequests = [];
+  const mockedCloudMemories = [];
+  let signedInMemoryUpserts = 0;
+  let signedInMemoryReads = 0;
+  let failSignedInMemoryDelete = false;
+  let delaySignedInMemoryDelete = false;
   const existingLoginEmail = "u-" + createHash("sha256").update("existingbetauser").digest("hex") + "@users.combinze.invalid";
   const mockLoginUser = {
     id: "11111111-1111-4111-8111-111111111111",
@@ -2006,6 +2012,48 @@ try {
           if (mockedCloudConversations[i].id === chatId && mockedCloudConversations[i].user_id === activeMockUser.id) {
             mockedCloudConversations.splice(i, 1);
           }
+        }
+        await route.fulfill({ status: 204, headers: corsHeaders, body: "" });
+      }
+      return;
+    }
+    if (url.pathname === "/rest/v1/squad_memories" && request.method() === "GET") {
+      signedInMemoryReads++;
+      await route.fulfill({
+        status: 200,
+        headers: corsHeaders,
+        body: JSON.stringify(mockedCloudMemories.filter(row => row.user_id === activeMockUser.id))
+      });
+      return;
+    }
+    if (url.pathname === "/rest/v1/squad_memories" && request.method() === "POST") {
+      signedInMemoryUpserts++;
+      const row = request.postDataJSON();
+      const index = mockedCloudMemories.findIndex(existing => existing.id === row.id && existing.user_id === row.user_id);
+      if (index >= 0) mockedCloudMemories[index] = row;
+      else mockedCloudMemories.push(row);
+      await route.fulfill({ status: 204, headers: corsHeaders, body: "" });
+      return;
+    }
+    if (url.pathname === "/rest/v1/squad_memories" && request.method() === "PATCH") {
+      const id = url.searchParams.get("id")?.replace(/^eq\\./, "") || "";
+      const userId = url.searchParams.get("user_id")?.replace(/^eq\\./, "") || "";
+      const patch = request.postDataJSON();
+      const row = mockedCloudMemories.find(existing => existing.id === id && existing.user_id === userId);
+      if (row) Object.assign(row, patch);
+      await route.fulfill({ status: 204, headers: corsHeaders, body: "" });
+      return;
+    }
+    if (url.pathname === "/rest/v1/squad_memories" && request.method() === "DELETE") {
+      const id = url.searchParams.get("id")?.replace(/^eq\\./, "") || "";
+      const userId = url.searchParams.get("user_id")?.replace(/^eq\\./, "") || "";
+      signedInMemoryDeleteRequests.push({ id, userId, authorization: request.headers()["authorization"] || "" });
+      if (delaySignedInMemoryDelete) await new Promise(resolve => setTimeout(resolve, 500));
+      if (failSignedInMemoryDelete) {
+        await route.fulfill({ status: 503, headers: corsHeaders, body: JSON.stringify({ message: "Synthetic memory delete failure." }) });
+      } else {
+        for (let i = mockedCloudMemories.length - 1; i >= 0; i--) {
+          if (mockedCloudMemories[i].id === id && mockedCloudMemories[i].user_id === userId) mockedCloudMemories.splice(i, 1);
         }
         await route.fulfill({ status: 204, headers: corsHeaders, body: "" });
       }
@@ -2315,6 +2363,89 @@ try {
       "The successful retry should target the same selected conversation");
     assert.equal(mockedCloudConversations.some(row => row.id === deleteChatState.id), false,
       "A successful cloud delete must remove the mocked server-side conversation");
+
+    // Signed-in single-memory deletion must serialize with background memory uploads.
+    await loginPage.locator("#featureClose").click();
+    await loginPage.locator("#menuBtn").click();
+    await loginPage.locator('[data-view="settings"]').click();
+    await loginPage.locator("#featureContent .feature-row").filter({ hasText: "Squad memory" })
+      .getByRole("button", { name: "Manage" }).click();
+    await loginPage.locator("#featureContent [role="status"]").filter({ hasText: "Private memories synced." })
+      .waitFor({ state: "visible", timeout: 15000 });
+    const signedInMemoryText = "Account B approved preference for concise coding answers.";
+    await loginPage.locator('#featureContent textarea[placeholder="Add a preference for the Squad to remember…"]').fill(signedInMemoryText);
+    const firstMemoryUpsert = loginPage.waitForResponse(response =>
+      response.url().includes("/rest/v1/squad_memories") && response.request().method() === "POST" && response.status() === 204
+    );
+    await loginPage.locator("#featureContent button").filter({ hasText: "Add memory" }).click();
+    await firstMemoryUpsert;
+    const signedInMemoryId = await loginPage.evaluate(text => {
+      const items = JSON.parse(localStorage.getItem("combinze_squad_memory_" + secondMockUser.id) || "[]");
+      return items.find(item => item.text === text)?.id || "";
+    }, signedInMemoryText);
+    assert.match(signedInMemoryId, /^[0-9a-f-]{36}$/i, "The signed-in memory fixture should have a UUID");
+    assert.ok(mockedCloudMemories.some(row => row.id === signedInMemoryId && row.user_id === secondMockUser.id),
+      "A signed-in memory should be present in the mocked cloud before deletion");
+
+    failSignedInMemoryDelete = true;
+    delaySignedInMemoryDelete = true;
+    const memoryDeleteConfirm = loginPage.waitForEvent("dialog", { predicate: dialog => dialog.type() === "confirm" })
+      .then(dialog => dialog.accept());
+    const memoryDeleteResponse = loginPage.waitForResponse(response =>
+      response.url().includes("/rest/v1/squad_memories") && response.request().method() === "DELETE"
+    );
+    await loginPage.locator("#featureContent .feature-row").filter({ hasText: signedInMemoryText })
+      .getByRole("button", { name: "Delete" }).click();
+    await memoryDeleteConfirm;
+    await memoryDeleteResponse;
+    const memoryUpsertsBeforeQueuedSync = signedInMemoryUpserts;
+    await loginPage.evaluate(() => syncSquadMemoryToCloud());
+    await loginPage.waitForTimeout(120);
+    assert.equal(signedInMemoryUpserts, memoryUpsertsBeforeQueuedSync,
+      "Background memory upload must wait while a single-memory deletion is in flight");
+    await loginPage.waitForFunction(() =>
+      document.querySelector("#featureContent [role='status']")?.textContent?.includes("Memory delete failed (503)"),
+      { timeout: 10000 }
+    );
+    const memoryAfterFailure = await loginPage.evaluate(({ userId, id }) => ({
+      local: JSON.parse(localStorage.getItem("combinze_squad_memory_" + userId) || "[]").some(item => item.id === id),
+      cloud: window.__unused
+    }), { userId: secondMockUser.id, id: signedInMemoryId });
+    assert.equal(memoryAfterFailure.local, true,
+      "A failed cloud memory delete must keep the local memory");
+    assert.ok(mockedCloudMemories.some(row => row.id === signedInMemoryId && row.user_id === secondMockUser.id),
+      "A failed cloud memory delete must keep the mocked server-side memory");
+
+    await loginPage.waitForFunction(async () => {
+      return true;
+    }, { timeout: 1000 }).catch(() => {});
+    await loginPage.evaluate(() => syncSquadMemoryToCloud());
+    await loginPage.waitForFunction(() => document.querySelector("#featureContent [role='status']")?.textContent?.includes("Memory delete failed (503)"),
+      { timeout: 10000 }
+    );
+
+    failSignedInMemoryDelete = false;
+    delaySignedInMemoryDelete = false;
+    const successfulMemoryDeleteConfirm = loginPage.waitForEvent("dialog", { predicate: dialog => dialog.type() === "confirm" })
+      .then(dialog => dialog.accept());
+    const successfulMemoryDeleteResponse = loginPage.waitForResponse(response =>
+      response.url().includes("/rest/v1/squad_memories") && response.request().method() === "DELETE" && response.status() === 204
+    );
+    await loginPage.locator("#featureContent .feature-row").filter({ hasText: signedInMemoryText })
+      .getByRole("button", { name: "Delete" }).click();
+    await successfulMemoryDeleteConfirm;
+    await successfulMemoryDeleteResponse;
+    await loginPage.waitForFunction(({ userId, id }) =>
+      !JSON.parse(localStorage.getItem("combinze_squad_memory_" + userId) || "[]").some(item => item.id === id),
+      { userId: secondMockUser.id, id: signedInMemoryId },
+      { timeout: 10000 }
+    );
+    assert.equal(mockedCloudMemories.some(row => row.id === signedInMemoryId && row.user_id === secondMockUser.id), false,
+      "A successful cloud memory delete must remove the server-side memory");
+    await loginPage.waitForTimeout(150);
+    assert.equal(mockedCloudMemories.some(row => row.id === signedInMemoryId && row.user_id === secondMockUser.id), false,
+      "Queued memory sync must not recreate a successfully deleted memory");
+
 
 
   } finally {
