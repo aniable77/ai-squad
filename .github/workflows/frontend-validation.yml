@@ -20,12 +20,52 @@ jobs:
         with:
           node-version: 22
       - name: Validate frontend scripts and app assets
-        run: node --check scripts/browser-smoke.mjs && node scripts/validate-frontend.mjs && node scripts/validate-posthog-privacy.mjs && node scripts/validate-admin-rpc-hardening.mjs && node scripts/validate-signup-rate-limit.mjs && node scripts/validate-supabase-privileges.mjs && node scripts/validate-supabase-sequences.mjs && node scripts/validate-supabase-function-defaults.mjs && node scripts/validate-d1-baseline.mjs && node --check scripts/staging-worker-smoke.mjs && node --check scripts/worker-handler.test.mjs && node --test scripts/worker-handler.test.mjs && if [ -f scripts/validate-account-recovery.mjs ]; then node scripts/validate-account-recovery.mjs; else echo 'Recovery validator not present on this revision; skipped.'; fi
-      - name: Validate account deletion safeguards and failure paths when present
+        run: node --check scripts/browser-smoke.mjs && node scripts/validate-frontend.mjs && node scripts/validate-posthog-privacy.mjs && node scripts/validate-worker-error-logging.mjs && node scripts/validate-admin-rpc-hardening.mjs && node scripts/validate-signup-rate-limit.mjs && node scripts/validate-supabase-privileges.mjs && node scripts/validate-supabase-sequences.mjs && node scripts/validate-supabase-function-defaults.mjs && node scripts/validate-d1-baseline.mjs && node --check scripts/staging-worker-smoke.mjs && node --check scripts/worker-handler.test.mjs && node --test scripts/worker-handler.test.mjs && if [ -f scripts/validate-account-recovery.mjs ]; then node scripts/validate-account-recovery.mjs; else echo 'Recovery validator not present on this revision; skipped.'; fi
+      - name: Validate account deletion safeguards and failure paths
         run: |
-          if [ -f scripts/validate-account-deletion.mjs ] && [ -f scripts/account-deletion-worker.test.mjs ]; then
-            node scripts/validate-account-deletion.mjs
-            node --test scripts/account-deletion-worker.test.mjs
-          else
-            echo 'Account deletion tests are not part of this revision; skipped.'
-          fi
+          node --check worker.js
+          node scripts/validate-account-deletion.mjs
+          node --test scripts/account-deletion-worker.test.mjs
+          node --check staging/account-deletion-worker.js
+          node --test scripts/account-deletion-staging-worker.test.mjs
+
+      - name: Verify deployed staging account deletion health and route guards
+        run: |
+          node --input-type=module <<'NODE'
+          const endpoint = "https://combinze-account-deletion-staging.reedyjhaddon.workers.dev/health";
+          const response = await fetch(endpoint, { headers: { "Cache-Control": "no-cache" } });
+          if (!response.ok) throw new Error(`Staging health endpoint returned HTTP ${response.status}`);
+          const health = await response.json();
+          const required = ["deletionEnabled", "supabaseConfigured", "serviceRoleConfigured", "databaseConfigured", "rateLimitConfigured", "productionSupabaseBlocked"];
+          const missing = required.filter((key) => health[key] !== true);
+          if (health.status !== "staging-only" || missing.length) {
+            throw new Error("Staging Worker health check failed: " + JSON.stringify({ status: health.status, missing }));
+          }
+          const base = endpoint.slice(0, endpoint.lastIndexOf("/health"));
+          const requests = [
+            { label: "foreign origin", origin: "https://attacker.invalid", confirmation: "DELETE MY ACCOUNT", expected: 403 },
+            { label: "wrong confirmation", origin: "https://aniable77.github.io", confirmation: "NOT THE CONFIRMATION", expected: 400 },
+            { label: "missing bearer session", origin: "https://aniable77.github.io", confirmation: "DELETE MY ACCOUNT", expected: 401 }
+          ];
+          for (const check of requests) {
+            const result = await fetch(base + "/account/delete", {
+              method: "POST",
+              headers: { "Origin": check.origin, "Content-Type": "application/json" },
+              body: JSON.stringify({ confirmation: check.confirmation })
+            });
+            if (result.status !== check.expected) {
+              throw new Error(`Staging route guard failed (${check.label}): expected HTTP ${check.expected}, received HTTP ${result.status}`);
+            }
+          }
+          const acceptance = await fetch(base + "/__acceptance", { headers: { "Cache-Control": "no-cache" } });
+          if (!acceptance.ok) throw new Error(`Staging acceptance page returned HTTP ${acceptance.status}`);
+          const acceptanceHtml = await acceptance.text();
+          const csp = acceptance.headers.get("content-security-policy") || "";
+          if (!acceptanceHtml.includes("STAGING ONLY") ||
+              acceptanceHtml.includes("SUPABASE_SERVICE_ROLE_KEY") ||
+              acceptanceHtml.includes("localStorage") ||
+              !csp.includes("frame-ancestors 'none'")) {
+            throw new Error("Staging acceptance page security checks failed.");
+          }
+          console.log("Staging Worker health, route guards, and acceptance-page isolation passed.");
+          NODE
