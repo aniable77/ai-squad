@@ -836,3 +836,50 @@ This is not a substitute for Section 26's separate critical security gate. Compl
 - [ ] Re-check deployed script versions and log call signatures after each separately authorized deployment.
 
 **Gate 3 implication:** D6 remains pending. The read-only account-wide audit found 111 exception-object logging arguments in deployed Workers. PR #188 prepares the production router patch; PR #189 prepares review-only redacted snapshots for the eight other affected Workers. **No Worker source, binding, route, setting, secret, D1 row or deployment was changed during this audit.**
+
+## 29. PostHog live configuration and PR #186 consent implementation recheck
+
+**Checked:** 2026-12-22 local date. The active PostHog project 772685 was read with the PostHog `project-get` tool. The read returned project `updated_at: 2026-12-22T00:00:11.320204Z`. This later readback resolves conflicting historical 2026-12-21 snapshots in the repository inventory.
+
+### Current live project settings
+
+| Setting | Latest returned value | Interpretation |
+|---|---|---|
+| `anonymize_ips` | `true` | PostHog's project setting says IP addresses are dropped from ingested events. This applies to new ingestion; it does not delete historical events or prove that separate CDN/request logs have no IP metadata. |
+| `capture_console_log_opt_in` | `false` | Project-level console-log capture is disabled. |
+| `capture_performance_opt_in` | `false` | Project-level performance capture is disabled. The current production bundle's explicit SDK options still need to be considered independently. |
+| `autocapture_opt_out` | `true` | Project-level DOM autocapture is opted out. |
+| `session_recording_opt_in` | `false` | Session recording is disabled. |
+| `app_urls` | `[]` | No Authorized URLs are configured. Confirm the owned production origin before adding it; this is a toolbar authorization boundary, not consent. |
+| `api_host` | `https://us.i.posthog.com` | Current project ingestion host. |
+| Test-account filter | Cohort 766034, operator `not_in` | This filter configuration does not prove that the cohort currently contains test users or that all analytics products apply it. |
+
+The current setting readback agrees with the most recent 2026-12-22 PostHog update recorded in `PRIVACY_DATA_INVENTORY_DRAFT.md`. Earlier 2026-12-21 snapshots in that file reported different values; they are historical observations and must not be treated as current. IP anonymization does not retroactively rewrite previously ingested event data.
+
+### PR #186 source behavior — still draft and undeployed
+
+Current PR #186 head at this check: `8417874aa3f0f53c0f4f9610624cf2ff082fca25`. The current `index.html` in that branch implements:
+
+- A consent state of pending/granted/denied stored in origin-local `localStorage`. A first-time visitor stays opted out unless they explicitly grant consent; storage errors fail closed to denied.
+- The PostHog SDK script is loaded at startup when valid build-time token/host configuration is available, with `opt_out_capturing_by_default: true` and `opt_out_persistence_by_default: true`. It is not loaded only after consent.
+- Manual `$pageview` and reviewed product events occur only after an explicit grant. `capture_pageview` is false; `capture_pageleave` is true but the client remains opted out until a grant. Performance capture, DOM autocapture, console capture and session recording remain disabled in the client configuration.
+- Feature-flag requests are disabled with `advanced_disable_flags: true`. This matters because PostHog's general opt-out documentation states that feature-flag requests can continue while a client is opted out unless separately disabled.
+- On consent withdrawal the SDK identity is reset before opt-out is applied. On sign-out, identity is reset and the locally saved consent choice is reapplied.
+- The reviewed custom-event allowlist contains only sign-in method, specialist count, attachment-present boolean and Maker-mode boolean, plus the image-generation-requested event. It does not include chat prompts, message text, attachments, password, email or credentials.
+- URL query strings and fragments are stripped from reviewed current/initial URL and referrer properties before events are sent.
+- The consent banner says IP addresses are discarded by the PostHog project. The latest live `anonymize_ips=true` setting supports that statement for ingested events. Do not expand it into a claim that CDN access logs, all provider logs, historical events or other services have no IP metadata.
+
+### SDK asset request caveat
+
+The source intentionally loads the PostHog SDK script before consent while keeping event capture opted out. This matches PostHog's current data-collection recommendation to load the SDK and control collection through opt-in/opt-out APIs, rather than withholding the SDK snippet. However, loading the script is itself a network request to PostHog's asset host before a choice is made. The operator/privacy reviewer must assess whether the provider's asset/CDN request metadata and retention need to be described separately from the event-capture consent control. Do not equate “no analytics events before consent” with “no network request to PostHog before consent.”
+
+### Provider documentation checked
+
+- [PostHog — Controlling data collection](https://posthog.com/docs/privacy/data-collection): recommends initializing opted out by default and using opt-in/opt-out APIs; explains that feature flags can continue while opted out unless disabled.
+- [PostHog — JavaScript Web SDK 1.x](https://posthog.com/docs/libraries/js/1.x.x): documents `opt_out_capturing` and `opt_in_capturing` behavior.
+
+### Gate interpretation
+
+PR #186 has passing CI and browser smoke checks on its previously reported head, but it remains draft, unmerged and undeployed. Its source-level consent control is not present in the production `main` bundle. Do not publish a claim that production analytics is consent-gated until the exact PR is reviewed, merged/deployed under the release process, and verified after deployment.
+
+The latest live project settings are hardened, but Authorized URLs, project-member access review, legal basis/age disclosures, retention/deletion and production bundle parity remain open. D4 remains pending.
