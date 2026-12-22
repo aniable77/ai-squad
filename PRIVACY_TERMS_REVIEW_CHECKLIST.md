@@ -1,0 +1,50 @@
+# Combinze Privacy & Terms — internal review checklist
+
+**INTERNAL REVIEW AID — NOT LEGAL ADVICE — NOT FOR PUBLICATION**
+
+This checklist tracks engineering evidence and decisions that must be supplied by the responsible adult/operator and reviewed by qualified privacy/legal counsel. A checked engineering item is not legal approval. Do not link either draft, ask users to accept it, or describe it as effective until the release conditions at the end are met.
+
+## Current engineering facts (recheck before approval)
+
+- Privacy Notice and Terms remain review drafts in PR #144. Their operator, jurisdiction, age, retention, content-rights, consumer-protection, and legal-review placeholders are intentionally unresolved.
+- PostHog project 772685 currently reports IP anonymization enabled, project console-log capture disabled, project performance capture disabled, autocapture opted out, and Session Replay disabled. The authorized app URL list is still empty. IP anonymization applies to new ingestion; it does not rewrite historical events.
+- PR #186 contains the proposed consent-first browser implementation, but it is still a draft and is not the production Pages build. Its SDK initializes at startup with capture and persistence opted out by default; event capture and manual pageviews are enabled only after an explicit grant. The production `main` bundle still has the older pageview/performance configuration until an authorized release.
+- **Important pre-choice distinction:** the PR #186 loader requests the PostHog JavaScript asset from the project's asset host while the visitor's choice is pending. The SDK remains opted out, and tests verify no analytics events/API or feature-flag activity before consent using a mocked client; that does not establish what request metadata the real asset host receives or retains. A third-party SDK asset request is still made before the choice. Confirm the CDN request data/logging and provider terms with PostHog and the qualified reviewer. Do not describe this as “no request to PostHog” or “no information reaches PostHog” before consent. Decide whether the remote asset load is acceptable or whether the SDK should be loaded only after a grant or served through an approved first-party route.
+- The browser consent decision is stored per origin in local storage; it is not an account-wide or cross-device consent record. Staging does not receive the production PostHog credentials.
+- Account deletion remains a separate guarded prototype in PR #185, not a deployed user-facing service. Do not promise complete or immediate erasure.
+- Billing remains inactive. PR #1 is a recurring-subscription scaffold with a default-off switch; there is no approved payment offer, live checkout, or production payment acceptance.
+
+## Required operator and legal decisions
+
+| Area | Required evidence or decision | Status |
+|---|---|---|
+| Operator identity | Legal operator/person or entity, monitored privacy/support contact, mailing address, and escalation route. | **Open — operator must supply** |
+| Jurisdiction | Applicable jurisdiction, governing law, consumer/privacy obligations, and effective date. | **Open — qualified review** |
+| Audience and age | Intended audience, minimum age, guardian-consent approach, and age-appropriate safeguards. Verify the actual product experience supports the decision. | **Open — do not infer** |
+| Data inventory | Confirm every current data field, purpose, location, access role, recipient, transfer, and retention period across browser storage, Supabase, Cloudflare Workers/AI, PostHog, feedback, logs, backups, and support operations. | **Open — verify deployed configuration** |
+| Provider terms | Review current provider terms, subprocessors, processing regions, retention, deletion, training/use restrictions, security controls, and support channels. | **Open — vendor/legal review** |
+| Analytics | Reconfirm PostHog project settings; authorize the exact owned app origin; review project-member access, test-user exclusion, retention, historical data, and the pre-choice SDK asset request described above. Approve accurate consent wording and withdrawal behavior. | **Open — settings partly hardened; production client not released** |
+| User choices and rights | Define how users can access, correct, export, and request deletion; identify the contact and response process; state realistic limits for backups, logs, analytics, and provider-held data. | **Open — workflow not verified** |
+| Account deletion | Complete the separate implementation, ownership/reauthentication checks, cross-service behavior, failure recovery, retention rules, and non-production acceptance before making deletion promises. | **Open — PR #185 prototype only** |
+| User content | Approve a narrow, purpose-limited license needed to provide and secure the service, if any. Decide whether content is used for improvement or training; match the wording to verified provider behavior. Do not add a broad license by default. | **Open — operator/legal decision** |
+| Safety and enforcement | Set reporting channels, abuse handling, suspension/termination grounds, notice and appeal approach, and what happens to account/content data. | **Open — policy and operational process** |
+| Payments | Confirm checkout remains disconnected. Decide whether the future offer is one-time support or recurring subscription; approve prices, taxes, refunds, cancellations, merchant ownership, and lifecycle support before describing any payment feature. | **Open — billing inactive** |
+| Consumer and dispute terms | Review warranties, liability, indemnity, dispute resolution, arbitration/class-action language, consumer rights, and any mandatory disclosures for the actual operator and jurisdictions. | **Open — qualified legal review** |
+| Changes and acceptance | Define how material policy changes are notified, when the terms take effect, and how/when users are presented with and accept approved terms. | **Open — no effective terms workflow** |
+
+## Engineering verification before publication
+
+- [ ] Re-read the current production `main` and draft PR #186 source; record the exact revisions reviewed.
+- [ ] Re-read PostHog project 772685 settings and confirm the exact production origin before modifying the authorized URL list.
+- [ ] Review the actual PostHog SDK asset request separately from event capture; confirm vendor-side request metadata/logging and approved disclosure.
+- [ ] Re-run the consent-state browser suite on the exact proposed release head. Keep external analytics calls blocked in automated tests; do not use real user data.
+- [ ] Verify that denial, no choice, withdrawal, storage failure, and sign-out remain fail-closed.
+- [ ] Verify each provider's deployed configuration, data region, retention, access, deletion path, and current terms; do not rely only on source-code assumptions.
+- [ ] Verify account export/deletion and support processes with disposable non-production accounts before describing them as available.
+- [ ] Verify the billing-disabled state in the deployed Worker and checkout UI before stating no payment is collected.
+- [ ] Confirm the public Pages artifact contains only approved public assets. The draft documents and this checklist must remain excluded until a separately authorized publication change.
+- [ ] Obtain documented approval from the responsible adult/operator and qualified privacy/legal reviewer for the completed text and actual implementation.
+
+## Release rule
+
+**NO PUBLICATION / NO USER ACCEPTANCE until every applicable decision and verification above is complete.** The engineering checklist can confirm that source and artifact safeguards work; it cannot decide the lawful age threshold, consent basis, jurisdiction, contractual rights, or legal sufficiency. Keep the drafts marked as drafts and outside the Pages build until written approval and a separately authorized release change are recorded.
