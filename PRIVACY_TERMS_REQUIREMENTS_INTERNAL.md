@@ -1,0 +1,103 @@
+# Privacy & Terms requirements — internal working checklist
+
+**Status:** Internal engineering and operator handoff only. Not a public privacy notice, terms of service, legal advice, compliance certification, or approval to launch.
+
+**Source snapshot:** Repository `main` at `2a26e4f0e3b2f80a3589a30d12a65d621609b134`, checked 2026-12-21. Relevant source reviewed: `index.html`, `worker.js`, `support.html`, and `PRIVACY_DATA_INVENTORY_DRAFT.md`.
+
+## 1. Publication rule
+
+Do not publish a Privacy Policy or Terms of Service until the responsible adult/operator has verified the live service configuration, identified the legal operator and contact details, decided the intended audience and age rules, confirmed provider terms and retention, and obtained appropriate legal review. This checklist records engineering observations and open questions; it does not choose legal positions for the operator.
+
+No retention period, deletion promise, age threshold, warranty disclaimer, liability limitation, governing law, dispute process, or payment term should be invented to fill a blank.
+
+## 2. Source-backed data-flow inventory
+
+The items below describe the checked-in source. They are not, by themselves, proof of every deployed setting or provider-side practice.
+
+| Area | What the checked-in source indicates | Required verification before disclosure |
+|---|---|---|
+| Authentication | Supabase Auth is used for username/password and Google sign-in. Username signup calls the `username-signup` Edge Function and uses an internal `.invalid` email alias. Auth sessions persist in browser local storage. | Confirm current production providers, Auth settings, session/token behavior, signup availability, age eligibility and any guardian requirements. |
+| Browser storage | The frontend uses local storage for signed-in session persistence and app state such as guest mode, onboarding/preferences, recent account identifiers, conversations, projects, and saved squad memories. | Inventory all local-storage keys and browser data, determine behavior on sign-out/account switching, and specify which controls clear local data versus server data. |
+| Conversations | Chat records are stored locally. For signed-in users the frontend syncs conversation records through Supabase REST. The cloud-safe copy removes image and raw attachment-data fields; attachment name/type/size metadata can remain in message records. | Confirm live table schema, backup/log copies, access/support paths, retention and deletion behavior. Do not describe cloud deletion as erasure from backups or provider logs without evidence. |
+| Projects | Project records are held in the app and synced to Supabase for signed-in accounts. | Confirm live schema, project delete propagation, backup retention and operator access. |
+| Saved memories | The frontend supports saved squad memories and syncs them to Supabase for signed-in users. | Confirm the exact table/schema, user controls, sync/deletion behavior, retention, backups and whether any AI request includes stored memories. |
+| AI chat | The frontend sends message text, conversation context, selected specialist and optional attachment payloads to the Combinze Cloudflare Worker `/chat` route. The Worker forwards the request to its Cloudflare Workers AI binding. | Confirm deployed Worker version/bindings, current model identifiers, Cloudflare AI data handling, request/log retention, subprocessors and the applicable provider terms. |
+| AI models in source | Normal chat selects `@cf/google/gemma-4-26b-a4b-it`; thinking mode selects `@cf/qwen/qwen3.8-27b`. | Confirm these identifiers match the deployed Worker and current provider/model terms before naming them publicly. |
+| Image generation | The frontend calls the Worker `/image` route. The checked-in Worker uses `@cf/black-forest-labs/flux-1-schnell` and returns the generated image to the browser. | Confirm deployment, provider processing/retention, whether prompts or outputs are logged, and any third-party terms. |
+| Attachments | The frontend accepts images, PDFs and supported text/code files. Attachment payloads can be sent to the AI Worker as image, PDF-file or text input. The source limits the number and size of attachments. | Verify exactly what each provider receives, transient processing/log behavior, unsupported-format handling, and any limits users should know. Never promise attachments are not processed or retained without evidence. |
+| Feedback | Signed-in feedback sends category, rating and a 10–2,000-character message to the Worker. The Worker stores a record with user ID and timestamp in its usage database; an admin-only endpoint returns recent feedback. | Confirm D1 deployment, admin access, retention/deletion, support workflow and whether feedback is used to improve the service or shared with providers. |
+| Usage and abuse controls | The Worker uses Cloudflare rate-limit bindings and stores daily usage records. Guest usage identity is derived from a SHA-256 digest of the request IP; signed-in usage uses the user ID. A request ID and UTC usage day are recorded in daily-message accounting. | Confirm which data is retained in deployed D1/rate-limit services, exact retention and access, and whether IPs or derived identifiers appear in other logs. Do not call a hash anonymous data. |
+| Error records | For Worker responses with status 500 or higher, the source records endpoint path, HTTP status and timestamp in an `analytics_errors` table. The Worker also emits error messages to console logs in several failure paths. | Confirm Cloudflare log/observability settings, payload redaction, access controls and expiration/deletion. No retention period is established by the reviewed source. |
+| Product analytics | The checked-in `main/index.html` PostHog initialization explicitly sets pageview and pageleave capture and Web Vitals performance capture; DOM autocapture is set false. It also identifies signed-in users and captures selected event metadata (for example sign-in method, specialist count, attachment-present flag, Maker mode and image-request activity). | Reconcile source with the deployed bundle and PostHog project settings. The project settings were separately hardened, but the main-branch source still contains explicit pageview/performance options. The consent-first implementation remains in a draft PR and is not a production consent gate. Confirm event list, person identifiers, IP handling, retention, deletion and opt-out behavior before making any public analytics statement. |
+| Advertising | The reviewed support page contains no connected checkout and says no payment details are collected there. The existing inventory records the frontend ad configuration as disabled. | Recheck deployed frontend and third-party tags before stating that ads are absent or that no ad-related data is collected. |
+| Payments | The support page says checkout is not connected and that submitting an amount does not take payment. Billing work remains a draft scaffold; no live billing flow is established by the reviewed public source. | Recheck production routes, provider settings and UI before launch. Do not promise future price, recurring billing, refunds, tax treatment or payment handling until the operator has approved a business model and a complete payment implementation. |
+
+## 3. User controls and limitations to describe accurately
+
+- **Export:** The frontend provides chat and broader data export. The all-data export includes conversation text and project details but excludes image and file attachment payloads. Check the exact export shape again before public copy.
+- **Conversation deletion:** The frontend has per-conversation deletion, including a cloud-delete attempt for signed-in users. A failed cloud deletion is surfaced to the user. This is not account deletion and does not establish removal from backups, logs or provider systems.
+- **Local clearing:** The settings/data-controls UI offers local conversation clearing. Clearing browser storage is not proof that server-side or provider-held copies are erased.
+- **Memory controls:** Users can manage saved squad memories, including clearing them. Verify local and cloud deletion behavior against the deployed version.
+- **Account deletion:** No complete account-deletion workflow was identified in the reviewed public frontend source. Do not imply users can delete their whole account or all associated data through the current UI.
+- **Recovery:** Account recovery is tracked separately as a future/parked project. Do not describe a recovery workflow as available unless it has been independently released and tested.
+
+## 4. Privacy Policy content required before publication
+
+The responsible operator and reviewer must complete and approve each item:
+
+- [ ] Legal name of the operator/controller, business or operating entity (if any), and accurate privacy contact details.
+- [ ] Intended user audience, minimum age, any parent/guardian consent process, and age-related account handling. Obtain qualified review for teen/child privacy requirements; do not infer the answer from product design.
+- [ ] Categories of information collected, including account identifiers, user content, attachments, projects, saved memories, feedback, usage/abuse identifiers, device/request metadata and analytics.
+- [ ] Purposes and lawful bases/permissions for each category, as determined by qualified review.
+- [ ] Each provider/processor and its role: Supabase, Cloudflare (including Workers AI, D1, rate limiting and relevant logs), PostHog, and any other provider discovered during deployment review.
+- [ ] Which content is sent to AI models, which model/provider handles each request mode, and whether the provider retains or uses inputs/outputs under the applicable account terms.
+- [ ] Exact retention periods or criteria for each storage location: local browser storage, Supabase application data/Auth, database backups, Cloudflare D1, Cloudflare logs/observability, rate-limit systems, PostHog, model-provider systems and support records.
+- [ ] Accurate access, export, correction, deletion and opt-out controls, including limits and exceptions for backups, security records and third-party processing.
+- [ ] Security practices described at a level the operator can substantiate, without claiming encryption or guarantees not verified.
+- [ ] International processing, hosting regions and cross-border arrangements, as applicable and verified.
+- [ ] Complaint/regulator contact and any jurisdiction-specific disclosures, as determined by qualified review.
+- [ ] Effective date, versioning, change-notice method and a way to obtain prior versions.
+
+## 5. Terms of Service content required before publication
+
+The responsible operator and qualified reviewer must decide and approve:
+
+- [ ] Contracting operator identity and contact details.
+- [ ] Eligible users, minimum age, guardian/parent requirements and who may accept terms.
+- [ ] Account responsibilities, truthful account information, credential security, account suspension and termination procedures.
+- [ ] Acceptable-use rules, prohibited content/activity, abuse reporting and enforcement process.
+- [ ] Ownership and license treatment for user prompts, uploaded files, generated outputs, feedback and service materials.
+- [ ] AI-output limitations: possible errors, omissions, outdated information and the need to review important outputs. Do not promise accuracy or suitability for a particular purpose.
+- [ ] Availability, maintenance, rate limits, usage caps, model/provider changes and feature availability.
+- [ ] Whether the product is free, paid, supported by voluntary contributions, or uses subscriptions; current billing model is not approved by this engineering review.
+- [ ] If payments are later introduced: prices, billing interval, renewal, cancellation, refunds, taxes, payment provider, receipts and support procedure, reviewed by the responsible adult/operator.
+- [ ] Suspension/termination, data export and post-termination handling.
+- [ ] Disclaimers, liability terms, indemnity (if appropriate), governing law and dispute terms only after jurisdiction-specific legal review.
+- [ ] How terms changes are announced and when they take effect.
+
+## 6. Operator verification packet — still outstanding
+
+These are release-blocking inputs, not assumptions the engineering team should fill in:
+
+1. **Operator/contact:** identify the responsible legal operator and a monitored privacy/support contact.
+2. **Deployment parity:** capture deployed versions/configuration for Pages, Workers, Supabase, PostHog and relevant Cloudflare bindings; reconcile them with this main-branch source snapshot.
+3. **Retention schedule:** obtain actual provider settings and written retention/deletion behavior for production data, backups, logs, AI requests and analytics.
+4. **Provider terms:** archive the applicable service/data-processing terms for the actual plans and configurations in use.
+5. **Age/audience decision:** obtain an adult/operator decision and qualified review for the intended audience and age requirements.
+6. **Data-rights operations:** define who receives requests and how identity, export, correction, deletion and exceptions are handled across systems.
+7. **Security incident process:** identify the responsible contact and a documented incident escalation/notification process.
+8. **Legal review:** have a qualified reviewer assess the completed notices and terms for the actual operator, audience and jurisdictions.
+
+## 7. Release acceptance checklist
+
+- [ ] Source inventory reconciled against deployed runtime.
+- [ ] All provider and storage locations documented.
+- [ ] Retention and deletion behavior verified, including backups and logs.
+- [ ] Analytics consent/opt-out behavior verified in the deployed site; no unsupported anonymity claims.
+- [ ] Operator identity, support/privacy contact and audience rules confirmed.
+- [ ] Privacy Policy reviewed and approved by the responsible operator and qualified reviewer.
+- [ ] Terms reviewed and approved by the responsible operator and qualified reviewer.
+- [ ] Public pages linked from the product in an accessible location.
+- [ ] Effective date/version recorded and publication/deployment independently verified.
+
+**Gate status:** NOT READY FOR PUBLICATION. This file is an internal requirements checklist only. It does not complete Gate 3 and must not be linked as a user-facing policy.
