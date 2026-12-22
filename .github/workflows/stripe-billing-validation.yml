@@ -9,7 +9,8 @@ on:
       - "scripts/stripe-billing.test.mjs"
       - "scripts/reconcile-stripe-subscriptions.mjs"
       - "scripts/reconcile-stripe-subscriptions.test.mjs"
-      - "supabase/migrations/20261222000*.sql"
+      - "supabase/migrations/*.sql"
+      - "scripts/billing-migrations.integration.sql"
       - ".github/workflows/stripe-billing-validation.yml"
   push:
     branches:
@@ -20,7 +21,8 @@ on:
       - "scripts/stripe-billing.test.mjs"
       - "scripts/reconcile-stripe-subscriptions.mjs"
       - "scripts/reconcile-stripe-subscriptions.test.mjs"
-      - "supabase/migrations/20261222000*.sql"
+      - "supabase/migrations/*.sql"
+      - "scripts/billing-migrations.integration.sql"
       - ".github/workflows/stripe-billing-validation.yml"
 
 permissions:
@@ -41,3 +43,55 @@ jobs:
         run: node --input-type=module --check < cloudflare/stripe-billing.js && node --check scripts/reconcile-stripe-subscriptions.mjs
       - name: Run mocked billing and reconciliation tests
         run: node --test scripts/stripe-billing.test.mjs scripts/reconcile-stripe-subscriptions.test.mjs
+
+  postgres-migration-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: combinze_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d combinze_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      BILLING_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/combinze_test
+    steps:
+      - name: Check out billing scaffold
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-client
+      - name: Create minimal Supabase auth fixtures
+        run: |
+          psql "$BILLING_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          create role anon nologin;
+          create role authenticated nologin;
+          create role service_role nologin bypassrls;
+          create schema auth;
+          create table auth.users (id uuid primary key);
+          create function auth.uid() returns uuid
+            language sql stable as $$ select null::uuid $$;
+          grant usage on schema auth to authenticated;
+          grant execute on function auth.uid() to authenticated;
+          SQL
+      - name: Apply billing migrations in order
+        run: |
+          for migration in \
+            supabase/migrations/202611280001_subscriptions.sql \
+            supabase/migrations/202612220001_stripe_webhook_event_ledger.sql \
+            supabase/migrations/202612220002_stripe_webhook_ordering.sql \
+            supabase/migrations/202612220003_stripe_customer_mapping.sql \
+            supabase/migrations/202612220004_stripe_webhook_reconciliation.sql; do
+            echo "Applying $migration"
+            psql "$BILLING_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration"
+          done
+      - name: Verify grants, RLS, deduplication, ordering, and reconciliation
+        run: psql "$BILLING_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/billing-migrations.integration.sql
