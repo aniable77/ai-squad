@@ -14,7 +14,7 @@ assert.ok(source.includes("reserve_username_signup_attempt"),
 
 assert.ok(source.includes("const USERNAME_SIGNUPS_ENABLED = false;"),
   "username/password signup must remain disabled server-side");
-const pauseText = 'return json({ error: "Username/password account creation is paused during this beta. Use Google sign-in or guest mode." }, 403);';
+const pauseText = 'return json({ error: "Username/password account creation is paused during this beta. You can continue in guest mode." }, 403);';
 assert.ok(source.includes(pauseText),
   "the disabled-signup guard must return the beta pause response");
 const pauseGuard = source.indexOf("if (!USERNAME_SIGNUPS_ENABLED)");
