@@ -287,6 +287,16 @@ test("subscription migration explicitly limits table grants", () => {
   assert.match(ledger, /revoke all on function public\.apply_stripe_subscription_event/i);
   assert.match(ledger, /grant execute on function public\.apply_stripe_subscription_event/i);
   assert.match(ledger, /alter table public\.stripe_webhook_events enable row level security/i);
+  const orderingPath = fileURLToPath(
+    new URL("../supabase/migrations/202612220002_stripe_webhook_ordering.sql", import.meta.url)
+  );
+  const ordering = readFileSync(orderingPath, "utf8");
+  assert.match(ordering, /stripe_event_created bigint/i);
+  assert.match(ordering, /outcome text not null default 'received'/i);
+  assert.match(ordering, /pg_advisory_xact_lock/i);
+  assert.match(ordering, /p_event_created < latest_event_created/i);
+  assert.match(ordering, /p_event_created = latest_event_created/i);
+  assert.match(ordering, /needs_reconciliation/i);
 });
 
 
