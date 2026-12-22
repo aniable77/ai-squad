@@ -53,6 +53,15 @@ Decisions to record:
 
 The local browser test uses a mock PostHog client and blocks external analytics calls. It proves the app's request gating, not PostHog's vendor-side retention or legal sufficiency.
 
+
+### PostHog retention readback
+
+PostHog events: project 772685 has no project-level or organization-level retention override; its inherited default event-retention period is 12 months, and the readback says the default period deletes expired events. The plan maximum is 12 months. The tool also returned `retention_months: null` and `retained_from: null`, so do not claim the query-visible cutoff has already advanced or historical events have already been purged. The next monthly cleanup date returned was 2027-01-03; PostHog deletes expired events in batches, not necessarily at the instant they expire. This applies to events only: person profiles/properties, session recordings, logs, and backups have separate retention/deletion behavior.
+
+Provider reference: https://posthog.com/docs/data/events-retention
+
+The 12-month value is an event-retention setting only; do not reuse it as a retention promise for person profiles, recordings, logs, backups, or other providers.
+
 ## 5. User rights, retention, and deletion
 
 - How can users request access, correction, export, or deletion? **[OPERATOR + QUALIFIED REVIEW]**
