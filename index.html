@@ -1451,7 +1451,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
    <div class="mobile-chat-actions">
     <button type="button" id="mobileRenameChat">Rename chat</button>
     <button type="button" id="mobileExportChat">Export chat</button>
-    <button type="button" id="mobileExportAllData">Export loaded chats &amp; projects</button>
+    <button type="button" id="mobileExportAllData" title="Exports currently loaded browser chats and projects only; this is not a complete account export.">Export loaded chats &amp; projects</button>
     <button type="button" id="mobileClearChat">Clear messages</button>
    </div>
   </section>
@@ -1483,7 +1483,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
   <div class="squad-wallpaper" id="squadWallpaper" aria-hidden="true"><div class="wallpaper-core"><span class="core-symbol">✦</span><strong>THE MAKER</strong><small>THE CREATIVE CORE</small></div><span class="wallpaper-agent" data-agent="thinker">🧠</span><span class="wallpaper-agent" data-agent="creator">🎨</span><span class="wallpaper-agent" data-agent="researcher">🔎</span><span class="wallpaper-agent" data-agent="builder">🛠️</span></div>
   <header class="topbar">
    <div class="top-left"><div class="current-title" id="currentTitle">New chat</div></div>
-   <div class="top-right"><span class="sync-status" id="cloudSyncStatus" role="status" aria-live="polite">Local save</span><span class="top-tag">● SQUAD ONLINE</span><div class="top-actions"><button class="icon-btn" id="actionsBtn" aria-label="Chat options" title="Chat options">•••</button><div class="action-menu" id="actionMenu"><button id="renameChat">Rename conversation</button><button id="exportChat">Export conversation</button><button id="exportAllData">Export loaded chats &amp; projects</button><button id="clearChat">Clear messages</button></div></div><button class="icon-btn" id="newChatTop" aria-label="Start a new chat" title="New chat">＋</button></div>
+   <div class="top-right"><span class="sync-status" id="cloudSyncStatus" role="status" aria-live="polite">Local save</span><span class="top-tag">● SQUAD ONLINE</span><div class="top-actions"><button class="icon-btn" id="actionsBtn" aria-label="Chat options" title="Chat options">•••</button><div class="action-menu" id="actionMenu"><button id="renameChat">Rename conversation</button><button id="exportChat">Export conversation</button><button id="exportAllData" title="Exports currently loaded browser chats and projects only; this is not a complete account export.">Export loaded chats &amp; projects</button><button id="clearChat">Clear messages</button></div></div><button class="icon-btn" id="newChatTop" aria-label="Start a new chat" title="New chat">＋</button></div>
   </header>
   <section class="content">
    <div class="messages" id="messages" aria-live="polite"></div>
@@ -2241,7 +2241,7 @@ function openFeature(view){
    form.addEventListener("submit",event=>{event.preventDefault();const name=promptName.value.trim(),text=promptText.value.trim();if(!name||!text)return;if(savedPrompts.length>=30){promptStatus.textContent="You can save up to 30 prompts.";return;}savedPrompts.push({id:id(),name:name.slice(0,48),text:text.slice(0,2000)});try{localStorage.setItem(promptKey(),JSON.stringify(savedPrompts));promptName.value="";promptText.value="";drawPrompts();promptStatus.textContent="Prompt saved on this account or device."}catch(e){savedPrompts.pop();promptStatus.textContent="Could not save this prompt. Check browser storage."}});
    form.append(promptName,promptText,savePrompt);featureContent.append(form,promptStatus,promptList);drawPrompts();
   }else if(view==="dataControls"){
-   p("Export the conversations currently available in this workspace before clearing local browser data.");
+   p("Export the conversations currently available in this workspace before clearing local browser data. This browser backup is not a complete account or provider-data export.");
    const exportBtn=document.createElement("button");exportBtn.className="feature-primary";exportBtn.textContent="Export conversations";exportBtn.addEventListener("click",()=>{const payload={product:"Combinze",exportedAt:new Date().toISOString(),chats};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="combinze-chats-backup.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});featureContent.appendChild(exportBtn);
    const importLabel=document.createElement("label");importLabel.textContent="Restore a backup";importLabel.style.cssText="display:block;margin-top:18px;font-weight:700;color:#dce4f5";
    const importHelp=document.createElement("p");importHelp.textContent="Add conversations and projects from a Combinze JSON backup. Existing data stays in place.";importHelp.style.cssText="font-size:12px;color:#8794aa;line-height:1.5";
