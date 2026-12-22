@@ -1823,3 +1823,17 @@ A read-only PostHog project readback confirms project 772685 has raw client IP d
 The draft app now states that, after analytics is allowed, PostHog receives the IP address with its requests, raw client IP is discarded before event storage, and approximate location may still be inferred. Automated checks require the disclosure in the consent UI and policy. This is documentation and draft-branch work; no PostHog transformation setting was changed, no production setting or code was altered, and no deployment occurred.
 
 Official PostHog reference: https://posthog.com/docs/privacy/data-storage#discarding-ip-addresses-at-project-level
+
+
+## Gate 3 GeoIP disclosure — exact-head verification — 2026-12-22
+
+The Combinze PostHog project 772685 readback confirms raw client IP discard is enabled, project console capture is disabled, project performance capture is disabled, project autocapture is opted out, and Session Replay is disabled. The project API response does not expose the GeoIP transformation state. PostHog documents that GeoIP may use an incoming IP before it is discarded and can add approximate location fields; the beta consent copy, internal Privacy Notice, checklist, operator handoff, and validators have been updated to disclose that possibility and require the operator to verify/decide whether location enrichment is needed. No GeoIP setting was changed.
+
+The updated consent implementation on PR #186 code head `cd1813027e9030b1618eea93b2d37f314637ca4a` passed all three checks:
+- Frontend validation [run 50958972468](https://github.com/aniable77/ai-squad/actions/runs/50958972468) — success.
+- Isolated staging Pages artifact build [run 50958972429](https://github.com/aniable77/ai-squad/actions/runs/50958972429) — success.
+- Local-preview Chromium browser smoke [run 50958972422](https://github.com/aniable77/ai-squad/actions/runs/50958972422) — success. It uses a mocked PostHog SDK and blocks actual analytics traffic; it verifies the consent UX and exact disclosure text, not vendor event delivery or retention.
+
+The PR #144 legal-draft and publication guard also passed frontend validation on head `6ab4364982c5f33ba91232730212a106adac92f9`: [run 50958843105](https://github.com/aniable77/ai-squad/actions/runs/50958843105) — success. Its legal/operator placeholders remain unfilled pending the later adult/operator and qualified review.
+
+Hosted staging Google OAuth remains a separate failure because the staging Supabase Auth provider is disabled. No production deployment, database/configuration mutation, GeoIP transformation change, or release authorization occurred. Gate 3 remains active; no move to Gate 4.
