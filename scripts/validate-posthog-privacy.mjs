@@ -37,10 +37,11 @@ const lazyInit = lazyInitStart >= 0 && lazyInitEnd > lazyInitStart
   : "";
 if (lazyInitStart < 0 || lazyInitEnd < 0 ||
     initIndex < lazyInitStart || initIndex > lazyInitEnd ||
-    !lazyInit.includes('window.combinzeGetAnalyticsConsent() !== "granted"') ||
+    lazyInit.includes('window.combinzeGetAnalyticsConsent() !== "granted"') ||
     !lazyInit.includes('t.createElement("script")') ||
-    !lazyInit.includes("window.__COMBINZE_POSTHOG_INITIALIZING")) {
-  fail("the PostHog SDK and external script must load only from a consent-guarded lazy initializer");
+    !lazyInit.includes("window.__COMBINZE_POSTHOG_INITIALIZING") ||
+    !lazyInit.includes("posthog.init(token")) {
+  fail("the PostHog SDK must initialize once at startup and rely on opt-out-by-default instead of gating the loader behind consent");
 }
 const consentInitStart = html.indexOf("async function setAnalyticsConsent");
 const consentInitEnd = html.indexOf("function showAnalyticsConsentIfNeeded", consentInitStart);
@@ -49,8 +50,8 @@ const consentInit = consentInitStart >= 0 && consentInitEnd > consentInitStart
   : "";
 if (!consentInit.includes('if (choice === "granted")') ||
     !consentInit.includes("window.combinzeInitPostHog?.()") ||
-    !html.includes('if (window.COMBINZE_ANALYTICS_AVAILABLE && getAnalyticsConsent() === "granted") {\n  window.combinzeInitPostHog?.();')) {
-  fail("only an explicit or previously stored grant may initialize PostHog");
+    !html.includes('if (window.COMBINZE_ANALYTICS_AVAILABLE) {\n  window.combinzeInitPostHog?.();')) {
+  fail("the SDK must initialize whenever configured; event capture remains opted out until an explicit or stored grant");
 }
 if (html.includes("https://us.i.posthog.com") || html.includes("https://eu.i.posthog.com")) {
   fail("regional PostHog hosts must not be hard-coded in the public HTML source");
@@ -131,7 +132,7 @@ if (!html.includes("opt_out_capturing_by_default: true") ||
     !html.includes("advanced_disable_flags: true") ||
     !html.includes("window.combinzeCaptureAnalyticsPageviewOnce") ||
     !html.includes("window.__COMBINZE_POSTHOG_PAGEVIEW_SENT") ||
-    !html.includes("approximate location") ||
+    !html.includes("Client IP addresses are discarded") ||
     !html.includes('const ANALYTICS_CONSENT_KEY = "combinze_analytics_consent_v1";') ||
     !html.includes("localStorage.getItem(ANALYTICS_CONSENT_KEY)") ||
     !html.includes('client.opt_in_capturing({ captureEventName: false })') ||
