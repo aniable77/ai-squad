@@ -99,7 +99,8 @@ for (const heading of [
 }
 
 assert.ok(
-  operatorHandoff.includes("GeoIP enrichment") && operatorHandoff.includes("approximate location"),
+  operatorHandoff.includes("GeoIP transformation state and whether it is needed") &&
+    operatorHandoff.includes("Is approximate location enrichment needed for this beta?"),
   "Operator handoff must capture the GeoIP location-processing decision"
 );
 
