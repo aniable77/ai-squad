@@ -161,33 +161,25 @@ A read-only PostHog pipeline readback confirms the GeoIP transformation is **ena
 
 No transformation or project setting was changed during the readback. This finding supersedes the earlier statement that the GeoIP transformation state was unknown.
 
-### GeoIP pipeline log data path — additional source-level finding (2026-12-22)
+### Historical GeoIP v1 source-log finding — resolved in active v2 (2026-12-22)
 
-A read-only inspection of the enabled PostHog GeoIP function source found a second logging detail that needs explicit review:
-- The successful lookup path prints a derived location object, which can contain city, administrative subdivisions, country, continent, postal code, latitude/longitude, accuracy radius, and timezone.
-- The lookup-failure path prints the incoming event IP value. Consequently, raw IP may appear in pipeline-function logs on lookup failures even though the project's stored-event IP anonymization setting is enabled. The function also prints a fixed development test IP for its local/private-address test path.
-- Aggregate function metrics for 2026-12-15 through 2026-12-22 returned 100 successful executions and zero failures. No individual log entries were opened because they may contain the location/IP data being reviewed.
+This historical v1 finding is retained for audit context. Version 1 printed a derived location object after successful lookups and the incoming IP on lookup failures. Those source-level diagnostic prints were removed in the active version 2 configuration. A read-only live readback confirms version 2 is still enabled, the active `hog` source has no `print(...)` calls, and the lookup/location-field assignment logic remains.
 
-PostHog API readback did not establish pipeline-function log retention, visibility, access roles, export, or deletion behavior. Do not infer these from event retention. The adult operator should verify the log surface and decide whether the GeoIP transformation is required. If retained, a data-minimizing code change should remove the location-object and IP-value print statements; if not required, the operator can decide to disable the transformation. No live PostHog function, project, or logging setting was changed.
+A synthetic-only test invocation using localhost (mapped by the function to its fixed development test IP) succeeded and returned the expected approximate-location fields. Its execution log contained only the generic function-completion record. No visitor event was ingested and no individual live user log entries were opened.
 
-This finding should be reflected in the final Privacy Notice if the transformation or logs remain enabled. The beta consent banner already discloses the event-level IP receipt and the approximate-location fields; it does not currently enumerate pipeline-function logs.
+The prior source-level IP/location logging risk is resolved for the current active function. **Residual review remains:** platform-generated pipeline execution logs/metrics still exist and their retention, access, export, and deletion controls have not been verified. GeoIP remains enabled and still derives approximate location from incoming event IP; raw-IP discard for stored events does not stop that processing. The operator must decide whether GeoIP itself is necessary and approve the final disclosure.
 
-### Proposed GeoIP pipeline-log minimization (not applied)
+### GeoIP log remediation — current status (2026-12-22)
 
-The responsible operator should choose one of these paths with the qualified privacy reviewer:
+- [x] Remove source-level logging of the derived location object.
+- [x] Remove source-level logging of incoming IP on lookup failure and local/private-address test path.
+- [x] Read back active function version 2 and confirm the live `hog` source contains zero `print(...)` calls.
+- [x] Run a synthetic-only invocation and confirm location-field enrichment still functions without source-level IP/location debug messages.
+- [ ] Verify platform-generated pipeline-log retention, access roles, export, and deletion separately from the removed source-level prints.
+- [ ] Decide whether GeoIP enrichment is required for the beta; if not, have the operator approve disabling it.
+- [ ] Obtain adult-operator and qualified privacy review of the location fields and final disclosure.
 
-1. **If approximate location is not needed:** disable the GeoIP transformation for project 772685, then verify it is disabled and new events no longer receive the GeoIP fields.
-2. **If GeoIP is retained:** preserve the lookup/enrichment behavior but remove sensitive values from pipeline-function logs. The current code can be minimized with these source-level replacements:
-
-| Current statement | Proposed replacement |
-|---|---|
-| `print('geoip lookup failed for ip', ip)` | `print('geoip lookup failed')` |
-| `print('geoip location data for ip:', location)` | Remove the statement; do not log the location object. |
-| `print('spoofing ip for local development', ip)` | `print('spoofing ip for local development')` |
-
-These replacements preserve the function's GeoIP lookup and event-property behavior while removing the IP/location payload from those log messages. They do not change what location properties are attached to events; the operator must separately approve whether those fields are necessary and adequately disclosed.
-
-After an approved change, verify the exact deployed function source, confirm the new log messages contain no IP/location fields without opening user-specific log entries, and verify log retention/access/deletion with PostHog. No pipeline change, project setting change, or log inspection was performed as part of preparing this proposal.
+No further PostHog function or project setting changes were made during this verification. The function update was a live configuration change, but it did not publish the Privacy Notice, close Gate 1, or authorize beta release.
 
 ## 4B. GeoIP source-log remediation — current verification (2026-12-22)
 
