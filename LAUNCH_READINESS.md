@@ -1846,3 +1846,9 @@ A read-only retention lookup for project 772685 found no project-level or organi
 The Privacy Notice, checklist, operator handoff, and internal data inventory are being updated with this scoped, project-specific evidence. No retention setting was changed. Confirm current settings and the complete multi-provider retention schedule before final publication.
 
 PostHog reference: https://posthog.com/docs/data/events-retention
+
+## PostHog page-exit activity disclosure — 2026-12-22
+
+A source-to-notice audit found that the PR #186 SDK configuration sets `capture_pageleave: true`, but the optional-analytics notice described page visits and feature-use counts without mentioning page-exit activity. PostHog documents pageleave as a separate navigation event. The notice now says “page visits, page-exit activity, and a small set of feature-use counts.” The PostHog static validator and Chromium smoke test require the disclosure. The code continues to disable automatic pageviews, performance/Web Vitals, DOM interaction autocapture, session recording, console capture, and feature-flag requests; manual pageview and pageleave remain post-consent behaviors. This is a documentation and regression-test correction on the draft beta branch, not a production change.
+
+PostHog reference: https://posthog.com/docs/product-analytics/autocapture
