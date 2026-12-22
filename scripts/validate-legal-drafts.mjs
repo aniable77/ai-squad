@@ -5,7 +5,8 @@ import { resolve } from "node:path";
 const requiredDrafts = [
   "PRIVACY_POLICY_DRAFT.md",
   "TERMS_OF_SERVICE_DRAFT.md",
-  "PRIVACY_TERMS_REVIEW_CHECKLIST.md"
+  "PRIVACY_TERMS_REVIEW_CHECKLIST.md",
+  "PRIVACY_TERMS_OPERATOR_HANDOFF.md"
 ];
 
 for (const file of requiredDrafts) {
@@ -50,3 +51,36 @@ for (const file of ["index.html", "admin.html", "status.html", "support.html"]) 
 }
 
 console.log("Legal draft guard passed: review files remain marked internal and excluded from the staged Pages artifact.");
+
+const privacyNotice = readFileSync(resolve("PRIVACY_POLICY_DRAFT.md"), "utf8");
+const reviewChecklist = readFileSync(resolve("PRIVACY_TERMS_REVIEW_CHECKLIST.md"), "utf8");
+const operatorHandoff = readFileSync(resolve("PRIVACY_TERMS_OPERATOR_HANDOFF.md"), "utf8");
+
+assert.ok(
+  privacyNotice.includes("Historical consent-first analytics implementation — superseded snapshot"),
+  "Older analytics notes must be clearly marked as historical and superseded"
+);
+assert.ok(
+  privacyNotice.includes("deferred-asset implementation") &&
+    privacyNotice.includes("zero PostHog SDK asset, event, or feature-flag request"),
+  "The Privacy Notice review record must describe the current consent-gated asset behavior"
+);
+assert.ok(
+  reviewChecklist.includes("Post-grant provider request") &&
+    !reviewChecklist.includes("pre-choice SDK asset request"),
+  "The review checklist must not describe the previous pre-choice SDK request as current"
+);
+for (const heading of [
+  "## 1. Operator and contact",
+  "## 2. Audience and eligibility",
+  "## 3. Product data and providers",
+  "## 4. Analytics decision",
+  "## 5. User rights, retention, and deletion",
+  "## 6. User content and AI output",
+  "## 7. Payments",
+  "## 8. Safety, complaints, and service enforcement",
+  "## 9. Changes, acceptance, and approval",
+  "## 10. Sign-off record"
+]) {
+  assert.ok(operatorHandoff.includes(heading), "Operator handoff is missing section: " + heading);
+}
