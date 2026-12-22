@@ -154,3 +154,21 @@ assert.ok(
     handoffDraft.includes("The reviewed application schema does not put prompt text or raw IP in the D1 error table"),
   "Privacy review documents must disclose D1 user-linked feedback/quota records, guest IP digests, error metadata, and unresolved retention/deletion handling"
 );
+
+
+const cloudflareLogAndRecoveryTerms = [
+  "persistent invocation logs",
+  "100% head sampling",
+  "maximum 7-day retention",
+  "Time Travel",
+  "running region \`ENAM\`",
+  "jurisdiction unset"
+];
+assert.ok(
+  cloudflareLogAndRecoveryTerms.every(term =>
+    inventoryDraft.includes(term) || privacyNotice.includes(term) || operatorHandoff.includes(term) || reviewChecklist.includes(term)
+  ) &&
+    privacyNotice.includes("recovery history is separate from live-table cleanup") &&
+    operatorHandoff.includes("the effective account plan and retention window must be checked directly"),
+  "Privacy review documents must distinguish live D1 data from Time Travel recovery and record verified persistent Worker log settings"
+);
