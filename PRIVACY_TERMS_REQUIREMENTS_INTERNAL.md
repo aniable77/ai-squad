@@ -143,14 +143,14 @@ The API response does not state the applicable log expiration/retention period. 
 
 ### Deployment/configuration reconciliation item
 
-The live `ai-squad-backend` architecture inspection reported a Workers AI binding but no D1 binding on that Worker. A separate read-only inspection of `combinze-agent-router` confirms a live D1 resource binding named `USAGE_DB` to `combinze-usage-ledger`, plus chat/image rate-limit bindings. This resolves the broad question of whether any deployed backend Worker is connected to the usage-ledger D1: `combinze-agent-router` is. It does not, by itself, prove every individual application data flow or which Worker writes each table; source/route reconciliation is still required before making more specific claims. The D1 API reports `jurisdiction: null` for `combinze-usage-ledger` (no explicit jurisdiction value returned), while both staging D1 databases report `jurisdiction: us`. Do not infer precise data residency from a null jurisdiction field.
+The live `ai-squad-backend` architecture inspection reported a Workers AI binding but no D1 binding on that Worker. A separate read-only inspection of `combinze-agent-router` confirms a live D1 resource binding named `USAGE_DB` to `combinze-usage-ledger`, plus chat/image rate-limit bindings. This resolves the broad question of whether any deployed backend Worker is connected to the usage-ledger D1: `combinze-agent-router` is. A subsequent read-only fetch of that deployed Worker source confirms direct SQL use of five ledger tables: `usage_daily`, `budget_settings`, `account_daily_messages`, `feedback_submissions`, and `analytics_errors`. The table-level mapping is documented in Section 15. This source inspection does not generalize to the separate staging Workers or prove their production use. The D1 API reports `jurisdiction: null` for `combinze-usage-ledger` (no explicit jurisdiction value returned), while both staging D1 databases report `jurisdiction: us`. Do not infer precise data residency from a null jurisdiction field.
 
 ### Still outstanding
 
 - [ ] Confirm whether the responsible operator maintains manual/off-site Supabase backups for the Free-plan projects; the current Supabase docs say Free projects do not receive automatic daily database backups.
 - [ ] Obtain Cloudflare D1 backup/time-travel and deletion behavior applicable to each database, plus any relevant account/Worker log retention terms.
 - [ ] Review query-string handling by Worker: ai-squad-backend has query-string redaction disabled, while combinze-agent-router has it enabled. Determine whether user-provided identifiers can enter request query strings and obtain adult-operator review before changing either setting.
-- [ ] Confirm source/route ownership for each usage-ledger table before describing which Worker writes which records; the deployed USAGE_DB binding on combinze-agent-router is confirmed, but the binding alone does not prove every table-level write path.
+- [x] Trace production usage-ledger table-level read/write paths in the deployed combinze-agent-router source (Section 15).
 - [x] Read the live PostHog project's privacy settings and event-retention configuration (details in Section 9).
 
 **Scope:** Read-only provider inspection only. No production data rows, secrets, user content, provider settings, billing settings, or deployments were changed.
@@ -334,3 +334,32 @@ Therefore:
 These two health warnings do not change the finding that the consent-first implementation remains in an unmerged draft PR and is not the production consent gate. The Authorized URLs warning is domain-authorization hygiene; the reverse-proxy warning is an analytics delivery/reliability consideration. Neither is evidence of a critical PostHog incident.
 
 **Scope:** Read-only health-check inspection. No PostHog issues were dismissed or snoozed, and no provider or code settings were changed.
+
+
+## 15. Production usage-ledger D1 table access traced in deployed router source
+
+**Checked:** 2026-12-21 local date. The active Cloudflare combinze-agent-router Worker source was fetched read-only and its env.USAGE_DB.prepare SQL statements were enumerated. This traces how that Worker uses the D1 database bound as USAGE_DB; it does not inspect user rows or establish the contents of the database.
+
+| D1 table | Confirmed router source use | Data significance |
+|---|---|---|
+| usage_daily | Inserts daily rows; updates estimated cost, chat/image request counts and blocked-request counts; reads daily totals for admin reporting. | Operational usage and estimated AI cost telemetry. The source labels cost as estimated, not an invoice. |
+| budget_settings | Reads the daily spending limit during usage reservation; admin budget route updates the limit. | Configuration/operational budget values. |
+| account_daily_messages | Reads and writes the per-account daily usage record; increments call count and checks the current daily usage cap. | Includes an account key, UTC usage day, request ID, creation time and call count. The source forms signed-in keys from the user ID and guest keys from a SHA-256 digest of the request IP. A hash should not be described as anonymous data. |
+| feedback_submissions | Signed-in feedback route inserts feedback; admin feedback route reads recent submissions. | Stores user ID, category, rating, free-text feedback message and timestamp. This is user-submitted content, not just analytics metadata. |
+| analytics_errors | Inserts error records with an ID, endpoint, HTTP status and timestamp. | Error/diagnostic metadata; the inspected insert does not store a request body or conversation text. |
+
+### What this establishes — and what it does not
+
+- The production usage-ledger D1 is actively referenced in the deployed combinze-agent-router source for the five table purposes above.
+- The router's D1 SQL statements do not name conversation, project, or saved-memory tables. Do not therefore describe the usage-ledger as the storage location for chat history, user projects, or saved squad memories.
+- The free-text feedback message is stored in D1. Its actual retention, deletion, backup and operator-access rules are not established by this source inspection.
+- This is source/configuration evidence, not a count of live writes or proof that every route has received production traffic.
+- It does not establish which data the separate staging Workers have received. Keep staging storage and production storage distinct.
+
+### Operator follow-up
+
+- [ ] Confirm the retention/deletion schedule for feedback submissions, usage records, budget configuration and analytics error metadata, including D1 Time Travel/backup behavior.
+- [ ] Confirm whether staging Workers use synthetic-only data before any real user information is processed there.
+- [ ] Do not state that feedback text is immediately deleted or that D1 backups are absent/present until the operator verifies the applicable provider configuration.
+
+**Scope:** Read-only deployed-source inspection. No D1 queries, database rows, logs, credentials, secrets, Worker settings, deployments or user records were changed or returned in this source mapping.
