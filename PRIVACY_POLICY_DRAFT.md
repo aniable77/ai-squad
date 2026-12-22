@@ -59,6 +59,8 @@ The support page currently states checkout is not connected and that it does not
 
 The app currently provides some local chat controls and export features. A complete account-deletion and retention workflow has not been verified. Do not promise immediate or complete erasure from backups, logs, analytics, or third-party providers.
 
+**Internal export-scope note — PR #186 draft only:** the combined “Export loaded chats & projects” action serializes the conversations and project records currently held in the browser workspace. It does not wait for a fresh cloud synchronization before creating the file, so it may not reflect every server-side record. It removes image and raw attachment-content fields but may preserve attachment names, types, and sizes as metadata. It does not include all account/authentication data, saved Squad memories, feedback, provider logs, or backups. The separate Data Controls backup exports conversations only. Neither control should be described as a comprehensive account-level access/export process. These labels and scope metadata are proposed branch behavior, not yet deployed production behavior.
+
 Before publication, define and test:
 - how users can access, export, correct, and delete account data;
 - how support requests are handled;
