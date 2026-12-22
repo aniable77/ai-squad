@@ -795,45 +795,44 @@ This is not a substitute for Section 26's separate critical security gate. Compl
 
 ## 28. Account-wide live Worker exception-log audit
 
-**Checked:** 2026-12-21 local date, using read-only Cloudflare Worker script-content API reads. All 11 deployed Workers returned script content and were scanned for `console.error`, `console.warn`, `console.log` and `console.info` calls. Every call found was a `console.error` call. The scan inspected logging call arguments only; it did not retrieve individual invocation logs or user data.
+**Checked:** 2026-12-21 local date, using read-only Cloudflare Worker script-content API reads. All 11 deployed Workers returned script content and were scanned for `console.error`, `console.warn`, `console.log` and `console.info` calls. Every call found was a `console.error` call. The parser checked **every argument position**, including a caught exception passed as the first and only argument. This inspection did not retrieve individual invocation logs or user data.
 
-| Deployed Worker | `console.error` calls | Dynamic second arguments | Caught-exception arguments | Notes |
-|---|---:|---:|---:|---|
-| `ai-squad-backend` | 0 | 0 | 0 | No console calls found in the deployed retirement responder. |
-| `combinze-account-deletion-staging` | 15 | 12 | 12 | Auth, D1, lock/reconciliation and request-body error paths pass caught exceptions. Three calls use static messages only. |
-| `combinze-agent-router` | 32 | 25 | 24 | The remaining dynamic argument is `ph.status`, a numeric HTTP status. |
-| `combinze-agent-router-staging` | 32 | 25 | 24 | The remaining dynamic argument is `ph.status`, a numeric HTTP status. |
-| `combinze-builder` | 1 | 1 | 1 | Agent inference handler passes the caught exception. |
-| `combinze-chat-staging` | 32 | 25 | 24 | The remaining dynamic argument is `ph.status`, a numeric HTTP status. |
-| `combinze-creator` | 1 | 1 | 1 | Agent inference handler passes the caught exception. |
-| `combinze-maker` | 2 | 2 | 2 | Rate-limiter and Maker failure handlers pass caught exceptions. |
-| `combinze-researcher` | 1 | 1 | 1 | Agent inference handler passes the caught exception. |
-| `combinze-thinker` | 1 | 1 | 1 | Agent inference handler passes the caught exception. |
-| `stick-clash-arena` | 0 | 0 | 0 | No console calls found in the deployed script. |
-| **Total** | **117** | **93** | **90** | Three additional dynamic arguments are the `ph.status` metadata values on the router Workers. |
+| Deployed Worker | `console.error` calls | Unsafe caught-exception arguments | Allowed HTTP-status metadata | Static-message-only calls |
+|---|---:|---:|---:|---:|
+| `ai-squad-backend` | 0 | 0 | 0 | 0 |
+| `combinze-account-deletion-staging` | 15 | 12 | 0 | 3 |
+| `combinze-agent-router` | 32 | 31 | 1 | 0 |
+| `combinze-agent-router-staging` | 32 | 31 | 1 | 0 |
+| `combinze-builder` | 1 | 1 | 0 | 0 |
+| `combinze-chat-staging` | 32 | 31 | 1 | 0 |
+| `combinze-creator` | 1 | 1 | 0 | 0 |
+| `combinze-maker` | 2 | 2 | 0 | 0 |
+| `combinze-researcher` | 1 | 1 | 0 | 0 |
+| `combinze-thinker` | 1 | 1 | 0 | 0 |
+| `stick-clash-arena` | 0 | 0 | 0 | 0 |
+| **Total** | **117** | **111** | **3** | **3** |
 
 ### What the scan establishes
 
-- **90 caught-exception arguments across nine Workers** were found in deployed script source. These include the production router, two separate staging router/chat Workers, the staging account-deletion Worker, the Maker and four specialists.
+- **111 caught-exception log arguments across nine Workers** were found in deployed script source. This includes caught exceptions passed as a second argument and bare calls such as `console.error(e)` or `console.error(x)`.
+- The only three non-static metadata arguments found are `ph.status` on the production router and its two separate staging router/chat variants. The application uses this as an HTTP status value; the PR validator explicitly allowlists it.
 - The scan is static source inspection of deployed scripts. It does not prove that each path has been invoked, that any particular exception has exposed sensitive data, or that provider-side logs contain a particular field.
 - Raw exception objects can contain implementation details from providers, requests or runtimes. Use operation-specific static messages and explicitly allowlisted non-content metadata only. Do not pass caught exceptions, request objects, headers, prompts, user content or response bodies to logs.
 - No individual invocation log, request body, prompt, account record, D1 row, secret value or user content was retrieved as part of this scan.
 
-### Reconciliation with draft PR #188
+### Reconciliation with draft PRs #188 and #189
 
-- Draft PR #188 updates the repository's `worker.js` and adds a validator for static log messages plus explicitly allowlisted metadata. Its existing CI run #1254 passed.
-- The deployed `combinze-agent-router` source was compared with the PR branch's `worker.js` after line-ending normalization. They are **not an exact source match**. The deployed script is 33,628 characters; the PR branch file is 33,763 characters.
-- The separately deployed `combinze-agent-router-staging` and `combinze-chat-staging` scripts are also not exact source matches to the PR branch file (34,665 and 35,821 characters respectively).
-- Therefore, do not assume PR #188 can be uploaded unchanged to any deployed Worker. Reconcile the actual deployed version with the version-controlled source and review the resulting diff first.
-- PR #188 does not modify the separate staging router/chat scripts, the account-deletion staging Worker, or the legacy Maker/specialist scripts. Its passing CI is not proof that those deployed Workers are fixed.
+- The production `combinze-agent-router` deployed source is an exact match for repository `main/worker.js` after line-ending normalization. Draft PR #188 proposes the source-matched production-router change: it replaces all 31 caught-exception log arguments, retains the one `ph.status` metadata field, and adds a validator. Its existing CI run #1254 passed. The live Worker is still unchanged; no deployment has occurred.
+- The two separately deployed staging router/chat scripts are not exact source matches for repository `worker.js`. Draft PR #189 contains separate redacted review snapshots for these two Workers, as well as the staging deletion Worker and five legacy Maker/specialist Workers.
+- PR #189's eight review snapshots remove **80** caught-exception log arguments across **85** `console.error` call sites and retain two `ph.status` fields. The snapshots are explicitly review-only and have no deployment configuration or deployment automation.
+- PR #188 and PR #189 passing CI would validate their repository source only. Neither changes any currently deployed Worker until a separate, reviewed and authorized deployment is performed.
 
 ### Follow-up
 
-- [ ] Reconcile the production router's deployed script with the repository version; prepare a source-matched change and review the exact diff before any deployment.
-- [ ] Create and validate separate version-controlled changes for `combinze-agent-router-staging` and `combinze-chat-staging`; do not upload a production artifact blindly into staging.
-- [ ] Establish version-controlled source-of-truth for Maker and the four specialist Workers before proposing any changes.
-- [ ] Prepare a separate staging-only redaction change for `combinze-account-deletion-staging`; keep it isolated from production and validate only with disposable staging accounts.
-- [ ] Extend static log validation to every maintained Worker source file and reject raw exception/request/content arguments.
-- [ ] Re-check deployed script versions and log call signatures after any separately authorized deployment.
+- [ ] Review PR #188 and confirm its source-matched production-router patch before any authorized deployment.
+- [ ] Review PR #189 snapshots against the live staging and legacy Worker purposes, bindings and environment boundaries.
+- [ ] Establish a maintained source-of-truth and deployment process for each Worker; keep staging account deletion isolated from production.
+- [ ] Obtain operator review of legacy Maker/specialist authentication, public endpoint, budget and retirement decisions separately from log redaction.
+- [ ] Re-check deployed script versions and log call signatures after each separately authorized deployment.
 
-**Gate 3 implication:** D6 remains pending. PR #188 is a useful repository-side improvement, but the account-wide deployed-source scan found 90 exception-object logging arguments and identified source mismatches that must be reconciled before deployment. No Worker source, binding, route, setting, secret, D1 row or deployment was changed during this audit.
+**Gate 3 implication:** D6 remains pending. The read-only account-wide audit found 111 exception-object logging arguments in deployed Workers. PR #188 prepares the production router patch; PR #189 prepares review-only redacted snapshots for the eight other affected Workers. **No Worker source, binding, route, setting, secret, D1 row or deployment was changed during this audit.**
