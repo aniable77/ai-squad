@@ -136,7 +136,7 @@ assert.ok(
   privacyNotice.includes("Historical GeoIP v1 source-log finding") &&
     privacyNotice.includes("superseded version 1") &&
     privacyNotice.includes("version 2") &&
-    privacyNotice.includes("contains zero `print(...)` calls") &&
+    privacyNotice.includes("contains zero source-level `print(...)` calls") &&
     handoffDraft.includes("Historical GeoIP v1 source-log finding — resolved in active v2") &&
     handoffDraft.includes("active `hog` source has no `print(...)` calls") &&
     handoffDraft.includes("synthetic-only test invocation") &&
@@ -149,7 +149,7 @@ assert.ok(
   privacyNotice.includes("generic function-completion record") &&
     handoffDraft.includes("Historical GeoIP v1 source-log finding — resolved in active v2") &&
     handoffDraft.includes("The prior source-level IP/location logging risk is resolved") &&
-    handoffDraft.includes("operator must decide whether the GeoIP transformation is required") &&
+    handoffDraft.includes("operator must decide whether GeoIP itself is necessary") &&
     checklistDraft.includes("active function version 2") &&
     checklistDraft.includes("Confirm platform-generated pipeline execution-log retention"),
   "Privacy review must describe source-log remediation as complete while retaining GeoIP and platform-log decisions"
