@@ -28,7 +28,7 @@ const checks = [
   ["strict account deletion origin", worker.includes('origin!=="https://aniable77.github.io"')],
   ["requires exact production Supabase URL from Worker environment", worker.includes('new URL(typeof env.SUPABASE_URL==="string"?env.SUPABASE_URL:"")') && worker.includes('configuredUrl.origin===COMBINZE_PRODUCTION_SUPABASE_URL')],
   ["requires explicit Supabase publishable key from Worker environment", worker.includes("env.SUPABASE_PUBLISHABLE_KEY") && worker.includes("apikey:publishableKey")],
-  ["pins production account deletion to the exact Combinze Supabase project", worker.includes('const COMBINZE_PRODUCTION_SUPABASE_URL="https://xijmhboevhtjqlirdsoc.supabase.co"') && worker.includes("supabaseUrl!==COMBINZE_PRODUCTION_SUPABASE_URL")],
+  ["pins production account deletion to the exact Combinze Supabase project", worker.includes('const COMBINZE_PRODUCTION_SUPABASE_URL="https://"+PRODUCTION_SUPABASE_PROJECT_REF+".supabase.co"') && worker.includes("supabaseUrl!==COMBINZE_PRODUCTION_SUPABASE_URL")],
   ["verified Supabase session", worker.includes('supabaseUrl+"/auth/v1/user"')],
   ["session-bound fresh authentication requirement", worker.includes("now-authTime>300") && worker.includes("claims.amr[0]") && worker.includes("claims.session_id") && worker.includes("RECENT_AUTH_METHODS.has(latestAmr.method)") && worker.includes('const RECENT_AUTH_METHODS=new Set(["password","oauth","otp","totp","sso/saml","magiclink"]);') && !worker.includes("claims.auth_time") && !worker.includes("typeof user.last_sign_in_at") && !worker.includes("Number(claims.iat)")],
   ["service-role secret guard", worker.includes("SUPABASE_SERVICE_ROLE_KEY")],
