@@ -1040,3 +1040,25 @@ A read-only GitHub compare completed on 2026-12-21/22 found:
 - The changed-file surface overlaps with the beta release in index.html, worker.js, frontend-validation workflow, browser smoke tests and supporting app assets; PR #188 also changes worker.js from main.
 
 The full review and safe sequence are in [PR185_SOURCE_BRANCH_INTEGRATION_REVIEW.md](https://github.com/aniable77/ai-squad/blob/docs/privacy-terms-requirements/PR185_SOURCE_BRANCH_INTEGRATION_REVIEW.md). Do not blindly retarget PR #185 to main, rebase it, force-push it, or merge it in the current state. Choose the intended release base, port only the intended account-deletion changes to a fresh integration branch, and rerun the full validation suite on that exact head. Preserve both the deletion route and 46-call static-only logging guard. Production deployment remains a separate authorized gate.
+
+
+## 35. Draft PR and CI status snapshot — 2026-12-22
+
+**Checked against current PR heads:** 2026-12-22 UTC. This is a status snapshot, not a release approval.
+
+| PR | Scope | Base | Current state | Mergeability | Latest reported CI for current head |
+|---|---|---|---|---|---|
+| [#1](https://github.com/aniable77/ai-squad/pull/1) | Stripe billing scaffold | main | Open / draft | Mergeable | Billing tests #32 and Frontend validation #1230 — passed. |
+| [#185](https://github.com/aniable77/ai-squad/pull/185) | Guarded account deletion | polish/first-public-beta-ui | Open / draft | **Not mergeable** | No workflow run returned for current head `3548ffa565bd9e050a715bb7c527b872cc806bd5`. The shared logger validator exists in source/workflow but is not independently CI-verified on this head. |
+| [#186](https://github.com/aniable77/ai-squad/pull/186) | Consent-first beta UI | main | Open / draft | Mergeable | Frontend #1229, browser smoke #786 and staging artifact #161 — passed. |
+| [#187](https://github.com/aniable77/ai-squad/pull/187) | Gate 3 review documents | main | Open / draft | Mergeable | Frontend validation #1303 (run `50956165007`) — passed on current head `d08d722b6c01c22594c941b0bbc35abd0db582f6`. |
+| [#188](https://github.com/aniable77/ai-squad/pull/188) | Production-router log redaction | main | Open / draft | Mergeable | Frontend validation #1254 — passed. |
+| [#189](https://github.com/aniable77/ai-squad/pull/189) | Remaining Worker redacted snapshots | main | Open / draft | Mergeable | Worker snapshot validation #1 and Frontend validation #1273 — passed. |
+
+### Integration and deployment boundary
+
+- All six PRs remain open and draft. Passing CI on a draft PR does not mean it is merged, deployed, or approved for production.
+- PR #185 remains blocked by branch divergence. Current compare results: beta target is 429 commits ahead of main; deletion feature branch is 229 ahead / 367 behind its beta target and 293 ahead / 2 behind main. See `PR185_SOURCE_BRANCH_INTEGRATION_REVIEW.md`.
+- PR #185 and PR #188 both edit `worker.js` from different bases. Preserve the deletion route and the 46-call static-only logging guard when integrating.
+- No PR was merged or retargeted during this status refresh. No production database, Worker, PostHog setting, Stripe setting or Pages deployment was changed.
+- Release authorization and the separate production database privilege remediation gate remain open.
