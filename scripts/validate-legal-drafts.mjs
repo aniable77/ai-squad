@@ -73,9 +73,9 @@ assert.ok(
 assert.ok(
   privacyNotice.includes("deferred-asset implementation") &&
     privacyNotice.includes("no PostHog SDK asset, event, or feature-flag request") &&
-    privacyNotice.includes("historical snapshots"),
+    privacyNotice.includes("historical snapshots") &&
     privacyNotice.includes("GeoIP enrichment may use the incoming IP before it is discarded"),
-  "The Privacy Notice review record must describe the current consent-gated asset behavior"
+  "The Privacy Notice review record must describe current consent-gated asset behavior and PostHog IP/GeoIP processing"
 );
 assert.ok(
   reviewChecklist.includes("Post-grant provider request") &&
