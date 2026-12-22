@@ -48,7 +48,7 @@ The route now fails closed when required configuration is absent or the configur
 6. **Customer-to-user mapping is implemented in the refreshed draft, but needs isolated acceptance.** The authenticated Checkout route reads or creates a Stripe Customer and persists a unique Stripe Customer ID ↔ Supabase user mapping through service-role-only RPCs. The subscription webhook RPC requires that durable mapping and rejects mismatched Customer/user ownership. Metadata is retained as context, not as the ownership authority. Test concurrent creation, interruption between Stripe Customer creation and mapping registration, mapping conflicts, and mapping deletion/recovery in isolated staging before relying on it.
 7. **Checkout retry handling is partially hardened.** The route requires a caller-supplied idempotency key, derives a user-bound Stripe key, and forwards it. The future client must generate one key per attempt and reuse it across retries; browser contract and real sandbox timeout/retry behavior remain untested. Webhook deduplication/order is a separate unresolved item.
 8. **Tax is not configured.** Have the adult operator review tax obligations and registrations. Do not enable Stripe Tax automatic collection until the applicable Stripe Tax setup and active registrations are verified; configure Product tax codes and Price tax behavior as required.
-9. **Mocked route tests now exist, but end-to-end billing acceptance is still open.** The dedicated GitHub Actions workflow syntax-checks the Worker module and runs mocked tests for configuration fail-closed behavior, HTTPS URL validation, authenticated checkout, path-preserving redirects, non-restricted-key rejection, webhook signature/timestamp verification, and migration grant/RLS assertions. These tests passed on the current draft head. They do not call Stripe or Supabase and do not validate real sandbox checkout, database grants, webhook delivery/retry ordering, payment failure, cancellation, refunds, disputes, or access removal; those still require isolated integration testing.
+9. **Mocked route tests and ephemeral PostgreSQL migration tests now run in CI, but end-to-end billing acceptance is still open.** The dedicated GitHub Actions workflow syntax-checks the Worker module, runs mocked checkout/webhook/reconciliation tests, and starts a disposable PostgreSQL 17 service. The PostgreSQL job applies all five proposed billing migrations in order and executes integration assertions for table grants, RLS, RPC execute permissions, duplicate event IDs, stale and same-second ordering, and snapshot reconciliation. These tests do not call Stripe, do not exercise the actual Supabase project, and do not validate Stripe sandbox checkout/webhook delivery, concurrent PostgreSQL transactions, payment failure, cancellation, refunds, disputes, or access removal; those still require isolated acceptance testing.
 
 ## Required review sequence before any launch
 
@@ -64,8 +64,9 @@ The route now fails closed when required configuration is absent or the configur
 
 - GitHub Actions workflow: `.github/workflows/stripe-billing-validation.yml`.
 - Route tests: `scripts/stripe-billing.test.mjs`.
-- The tests use mocked Supabase Auth, Stripe Checkout, and Supabase REST fetch calls. They do not contain real credentials and do not create a real customer, Checkout Session, subscription, or payment.
-- The migration test is a static SQL-content assertion. It is not a live PostgreSQL privilege/RLS test. Apply and verify the migration only in a dedicated staging database after adult/operator approval.
+- The route tests use mocked Supabase Auth, Stripe Checkout, and Supabase REST fetch calls. They do not contain real credentials and do not create a real customer, Checkout Session, subscription, or payment.
+- A separate CI job uses a disposable PostgreSQL 17 service with minimal Supabase Auth fixtures, applies the five billing migrations in order, and runs SQL integration assertions for schema execution, grants, RLS, duplicate handling, event ordering, and snapshot reconciliation. This validates the proposed SQL against PostgreSQL but is not a Supabase staging test and does not simulate concurrent database transactions.
+- Do not apply the migrations to staging or production without the responsible operator's approval of the exact environment.
 
 ## Stripe integration references used for this review
 
@@ -174,9 +175,9 @@ The billing SQL migration remains only in the draft Git branch. No billing table
 
 ## Current-main refresh — 2026-12-22
 
-This review-only scaffold was copied onto the current `main` baseline in draft PR [#193](https://github.com/aniable77/ai-squad/pull/193). The older PR #1 branch was 221 commits behind current `main`; this refreshed branch contains only the five billing scaffold files and is zero commits behind its base.
+This review-only scaffold was refreshed onto the current `main` baseline in draft PR [#193](https://github.com/aniable77/ai-squad/pull/193). The older PR #1 branch was 221 commits behind current `main`; PR #193 is a separate branch with the current billing implementation and migrations. The branch is currently 42 commits ahead and zero commits behind its `main` base.
 
-The previous mocked test results belong to the older branch head and must not be treated as verification of this refreshed head. Re-run the dedicated billing workflow and frontend validation on PR #193 before relying on this copy. No production Worker, Supabase schema, Stripe configuration, or payment setting was changed by the refresh.
+The earlier mocked results belonged to an older branch head and are historical only. Current-head verification is recorded in the engineering verification section below. No production Worker, Supabase schema, Stripe configuration, or payment setting was changed by this refresh.
 
 ## Checkout idempotency hardening — 2026-12-22
 
@@ -198,7 +199,7 @@ The Worker now calls that RPC with the verified event ID, type, creation timesta
 
 The refreshed draft adds `stripe_event_created` to the subscription row and an outcome field to the private event ledger. The database function obtains a transaction-scoped advisory lock per subscription before deduplication and applying the event. A previously unseen event with an older `event.created` second is recorded as `stale` and does not update the subscription. A distinct event with the same second-level timestamp is recorded as `needs_reconciliation` and does not update state because Stripe's second-resolution timestamp does not reveal ordering. Only a strictly newer event updates the subscription.
 
-This avoids silently overwriting a newer state with an older webhook, but it does not fetch canonical state from Stripe. A separate reconciliation job/runbook must retrieve the current Subscription object, reconcile ambiguous/stale events, and define event-ledger retention/cleanup before this data is used for access decisions.
+This avoids silently overwriting a newer state with an older webhook. The dedicated canonical-snapshot reconciliation utility is described below. Event-ledger retention/cleanup and full lifecycle/risk handling must still be completed before this data is used for access decisions.
 
 ## Durable Stripe Customer ownership — 2026-12-22
 
@@ -237,4 +238,16 @@ The ordering boundary is deliberately conservative because Stripe `event.created
 - Before applying a snapshot, the RPC checks for already-applied webhook state or pending ambiguous events at/after the snapshot second. When the snapshot may be older than that webhook state, it returns a deferred result instead of writing.
 - The script reports how many snapshots were applied versus deferred. A deferred subscription can be retried by a later read-only/apply reconciliation run.
 
-This prevents a snapshot read from being overwritten by an older event delivered late, and prevents an older snapshot fetched before a newer webhook from overwriting that webhook's state. The remaining ambiguity is resolved conservatively by deferring until a later readback; a live PostgreSQL concurrency test is still required. The script has not been run against staging or production; no credentials or live calls were used during implementation. The new SQL migrations are still draft-only and must be applied in the approved environment before the script can work.
+This prevents a snapshot read from being overwritten by an older event delivered late, and prevents an older snapshot fetched before a newer webhook from overwriting that webhook's state. The remaining ambiguity is resolved conservatively by deferring until a later readback. The new ephemeral PostgreSQL CI integration test executes the migration chain and sequential event/reconciliation cases, but a true concurrent-transaction race test is still required. The script has not been run against staging or production; no credentials or live calls were used during implementation. The new SQL migrations remain draft-only and must be applied in the approved environment before the script can work.
+
+
+## Current engineering verification — 2026-12-22
+
+PR #193 current head: `6d6e5a0c6aa46cfc1b9d853a09f39326a6afe15f` (42 commits ahead, 0 behind `main`).
+
+- Dedicated billing workflow [run 50999460991](https://github.com/aniable77/ai-squad/actions/runs/50999460991) — success.
+- Mocked billing and reconciliation suite — success.
+- Ephemeral PostgreSQL 17 migration/integration job — success. It applied migrations `202611280001` and `202612220001` through `202612220004`, then verified the permission/RLS checks and synthetic event ordering/reconciliation assertions.
+- The reconciliation migration's malformed dollar-quote delimiter was corrected, and a regression test now checks balanced function-body delimiters.
+
+This CI evidence is limited to a clean disposable PostgreSQL instance and mocked network calls. It does not establish parity with the real Supabase staging project, prove concurrent transaction behavior, call Stripe, or authorize applying migrations, creating payment objects, enabling billing, or deploying production changes.
