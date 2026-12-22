@@ -109,7 +109,10 @@ test("checkout verifies the user and creates a path-preserving hosted Checkout S
   }, async () => {
     const request = new Request("https://worker.example/billing/checkout", {
       method: "POST",
-      headers: { Authorization: "Bearer user-access-token" }
+      headers: {
+        Authorization: "Bearer user-access-token",
+        "Idempotency-Key": "checkout-attempt-1234567890"
+      }
     });
     const response = await handleBillingRequest(request, baseEnv, new URL(request.url));
     assert.equal(response.status, 200);
@@ -119,14 +122,48 @@ test("checkout verifies the user and creates a path-preserving hosted Checkout S
   assert.ok(stripeRequest, "Stripe Checkout request should be made after user verification");
   assert.equal(stripeRequest.headers.Authorization, "Bearer rk_test_mock");
   assert.equal(stripeRequest.headers["Stripe-Version"], "2026-11-18.endive");
+  const expectedDigest = new Uint8Array(await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode("user-123:checkout-attempt-1234567890")
+  ));
+  const expectedKey = "combinze-checkout-" +
+    Array.from(expectedDigest, value => value.toString(16).padStart(2, "0")).join("");
+  assert.equal(stripeRequest.headers["Idempotency-Key"], expectedKey);
   assert.equal(stripeRequest.body.get("mode"), "subscription");
   assert.equal(
     stripeRequest.body.get("success_url"),
     "https://app.example.test/ai-squad/?billing=success&session_id={CHECKOUT_SESSION_ID}"
   );
   assert.equal(stripeRequest.body.get("cancel_url"), "https://app.example.test/ai-squad/?billing=cancelled");
-  assert.match(stripeRequest.body.get("integration_identifier"), /^combinze_[a-z]{8}$/);
+  assert.equal(stripeRequest.body.has("integration_identifier"), false);
   assert.equal(stripeRequest.body.has("payment_method_types"), false);
+});
+
+test("checkout rejects missing or malformed idempotency keys before creating a Stripe session", async () => {
+  let stripeCalled = false;
+  await withFetch(async input => {
+    const url = String(input);
+    if (url.endsWith("/auth/v1/user")) {
+      return new Response(JSON.stringify({ id: "user-123" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" }
+      });
+    }
+    stripeCalled = true;
+    throw new Error("Stripe must not be called without a valid idempotency key");
+  }, async () => {
+    for (const key of [null, "short", "contains spaces and is too long"]) {
+      const headers = { Authorization: "Bearer user-access-token" };
+      if (key !== null) headers["Idempotency-Key"] = key;
+      const request = new Request("https://worker.example/billing/checkout", {
+        method: "POST",
+        headers
+      });
+      const response = await handleBillingRequest(request, baseEnv, new URL(request.url));
+      assert.equal(response.status, 400);
+    }
+  });
+  assert.equal(stripeCalled, false);
 });
 
 test("checkout returns 401 when Supabase does not authenticate the bearer token", async () => {
