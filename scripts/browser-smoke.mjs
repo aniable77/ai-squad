@@ -2233,22 +2233,23 @@ try {
       secondMockUser.id
     );
     assert.ok(deleteChatState?.id, "The signed-in chat delete fixture should have a local ID");
+    await loginPage.locator("#menuBtn").click();
+    await loginPage.locator('[data-view="library"]').click();
+    await loginPage.locator("#featureContent .library-chat-row").filter({ hasText: "New chat" })
+      .waitFor({ state: "visible", timeout: 10000 });
+    await loginPage.locator("#featureContent").getByRole("button", { name: "Sync now" }).click();
     await loginPage.waitForFunction(
-      () => document.getElementById("cloudSyncStatus")?.textContent?.startsWith("Cloud synced"),
+      () => document.getElementById("libraryCloudSyncStatus")?.textContent?.startsWith("Cloud synced"),
       null,
       { timeout: 15000 }
     );
     assert.ok(mockedCloudConversations.some(row => row.id === deleteChatState.id),
       "A signed-in conversation should be present in the mocked cloud before deletion");
-    await loginPage.locator("#menuBtn").click();
-    await loginPage.locator('[data-view="library"]').click();
-    await loginPage.locator("#featureContent .library-chat-row").filter({ hasText: "New chat" })
-      .waitFor({ state: "visible", timeout: 10000 });
 
     failSignedInConversationDelete = true;
     delaySignedInConversationDelete = true;
-    const failedConversationDeleteAlert = loginPage.waitForEvent("dialog");
-    const failedConversationDeleteConfirm = loginPage.waitForEvent("dialog").then(async dialog => {
+    const failedConversationDeleteAlert = loginPage.waitForEvent("dialog", { predicate: dialog => dialog.type() === "alert" });
+    const failedConversationDeleteConfirm = loginPage.waitForEvent("dialog", { predicate: dialog => dialog.type() === "confirm" }).then(async dialog => {
       assert.equal(dialog.type(), "confirm", "Deleting a signed-in conversation should require confirmation");
       await dialog.accept();
     });
