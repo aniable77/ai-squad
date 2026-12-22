@@ -2402,6 +2402,9 @@ try {
     await memoryDeleteConfirm;
     await memoryDeleteRequest;
     const memoryUpsertsBeforeQueuedSync = signedInMemoryUpserts;
+    const queuedMemorySyncResponse = loginPage.waitForResponse(response =>
+      response.url().includes("/rest/v1/squad_memories") && response.request().method() === "POST" && response.status() === 204
+    );
     await loginPage.evaluate(() => syncSquadMemoryToCloud());
     await loginPage.waitForTimeout(120);
     assert.equal(signedInMemoryUpserts, memoryUpsertsBeforeQueuedSync,
@@ -2428,7 +2431,8 @@ try {
       null,
       { timeout: 10000 }
     );
-    await loginPage.waitForTimeout(150);
+    const queuedMemorySync = await queuedMemorySyncResponse;
+    assert.equal(queuedMemorySync.status(), 204, "The deferred memory sync should complete after deletion unlocks");
     assert.equal(signedInMemoryUpserts, memoryUpsertsBeforeQueuedSync + 1,
       "The queued memory sync should run once deletion settles and preserve the still-saved memory");
     assert.ok(mockedCloudMemories.some(row => row.id === signedInMemoryId && row.user_id === secondMockUser.id),
