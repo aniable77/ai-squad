@@ -900,7 +900,7 @@ The latest live project settings are hardened, but Authorized URLs, project-memb
 
 **Checked:** 2026-12-22 local date. A read-only source audit of draft PR #185's current beta-branch `worker.js` found 46 `console.error` calls. The branch initially contained 42 raw caught-exception arguments: 31 inherited from the existing router and 11 added by the new account-deletion route. The updated PR #185 branch now removes all 42, retains one `ph.status` metadata argument, and leaves three static-message-only calls.
 
-The branch adds the static validator `scripts/validate-worker-error-logging.mjs` from PR #188 and invokes it in `.github/workflows/frontend-validation.yml`. The source update is in PR #185 branch only. At the time of this check, the connected GitHub workflow query had not returned a new run for the latest branch head `d44adafcc9887f87ec04aa010e3353b56ab5692d`; therefore this added validator is not yet recorded as CI-passed.
+The branch adds the static validator `scripts/validate-worker-error-logging.mjs` from PR #188 and invokes it in `.github/workflows/frontend-validation.yml`. The source update is in PR #185 branch only. The latest inspected PR #185 head is `00f51c8726752ff8ead7a6d1311455cd1cd00277`. A read-only re-audit of that exact Worker source still finds 46 `console.error` calls and zero invalid argument lists under the static-message/allowlisted-status rule; the validator file and workflow invocation are present. The connected GitHub workflow query returned no run for this head, so the new validator is not independently CI-verified. GitHub currently reports PR #185 as not mergeable; resolve its mergeability/base-branch state before integration.
 
 ### Important integration constraint
 
