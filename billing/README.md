@@ -2,6 +2,19 @@
 
 **Status: incomplete, not live, and not approved for deployment.** This branch is a monthly-subscription prototype only. It does not configure a Stripe account, create a Price, collect payments, deploy a Worker, or apply a database migration. Both billing routes return 404 unless the explicit Worker variable `STRIPE_BILLING_ENABLED` is exactly `true`; missing/false values keep Checkout and the webhook disabled even if other secrets are present.
 
+## Current refreshed-draft status — 2026-12-22
+
+The current-main draft adds user-bound Checkout idempotency, a durable Stripe Customer ↔ Supabase user mapping, webhook event-ID deduplication, and conservative ordering protection. The Worker source remains a standalone module and is not mounted by the production router. The feature remains a draft; no payment objects, real customers, live webhook endpoints, secrets, production settings, or database changes were created.
+
+The proposed SQL migrations must be reviewed and applied sequentially only in an isolated staging environment after the responsible adult/operator authorizes that specific test. The current migration set is:
+
+1. `202612220001_stripe_webhook_event_ledger.sql` — private event-ID ledger and restricted RPC.
+2. `202612220002_stripe_webhook_ordering.sql` — serializes per-subscription updates, records stale/same-second outcomes, and stores the last applied event timestamp.
+3. `202612220003_stripe_customer_mapping.sql` — unique Customer ↔ user mapping and webhook ownership verification.
+
+The ordering guard intentionally does not guess the order of distinct Stripe events sharing the same second-level `event.created` timestamp. It records them as `needs_reconciliation`; canonical Stripe readback and a retention/cleanup process remain unimplemented.
+
+
 ## What's included
 
 - `cloudflare/stripe-billing.js`: signed-in Checkout Session creation and a Stripe-signature-verified webhook endpoint.
@@ -11,7 +24,7 @@
 ## Configuration expected by the draft route
 
 **Cloudflare Worker secrets**
-- `STRIPE_RESTRICTED_KEY`: a restricted Stripe API key with only the permissions required to create Checkout Sessions. Do not use a broad secret key unless a reviewed permission requirement makes it unavoidable.
+- `STRIPE_RESTRICTED_KEY`: a restricted Stripe API key with only the permissions required to create Customers and Checkout Sessions. Do not use a broad secret key unless a reviewed permission requirement makes it unavoidable.
 - `STRIPE_WEBHOOK_SECRET`: the endpoint signing secret.
 - `SUPABASE_SERVICE_ROLE_KEY`: server-only key used to persist subscription updates. Never expose it to the browser.
 
