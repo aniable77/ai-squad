@@ -139,9 +139,9 @@ Reviewer references:
 - https://posthog.com/docs/logs/installation/javascript
 
 
-### Proposed consent-first analytics implementation — engineering snapshot (2026-12-21)
+### Historical consent-first analytics implementation — superseded snapshot (2026-12-21)
 
-The following describes the code proposed on open draft PR #186, not the currently deployed production service:
+The following is a historical snapshot of an earlier PR #186 revision. It is retained only to preserve the review trail and is superseded by the authoritative 2026-12-22 status in the sections below. In particular, its statements that the SDK asset loads before a choice and that project-level console/performance settings were enabled are no longer current.
 
 - When valid build-time PostHog values are present, the proposed app loads and initializes the SDK once at startup with `opt_out_capturing_by_default: true` and `opt_out_persistence_by_default: true`. The SDK is therefore present while the visitor's choice is pending, but remains opted out; no analytics events or SDK persistence should start before the visitor grants consent. Feature-flag/remote-config requests are disabled for this beta. If the visitor chooses **Allow optional analytics** (or has a previously saved `granted` choice), the app calls `posthog.opt_in_capturing()` and then sends a pageview manually. A first-visit visitor who declines or makes no choice may load the SDK asset, but remains opted out and should send no event or feature-flag requests. This follows PostHog's current guidance to load the SDK opted out by default rather than withholding the SDK loader until consent.
 
