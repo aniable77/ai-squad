@@ -900,7 +900,7 @@ The latest live project settings are hardened, but Authorized URLs, project-memb
 
 **Checked:** 2026-12-22 local date. A read-only source audit of draft PR #185's current beta-branch `worker.js` found 46 `console.error` calls. The branch initially contained 42 raw caught-exception arguments: 31 inherited from the existing router and 11 added by the new account-deletion route. The updated PR #185 branch now removes all 42, retains one `ph.status` metadata argument, and leaves three static-message-only calls.
 
-The branch adds the static validator `scripts/validate-worker-error-logging.mjs` from PR #188 and invokes it in `.github/workflows/frontend-validation.yml`. The source update is in PR #185 branch only. The latest inspected PR #185 head is `00f51c8726752ff8ead7a6d1311455cd1cd00277`. A read-only re-audit of that exact Worker source still finds 46 `console.error` calls and zero invalid argument lists under the static-message/allowlisted-status rule; the validator file and workflow invocation are present. The connected GitHub workflow query returned no run for this head, so the new validator is not independently CI-verified. GitHub currently reports PR #185 as not mergeable; resolve its mergeability/base-branch state before integration.
+The branch adds the static validator `scripts/validate-worker-error-logging.mjs` from PR #188 and invokes it in `.github/workflows/frontend-validation.yml`. The source update is in PR #185 branch only. The latest inspected PR #185 head is `3548ffa565bd9e050a715bb7c527b872cc806bd5`. A read-only re-audit of the current branch's worker.js still finds 46 `console.error` calls and zero invalid argument lists under the static-message/allowlisted-status rule; the validator file and workflow invocation are present. The connected GitHub workflow query returned no run for this exact head, so the new validator is not independently CI-verified. GitHub reports PR #185 as not mergeable. A branch comparison shows the PR target and feature branch are heavily diverged; see `PR185_SOURCE_BRANCH_INTEGRATION_REVIEW.md` for exact counts and a safe integration sequence.
 
 ### Important integration constraint
 
@@ -1017,3 +1017,16 @@ References:
 - [Supabase Auth MFA guide](https://supabase.com/docs/guides/auth/auth-mfa)
 
 **Gate 3 implication:** D3 and D6 remain pending. This correction strengthens the draft but does not complete Google OAuth hosted acceptance, operator reconciliation, retention, branch integration, CI verification, production review or release authorization.
+
+
+## 34. PR #185 source-branch divergence and integration requirement
+
+A read-only GitHub compare completed on 2026-12-21/22 found:
+
+- PR #186's beta base branch (polish/first-public-beta-ui) is 429 commits ahead of main and zero behind.
+- PR #185's feature branch compared with its current beta target is diverged: the feature branch is 229 commits ahead and 367 commits behind the target.
+- PR #185's feature branch compared with main is also diverged: 293 commits ahead and 2 behind main.
+- GitHub currently reports PR #185 as open, draft and not mergeable. The comparison endpoint does not identify the exact conflict paths.
+- The changed-file surface overlaps with the beta release in index.html, worker.js, frontend-validation workflow, browser smoke tests and supporting app assets; PR #188 also changes worker.js from main.
+
+The full review and safe sequence are in [PR185_SOURCE_BRANCH_INTEGRATION_REVIEW.md](https://github.com/aniable77/ai-squad/blob/docs/privacy-terms-requirements/PR185_SOURCE_BRANCH_INTEGRATION_REVIEW.md). Do not blindly retarget PR #185 to main, rebase it, force-push it, or merge it in the current state. Choose the intended release base, port only the intended account-deletion changes to a fresh integration branch, and rerun the full validation suite on that exact head. Preserve both the deletion route and 46-call static-only logging guard. Production deployment remains a separate authorized gate.
