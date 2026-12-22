@@ -59,6 +59,14 @@ The latest inspected PR #185 head is 3548ffa565bd9e050a715bb7c527b872cc806bd5. I
 
 The previously recorded hosted staging deletion and CI evidence belong to earlier PR #185 commits. They do not replace a successful run on a new integration branch after source reconciliation.
 
-## 5. Current disposition
+## 5. Additional freshness correction in the current PR #185 source
+
+A further read-only review of the PR #185 draft source and tests found that the earlier freshness parser accepted `auth_time` independently and scanned all AMR entries for any recent allowed method. That could allow a recent `auth_time` or older password/OAuth entry to override a newer recovery or token-refresh event.
+
+The branch source now requires a non-empty signed AMR array, examines only `amr[0]` (the newest entry), requires its method to be in the explicit interactive allowlist, and requires its timestamp to be a positive safe-integer number. It ignores `auth_time`, older AMR entries, `last_sign_in_at` and JWT `iat`. Production-source and staging tests cover fresh-auth_time/recovery, fresh-auth_time/token_refresh, and auth_time-only token cases. The static validator checks the newest-entry rule and test presence.
+
+This correction is prepared in PR #185 source only. The latest connected workflow query returned no Actions run for the inspected PR head, so the updated tests/validator are not CI-verified. The staging Worker currently deployed still runs the previously tested policy; this new parser has not been deployed or hosted-acceptance-tested.
+
+## 6. Current disposition
 
 **PR #185 remains draft and not mergeable.** Do not merge, retarget, auto-merge, or deploy it in its present state. The branch comparison and final integration need to be reviewed before a new draft PR is considered ready. No production account, Supabase project, D1 database, secret, Worker setting, route or Pages deployment was changed by this inspection.
