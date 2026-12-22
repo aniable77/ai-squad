@@ -73,6 +73,10 @@ if (!consentDescription.includes("When you allow optional analytics, your browse
     !consentDescription.includes("PostHog receives your IP address with these requests") ||
     !consentDescription.includes("discard the raw client IP before storing events") ||
     !consentDescription.includes("infer approximate location") ||
+    !consentDescription.includes("enabled GeoIP transformation") ||
+    !consentDescription.includes("postal code") ||
+    !consentDescription.includes("coordinates with an accuracy radius") ||
+    !consentDescription.includes("timezone") ||
     consentDescription.includes("performance measurements,")) {
   fail("the analytics consent notice must disclose the post-grant SDK asset request, page-exit capture, disabled capture paths, and IP anonymization setting");
 }
@@ -142,6 +146,10 @@ if (!html.includes("opt_out_capturing_by_default: true") ||
     !html.includes("PostHog receives your IP address with these requests") ||
     !html.includes("discard the raw client IP before storing events") ||
     !html.includes("infer approximate location") ||
+    !html.includes("enabled GeoIP transformation") ||
+    !html.includes("postal code") ||
+    !html.includes("coordinates with an accuracy radius") ||
+    !html.includes("timezone") ||
     !html.includes('const ANALYTICS_CONSENT_KEY = "combinze_analytics_consent_v1";') ||
     !html.includes("localStorage.getItem(ANALYTICS_CONSENT_KEY)") ||
     !html.includes('client.opt_in_capturing({ captureEventName: false })') ||
