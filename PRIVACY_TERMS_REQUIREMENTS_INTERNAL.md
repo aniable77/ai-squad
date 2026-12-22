@@ -1042,7 +1042,22 @@ A read-only GitHub compare completed on 2026-12-21/22 found:
 The full review and safe sequence are in [PR185_SOURCE_BRANCH_INTEGRATION_REVIEW.md](https://github.com/aniable77/ai-squad/blob/docs/privacy-terms-requirements/PR185_SOURCE_BRANCH_INTEGRATION_REVIEW.md). Do not blindly retarget PR #185 to main, rebase it, force-push it, or merge it in the current state. Choose the intended release base, port only the intended account-deletion changes to a fresh integration branch, and rerun the full validation suite on that exact head. Preserve both the deletion route and 46-call static-only logging guard. Production deployment remains a separate authorized gate.
 
 
-## 35. Draft PR and CI status snapshot — 2026-12-22
+### Refreshed integration result — PR #192
+
+A fresh beta-based branch was created from the latest `polish/first-public-beta-ui` tip. It ports only the account-deletion Settings block and synthetic browser test block into the latest beta frontend/browser files, preserving the existing consent-first analytics behavior.
+
+- [PR #192](https://github.com/aniable77/ai-squad/pull/192) is the current preferred review path. At creation it compared 14 commits ahead and zero behind its beta base, and GitHub reported it mergeable.
+- [PR #191](https://github.com/aniable77/ai-squad/pull/191) is an earlier integration attempt. Its own Frontend validation #1342 and Chromium browser smoke #810 passed, but the beta base subsequently advanced; it is not the current integration branch.
+- [PR #190](https://github.com/aniable77/ai-squad/pull/190) is closed, unmerged and superseded by PR #191.
+- [PR #185](https://github.com/aniable77/ai-squad/pull/185) remains open/draft and untouched as the historical source proposal. It is not the integration/release PR.
+
+PR #192 includes the production route, newest-AMR-only auth freshness, 46 production-router and 15 staging deletion Worker static-only logs, account-deletion production/staging tests, and a staging-only D1 schema separated from the one proposed production operation-ledger migration. The browser smoke uses a synthetic account and intercepted Supabase/Worker requests only.
+
+**At the time of this checklist update, PR #192's own Frontend validation and Chromium smoke are still running.** Do not reuse PR #191's passing CI results as evidence for PR #192. Check the exact latest PR #192 head before changing this status.
+
+No migration, secret, binding, Worker, Supabase setting, user account, or Pages deployment was changed by preparing the refreshed branch. Its open review, successful CI and mergeability would still not amount to production release authorization.
+
+## 36. Draft PR and CI status snapshot — 2026-12-22
 
 **Checked against current PR heads:** 2026-12-22 UTC. This is a status snapshot, not a release approval.
 
