@@ -2036,8 +2036,10 @@ try {
       return;
     }
     if (url.pathname === "/rest/v1/squad_memories" && request.method() === "PATCH") {
-      const id = url.searchParams.get("id")?.replace(/^eq\\./, "") || "";
-      const userId = url.searchParams.get("user_id")?.replace(/^eq\\./, "") || "";
+      const idValue = url.searchParams.get("id") || "";
+      const userIdValue = url.searchParams.get("user_id") || "";
+      const id = idValue.startsWith("eq.") ? idValue.slice(3) : idValue;
+      const userId = userIdValue.startsWith("eq.") ? userIdValue.slice(3) : userIdValue;
       const patch = request.postDataJSON();
       const row = mockedCloudMemories.find(existing => existing.id === id && existing.user_id === userId);
       if (row) Object.assign(row, patch);
@@ -2045,8 +2047,10 @@ try {
       return;
     }
     if (url.pathname === "/rest/v1/squad_memories" && request.method() === "DELETE") {
-      const id = url.searchParams.get("id")?.replace(/^eq\\./, "") || "";
-      const userId = url.searchParams.get("user_id")?.replace(/^eq\\./, "") || "";
+      const idValue = url.searchParams.get("id") || "";
+      const userIdValue = url.searchParams.get("user_id") || "";
+      const id = idValue.startsWith("eq.") ? idValue.slice(3) : idValue;
+      const userId = userIdValue.startsWith("eq.") ? userIdValue.slice(3) : userIdValue;
       signedInMemoryDeleteRequests.push({ id, userId, authorization: request.headers()["authorization"] || "" });
       if (delaySignedInMemoryDelete) await new Promise(resolve => setTimeout(resolve, 500));
       if (failSignedInMemoryDelete) {
