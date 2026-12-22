@@ -23,7 +23,7 @@ This checklist tracks engineering evidence and decisions that must be supplied b
 | Audience and age | Intended audience, minimum age, guardian-consent approach, and age-appropriate safeguards. Verify the actual product experience supports the decision. | **Open — do not infer** |
 | Data inventory | Confirm every current data field, purpose, location, access role, recipient, transfer, and retention period across browser storage, Supabase, Cloudflare Workers/AI, PostHog, feedback, logs, backups, and support operations. | **Open — verify deployed configuration** |
 | Provider terms | Review current provider terms, subprocessors, processing regions, retention, deletion, training/use restrictions, security controls, and support channels. | **Open — vendor/legal review** |
-| Analytics | Reconfirm PostHog project settings; authorize the exact owned app origin; review project-member access, test-user exclusion, retention, historical data, GeoIP transformation state, approximate location processing, and the post-grant SDK asset request. Approve accurate consent wording and withdrawal behavior. | **Open — settings partly hardened; production client not released** |
+| Analytics | Reconfirm PostHog project settings; authorize the exact owned app origin; review project-member access, test-user exclusion, 12-month event-retention setting and actual cleanup, separate person/recording/log/backup retention, historical data, GeoIP transformation state, approximate location processing, and the post-grant SDK asset request. Approve accurate consent wording and withdrawal behavior. | **Open — settings partly hardened; production client not released** |
 | User choices and rights | Define how users can access, correct, export, and request deletion; identify the contact and response process; state realistic limits for backups, logs, analytics, and provider-held data. | **Open — workflow not verified** |
 | Account deletion | Complete the separate implementation, ownership/reauthentication checks, cross-service behavior, failure recovery, retention rules, and non-production acceptance before making deletion promises. | **Open — PR #185 prototype only** |
 | User content | Approve a narrow, purpose-limited license needed to provide and secure the service, if any. Decide whether content is used for improvement or training; match the wording to verified provider behavior. Do not add a broad license by default. | **Open — operator/legal decision** |
@@ -48,3 +48,10 @@ This checklist tracks engineering evidence and decisions that must be supplied b
 ## Release rule
 
 **NO PUBLICATION / NO USER ACCEPTANCE until every applicable decision and verification above is complete.** The engineering checklist can confirm that source and artifact safeguards work; it cannot decide the lawful age threshold, consent basis, jurisdiction, contractual rights, or legal sufficiency. Keep the drafts marked as drafts and outside the Pages build until written approval and a separately authorized release change are recorded.
+
+
+### PostHog events retention — current readback
+
+PostHog events: project 772685 has no project-level or organization-level retention override; its inherited default event-retention period is 12 months, and the readback says the default period deletes expired events. The plan maximum is 12 months. The tool also returned `retention_months: null` and `retained_from: null`, so do not claim the query-visible cutoff has already advanced or historical events have already been purged. The next monthly cleanup date returned was 2027-01-03; PostHog deletes expired events in batches, not necessarily at the instant they expire. This applies to events only: person profiles/properties, session recordings, logs, and backups have separate retention/deletion behavior.
+
+PostHog provider reference: https://posthog.com/docs/data/events-retention
