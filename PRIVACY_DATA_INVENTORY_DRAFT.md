@@ -371,3 +371,9 @@ PostHog reference: https://posthog.com/docs/data/events-retention
 ## Consent-only analytics measurement caveat — 2026-12-22
 
 The beta's consent-only analytics approach excludes visitors who decline or never choose, so resulting analytics describes only the consented subset and may be selection-biased. This is a deliberate privacy/measurement trade-off for the operator to approve; do not label those counts as all visitors or the full user base.
+
+## Consent-page exit activity disclosure — 2026-12-22
+
+The current PR #186 browser SDK configuration sets `capture_pageleave: true`. After an explicit or previously saved analytics grant, the SDK can therefore send PostHog page-leave (`$pageleave`) events in addition to the manually emitted pageview and reviewed product-metadata events. This navigation-lifecycle event is separate from DOM interaction autocapture, which remains disabled. The optional-analytics notice now describes this as “page-exit activity”; the static PostHog privacy validator and Chromium smoke test require that disclosure. This describes the open draft beta branch only; production `main` remains a separate legacy implementation until authorized release.
+
+PostHog reference: https://posthog.com/docs/product-analytics/autocapture
