@@ -286,8 +286,10 @@ try {
       "The optional analytics notice must disclose IP processing after consent.");
     assert.match(analyticsInitial.bannerText, /discard the raw client IP before storing events/i,
       "The optional analytics notice must explain that raw IP is discarded before event storage.");
-    assert.match(analyticsInitial.bannerText, /GeoIP processing may use it first to infer approximate location/i,
-      "The optional analytics notice must disclose that GeoIP may use IP before raw-IP discard.");
+    assert.match(analyticsInitial.bannerText, /enabled GeoIP transformation may use it first to infer approximate location/i,
+      "The optional analytics notice must disclose that the enabled GeoIP transformation may use IP before raw-IP discard.");
+    assert.match(analyticsInitial.bannerText, /postal code.*coordinates with an accuracy radius.*timezone/i,
+      "The optional analytics notice must disclose the location fields that the current GeoIP transformation may attach.");
     assert.match(analyticsInitial.bannerText, /approximate location/i,
       "The optional analytics notice must disclose possible GeoIP location enrichment.");
     assert.equal(analyticsInitial.initCalls, 0, "PostHog must not initialize before a visitor grants consent.");
