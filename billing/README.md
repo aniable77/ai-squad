@@ -11,8 +11,9 @@ The proposed SQL migrations must be reviewed and applied sequentially only in an
 1. `202612220001_stripe_webhook_event_ledger.sql` — private event-ID ledger and restricted RPC.
 2. `202612220002_stripe_webhook_ordering.sql` — serializes per-subscription updates, records stale/same-second outcomes, and stores the last applied event timestamp.
 3. `202612220003_stripe_customer_mapping.sql` — unique Customer ↔ user mapping and webhook ownership verification.
+4. `202612220004_stripe_webhook_reconciliation.sql` — pending-event discovery, monotonic snapshot storage, and event reconciliation timestamps.
 
-The ordering guard intentionally does not guess the order of distinct Stripe events sharing the same second-level `event.created` timestamp. It records them as `needs_reconciliation`; canonical Stripe readback and a retention/cleanup process remain unimplemented.
+The ordering guard intentionally does not guess the order of distinct Stripe events sharing the same second-level `event.created` timestamp. It records them as `needs_reconciliation`; the reconciliation utility below reads the canonical Stripe Subscription object and can apply a snapshot only in explicit operator-approved mode. Event-ledger retention/cleanup remains unimplemented.
 
 
 ## What's included
@@ -24,7 +25,7 @@ The ordering guard intentionally does not guess the order of distinct Stripe eve
 ## Configuration expected by the draft route
 
 **Cloudflare Worker secrets**
-- `STRIPE_RESTRICTED_KEY`: a restricted Stripe API key with only the permissions required to create Customers and Checkout Sessions. Do not use a broad secret key unless a reviewed permission requirement makes it unavoidable.
+- `STRIPE_RESTRICTED_KEY`: a restricted Stripe API key with only the permissions required to create Customers, create Checkout Sessions, and read Subscriptions for reconciliation. Do not use a broad secret key unless a reviewed permission requirement makes it unavoidable.
 - `STRIPE_WEBHOOK_SECRET`: the endpoint signing secret.
 - `SUPABASE_SERVICE_ROLE_KEY`: server-only key used to persist subscription updates. Never expose it to the browser.
 
@@ -206,3 +207,26 @@ The refreshed Checkout route now authenticates the caller through Supabase befor
 The webhook database function requires the stored mapping to match the event's user and Customer IDs and rejects subscription ownership reassignment. The mapping table has RLS enabled, no direct grants, a primary key on Supabase user ID, and a unique constraint on Stripe Customer ID. Customer metadata is not trusted by itself for ownership.
 
 Remaining acceptance includes concurrent/retried customer creation, an interrupted Stripe-create/database-register sequence, mapping conflicts, Customer recovery/orphan cleanup, and actual Stripe sandbox behavior. The new mapping migration is proposed only and has not been applied to staging or production.
+
+## Flagged-webhook reconciliation utility
+
+The internal script `scripts/reconcile-stripe-subscriptions.mjs` reads subscriptions with pending `stale` or `needs_reconciliation` events, retrieves each canonical Subscription object from Stripe, verifies the Customer/user metadata is present, and prepares a snapshot for the restricted Supabase reconciliation RPC.
+
+Required process environment variables:
+- `STRIPE_RESTRICTED_KEY` — restricted key with Subscription read permission.
+- `SUPABASE_URL` — exact HTTPS project origin.
+- `SUPABASE_SERVICE_ROLE_KEY` — server-only key; never put it in the repository or browser code.
+
+**Default mode is read-only:**
+
+```sh
+node scripts/reconcile-stripe-subscriptions.mjs
+```
+
+To apply the verified snapshots, the responsible operator must deliberately set `BILLING_RECONCILIATION_APPROVED=true` in the process environment and pass `--apply`:
+
+```sh
+BILLING_RECONCILIATION_APPROVED=true node scripts/reconcile-stripe-subscriptions.mjs --apply
+```
+
+The script fetches and validates every pending Stripe snapshot before making any database writes. The database RPC verifies the Customer ↔ user mapping, rejects ownership changes, ignores snapshots older than the last applied snapshot, updates the subscription state, and marks pending event rows reconciled. The script has not been run against staging or production; no credentials or live calls were used during implementation. The new SQL migration is still draft-only and must be applied in the approved environment before the script can work.
