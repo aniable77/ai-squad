@@ -46,14 +46,11 @@
     if (target && typeof target.capture === "function") target.capture("$pageview");
   };
 
-  // The SDK bootstrap and its external script are deliberately deferred until consent is granted.
+  // Load the SDK at startup, but keep event capture opted out until the visitor grants consent.
   window.combinzeInitPostHog = function () {
     if (!window.COMBINZE_ANALYTICS_AVAILABLE ||
         window.__COMBINZE_POSTHOG_INITIALIZING ||
         (window.posthog && window.posthog.__loaded)) return;
-    if (!window.combinzeGetAnalyticsConsent ||
-        window.combinzeGetAnalyticsConsent() !== "granted") return;
-
     window.__COMBINZE_POSTHOG_INITIALIZING = true;
     (function(t,e){
       var o,n,p,r;
@@ -1504,7 +1501,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 </div>
 <section class="analytics-consent" id="analyticsConsentBanner" role="dialog" aria-labelledby="analyticsConsentTitle" aria-describedby="analyticsConsentDescription" hidden>
  <h2 id="analyticsConsentTitle">Optional analytics</h2>
- <p id="analyticsConsentDescription">Combinze can send PostHog page visits and a small set of feature-use counts. Performance measurements and session recordings are currently off. If you are signed in, events may be linked to your Combinze account ID. PostHog may also process your IP address to infer approximate location. The reviewed custom events do not include chat text or attachment contents. Analytics stays off unless you choose to allow it, and you can change your choice later in Settings.</p>
+ <p id="analyticsConsentDescription">Combinze can send PostHog page visits and a small set of feature-use counts. Performance measurements and session recordings are currently off. If you are signed in, events may be linked to your Combinze account ID. Client IP addresses are discarded by the PostHog project. The reviewed custom events do not include chat text or attachment contents. Analytics stays off unless you choose to allow it, and you can change your choice later in Settings.</p>
  <div class="analytics-consent-actions">
   <button type="button" class="primary" id="analyticsAllowButton">Allow optional analytics</button>
   <button type="button" id="analyticsDenyButton">No thanks</button>
@@ -1593,7 +1590,7 @@ authClient.auth.onAuthStateChange((event, session) => {
     }
   }
 });
-if (window.COMBINZE_ANALYTICS_AVAILABLE && getAnalyticsConsent() === "granted") {
+if (window.COMBINZE_ANALYTICS_AVAILABLE) {
   window.combinzeInitPostHog?.();
 }
 const rememberedAccounts=document.getElementById("rememberedAccounts"),rememberedAccountList=document.getElementById("rememberedAccountList");const introScreen=document.getElementById("introScreen");function openAuth(mode="login"){introScreen.hidden=true;authScreen.hidden=false;setAuthMode(mode);document.getElementById("authEmail").focus();}document.getElementById("introGetStarted").addEventListener("click",()=>openAuth("login"));document.getElementById("introSignIn").addEventListener("click",()=>openAuth("login"));const authPasswordField=document.getElementById("authPassword"),togglePasswordVisibility=document.getElementById("togglePasswordVisibility");togglePasswordVisibility.addEventListener("click",()=>{const showing=authPasswordField.type==="password";authPasswordField.type=showing?"text":"password";togglePasswordVisibility.innerHTML=showing?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 002.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0112 5c6.4 0 10 7 10 7a15.8 15.8 0 01-3.1 3.8"/><path d="M6.2 6.2C3.5 8.1 2 12 2 12s3.6 7 10 7a10.8 10.8 0 004-.8"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';togglePasswordVisibility.setAttribute("aria-label",showing?"Hide password":"Show password");togglePasswordVisibility.setAttribute("aria-pressed",String(showing));});const rememberedAccountsKey="combinze_recent_accounts_v2";function getRememberedAccounts(){try{const v=JSON.parse(localStorage.getItem(rememberedAccountsKey)||"[]");return Array.isArray(v)?v.filter(x=>typeof x==="string"&&/^[a-z0-9_]{3,20}$|^[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(x)).slice(0,5):[]}catch(e){return []}}function rememberAccount(identifier){if(!identifier)return;const list=[identifier,...getRememberedAccounts().filter(x=>x.toLowerCase()!==identifier.toLowerCase())].slice(0,5);localStorage.setItem(rememberedAccountsKey,JSON.stringify(list));renderRememberedAccounts()}function renderRememberedAccounts(){const list=getRememberedAccounts();rememberedAccounts.hidden=!list.length;rememberedAccountList.replaceChildren();list.forEach(email=>{const button=document.createElement("button");button.type="button";button.className="remembered-account";button.textContent=email;button.addEventListener("click",()=>{document.getElementById("authEmail").value=email;document.getElementById("authPassword").focus();authError.textContent=""});rememberedAccountList.appendChild(button)})}const authScreen=document.getElementById("authScreen"),authForm=document.getElementById("authForm"),authHeading=document.getElementById("authHeading"),authSub=document.getElementById("authSub"),authSubmit=document.getElementById("authSubmit"),authError=document.getElementById("authError");
