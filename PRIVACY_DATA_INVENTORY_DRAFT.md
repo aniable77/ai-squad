@@ -1,6 +1,6 @@
 # Privacy data inventory — internal draft
 
-Status: internal engineering inventory, not a public privacy policy, legal advice, or a complete retention schedule. Prepared from a source-code review of the current `main` branch. Verify every item against deployed Cloudflare, Supabase, model-provider, and analytics settings before publishing any user-facing privacy notice.
+Status: internal engineering inventory, not a public privacy policy, legal advice, or a complete retention schedule. The original source inventory is a point-in-time snapshot; the current production-versus-draft comparison is appended in the 2026-12-22 section below. Verify every item against deployed Cloudflare, Supabase, model-provider, and analytics settings before publishing any user-facing privacy notice.
 
 ## Confirmed from the frontend source
 
@@ -30,10 +30,12 @@ Status: internal engineering inventory, not a public privacy policy, legal advic
 - Signed-in feedback is sent to the Agent Router's `/feedback` endpoint with category, rating, and the user's feedback message.
 
 ### Analytics
-- The frontend contains PostHog initialization configured for `us.i.posthog.com`, with pageview, pageleave, and performance capture enabled; automatic DOM autocapture is disabled.
-- The current checked-in PostHog project token is a placeholder, and the production initialization guard now skips PostHog when the token is missing or a placeholder. Therefore do not describe analytics as currently active based only on this source.
-- If a real token is configured later, the frontend also contains calls to identify an authenticated user by Supabase user ID and capture sign-in/sign-up method, chat-submission metadata (specialist count, whether attachments are present, Maker mode), and image-generation-request events. Reassess consent, data minimization, retention, and disclosure before enabling it.
-- No claim is made here about PostHog server-side logs, IP handling, or retention settings.
+- Production `main` contains a PostHog initializer configured for the US ingestion host. The Pages build replaces the checked-in token placeholder with the `POSTHOG_PROJECT_TOKEN` GitHub Actions secret. The secret value and whether it is currently populated are not exposed by the repository read interface.
+- When a valid token is injected, production `main` initializes PostHog during page load with automatic pageview, pageleave, and Web Vitals capture enabled; DOM autocapture is disabled. The production source has no consent choice or opt-out-by-default initialization.
+- The production frontend identifies signed-in visitors by Supabase user UUID and captures login method, specialist count, attachment-present boolean, Maker-mode boolean, and image-generation-request metadata. The reviewed custom properties do not include message text, prompt text, or attachment bytes.
+- A read-only project event-schema/ingestion review found pageviews, Web Vitals, chat-submission metadata, and identify events. This establishes that those event types exist in project history, not the exact current token/secret state or every event's retention.
+- PR #186 contains a draft consent-gated analytics implementation; it must not be described as production behavior until it is separately approved, deployed, and verified.
+- See the current PostHog project settings and production-versus-draft section appended below. Do not infer provider-side request logs, retention, or deletion from frontend source alone.
 
 ### Payments and advertising
 - The support page states checkout is not connected, does not collect payment details, and does not charge users.
@@ -300,3 +302,53 @@ Latest draft PR #186 head `dbd646fb0277e8e338b223a6b248ffd3e8723853` passed all 
 - Chromium browser smoke: [50931686637](https://github.com/aniable77/ai-squad/actions/runs/50931686637)
 
 The PR remains draft, unmerged, and undeployed. Live project defaults are hardened, but the production `main` HTML remains the legacy SDK initializer until separately authorized release.
+
+
+## Current production-versus-draft comparison — 2026-12-22
+
+This is the current source comparison for the Privacy & Terms review. It supplements, rather than silently rewriting, the earlier dated point-in-time snapshots above.
+
+### Revisions reviewed
+
+- Production `main`: `2a26e4f0e3b2f80a3589a30d12a65d621609b134`.
+- Public-beta PR #186 code branch: `52e7f5521d76f52922516b00c69400de850d5771`.
+- Privacy & Terms PR #144 remains a separate internal-documentation draft. Neither PR is merged or deployed.
+
+### Production `main` behavior
+
+- The Pages build script replaces `__COMBINZE_POSTHOG_TOKEN__` with the `POSTHOG_PROJECT_TOKEN` GitHub Actions secret. The checked-in HTML alone does not reveal the secret value or prove whether the secret is populated.
+- If a real token is present at build time, production `main` initializes PostHog immediately on page load using the US ingestion host. It enables automatic pageviews, page-leave capture, and Web Vitals/performance capture; DOM autocapture is disabled.
+- Production `main` does not show an analytics consent choice and does not initialize opted out by default. Do not state that production analytics is consent-gated.
+- The source identifies signed-in visitors by Supabase user UUID and uses the reviewed product-metadata events. Their custom properties do not include chat text, prompt text, or attachment bytes. This does not establish what may be present in provider request logs or other separately collected technical data.
+
+### Live PostHog project readback
+
+The connected Combinze project is 772685 on the US ingestion host. The latest settings readback in the internal launch log reports:
+- IP anonymization enabled for new ingestion.
+- Project console-log capture disabled.
+- Project performance capture disabled.
+- Project autocapture opted out.
+- Session recording disabled.
+- Authorized application URL list empty.
+
+These project-level settings do not override every client-side SDK option. In particular, production `main` explicitly enables Web Vitals capture in its SDK configuration. IP anonymization does not retroactively rewrite historical events. The exact app-origin allowlist, project-member access, data retention, test-account exclusion, and applicable privacy disclosures still require review.
+
+### Draft PR #186 behavior
+
+- The current draft branch checks the stored consent value before creating the PostHog script element. Pending, denied, or unavailable consent should cause no PostHog SDK asset, event, or feature-flag request.
+- A saved or explicit `granted` choice permits the browser to load the PostHog JavaScript asset from the PostHog asset host. The SDK initializes with capture and persistence opted out by default, then the app explicitly opts in and sends one manual pageview.
+- The draft notice now discloses that the browser loads the PostHog SDK asset only after optional analytics is allowed. The consent choice is stored in origin-local browser storage, not shared account-wide or across devices automatically.
+- The draft disables automatic pageviews, Web Vitals/performance capture, DOM autocapture, session recording, console-log capture, and feature-flag requests. It redacts URL query strings and fragments before event capture.
+- The local Playwright suite uses a mocked PostHog client and blocks real PostHog traffic. It verifies application request gating and UI state; it does not verify live vendor delivery, vendor-side retention, or legal sufficiency.
+
+### Other data and capability boundaries
+
+- Chat and image requests are routed through the Combinze Worker and use Cloudflare Workers AI. Submitted chat text, relevant conversation context, and attachment contents may be sent for AI processing. Exact model-provider retention, training, region, and subprocessor terms remain to be confirmed.
+- Signed-in feedback can include category, rating, and free text and is stored through the Worker-backed feedback path. Who can access it, its retention, and its support/complaint handling still require operator confirmation.
+- Account deletion remains unimplemented as a production user-facing capability. PR #185 is a separate guarded prototype and must not be represented as available deletion.
+- Checkout remains disconnected in production. PR #1 is a recurring-subscription scaffold only, with a default-off switch and no production checkout/webhook integration. No approved payment offer is currently recorded.
+- Source code does not prove provider-side log retention, backup deletion, AI-provider training behavior, or a complete export/deletion process.
+
+### Publication rule
+
+This inventory is internal engineering evidence, not the public Privacy Notice. Do not publish it verbatim or convert unknown values into promises. The operator and qualified reviewer must complete the data-flow, provider, audience/age, retention, user-rights, payment, and legal decisions in `PRIVACY_TERMS_OPERATOR_HANDOFF.md` before any publication approval.
