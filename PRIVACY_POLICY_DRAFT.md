@@ -224,3 +224,12 @@ These results verify the draft branch code path only. Production `main` has not 
 A read-only PostHog project readback for project 772685 confirms the project setting discards client IP data from stored events. This does not, by itself, prove that approximate location data is absent. PostHog documentation says transformations such as GeoIP enrichment may use the incoming IP before it is discarded and may attach approximate location properties to events. The current project API response did not expose the GeoIP transformation's enabled/disabled state. The older internal inventory recorded GeoIP-derived properties in the event schema; the responsible operator should recheck current event samples and transformation settings, decide whether location data is needed, and approve any change. The user-facing consent copy now discloses this possible processing rather than implying raw-IP discard means no location processing.
 
 Reference: https://posthog.com/docs/privacy/data-storage#discarding-ip-addresses-at-project-level
+
+
+### PostHog event-retention readback — 2026-12-22 (internal reviewer note)
+
+PostHog events: project 772685 has no project-level or organization-level retention override; its inherited default event-retention period is 12 months, and the readback says the default period deletes expired events. The plan maximum is 12 months. The tool also returned `retention_months: null` and `retained_from: null`, so do not claim the query-visible cutoff has already advanced or historical events have already been purged. The next monthly cleanup date returned was 2027-01-03; PostHog deletes expired events in batches, not necessarily at the instant they expire. This applies to events only: person profiles/properties, session recordings, logs, and backups have separate retention/deletion behavior.
+
+PostHog reference: https://posthog.com/docs/data/events-retention
+
+This is an internal configuration snapshot, not a complete retention statement for Combinze. Before publication, the responsible operator must confirm the current plan, check the setting again, and determine accurate retention wording for PostHog person profiles, recordings, logs, exports, and backups as well as the other providers.
