@@ -432,18 +432,22 @@ Cloudflare defines Customer Content to include inputs such as text prompts, imag
 
 The deployed combinze-agent-router source calls the Workers AI binding directly with standard inference requests for chat and image generation. The inspected source did not show AI Gateway, a batch inference feature, or a separate third-party model provider in this request path. It uses the model identifiers recorded in Section 16.
 
-The router source does not explicitly write the chat message, conversation context, image prompt or attachment payload into its own D1 usage-ledger statements, and no direct console logging of those request-body fields was found. However, multiple catch blocks call console.error with exception objects, including around AI inference and image-generation failures. The source does not prove whether any exception object can contain echoed request content or provider response details. Because the Worker has persisted invocation logs enabled, do not make an unconditional statement that no Customer Content can appear in application logs until the operator reviews the relevant error/log behavior.
+The router source does not explicitly write the chat message, conversation context, image prompt or attachment payload into its own D1 usage-ledger statements, and it does not directly pass those request-body fields to console.error. However, catch blocks did pass raw exception objects to console.error in the deployed source, including around AI inference and image-generation failures. It is not established whether those exception objects can contain echoed request content or provider response details. Because the Worker has persisted invocation logs enabled, raw exception objects created a plausible route for content to enter application logs.
+
+A separate code-only remediation proposal is now open in draft PR #188: https://github.com/aniable77/ai-squad/pull/188. It replaces raw exception objects with static operation labels and retains only the allowlisted numeric PostHog HTTP status metadata. A new regression validator checks all console.error calls and is wired into the frontend-validation workflow. GitHub Actions run 50942297029 completed successfully, including the new Worker error-logging privacy check. PR #188 remains open, draft, unmerged and undeployed. Therefore, the production Worker still has the pre-remediation logging code until the responsible adult/operator reviews, approves, merges and separately authorizes deployment.
 
 ### Policy drafting boundary
 
 - It is supportable to say that Combinze routes chat prompts, context, supported attachments and image-generation prompts through its Cloudflare Worker to Cloudflare Workers AI, subject to the exact production deployment matching the inspected source.
 - Cloudflare's current Workers AI documentation states no model training on Customer Content and no retention beyond processing for standard inference, subject to its listed exceptions and applicable agreements.
-- It is not yet supportable to promise that no user content ever appears in Worker console logs or in any other Combinze storage. The router logs caught exception objects, and provider/account-specific terms and log evidence have not been reviewed.
+- It is not yet supportable to promise that no user content ever appears in Worker console logs or in any other Combinze storage. Raw exception-object logging is present in the currently deployed code; a proposed redaction change in draft PR #188 passed CI but has not been merged or deployed.
 - The responsible adult/operator and qualified legal reviewer must review Cloudflare's applicable agreement, Privacy Policy, Workers AI Data Usage documentation and the actual console-error behavior before approving public wording.
 
 ### Operator follow-up
 
-- [ ] Inspect a suitably redacted sample of router error logs or ask Cloudflare to confirm whether caught exception metadata can contain prompt, attachment or response content. Do not export or paste user content into this engineering checklist.
+- [ ] Adult operator reviews draft PR #188 and authorizes merge/deployment only after code review and release testing.
+- [ ] After an authorized deployment, verify the live router version contains the redacted logging code and keep the new static-message validator in CI.
+- [ ] Confirm whether any already-retained historical logs contain user content; do not export or paste user content into this engineering checklist.
 - [ ] Confirm the applicable Cloudflare Self-Serve or Enterprise agreement and whether any additional account-level processing terms apply.
 - [ ] Keep the Workers AI no-training/standard-inference commitment distinct from Combinze's own D1, Supabase, PostHog and Worker-log retention practices.
 
