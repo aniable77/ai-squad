@@ -363,8 +363,9 @@ The staging databases are also on the Time Travel-capable storage version, but t
 
 - The production usage-ledger D1 is actively referenced in the deployed combinze-agent-router source for the five table purposes above.
 - The router's D1 SQL statements do not name conversation, project, or saved-memory tables. Do not therefore describe the usage-ledger as the storage location for chat history, user projects, or saved squad memories.
-- The free-text feedback message is stored in D1. Its actual retention, deletion, backup and operator-access rules are not established by this source inspection.
+- The free-text feedback message is stored in production D1. Its actual retention, deletion, backup and operator-access rules are not established by this source inspection. The production router has no per-user D1 DELETE statement or per-user cleanup endpoint for feedback_submissions or account_daily_messages. The deletion operations found in the separate combinze-account-deletion-staging Worker target only its own staging D1 database (Section 22); do not treat them as a production deletion implementation.
 - This is source/configuration evidence, not a count of live writes or proof that every route has received production traffic.
+- The production router has no D1 DELETE statements for any of the five usage-ledger tables, and no Cloudflare Cron Trigger or Supabase pg_cron job was found in the inspected environments. Per-user usage/feedback deletion and age-based cleanup of guest-key records, feedback text, diagnostics and aggregate rows therefore remain unimplemented in the inspected production path; any external/manual cleanup process is unverified.
 - It does not establish which data the separate staging Workers have received. Keep staging storage and production storage distinct.
 
 ### Operator follow-up
@@ -617,6 +618,8 @@ The live production and staging databases both report the following authenticate
 - **public.conversations:** authenticated users can insert, select, update and delete rows only where user_id equals auth.uid(); insert/update checks require the same ownership condition.
 - **public.projects:** authenticated users can insert, select, update and delete rows only where user_id equals auth.uid(); insert/update checks require the same ownership condition.
 - **public.squad_memories:** authenticated users can insert, select, update and delete rows only where user_id equals auth.uid(); insert/update checks require the same ownership condition.
+
+The catalog also reports row-level security enabled but not forced (relforcerowsecurity=false) on the inspected public tables. These policies describe the normal anon/authenticated client roles; table owners and privileged service roles can bypass RLS under PostgreSQL/Supabase rules. Do not convert this into an absolute guarantee covering service-role or administrative access.
 - **public.admin_members:** the inspected policy allows an authenticated user to select only their own membership row (user_id equals auth.uid()). No user-facing write policy was returned by this catalog query.
 
 ### Privacy interpretation
