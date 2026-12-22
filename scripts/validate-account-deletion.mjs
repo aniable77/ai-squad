@@ -36,7 +36,7 @@ const checks = [
   ["D1 cleanup binding guard", worker.includes('if(!env.USAGE_DB||typeof env.USAGE_DB.batch!=="function")return json({error:"Account deletion is temporarily unavailable."},503,origin)')],
   ["per-user request limiter", worker.includes('"account-delete:"+user.id')],
   ["account deletion fails closed when its rate limiter is missing", worker.includes("const limiter=env.CHAT_LIMITER") && worker.includes("if(!limiter)return json({error:\"Account deletion protection is temporarily unavailable.\"},503,origin)")],
-  ["account deletion fails closed when rate limiting throws", worker.includes("catch(e){console.error(\"Account deletion rate limit unavailable\",e);return json({error:\"Account deletion protection is temporarily unavailable.\"},503,origin);")],
+  ["account deletion fails closed when rate limiting throws", worker.includes("catch(e){console.error(\"Account deletion rate limit unavailable\");return json({error:\"Account deletion protection is temporarily unavailable.\"},503,origin);")],
   ["rate limiting occurs before any D1 cleanup", worker.indexOf('limiter.limit({key:"account-delete:"+user.id})') < worker.indexOf("env.USAGE_DB.batch(")],
   ["admin account protection", worker.includes("Transfer administrator access before deleting this account.")],
   ["D1 batch success validation", worker.includes("cleanupResults.some(result=>result?.success!==true)")],
