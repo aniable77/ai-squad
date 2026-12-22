@@ -267,6 +267,7 @@ try {
       available: window.COMBINZE_ANALYTICS_AVAILABLE === true,
       choice: localStorage.getItem("combinze_analytics_consent_v1"),
       bannerVisible: !document.getElementById("analyticsConsentBanner")?.hidden,
+      bannerText: document.getElementById("analyticsConsentDescription")?.textContent || "",
       config: window.__posthogMockState.config,
       optedIn: window.__posthogMockState.optedIn,
       initCalls: window.__posthogMockState.initCalls,
@@ -277,6 +278,8 @@ try {
     assert.equal(analyticsInitial.available, true, "The browser test must use the synthetic PostHog configuration.");
     assert.equal(analyticsInitial.choice, null, "A first visit must have no saved analytics choice.");
     assert.equal(analyticsInitial.bannerVisible, true, "The analytics choice must appear after the intro and onboarding overlays.");
+    assert.match(analyticsInitial.bannerText, /When you allow optional analytics, your browser loads the PostHog SDK from PostHog.s asset host/i,
+      "The optional analytics notice must disclose that the SDK asset is fetched only after consent.");
     assert.equal(analyticsInitial.initCalls, 0, "PostHog must not initialize before a visitor grants consent.");
     assert.equal(analyticsInitial.sdkLoaded, false, "The PostHog SDK must remain unloaded before a consent choice.");
     assert.equal(analyticsInitial.config, null, "No SDK configuration should exist before a consent choice.");
