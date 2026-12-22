@@ -711,7 +711,7 @@ Although the current frontend does not reference the Maker Worker and no invocat
 
 ### Scheduled cleanup inventory
 
-Read-only GET calls to the Cloudflare Worker Schedules API returned an empty schedule list for all 11 Workers listed above. No Cloudflare Cron Trigger was configured on those Workers at the time of inspection. This means the inspected Workers do not provide a scheduled D1 cleanup job; it does not rule out an external scheduler or manual cleanup process outside this Cloudflare account inventory.
+Read-only GET calls to the Cloudflare Worker Schedules API returned an empty schedule list for all 11 Workers listed above. No Cloudflare Cron Trigger was configured on those Workers at the time of inspection. Separate read-only catalog checks in both Supabase projects returned null for to_regclass('cron.job'), so neither project has the pg_cron job catalog installed. No scheduled cleanup job was found in the inspected Cloudflare Workers or Supabase databases. This does not rule out an external scheduler or manual cleanup process outside these connected environments.
 
 ### Operator follow-up
 
