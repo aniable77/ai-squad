@@ -30,7 +30,7 @@ const checks = [
   ["requires explicit Supabase publishable key from Worker environment", worker.includes("env.SUPABASE_PUBLISHABLE_KEY") && worker.includes("apikey:publishableKey")],
   ["pins production account deletion to the exact Combinze Supabase project", worker.includes('const COMBINZE_PRODUCTION_SUPABASE_URL="https://xijmhboevhtjqlirdsoc.supabase.co"') && worker.includes("supabaseUrl!==COMBINZE_PRODUCTION_SUPABASE_URL")],
   ["verified Supabase session", worker.includes('supabaseUrl+"/auth/v1/user"')],
-  ["session-bound fresh authentication requirement", worker.includes("now-authTime>300") && worker.includes("claims.amr") && worker.includes("claims.session_id") && worker.includes("RECENT_AUTH_METHODS.has(entry.method)") && worker.includes('const RECENT_AUTH_METHODS=new Set(["password","oauth","otp","totp","sso/saml","magiclink"]);') && !worker.includes("typeof user.last_sign_in_at") && !worker.includes("Number(claims.iat)")],
+  ["session-bound fresh authentication requirement", worker.includes("now-authTime>300") && worker.includes("claims.amr[0]") && worker.includes("claims.session_id") && worker.includes("RECENT_AUTH_METHODS.has(latestAmr.method)") && worker.includes('const RECENT_AUTH_METHODS=new Set(["password","oauth","otp","totp","sso/saml","magiclink"]);') && !worker.includes("claims.auth_time") && !worker.includes("typeof user.last_sign_in_at") && !worker.includes("Number(claims.iat)")],
   ["service-role secret guard", worker.includes("SUPABASE_SERVICE_ROLE_KEY")],
   ["production and staging Workers share the same explicit AMR allowlist", worker.match(/const RECENT_AUTH_METHODS=[^;]+;/)?.[0] === stagingWorker.match(/const RECENT_AUTH_METHODS=[^;]+;/)?.[0]],
   ["D1 cleanup binding guard", worker.includes('if(!env.USAGE_DB||typeof env.USAGE_DB.batch!=="function")return json({error:"Account deletion is temporarily unavailable."},503,origin)')],
@@ -86,7 +86,10 @@ const requiredWorkerTests = [
   "does not treat token_refresh or a recent JWT iat as fresh authentication",
   "accepts only explicitly approved interactive AMR methods",
   "accepts a recent session-scoped OAuth AMR timestamp when auth_time is omitted",
-  "rejects string-typed auth_time and AMR timestamps",
+  "rejects string-typed latest AMR timestamps even when auth_time is present",
+  "rejects a recent auth_time when the newest AMR method is recovery",
+  "rejects a recent auth_time when the newest AMR method is token_refresh",
+  "rejects an auth_time-only token without a recognized AMR method",
   "rejects recovery, signup, invitation, unknown, and maintenance AMR methods",
   "requires the verified user's matching session_id claim",
   "rejects a session token whose sub differs from the Supabase-verified user",
@@ -120,7 +123,10 @@ for (const testName of [
   "rejects recovery, signup, invitation, unknown, and maintenance AMR methods",
   "accepts the documented SAML AMR method",
   "stops before cleanup when Supabase rejects the bearer session",
-  "rejects string-typed auth_time and AMR timestamps"
+  "rejects string-typed latest AMR timestamps even when auth_time is present",
+  "rejects a recent auth_time when the newest AMR method is recovery",
+  "rejects a recent auth_time when the newest AMR method is token_refresh",
+  "rejects an auth_time-only token without a recognized AMR method"
 ]) {
   assert.ok(stagingWorkerTests.includes(testName), "Staging account-deletion regression test missing: " + testName);
 }
