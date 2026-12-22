@@ -699,13 +699,24 @@ A “no rows” result means the aggregate query returned no metric record for t
 - Static source inspection found raw exception-object logging in the Maker and specialist Workers. These are not covered by production-router PR #188.
 - No requests were observed for Maker or the individual specialist Workers in the seven-day metrics window. Historical callers are not ruled out. Do not claim these endpoints have been retired or inaccessible unless the operator separately disables or removes them.
 
+### Legacy Maker endpoint and specialist fan-out
+
+Read-only Worker Settings API checks report that the workers.dev subdomain is enabled for combinze-maker and each of the four specialist Workers. The specialist endpoints themselves check the X-Combinze-Internal header against their INTERNAL_TOKEN Worker secret. No secret value was retrieved.
+
+The Maker entry route is different: it accepts POST /chat when the Origin header matches the configured production host, checks Content-Type and a per-IP rate limiter, but does not require a signed-in user token or an inbound internal-token header. The Maker then forwards the supplied message and optional context to the four specialist Workers using X-Combinze-Internal and synthesizes their replies with its own Workers AI binding. An Origin allowlist is a browser CORS control, not authentication for non-browser clients, because an external HTTP client can supply an Origin header.
+
+The Maker and specialist Workers each have workers.dev subdomains enabled. Their invocation logs are enabled, persisted and sampled at 100%, with query-string redaction disabled and traces disabled. The top-level observability flag reports disabled while nested logs.enabled is true; retain both provider-returned values rather than describing observability as simply on or off. Static source review found raw exception-object logging in these Workers. None of these Workers uses the shared production D1 usage ledger or the current frontend's account/budget enforcement path.
+
+Although the current frontend does not reference the Maker Worker and no invocation metric row was returned for Maker or its four specialist endpoints in the checked 7-day window, this does not rule out historical external callers. The public workers.dev exposure remains present.
+
 ### Scheduled cleanup inventory
 
 Read-only GET calls to the Cloudflare Worker Schedules API returned an empty schedule list for all 11 Workers listed above. No Cloudflare Cron Trigger was configured on those Workers at the time of inspection. This means the inspected Workers do not provide a scheduled D1 cleanup job; it does not rule out an external scheduler or manual cleanup process outside this Cloudflare account inventory.
 
 ### Operator follow-up
 
-- [ ] Decide whether the legacy Maker and specialist Workers should remain deployed. If they remain, review the entry route's lack of user authentication, internal token controls, AI data path, persisted logs, and error-object logging.
+- [ ] Adult operator decides whether to disable the legacy Maker workers.dev endpoint, add real caller authentication, or retire the Maker/specialist Workers. Do not treat Origin validation as authentication.
+- [ ] If the legacy Workers remain deployed, review the entry route's lack of user authentication, internal token controls, AI data path, budget bypass, persisted logs, query-string redaction and raw exception-object logging.
 - [ ] Treat the active staging Worker request counts as staging traffic only; verify with the staging operator whether they came from acceptance tests, health checks or real test accounts.
 - [ ] Decide whether D1 tables need scheduled retention/deletion jobs or documented request-triggered cleanup behavior; no Cloudflare Cron triggers were found on these Workers.
 - [ ] Do not claim no data ever flowed through the legacy Maker/specialist endpoints based solely on the seven-day no-rows result.
