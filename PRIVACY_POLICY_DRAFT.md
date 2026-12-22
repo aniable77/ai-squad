@@ -198,3 +198,17 @@ This update changes the internal engineering record only. It does not publish a 
 Following the earlier review note about a third-party asset request before a visitor's choice, the current PR #186 code now places the consent check before script creation. It does not request the PostHog SDK asset or initialize the client while consent is pending, denied, or unavailable. The asset is requested only after a visitor explicitly allows optional analytics, or when the same browser origin already has a saved `granted` choice. The SDK still initializes with capture and persistence opted out by default before the explicit opt-in call.
 
 The local-preview browser test was revised to require zero PostHog asset, event, or feature-flag requests before the choice and no asset request after denial; it requires one asset request after opt-in. The static validator now requires the consent gate to precede script creation. These tests block real PostHog traffic and verify application behavior; they do not independently establish vendor-side retention once the asset is intentionally fetched after consent. This is an engineering change, not legal approval of the consent model or disclosure.
+
+
+### Exact-head verification for consent-gated SDK loading — 2026-12-22
+
+The deferred-asset implementation and its revised tests passed on PR #186 code commit `3beec06ba79dd933be80b48851930c4e1dfd2e82`:
+- Frontend validation: [run 50956916986](https://github.com/aniable77/ai-squad/actions/runs/50956916986) — success.
+- Isolated staging Pages artifact build: [run 50956917149](https://github.com/aniable77/ai-squad/actions/runs/50956917149) — success.
+- Local-preview Chromium browser smoke: [run 50956916963](https://github.com/aniable77/ai-squad/actions/runs/50956916963) — success.
+
+The local browser test verifies no PostHog SDK asset, event, or feature-flag request while consent is pending or denied, and one SDK asset request after explicit opt-in. The SDK still starts with capture/persistence opted out before its explicit opt-in. The suite uses a mocked client and blocks actual PostHog traffic; it does not verify live vendor event delivery or vendor-side request retention.
+
+A separate hosted staging browser acceptance run [50956899364](https://github.com/aniable77/ai-squad/actions/runs/50956899364) failed at OAuth initiation because the staging Supabase Auth project has Google disabled (`Unsupported provider: provider is not enabled`). That unrelated staging identity/configuration gate remains open. No production OAuth setting was changed.
+
+These results verify the draft branch code path only. Production `main` has not received the change, and no production deployment or release authorization occurred.
