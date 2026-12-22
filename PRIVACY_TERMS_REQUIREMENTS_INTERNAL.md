@@ -1051,7 +1051,7 @@ The full review and safe sequence are in [PR185_SOURCE_BRANCH_INTEGRATION_REVIEW
 | [#1](https://github.com/aniable77/ai-squad/pull/1) | Stripe billing scaffold | main | Open / draft | Mergeable | Billing tests #32 and Frontend validation #1230 — passed. |
 | [#185](https://github.com/aniable77/ai-squad/pull/185) | Guarded account deletion | polish/first-public-beta-ui | Open / draft | **Not mergeable** | No workflow run returned for current head `3548ffa565bd9e050a715bb7c527b872cc806bd5`. The shared logger validator exists in source/workflow but is not independently CI-verified on this head. |
 | [#186](https://github.com/aniable77/ai-squad/pull/186) | Consent-first beta UI | main | Open / draft | Mergeable | Frontend #1229, browser smoke #786 and staging artifact #161 — passed. |
-| [#187](https://github.com/aniable77/ai-squad/pull/187) | Gate 3 review documents | main | Open / draft | Mergeable | Frontend validation #1303 (run `50956165007`) — passed on current head `d08d722b6c01c22594c941b0bbc35abd0db582f6`. |
+| [#187](https://github.com/aniable77/ai-squad/pull/187) | Gate 3 review documents | main | Open / draft | Mergeable | Frontend validation #1305 (run `50956321223`) — passed on current head `251cf89a1e8cb508df0bdfe8a8db60a80e78ddfe`. |
 | [#188](https://github.com/aniable77/ai-squad/pull/188) | Production-router log redaction | main | Open / draft | Mergeable | Frontend validation #1254 — passed. |
 | [#189](https://github.com/aniable77/ai-squad/pull/189) | Remaining Worker redacted snapshots | main | Open / draft | Mergeable | Worker snapshot validation #1 and Frontend validation #1273 — passed. |
 
