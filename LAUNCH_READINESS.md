@@ -1904,8 +1904,12 @@ The mocked Chromium tests block actual PostHog traffic and validate client behav
 1. the production app still contains the older no-consent-gate client;
 2. the authorized app URL list is empty;
 3. the Internal / Test users cohort has zero members and product-specific filters remain off;
-4. GeoIP transformation state is unknown;
+4. The GeoIP transformation is enabled and can add location fields including city, region/subdivision, country, continent, postal code, latitude/longitude, accuracy radius, and timezone; its code also prints the derived location object to pipeline-function logs, whose retention/access still need verification;
 5. production build token/host configuration was not re-verified from secret values; and
 6. adult-operator and qualified privacy review of the audience/age approach, consent basis, provider terms, and complete retention/deletion wording remains outstanding.
 
 No PostHog settings, app URL allowlist, cohort membership, secrets, or production deployment were changed during this checkpoint. Release remains **NO-GO**.
+
+### GeoIP transformation/log confirmation — 2026-12-22
+
+A read-only PostHog pipeline inventory and function readback confirmed the project's GeoIP transformation is enabled. It may add city, subdivision, country, continent, postal-code, latitude/longitude, accuracy-radius, and timezone properties derived from the incoming IP. The transformation also prints the derived location object; log retention, visibility, and access are not verified. Raw IP anonymization remains enabled but does not disable this transformation. No PostHog setting was changed. Operator decision and qualified privacy review remain required.
