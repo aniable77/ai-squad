@@ -134,6 +134,9 @@ Do not create a product, price, customer, subscription, or payment configuration
 
 ## 10. Sign-off record
 
+**Reported operator review — 2026-12-22:** The project owner reports that the responsible operator reviewed and approved all materials sent to them, including this handoff. This is a user-reported status and has not been independently verified in this repository. The formal sign-off table below remains incomplete because the operator's name/role, actual review date, and any conditions have not been recorded. Qualified privacy/legal review is still separately required. This report does not authorize publication, deployment, or beta release.
+
+
 Complete only after reviewing the final text and exact production behavior.
 
 | Approval | Reviewer / role | Date | Outcome / conditions |
