@@ -2070,3 +2070,16 @@ PR #186 remains open, Draft, unmerged, and mergeable. Latest head: `fa0de4d1f2c8
 The browser-smoke harness was tightened to normalize optional trailing slashes for the mocked Squad Memory REST path and to include the actual request URL in any missed-route diagnostic. This is a test-harness change; no production application code or endpoint was altered to make the test pass. The prior run failed in the smoke assertion because the expected mock DELETE record was absent; the latest exact-head rerun passes.
 
 These checks establish source validation and isolated preview behavior only. They do not establish live Supabase account isolation, staging Google OAuth acceptance, production database remediation, qualified privacy/legal approval, or release authorization. **Gate 4 remains NO-GO / NOT AUTHORIZED.** No deployment, production migration, billing activation, or policy publication occurred.
+
+
+## Production username-signup beta-pause verification — 2026-12-22 22:10 UTC
+
+A fresh read-only Supabase Edge Function inventory/source readback compared the production and dedicated staging projects:
+
+- **Production** `username-signup`: ACTIVE, version 3. Its deployed `index.ts` contains input validation, rate limiting, and then calls `admin.auth.admin.createUser(...)`; it has no `USERNAME_SIGNUPS_ENABLED = false` beta-pause guard.
+- **Staging** `username-signup`: ACTIVE, version 6. Its deployed source contains `const USERNAME_SIGNUPS_ENABLED = false` and returns HTTP 403 before any Auth Admin create-user call.
+- PR #186 contains the reviewed pause-guard source. Existing-account username/password login uses the separate Auth password-grant flow and should remain available; this pause affects new username/password account creation only.
+
+**Production beta gate remains open:** the staging 403 test does not prove production is paused. The responsible adult/operator must authorize and coordinate the production Edge Function deployment through the normal change process, then verify the deployed function version/source, the expected 403 response using a controlled safe test that cannot create a user, and that existing-account login still works. No production signup request was sent in this verification, to avoid accidentally creating an account. No Edge Function deployment, production setting change, user creation, or other production mutation occurred.
+
+This item is separate from the production database privilege-remediation gate, staging Google OAuth/two-account acceptance, PostHog review, qualified Privacy/Terms review, and final release authorization. **Gate 4 remains NO-GO / NOT AUTHORIZED.**
