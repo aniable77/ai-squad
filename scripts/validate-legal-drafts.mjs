@@ -74,10 +74,12 @@ assert.ok(
   privacyNotice.includes("deferred-asset implementation") &&
     privacyNotice.includes("no PostHog SDK asset, event, or feature-flag request") &&
     privacyNotice.includes("historical snapshots"),
+    privacyNotice.includes("GeoIP enrichment may use the incoming IP before it is discarded"),
   "The Privacy Notice review record must describe the current consent-gated asset behavior"
 );
 assert.ok(
   reviewChecklist.includes("Post-grant provider request") &&
+    reviewChecklist.includes("GeoIP transformation state") &&
     !reviewChecklist.includes("pre-choice SDK asset request"),
   "The review checklist must not describe the previous pre-choice SDK request as current"
 );
@@ -95,3 +97,8 @@ for (const heading of [
 ]) {
   assert.ok(operatorHandoff.includes(heading), "Operator handoff is missing section: " + heading);
 }
+
+assert.ok(
+  operatorHandoff.includes("GeoIP enrichment") && operatorHandoff.includes("approximate location"),
+  "Operator handoff must capture the GeoIP location-processing decision"
+);
