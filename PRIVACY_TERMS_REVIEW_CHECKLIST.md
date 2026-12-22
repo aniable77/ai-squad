@@ -13,6 +13,7 @@ This checklist tracks engineering evidence and decisions that must be supplied b
 - The browser consent decision is stored per origin in local storage; it is not an account-wide or cross-device consent record. Staging does not receive the production PostHog credentials.
 - Account deletion remains a separate guarded prototype in PR #185, not a deployed user-facing service. Do not promise complete or immediate erasure.
 - The Cloudflare D1 usage ledger separately stores signed-in quota rows keyed by Supabase Auth user ID and guest quota rows keyed by a SHA-256 digest of source IP; feedback rows store Auth user ID, category, rating, message, and timestamp. Daily aggregates and 5xx endpoint/status error rows are also stored in D1. The reviewed Router has no scheduled D1 retention cleanup or per-user D1 deletion route; retention and rights handling remain open.
+- The production Agent Router has Workers Observability, persistent invocation logs, and 100% head sampling enabled; query-string redaction is enabled, traces and Logpush disabled. Cloudflare docs state a maximum Workers Logs retention of 7 days, but effective plan/account retention needs verification. Production D1 reports backend version `production`, running region `ENAM`, and jurisdiction unset; Cloudflare documents automatic Time Travel windows of 7 days (Free) or 30 days (Paid), and this account's applicable window is unknown.
 - Billing remains inactive. PR #1 is a recurring-subscription scaffold with a default-off switch; there is no approved payment offer, live checkout, or production payment acceptance.
 
 ## Required operator and legal decisions
@@ -42,6 +43,8 @@ This checklist tracks engineering evidence and decisions that must be supplied b
 - [ ] Verify that denial, no choice, withdrawal, storage failure, and sign-out remain fail-closed.
 - [ ] Verify each provider's deployed configuration, data region, retention, access, deletion path, and current terms; do not rely only on source-code assumptions.
 - [ ] Inspect production Cloudflare D1 table contents and backup settings; implement and test documented retention cleanup for quota, feedback, and error rows, plus verified per-user deletion of account-linked D1 records where required.
+- [ ] Confirm the effective Worker Logs retention and access roles, review which exception fields are emitted, and confirm whether other log datasets or exports exist.
+- [ ] Confirm the D1 Time Travel plan window and document how that recovery history affects deletion/retention wording.
 - [ ] Verify account export/deletion and support processes with disposable non-production accounts before describing them as available.
 - [ ] Verify the billing-disabled state in the deployed Worker and checkout UI before stating no payment is collected.
 - [ ] Confirm the public Pages artifact contains only approved public assets. The draft documents and this checklist must remain excluded until a separately authorized publication change.
