@@ -67,6 +67,13 @@ The latest production Supabase security issue readback returned one warning: lea
 
 The operator's production decision is separate from the app code review: approve or reject the controlled production function update, identify the exact target project, require a backup/rollback plan, and post-deploy verify the pause response while confirming existing-account login still works. Staging source inspection is not production proof.
 
+### B3. Legacy Workers, deployed logging, and backup readiness
+
+- [ ] For the legacy Maker and four specialist Workers, choose one disposition: **keep and secure**, **retire only after dependency verification**, or **temporarily restrict under a documented plan**. The current main frontend does not reference them, but a short metrics window does not prove there are no external/older clients. If retained, review end-user authentication, durable rate limiting, budgets and controlled source/deployment management. Do not disable routes or rotate shared secrets based only on absent recent metrics.
+- [ ] Review the account-wide Worker exception-log redaction evidence and approve any staged rollout by exact Worker/version. PR #188 is the production-router source proposal; PR #189 contains eight review-only snapshots; PR #192 carries static-only logging in its beta/account-deletion source. None of these PRs has changed a deployed Worker. Confirm each live Worker source/version before approving a deployment.
+- [ ] Approve an independent backup and restore design before any production database migration or account-deletion release: destination, encryption/access controls, cadence, retention, RPO/RTO, low-traffic export window, and an isolated restore drill. The connected Supabase organization is Free; no independent off-site database export was verified. Cloudflare R2 is not enabled and no Workflow is configured. D1 exports can temporarily interrupt query service. Provider Time Travel is not the same as an independent backup.
+- [ ] Confirm whether the first beta can proceed without account deletion. The current PR #192 is draft; its tests are synthetic/mocked. The newest staging Worker source has not been deployed to staging and real hosted Google OAuth deletion acceptance has not passed. If deletion is required at beta, defer release until those items and cross-service retention/reconciliation decisions are closed.
+
 ### C. PostHog / analytics
 
 - [ ] Decide whether optional analytics is needed for the beta. If no, keep it disabled. If yes, approve the consent-first approach only after qualified review.
