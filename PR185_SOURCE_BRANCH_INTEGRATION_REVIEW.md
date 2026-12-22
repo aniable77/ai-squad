@@ -67,6 +67,30 @@ The branch source now requires a non-empty signed AMR array, examines only `amr[
 
 This correction is prepared in PR #185 source only. The latest connected workflow query returned no Actions run for the inspected PR head, so the updated tests/validator are not CI-verified. The staging Worker currently deployed still runs the previously tested policy; this new parser has not been deployed or hosted-acceptance-tested.
 
-## 6. Current disposition
+## 7. Refreshed integration PR #192 — current preferred review path
+
+A fresh branch, `integration/account-deletion-beta-final-2026-12-22`, was created from the latest beta tip after additional beta commits made the first integration attempt lag the base. This branch ports the account-deletion feature without copying the old full `index.html` or browser-smoke file; only the targeted Settings block and synthetic deletion test block were applied to the latest beta versions.
+
+Current pull request: [PR #192 — Integrate guarded account deletion into current consent-first beta](https://github.com/aniable77/ai-squad/pull/192).
+
+At PR creation and immediate compare:
+- PR #192 is open and draft.
+- GitHub reports it mergeable.
+- The branch compares **14 commits ahead and 0 behind** `polish/first-public-beta-ui`.
+- It includes the latest beta consent-first UI, account-deletion route and Settings action, newest-AMR-only freshness rule, production and staging regression suites, static log validator for both Workers, separate production operation-ledger migration and staging-only D1 schema.
+- Its Frontend validation and Chromium browser smoke are running on its own head. Results must be checked before declaring the PR fully validated.
+
+The earlier attempt [PR #190](https://github.com/aniable77/ai-squad/pull/190) is closed and unmerged as superseded; it is not the active review path. The intervening [PR #191](https://github.com/aniable77/ai-squad/pull/191) is also an earlier integration attempt whose head passed Frontend #1342 and Chromium #810, but it lagged the moving beta base. Neither was merged.
+
+**PR #185 remains open/draft and untouched** as the historical source proposal. Do not merge or retarget PR #185, #190 or #191. Review PR #192's exact current diff and CI instead.
+
+### Remaining approval boundaries
+
+- PR #192 is still a draft, not production authorization.
+- No production migration was applied, no Worker route deployed, no Supabase service-role secret/binding configured, and no valid staged account deletion was performed.
+- The staging Worker source contains the AMR-only correction and static log redaction, but the deployed staging Worker has not been updated with these changes.
+- Google OAuth hosted deletion acceptance remains outstanding.
+- Review the existing shared `CHAT_LIMITER` policy, the current policy that blocks all admin accounts from self-deletion, the D1 operation-ledger reconciliation/retention design, independent backup/restore evidence and production rollback plan.
+## 8. Historical PR #185 disposition
 
 **PR #185 remains draft and not mergeable.** Do not merge, retarget, auto-merge, or deploy it in its present state. The branch comparison and final integration need to be reviewed before a new draft PR is considered ready. No production account, Supabase project, D1 database, secret, Worker setting, route or Pages deployment was changed by this inspection.
