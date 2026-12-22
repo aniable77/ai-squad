@@ -792,3 +792,35 @@ This is not a substitute for Section 26's separate critical security gate. Compl
 **Do not infer authorization from this checklist, a general agreement to help, a passing CI run, or approval of an unrelated decision.** No production database mutation, provider setting change, merge or deployment is authorized by filling in this template alone; use the project's explicit release/change process.
 
 **Current state:** All outcomes above are intentionally left **Pending**. This section records no approval and does not change Gate 3's **NOT READY FOR PUBLICATION** disposition.
+
+## 28. Additional live Worker exception-log audit
+
+**Checked:** 2026-12-21 local date, using read-only Cloudflare Worker script-content API reads. These are deployed script snapshots, not repository source files. The inspection enumerated `console.error` call sites and identified calls that pass the caught exception object as an additional argument.
+
+| Deployed Worker | `console.error` call sites observed | Calls passing a caught exception object | Finding |
+|---|---:|---:|---|
+| `combinze-maker` | 2 | 2 | Both rate-limiter and Maker failure handlers pass the caught exception object. |
+| `combinze-builder` | 1 | 1 | Agent inference handler passes the caught exception object. |
+| `combinze-creator` | 1 | 1 | Agent inference handler passes the caught exception object. |
+| `combinze-thinker` | 1 | 1 | Agent inference handler passes the caught exception object. |
+| `combinze-researcher` | 1 | 1 | Agent inference handler passes the caught exception object. |
+| `combinze-account-deletion-staging` | 15 | 12 | Multiple auth, D1, lock/reconciliation, and request-body failure paths pass caught exception objects. Other call sites emit static operational messages without an exception argument. |
+| **Total** | **21** | **18** | **Across six deployed Workers.** |
+
+### Interpretation and scope
+
+- Raw exception objects may contain provider or request implementation details. Use static operation-specific messages and only explicitly approved, non-content metadata; do not pass caught exception objects, request objects, headers, prompts, user content, or response bodies to logs.
+- This audit confirms the earlier coverage caveat: draft PR #188 changes the repository's production-router `worker.js` and validates that file only. It does not modify the deployed Maker, four specialist Workers, or staging-only account-deletion Worker.
+- The Cloudflare reads above did not change any Worker source, bindings, observability settings, routes, secrets, D1 data, or deployments.
+- These deployed Worker sources were retrieved from Cloudflare. They were not found as corresponding checked-in source files in the reviewed repository paths, so do not present a repository-only patch as ready to deploy to them. Establish a source-of-truth and reviewable deployment path before changing those live Workers.
+- The Maker and specialist Workers remain a separate operator security decision in Section 26. The account-deletion Worker is staging-only and must remain isolated from production. Its exception-log redaction can be prepared separately without calling its account-deletion route.
+
+### Follow-up
+
+- [ ] Decide the source-of-truth and version-control path for the legacy Maker and specialist Worker scripts before any code change.
+- [ ] Prepare and review exception-log redaction for those scripts in a non-production, version-controlled change; verify their deployed version matches the reviewed source before any release.
+- [ ] Prepare a separate staging-only redaction change for `combinze-account-deletion-staging`; run its existing acceptance tests using only disposable staging accounts.
+- [ ] Extend validation so each maintained Worker entry file is checked for static log messages and allowlisted metadata only.
+- [ ] Re-check deployed script versions and logging behavior after any separately authorized deployment. Do not claim the uncovered Workers are fixed based on PR #188 passing CI.
+
+**Gate 3 implication:** D6 remains pending. PR #188 is useful but partial; the 18 exception-object logging call sites above remain outside its source coverage until separately remediated and verified.
