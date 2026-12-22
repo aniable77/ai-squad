@@ -286,3 +286,25 @@ This is a derived default-format address, not a verified current canonical hostn
 - [ ] Keep combinze-staging.pages.dev and the staging Worker endpoints out of the public production-host disclosure unless the audience needs them.
 
 **Scope:** Read-only hosting/deployment inventory. No DNS records, GitHub Pages settings, Cloudflare Pages settings, PostHog allowlist values, repository deployment workflows, or live deployments were changed.
+
+
+## 13. Public Pages artifact contents and future policy publication path
+
+**Checked:** repository main at commit 2a26e4f0e3b2f80a3589a30d12a65d621609b134. The main-branch GitHub Pages workflow runs scripts/stage-pages.mjs before uploading the static artifact.
+
+The build script defines an explicit allowlist of nine public files: index.html, admin.html, status.html, support.html, sw.js, manifest.webmanifest, icon.svg, robots.txt, and sitemap.xml. It clears and rebuilds the dist directory from only those listed files. No dedicated Privacy Policy or Terms of Service page is in the current allowlist.
+
+Therefore:
+- The current production Pages artifact does not publish the internal checklist from PR #187.
+- A public Privacy Policy or Terms page will not become live merely by adding a source file to the repository; the approved page must be added to the build allowlist and linked from the product.
+- No public legal page should be created, linked, or deployed until the responsible adult/operator and qualified legal reviewer approve the final content.
+
+### Future release acceptance steps — not yet authorized
+
+- [ ] Create separate public Privacy Policy and Terms pages only after approval of their complete content.
+- [ ] Add the approved pages to the explicit PUBLIC_FILES allowlist in scripts/stage-pages.mjs.
+- [ ] Add visible, accessible links from the main product UI and other appropriate public entry points.
+- [ ] Build and inspect the exact Pages artifact, verify the policy pages and links in staging, then run the authorized production release.
+- [ ] Verify the final live URLs and effective dates after deployment.
+
+**Scope:** Read-only repository/workflow inspection. No public pages, build scripts, footer links, deployments, or policy text were changed.
