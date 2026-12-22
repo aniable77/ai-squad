@@ -472,3 +472,14 @@ Raw client IP anonymization/discard is enabled. The current project API response
 5. Have the responsible adult/operator and qualified privacy reviewer approve the audience/age approach, consent/disclosure basis, vendor/subprocessor terms, and complete retention/deletion wording.
 
 **Gate status:** the latest project settings have materially improved data minimization, and the beta consent-first code/CI is prepared. The production app is still the legacy no-consent-gate client, the app URL allowlist is empty, the internal/test cohort has zero members, and the GeoIP transformation state is unknown. Gate 1 is therefore **not closed for production release**. No PostHog setting, cohort, production code, or deployment was changed by this readback.
+
+## Exact-head PostHog Gate 1 verification — 2026-12-22
+
+The current PR #186 head is `e4588809e5242e104a2092840ee7d4f02dee76ac`. After the latest internal inventory and launch-readiness updates, the exact PR head passed:
+- Frontend validation: [run 50986159344](https://github.com/aniable77/ai-squad/actions/runs/50986159344) — success.
+- Staging Pages artifact build: [run 50986159321](https://github.com/aniable77/ai-squad/actions/runs/50986159321) — success.
+- Browser smoke: [run 50986159327](https://github.com/aniable77/ai-squad/actions/runs/50986159327) — success.
+
+The staging artifact is build validation only and was not deployed. The browser suite uses mocked PostHog behavior and blocks live vendor traffic. These runs validate the draft source and publication guards; they do not demonstrate production deployment, real event delivery, vendor retention/deletion, or legal sufficiency.
+
+No PostHog project setting, authorized app URL, cohort membership, GitHub secret/variable, production Pages/Worker deployment, or user data was changed during this checkpoint.
