@@ -416,3 +416,32 @@ The Cloudflare account still lists a deployed Worker named ai-squad-backend with
 - [ ] Keep the exact distinction between client-to-router API transmission, Supabase cloud sync, D1 operational records and provider-side AI inference in the public data-flow description.
 
 **Scope:** Read-only source and configuration inspection. No chat requests, attachment contents, user records, D1 rows, provider settings, DNS, Worker deployments or production Pages deployments were changed.
+
+## 17. Cloudflare Workers AI content handling commitments and application-log caveat
+
+**Documentation checked:** current Cloudflare Workers AI Data Usage documentation, https://developers.cloudflare.com/workers-ai/platform/data-usage/.
+
+Cloudflare states that for standard Workers AI inference requests that do not invoke a stateful feature, it processes Customer Content only as long as needed to provide the service and does not retain inputs or outputs after they are no longer needed to process the request and deliver the response, subject to the exceptions in its documentation and applicable agreements. Cloudflare also states that it does not use Workers AI Customer Content to train AI models and does not make that content available to other Cloudflare customers.
+
+Cloudflare defines Customer Content to include inputs such as text prompts, images and audio, as well as outputs such as generated text and images. The documented exceptions include cases where content is stored through a stateful feature, written to application logs, or sent to another provider/service with its own terms.
+
+### Applicability to the inspected Combinze router
+
+The deployed combinze-agent-router source calls the Workers AI binding directly with standard inference requests for chat and image generation. The inspected source did not show AI Gateway, a batch inference feature, or a separate third-party model provider in this request path. It uses the model identifiers recorded in Section 16.
+
+The router source does not explicitly write the chat message, conversation context, image prompt or attachment payload into its own D1 usage-ledger statements, and no direct console logging of those request-body fields was found. However, multiple catch blocks call console.error with exception objects, including around AI inference and image-generation failures. The source does not prove whether any exception object can contain echoed request content or provider response details. Because the Worker has persisted invocation logs enabled, do not make an unconditional statement that no Customer Content can appear in application logs until the operator reviews the relevant error/log behavior.
+
+### Policy drafting boundary
+
+- It is supportable to say that Combinze routes chat prompts, context, supported attachments and image-generation prompts through its Cloudflare Worker to Cloudflare Workers AI, subject to the exact production deployment matching the inspected source.
+- Cloudflare's current Workers AI documentation states no model training on Customer Content and no retention beyond processing for standard inference, subject to its listed exceptions and applicable agreements.
+- It is not yet supportable to promise that no user content ever appears in Worker console logs or in any other Combinze storage. The router logs caught exception objects, and provider/account-specific terms and log evidence have not been reviewed.
+- The responsible adult/operator and qualified legal reviewer must review Cloudflare's applicable agreement, Privacy Policy, Workers AI Data Usage documentation and the actual console-error behavior before approving public wording.
+
+### Operator follow-up
+
+- [ ] Inspect a suitably redacted sample of router error logs or ask Cloudflare to confirm whether caught exception metadata can contain prompt, attachment or response content. Do not export or paste user content into this engineering checklist.
+- [ ] Confirm the applicable Cloudflare Self-Serve or Enterprise agreement and whether any additional account-level processing terms apply.
+- [ ] Keep the Workers AI no-training/standard-inference commitment distinct from Combinze's own D1, Supabase, PostHog and Worker-log retention practices.
+
+**Scope:** Provider documentation search and static deployed-source review only. No prompt, attachment or response content was queried; no logs, user records, provider settings or deployments were changed.
