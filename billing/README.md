@@ -143,8 +143,8 @@ For any US or EU customer charging, the operator must consider Stripe Tax. Do no
 ## Billing scaffold latest CI closeout — 2026-12-22
 
 The current billing branch head was validated by:
-- Stripe billing scaffold tests: [run 50931527861](https://github.com/aniable77/ai-squad/actions/runs/50931527861) — success.
-- Frontend validation on the same head: [run 50931528069](https://github.com/aniable77/ai-squad/actions/runs/50931528069) — success.
+- Stripe billing scaffold tests on latest PR head `7f8434e5b4024050864a79414e93e0d193f7d84e`: [run 50931746508](https://github.com/aniable77/ai-squad/actions/runs/50931746508) — success (**10 tests passed, 0 failed**).
+- Frontend validation on the same head: [run 50931746516](https://github.com/aniable77/ai-squad/actions/runs/50931746516) — success.
 
 These are syntax/mocked tests, not a Stripe sandbox acceptance. The test suite verifies the default-off routes, configuration failures, HTTPS URL restrictions, auth bearer verification, restricted-key guard, signed-webhook handling, and the static migration/RLS clauses. It does not verify a real Checkout Session, webhook delivery, replay/idempotency, customer mapping, lifecycle transitions, or paid feature entitlement.
 
