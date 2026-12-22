@@ -77,12 +77,18 @@ The GeoIP transformation for project 772685 is **enabled**. Its function may att
 
 No PostHog transformation or project setting was changed by this readback.
 
-### Additional PostHog pipeline log verification — 2026-12-22
+### GeoIP function v1 source-log risk — remediation and residual review (2026-12-22)
 
-- [ ] Confirm pipeline-function log retention, access roles, export, and deletion behavior separately from event retention.
-- [ ] Review the enabled GeoIP function's source: its success path prints the derived location object, and its lookup-failure path prints the incoming event IP. Raw-IP discard on stored events does not erase these possible log entries.
-- [ ] Decide whether GeoIP enrichment is necessary. If retained, remove the location-object and IP-value print statements, then verify the deployed function and the resulting logs. If not necessary, decide whether to disable the transformation.
-- [ ] Confirm that the final Privacy Notice accurately describes approximate location fields and the additional pipeline-log processing surface, if it remains enabled.
+The source-level print risk in function version 1 has been resolved in active function version 2. Readback confirms the live function remains enabled, its active source contains zero `print(...)` calls, and its location-field assignments remain. A synthetic-only invocation confirmed those fields are still produced without source-level IP/location debug messages.
+
+- [x] Remove source-level prints of the incoming IP and derived location object.
+- [x] Read back active function version 2 and confirm zero source-level print calls.
+- [x] Run a synthetic-only invocation to confirm location enrichment remains functional.
+- [ ] Confirm platform-generated pipeline execution-log retention, access roles, export, and deletion separately from source-level prints.
+- [ ] Decide whether GeoIP enrichment itself is needed for beta; if not, obtain operator approval to disable it.
+- [ ] Obtain adult-operator and qualified privacy review of the location fields and final disclosure.
+
+The old v1 source could print a derived location object or incoming IP; that is not the current active function source. No individual live log entries were opened.
 
 ### GeoIP function v2 — follow-up verification (2026-12-22)
 
