@@ -280,6 +280,8 @@ try {
     assert.equal(analyticsInitial.bannerVisible, true, "The analytics choice must appear after the intro and onboarding overlays.");
     assert.match(analyticsInitial.bannerText, /When you allow optional analytics, your browser loads the PostHog SDK from PostHog's asset host/i,
       "The optional analytics notice must disclose that the SDK asset is fetched only after consent.");
+    assert.match(analyticsInitial.bannerText, /page visits, page-exit activity, and a small set of feature-use counts/i,
+      "The optional analytics notice must disclose consented page-exit tracking.");
     assert.match(analyticsInitial.bannerText, /PostHog receives your IP address with these requests/i,
       "The optional analytics notice must disclose IP processing after consent.");
     assert.match(analyticsInitial.bannerText, /discard the raw client IP before storing events/i,
