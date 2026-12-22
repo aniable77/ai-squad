@@ -308,3 +308,29 @@ Therefore:
 - [ ] Verify the final live URLs and effective dates after deployment.
 
 **Scope:** Read-only repository/workflow inspection. No public pages, build scripts, footer links, deployments, or policy text were changed.
+
+
+## 14. Live PostHog health-check warnings
+
+**Checked:** 2026-12-21 local date. The connected PostHog health summary reports two unsnoozed, active, non-dismissed issues. Both have warning severity; the summary reports no critical issues.
+
+### Authorized URLs warning
+
+- PostHog reports no Authorized URLs configured.
+- The issue has remained active since 2026-11-27.
+- PostHog-authored remediation confirms this is the project's app_urls setting and that the setting is a toolbar redirect/security boundary. It is not the SDK analytics-consent control.
+- PostHog explicitly warns not to populate it unattended from pageview host data. Anyone with the public project token could send spoofed pageview events with arbitrary host values; an observed host is not proof that Combinze owns it.
+- Action remains with the adult operator: confirm ownership of the actual production and any intended staging domains, then decide which ones to authorize. No setting was changed.
+
+### Reverse proxy warning
+
+- PostHog reports that no reverse proxy is detected. The issue has remained active since 2026-12-18.
+- PostHog describes this as a potential tracking-accuracy concern because ad blockers may affect direct ingestion. It is a warning, not a critical issue, and does not by itself prove events are missing.
+- A reverse proxy would change the path through which analytics data is transmitted and require a verified owned domain, code/configuration changes, testing and deployment. Treat it as a separate operator decision, not an automatic privacy/legal gate.
+- No proxy was created, no DNS or Worker route was changed, and no SDK host setting was changed.
+
+### Gate interpretation
+
+These two health warnings do not change the finding that the consent-first implementation remains in an unmerged draft PR and is not the production consent gate. The Authorized URLs warning is domain-authorization hygiene; the reverse-proxy warning is an analytics delivery/reliability consideration. Neither is evidence of a critical PostHog incident.
+
+**Scope:** Read-only health-check inspection. No PostHog issues were dismissed or snoozed, and no provider or code settings were changed.
