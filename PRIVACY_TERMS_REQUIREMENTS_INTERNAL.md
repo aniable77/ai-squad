@@ -188,7 +188,7 @@ Interpretation for policy drafting: record the 12-month configured default and p
 
 The additional `combinze-agent-router` architecture inspection confirms the `USAGE_DB` D1 binding to `combinze-usage-ledger`. This is distinct from `ai-squad-backend`, whose architecture inspection showed only the Workers AI resource binding. Use the exact Worker names when describing the live architecture; do not call both components one Worker or imply both share identical bindings.
 
-Cloudflare's Workers Logs documentation states that the maximum log retention period is 7 days: https://developers.cloudflare.com/workers/observability/logs/workers-logs/. This platform limit is relevant to the inspected Worker configuration, but the exact account plan and any export destinations must still be checked by the operator. For `ai-squad-backend`, the API specifically reported persisted invocation logs, 100% head sampling and query-string redaction disabled. The router architecture card confirmed logs enabled but did not return those detailed values for the router; do not extend the detailed settings to it.
+Cloudflare's Workers Logs documentation states that the maximum log retention period is 7 days: https://developers.cloudflare.com/workers/observability/logs/workers-logs/. This platform limit is relevant to the inspected Worker configuration, but the exact account plan and any export destinations must still be checked by the operator. Read-only Worker Settings API checks report that both `ai-squad-backend` and `combinze-agent-router` have invocation logs enabled, persistence enabled, 100% head sampling, traces disabled, and Logpush disabled. Their query-string settings differ: `ai-squad-backend` has redaction disabled, while `combinze-agent-router` has redaction enabled. Do not collapse these into one shared setting.
 
 ### Supabase plan metadata
 
@@ -243,7 +243,7 @@ Supabase's [Platform Audit Logs documentation](https://supabase.com/docs/guides/
 **Checked:** 2026-12-21 local date. Read-only Cloudflare architecture inspections; these are staging resources and must not be described as production traffic paths.
 
 - **combinze-chat-staging:** Cloudflare architecture reports a D1 binding named **USAGE_DB** to **combinze-chat-staging**, plus Workers AI and chat/image rate-limit bindings. Worker logs are disabled and traces are disabled.
-- **combinze-account-deletion-staging:** Cloudflare architecture reports a D1 binding named **USAGE_DB** to **combinze-account-deletion-staging**. Worker logs are enabled and traces are disabled. The architecture response did not provide detailed log persistence or sampling values, so those remain unverified.
+- **combinze-account-deletion-staging:** Cloudflare architecture reports a D1 binding named **USAGE_DB** to **combinze-account-deletion-staging**. Worker Settings API reports invocation logs enabled, persistence enabled, 100% head sampling, traces disabled, Logpush disabled, and query-string redaction disabled. This is staging, not a production Worker.
 - Both staging Workers expose workers.dev hostnames. Their presence does not establish that they receive production user traffic.
 - The production usage-ledger binding remains the separate **combinze-agent-router → USAGE_DB → combinze-usage-ledger** relationship recorded in Section 9.
 
