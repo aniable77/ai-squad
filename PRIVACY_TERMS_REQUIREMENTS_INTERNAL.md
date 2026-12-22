@@ -143,7 +143,7 @@ The API response does not state the applicable log expiration/retention period. 
 
 ### Deployment/configuration reconciliation item
 
-The live `ai-squad-backend` architecture inspection reported a Workers AI binding but no D1 binding on that Worker. A separate read-only inspection of `combinze-agent-router` confirms a live D1 resource binding named `USAGE_DB` to `combinze-usage-ledger`, plus chat/image rate-limit bindings. This resolves the broad question of whether any deployed backend Worker is connected to the usage-ledger D1: `combinze-agent-router` is. A subsequent read-only fetch of that deployed Worker source confirms direct SQL use of five ledger tables: `usage_daily`, `budget_settings`, `account_daily_messages`, `feedback_submissions`, and `analytics_errors`. The table-level mapping is documented in Section 15. This source inspection does not generalize to the separate staging Workers or prove their production use. The D1 API reports `jurisdiction: null` for `combinze-usage-ledger` (no explicit jurisdiction value returned), while both staging D1 databases report `jurisdiction: us`. Do not infer precise data residency from a null jurisdiction field.
+The live `ai-squad-backend` architecture inspection reported a Workers AI binding but no D1 binding on that Worker. The current main-branch frontend source does not reference the ai-squad-backend workers.dev host. Instead, it points its chat, image, usage and feedback API calls to `combinze-agent-router`; a read-only inspection confirms that Worker has a live D1 resource binding named `USAGE_DB` to `combinze-usage-ledger`, as well as Workers AI and chat/image rate-limit bindings. A source fetch of the deployed router confirms direct SQL use of five ledger tables: `usage_daily`, `budget_settings`, `account_daily_messages`, `feedback_submissions`, and `analytics_errors`. The table-level mapping is documented in Section 15. This does not prove that ai-squad-backend receives zero traffic from other callers, or generalize to the separate staging Workers. The D1 API reports `jurisdiction: null` for `combinze-usage-ledger` (no explicit jurisdiction value returned), while both staging D1 databases report `jurisdiction: us`. Do not infer precise data residency from a null jurisdiction field.
 
 ### Still outstanding
 
@@ -188,7 +188,7 @@ Interpretation for policy drafting: record the 12-month configured default and p
 
 The additional `combinze-agent-router` architecture inspection confirms the `USAGE_DB` D1 binding to `combinze-usage-ledger`. This is distinct from `ai-squad-backend`, whose architecture inspection showed only the Workers AI resource binding. Use the exact Worker names when describing the live architecture; do not call both components one Worker or imply both share identical bindings.
 
-Cloudflare's Workers Logs documentation states that the maximum log retention period is 7 days: https://developers.cloudflare.com/workers/observability/logs/workers-logs/. This platform limit is relevant to the inspected Worker configuration, but the exact account plan and any export destinations must still be checked by the operator. Read-only Worker Settings API checks report that both `ai-squad-backend` and `combinze-agent-router` have invocation logs enabled, persistence enabled, 100% head sampling, traces disabled, and Logpush disabled. Their query-string settings differ: `ai-squad-backend` has redaction disabled, while `combinze-agent-router` has redaction enabled. Do not collapse these into one shared setting.
+Cloudflare's Workers Logs documentation states a maximum log retention period of 7 days: https://developers.cloudflare.com/workers/observability/logs/workers-logs/. Read-only Worker Settings API checks report that both `ai-squad-backend` and `combinze-agent-router` have invocation logs enabled, persistence enabled, 100% head sampling, traces disabled, and Logpush disabled. Their query-string settings differ: `ai-squad-backend` has redaction disabled, while `combinze-agent-router` has redaction enabled. The current main-branch frontend source points chat/image/usage/feedback requests at `combinze-agent-router`, not `ai-squad-backend`; treat the latter as a separate deployed Worker whose other callers, if any, are not established by this frontend-source check. Do not collapse the two Workers into one shared setting.
 
 ### Supabase plan metadata
 
@@ -198,7 +198,7 @@ The connected Supabase organization metadata reports the Free plan. The project 
 
 - [ ] Confirm the PostHog event deletion schedule and effective behavior with the provider before describing deletion timing.
 - [ ] Adult operator verifies which domains Combinze owns and decides which to add to PostHog Authorized URLs for toolbar access. This is a toolbar/security boundary, not the analytics-consent control; do not update it until domain ownership is confirmed.
-- [ ] Confirm deployed data-flow ownership between `combinze-agent-router`, `ai-squad-backend` and the usage ledger at route/source level.
+- [x] Trace the current main-branch frontend API paths to `combinze-agent-router` and confirm that `ai-squad-backend` is not named as a browser API endpoint in that source (Section 16).
 - [ ] Verify Supabase production backup and Auth-log retention in the dashboard or provider confirmation.
 - [ ] Confirm Cloudflare account plan, log export destinations and applicable retention/metadata-location settings.
 - [ ] Have the responsible adult/operator and qualified legal reviewer approve any public wording derived from these findings.
@@ -270,17 +270,17 @@ The current main branch points to commit 2a26e4f0e3b2f80a3589a30d12a65d621609b13
 
 The connected Cloudflare account Pages project inventory returned **combinze-staging** with hostname **combinze-staging.pages.dev**, production branch **staging**. No production Pages project was listed in that Cloudflare account. Therefore, do not describe Cloudflare Pages as the production hosting service based on the current account inventory.
 
-### Expected GitHub Pages URL versus verified canonical URL
+### Repository-declared canonical URL; live Pages settings not independently exposed
 
-GitHub's [official Pages deployment documentation](https://docs.github.com/en/get-started/start-your-journey/deploying-your-website-automatically) states that a GitHub.com project site uses the format YOUR-USERNAME.github.io/REPOSITORY. Based on the repository owner and name, the expected default address if no custom domain is configured is:
+The main-branch index.html explicitly declares `https://aniable77.github.io/ai-squad/` in its canonical link and Open Graph URL, and sitemap.xml lists the same URL. The deployed combinze-agent-router source also allows the browser Origin `https://aniable77.github.io`. These independent repository/deployed-source values agree on the intended production origin and canonical path:
 
 **https://aniable77.github.io/ai-squad/**
 
-This is a derived default-format address, not a verified current canonical hostname. The connected read-only GitHub interface did not expose the repository Pages settings/custom-domain configuration, so a custom domain and the final HTTPS/canonical redirect behavior remain unverified. Do not add the derived default URL to the live PostHog allowlist or describe it as the confirmed public domain until the adult operator checks the repository Settings → Pages screen and opens the live site.
+This is now the repository-declared canonical URL and intended browser origin, rather than merely a URL inferred from the GitHub Pages naming convention. However, the connected read-only GitHub interface did not expose the repository Pages custom-domain setting and a direct fetch of the live Pages URL was unavailable during this pass. A custom domain or live redirect configuration therefore remains unverified. Do not add domains to PostHog Authorized URLs until the adult operator confirms which domains Combinze owns. If a custom domain is attached, its browser Origin would not match the currently inspected router CORS allowlist without a separately reviewed Worker change.
 
 ### Operator follow-up
 
-- [ ] Adult operator confirms the actual published GitHub Pages URL, any custom domain, and HTTPS status from repository Pages settings.
+- [ ] Adult operator confirms whether GitHub Pages has a custom domain or redirects that differ from the repository-declared canonical URL, and verifies the live HTTPS page.
 - [ ] Confirm the deployed production site matches the latest intended public artifact.
 - [ ] Only after confirmation, decide which owned production/staging domains belong in PostHog Authorized URLs for toolbar access and verify toolbar behavior. Do not treat this setting as restricting SDK event collection.
 - [ ] Keep combinze-staging.pages.dev and the staging Worker endpoints out of the public production-host disclosure unless the audience needs them.
@@ -358,8 +358,53 @@ These two health warnings do not change the finding that the consent-first imple
 
 ### Operator follow-up
 
-- [ ] Confirm the retention/deletion schedule for feedback submissions, usage records, budget configuration and analytics error metadata, including D1 Time Travel/backup behavior.
+- [ ] Confirm the exact account-level D1 Time Travel maximum and deletion behavior for each database; the production usage-ledger bookmark check establishes a working restore point at least 20 days back, but not the maximum retention period or the account's subscription tier.
 - [ ] Confirm whether staging Workers use synthetic-only data before any real user information is processed there.
 - [ ] Do not state that feedback text is immediately deleted or that D1 backups are absent/present until the operator verifies the applicable provider configuration.
 
 **Scope:** Read-only deployed-source inspection. No D1 queries, database rows, logs, credentials, secrets, Worker settings, deployments or user records were changed or returned in this source mapping.
+
+## 16. Production frontend-to-Worker request path traced from source
+
+**Checked:** repository main source and deployed Worker source on 2026-12-21. This is a static code/configuration trace, not request-volume evidence.
+
+### Current browser API destination
+
+The current main-branch index.html defines the following API base destinations:
+
+- Chat API: https://combinze-agent-router.reedyjhaddon.workers.dev/chat
+- Image API: https://combinze-agent-router.reedyjhaddon.workers.dev/image
+
+The same frontend derives the related usage and feedback endpoints from the chat URL by replacing the /chat path with /usage and /feedback. The current index.html does not contain the ai-squad-backend workers.dev hostname. Therefore the current repository-declared production browser client is configured to use combinze-agent-router for its chat, image, usage and feedback requests. This does not prove there are no other clients or callers using ai-squad-backend.
+
+### Browser origin and CORS
+
+The deployed combinze-agent-router source has a strict allowed-origin set containing https://aniable77.github.io. This matches the canonical origin declared in the main-branch index.html and sitemap.xml. If the adult operator later attaches a different custom domain, the current CORS configuration may reject browser calls from that origin; any change must be reviewed and tested with the hosting/domain change rather than assumed to work.
+
+### Chat and attachment data sent to Workers AI
+
+The current frontend submits chat requests containing the selected specialist, message text, conversation context, attachment metadata and payloads, thinking-mode flag and daily request identifier. The deployed router source limits context to the most recent 5,000 characters and message text to 6,000 characters. It accepts up to four attachments per message and handles image payloads, PDF file data and text-file content. The router constructs the user message content and forwards it to its Cloudflare Workers AI binding.
+
+The deployed router source selects:
+- Normal chat: @cf/google/gemma-4-26b-a4b-it
+- Thinking mode: @cf/qwen/qwen3.8-27b
+- Image generation: @cf/black-forest-labs/flux-1-schnell
+
+This means user messages, conversation context and supported attachment content are sent through the Combinze Worker to Cloudflare Workers AI for inference. The policy must explain that AI-processing path accurately and should not imply that content stays only in the browser or Supabase. Provider-side retention/training behavior still requires review of the applicable Cloudflare terms and plan.
+
+### What the usage ledger does not contain
+
+The D1 table mapping in Section 15 shows usage counters, request/account identifiers, budget settings, feedback messages and limited error metadata. The deployed router SQL does not insert chat message bodies, conversation context, attachment payloads or generated image contents into the five usage-ledger tables. This does not rule out provider-side processing or other storage/logging paths outside these specific D1 statements.
+
+### Separate ai-squad-backend Worker
+
+The Cloudflare account still lists a deployed Worker named ai-squad-backend with a Workers AI binding and no D1 binding in its inspected architecture. Its logging configuration is recorded in Section 9. The current main-branch frontend does not reference its workers.dev host, so do not describe it as the current browser client endpoint. Do not claim it receives no traffic: other clients, scripts or callers were not ruled out.
+
+### Operator follow-up
+
+- [ ] Confirm the actual live GitHub Pages artifact still matches the reviewed main-branch index.html and sitemap.xml.
+- [ ] Review Cloudflare Workers AI data-processing, retention and training terms for the actual account plan and selected models.
+- [ ] Confirm whether any other clients or services call ai-squad-backend and whether its logging/query-string behavior is relevant to real user information.
+- [ ] Keep the exact distinction between client-to-router API transmission, Supabase cloud sync, D1 operational records and provider-side AI inference in the public data-flow description.
+
+**Scope:** Read-only source and configuration inspection. No chat requests, attachment contents, user records, D1 rows, provider settings, DNS, Worker deployments or production Pages deployments were changed.
