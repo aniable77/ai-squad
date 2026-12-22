@@ -29,8 +29,9 @@ Any proposed production database privilege remediation must have its own specifi
 - **Gate 3 internal checklist and decision record:** [PR #187](https://github.com/aniable77/ai-squad/pull/187)
 - **Consent-first beta UI implementation (draft; not deployed):** [PR #186](https://github.com/aniable77/ai-squad/pull/186)
 - **Production-router exception-log redaction (draft; not deployed):** [PR #188](https://github.com/aniable77/ai-squad/pull/188)
+- **Other Worker redaction snapshots (review-only; not deployed):** [PR #189](https://github.com/aniable77/ai-squad/pull/189)
 
-All three PRs are draft and unmerged at the time this brief was prepared. No production settings, database privileges, Worker deployments, or public policy pages are changed by this brief.
+All four PRs #186–#189 are open, draft and unmerged at the time this brief was prepared. No production settings, database privileges, Worker deployments, or public policy pages are changed by this brief.
 
 ## How to record decisions
 
