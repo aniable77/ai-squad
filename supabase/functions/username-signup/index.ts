@@ -4,13 +4,16 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 // project-scoped so the staging endpoint never needs to permit the production app.
 const functionProjectUrl = Deno.env.get("SUPABASE_URL") || "";
 const isStagingProject = functionProjectUrl === "https://dkpxnlfzmpbszodjfljl.supabase.co";
+const isProductionProject = functionProjectUrl === "https://xijmhboevhtjqlirdsoc.supabase.co";
 const allowedOrigins = isStagingProject
   ? [
       "http://127.0.0.1:4173",
       "https://combinze-staging.pages.dev",
       "https://a4636c34.combinze-staging.pages.dev"
     ]
-  : ["https://aniable77.github.io"];
+  : isProductionProject
+    ? ["https://aniable77.github.io"]
+    : [];
 
 const USERNAME_SIGNUPS_ENABLED = false;
 
