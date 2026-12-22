@@ -107,11 +107,11 @@ A new defensive review of draft PR #185 found that its previous freshness parser
 
 ## Latest verified PR and CI status — 2026-12-22
 
-- [PR #187](https://github.com/aniable77/ai-squad/pull/187) remains open/draft, mergeable, and its current head `251cf89a1e8cb508df0bdfe8a8db60a80e78ddfe` passed Frontend validation run #1305 (`50956321223`).
-- [PR #186](https://github.com/aniable77/ai-squad/pull/186) is open/draft and mergeable; its latest recorded Frontend, Chromium browser smoke and staging artifact workflows passed.
-- [PR #188](https://github.com/aniable77/ai-squad/pull/188) is open/draft and mergeable; its Frontend validation passed.
+- [PR #187](https://github.com/aniable77/ai-squad/pull/187) is open/draft and mergeable. Its current head `9099f954c9ace45fdea4da3cd63847f61e66f034` passed Frontend validation run #1307 ([run 50956398209](https://github.com/aniable77/ai-squad/actions/runs/50956398209)).
+- [PR #186](https://github.com/aniable77/ai-squad/pull/186) is open/draft and mergeable; its latest recorded Frontend, Chromium browser smoke and staging artifact workflows passed. It remains unmerged/undeployed.
+- [PR #188](https://github.com/aniable77/ai-squad/pull/188) is open/draft and mergeable; its recorded Frontend validation passed.
 - [PR #189](https://github.com/aniable77/ai-squad/pull/189) is open/draft and mergeable; both Worker snapshot validation and Frontend validation passed.
-- [PR #185](https://github.com/aniable77/ai-squad/pull/185) remains open/draft and **not mergeable**. No Actions run was returned for its current head `3548ffa565bd9e050a715bb7c527b872cc806bd5`; its new Worker logger validator is not independently CI-verified on that head. Its branch is heavily diverged from both the current beta target and main. Do not retarget/merge blindly; see `PR185_SOURCE_BRANCH_INTEGRATION_REVIEW.md`.
+- [PR #185](https://github.com/aniable77/ai-squad/pull/185) remains open/draft and **not mergeable**. No Actions run was returned for its current head `3548ffa565bd9e050a715bb7c527b872cc806bd5`; its newest- AMR-only freshness tests and Worker logger validator are not independently CI-verified on that head. Its branch is heavily diverged from both the current beta target and main. Do not retarget/merge blindly; see `PR185_SOURCE_BRANCH_INTEGRATION_REVIEW.md`.
 - [PR #1](https://github.com/aniable77/ai-squad/pull/1) remains open/draft. Its scaffold CI is green but billing model, lifecycle and production activation remain undecided/incomplete.
 
 All PRs are draft and unmerged. No production system was changed during this status refresh.
