@@ -1944,19 +1944,45 @@ function saveSquadMemory(text,agent){if(squadMemoryClearLock)return false;const 
 let squadMemorySyncTask=null;
 let squadMemoryLoadTask=null;
 let squadMemoryClearLock=false;
+let squadMemoryMutationLock=false;
+let squadMemorySyncAgain=false;
 let squadMemoryRevision=0;
 let squadMemoryMutationTasks=new Set();
 function trackSquadMemoryMutation(promise){const task=Promise.resolve(promise);squadMemoryMutationTasks.add(task);task.then(()=>squadMemoryMutationTasks.delete(task),()=>squadMemoryMutationTasks.delete(task));return task;}
+function releaseSquadMemoryMutation(){
+ squadMemoryMutationLock=false;
+ if(squadMemorySyncAgain&&!squadMemoryClearLock){
+  squadMemorySyncAgain=false;
+  setTimeout(()=>{void syncSquadMemoryToCloud();},0);
+ }
+}
+async function beginSquadMemoryMutation(scope,revision){
+ while(squadMemoryMutationLock){
+  if(squadMemoryClearLock||accountStorageId!==scope||squadMemoryRevision!==revision)throw new Error("Your account or memory list changed. Reopen Squad memory and retry.");
+  await new Promise(resolve=>setTimeout(resolve,10));
+ }
+ if(squadMemoryClearLock||accountStorageId!==scope||squadMemoryRevision!==revision)throw new Error("Saved memories are being cleared or your account changed. Please retry.");
+ squadMemoryMutationLock=true;
+ try{
+  if(squadMemoryLoadTask)await squadMemoryLoadTask;
+  if(squadMemorySyncTask)await squadMemorySyncTask;
+  if(squadMemoryClearLock||accountStorageId!==scope||squadMemoryRevision!==revision)throw new Error("Your account or memory list changed. Reopen Squad memory and retry.");
+ }catch(error){
+  releaseSquadMemoryMutation();
+  throw error;
+ }
+}
 async function syncSquadMemoryToCloud(){
  const scope=accountStorageId;
  if(scope==="guest"||localStorage.getItem("combinze_guest_mode")==="1"||squadMemoryClearLock)return;
- if(squadMemorySyncTask){await squadMemorySyncTask;return;}
+ if(squadMemoryMutationLock){squadMemorySyncAgain=true;return;}
+ if(squadMemorySyncTask){squadMemorySyncAgain=true;await squadMemorySyncTask;return;}
  const task=(async()=>{
   try{
    const {data}=await authClient.auth.getSession(),user=data.session?.user,token=data.session?.access_token;
-   if(!user||user.id!==scope||accountStorageId!==scope||squadMemoryClearLock||!token)return;
+   if(!user||user.id!==scope||accountStorageId!==scope||squadMemoryClearLock||squadMemoryMutationLock||!token)return;
    for(const item of loadSquadMemory()){
-    if(accountStorageId!==scope||squadMemoryClearLock)return;
+    if(accountStorageId!==scope||squadMemoryClearLock||squadMemoryMutationLock)return;
     if(!item.id||!/^[0-9a-f-]{36}$/i.test(item.id)){
      item.id=crypto.randomUUID();
      writeSquadMemory(loadSquadMemory().map(x=>x.text===item.text?item:x));
@@ -1964,16 +1990,23 @@ async function syncSquadMemoryToCloud(){
     const rec={id:item.id,user_id:user.id,content:item.text,source:"user-approved",updated_at:new Date(item.at||Date.now()).toISOString()};
     const r=await fetch(SUPABASE_URL+"/rest/v1/squad_memories?on_conflict=id",{method:"POST",headers:{...cloudHeaders(token),Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(rec)});
     if(!r.ok)throw new Error("Memory sync failed ("+r.status+")");
+    if(accountStorageId!==scope||squadMemoryClearLock||squadMemoryMutationLock)return;
    }
   }catch(e){console.warn("Squad memory sync paused",e);}
  })();
  squadMemorySyncTask=task;
- try{await task;}finally{if(squadMemorySyncTask===task)squadMemorySyncTask=null;}
+ try{await task;}finally{
+  if(squadMemorySyncTask===task)squadMemorySyncTask=null;
+  if(squadMemorySyncAgain&&!squadMemoryMutationLock&&!squadMemoryClearLock){
+   squadMemorySyncAgain=false;
+   setTimeout(()=>{void syncSquadMemoryToCloud();},0);
+  }
+ }
 }
 async function syncSquadMemory(){
  const scope=accountStorageId;
  const revision=squadMemoryRevision;
- if(scope==="guest"||localStorage.getItem("combinze_guest_mode")==="1"||squadMemoryClearLock)return;
+ if(scope==="guest"||localStorage.getItem("combinze_guest_mode")==="1"||squadMemoryClearLock||squadMemoryMutationLock)return;
  if(squadMemoryLoadTask){await squadMemoryLoadTask;return;}
  const task=(async()=>{
   try{
@@ -1988,7 +2021,7 @@ async function syncSquadMemory(){
     if(accountStorageId===scope&&!squadMemoryClearLock&&revision===squadMemoryRevision)localStorage.setItem(key,"1");
     return;
    }
-   if(accountStorageId!==scope||squadMemoryClearLock||revision!==squadMemoryRevision)return;
+   if(accountStorageId!==scope||squadMemoryClearLock||squadMemoryMutationLock||revision!==squadMemoryRevision)return;
    writeSquadMemory(remote.map(x=>({id:x.id,text:x.content,agent:"squad",at:Date.parse(x.updated_at||x.created_at)||Date.now()})));
   }catch(e){console.warn("Squad memory load paused",e);}
  })();
@@ -2000,6 +2033,7 @@ async function clearAllSquadMemory(){
  if(squadMemoryClearLock)throw new Error("Squad memory cleanup is already in progress.");
  squadMemoryRevision+=1;
  squadMemoryClearLock=true;
+ squadMemorySyncAgain=false;
  try{
   if(squadMemoryLoadTask)await squadMemoryLoadTask;
   if(squadMemorySyncTask)await squadMemorySyncTask;
@@ -2015,25 +2049,29 @@ async function clearAllSquadMemory(){
   }
   localStorage.removeItem("combinze_squad_memory_"+scope);
   localStorage.removeItem("combinze_squad_memory_migrated_"+scope);
- }finally{squadMemoryClearLock=false;}
+ }finally{squadMemorySyncAgain=false;squadMemoryClearLock=false;}
 }
 async function updateCloudSquadMemory(id,content,scope=accountStorageId){
  if(scope==="guest")return;
  const revision=squadMemoryRevision;
- if(squadMemoryClearLock)throw new Error("Saved memories are being cleared. Please wait.");
- const {data,error}=await authClient.auth.getSession(),session=data?.session;
- if(error||!session?.access_token||session.user?.id!==scope||accountStorageId!==scope||squadMemoryClearLock||revision!==squadMemoryRevision)throw new Error("Your sign-in session changed or memory cleanup started. Refresh your session and retry.");
- const r=await trackSquadMemoryMutation(fetch(SUPABASE_URL+"/rest/v1/squad_memories?id=eq."+encodeURIComponent(id)+"&user_id=eq."+encodeURIComponent(scope),{method:"PATCH",headers:{...cloudHeaders(session.access_token),Prefer:"return=minimal"},body:JSON.stringify({content,source:"edited",updated_at:new Date().toISOString()})}));
- if(!r.ok)throw new Error("Memory update failed ("+r.status+")");
+ await beginSquadMemoryMutation(scope,revision);
+ try{
+  const {data,error}=await authClient.auth.getSession(),session=data?.session;
+  if(error||!session?.access_token||session.user?.id!==scope||accountStorageId!==scope||squadMemoryClearLock||revision!==squadMemoryRevision)throw new Error("Your sign-in session changed or memory cleanup started. Refresh your session and retry.");
+  const r=await trackSquadMemoryMutation(fetch(SUPABASE_URL+"/rest/v1/squad_memories?id=eq."+encodeURIComponent(id)+"&user_id=eq."+encodeURIComponent(scope),{method:"PATCH",headers:{...cloudHeaders(session.access_token),Prefer:"return=minimal"},body:JSON.stringify({content,source:"edited",updated_at:new Date().toISOString()})}));
+  if(!r.ok)throw new Error("Memory update failed ("+r.status+")");
+ }finally{releaseSquadMemoryMutation();}
 }
 async function deleteCloudSquadMemory(id,scope=accountStorageId){
  if(scope==="guest")return;
  const revision=squadMemoryRevision;
- if(squadMemoryClearLock)throw new Error("Saved memories are being cleared. Please wait.");
- const {data,error}=await authClient.auth.getSession(),session=data?.session;
- if(error||!session?.access_token||session.user?.id!==scope||accountStorageId!==scope||squadMemoryClearLock||revision!==squadMemoryRevision)throw new Error("Your sign-in session changed or memory cleanup started. Refresh your session and retry.");
- const r=await trackSquadMemoryMutation(fetch(SUPABASE_URL+"/rest/v1/squad_memories?id=eq."+encodeURIComponent(id)+"&user_id=eq."+encodeURIComponent(scope),{method:"DELETE",headers:cloudHeaders(session.access_token)}));
- if(!r.ok)throw new Error("Memory delete failed ("+r.status+")");
+ await beginSquadMemoryMutation(scope,revision);
+ try{
+  const {data,error}=await authClient.auth.getSession(),session=data?.session;
+  if(error||!session?.access_token||session.user?.id!==scope||accountStorageId!==scope||squadMemoryClearLock||revision!==squadMemoryRevision)throw new Error("Your sign-in session changed or memory cleanup started. Refresh your session and retry.");
+  const r=await trackSquadMemoryMutation(fetch(SUPABASE_URL+"/rest/v1/squad_memories?id=eq."+encodeURIComponent(id)+"&user_id=eq."+encodeURIComponent(scope),{method:"DELETE",headers:cloudHeaders(session.access_token)}));
+  if(!r.ok)throw new Error("Memory delete failed ("+r.status+")");
+ }finally{releaseSquadMemoryMutation();}
 }
 function suggestSquadMemory(text){if(!squadMemoryEnabled())return null;const v=String(text||"").trim();if(v.length<12||v.length>500||/password|passcode|credit card|bank account|social security|medical|diagnos|medication|my address|phone number|email is|i live at|my location/i.test(v))return null;return /\b(?:i prefer|i like|i love|i usually|i always|i want you to|please always|my favorite is|my favourite is|i'm interested in)\b/i.test(v)?v:null}
 function renderMemorySuggestion(text){const v=suggestSquadMemory(text);if(!v)return;const card=document.createElement("div");card.className="feature-note";card.style.cssText="margin:10px;padding:12px;border:1px solid #6656a4;border-radius:12px";const label=document.createElement("strong");label.textContent="🧠 Save this preference to Squad memory?";const preview=document.createElement("p");preview.textContent=v;const save=document.createElement("button");save.type="button";save.textContent="Save memory";save.addEventListener("click",()=>{saveSquadMemory(v,"user-approved");card.textContent="Saved. Manage it anytime in Settings → Squad memory."});const no=document.createElement("button");no.type="button";no.textContent="Not now";no.addEventListener("click",()=>card.remove());card.append(label,preview,save,no);messagesEl.appendChild(card);scrollBottom()}
