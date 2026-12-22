@@ -441,6 +441,17 @@ test("subscription migration explicitly limits table grants", () => {
   assert.match(customerMapping, /grant execute on function public\.register_stripe_customer\(uuid, text\) to service_role/i);
   assert.match(customerMapping, /Stripe Customer ownership mapping does not match this event/i);
   assert.match(customerMapping, /Subscription ownership cannot be reassigned/i);
+  const reconciliationPath = fileURLToPath(
+    new URL("../supabase/migrations/202612220004_stripe_webhook_reconciliation.sql", import.meta.url)
+  );
+  const reconciliation = readFileSync(reconciliationPath, "utf8");
+  assert.match(reconciliation, /stripe_snapshot_retrieved_at timestamptz/i);
+  assert.match(reconciliation, /reconciled_at timestamptz/i);
+  assert.match(reconciliation, /list_pending_stripe_subscription_reconciliations/i);
+  assert.match(reconciliation, /reconcile_stripe_subscription_snapshot/i);
+  assert.match(reconciliation, /Stripe Customer ownership mapping does not match this snapshot/i);
+  assert.match(reconciliation, /older_snapshot_ignored/i);
+  assert.match(reconciliation, /grant execute on function public\.reconcile_stripe_subscription_snapshot/i);
 });
 
 
