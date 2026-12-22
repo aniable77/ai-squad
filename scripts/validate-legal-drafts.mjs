@@ -50,7 +50,10 @@ for (const file of requiredDrafts) {
   );
 }
 
-for (const file of ["index.html", "admin.html", "status.html", "support.html"]) {
+const publicHtmlFiles = [...allowlist[1].matchAll(/"([^"]+\\.html)"/g)].map((match) => match[1]);
+assert.ok(publicHtmlFiles.length > 0, "The Pages allowlist must contain at least one public HTML entry point");
+
+for (const file of publicHtmlFiles) {
   const source = readFileSync(resolve(file), "utf8");
   for (const draft of requiredDrafts) {
     assert.ok(
