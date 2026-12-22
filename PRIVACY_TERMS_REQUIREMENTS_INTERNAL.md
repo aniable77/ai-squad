@@ -752,7 +752,7 @@ Read-only GET calls to the Cloudflare Worker Schedules API returned an empty sch
 | Blocking security review | Decide whether to disable, authenticate or retire the legacy Maker and specialist Workers. | Responsible adult/operator; inspect the separate Worker entry point and its caller/authentication, budget and log controls. The Maker workers.dev endpoint remains enabled and its /chat route does not require a signed-in user token; no invocation metric rows appeared in the checked seven-day window, which does not prove historical non-use. | Keep the legacy route decision open; do not change or represent it as retired without authorized verification. |
 | Blocking review | Review account-wide Worker exception-log redaction and branch integration before merge/deploy. | Responsible adult/operator; review PR #188 for the main-based production-router patch, PR #189 for eight other review-only snapshots, and PR #185's beta-branch router source where the deletion route adds 11 more exception-log arguments. Reconcile the overlapping worker.js changes and confirm the new PR #185 validator's CI result. | No deployed Worker logging change is made by these draft branches. |
 | Blocking review | Confirm the PostHog Authorized URLs domain and triage the reverse-proxy warning. | Responsible adult/operator; confirm the exact owned production domain before configuring Authorized URLs; investigate proxy topology separately. app_urls is a toolbar authorization boundary, not an analytics consent control. | Do not add a guessed domain or claim the warning is resolved. |
-| Operational decision | Establish an off-platform backup and restore-test plan for production data. | Responsible adult/operator; Supabase Free plan has no automatic daily database backups in the reviewed documentation; no maintained off-platform export was verified. D1 Time Travel is not a substitute for an independent backup. | Record the chosen backup plan and test evidence before relying on restoration claims. |
+| Operational decision | Approve an independent backup destination, cadence, retention, RPO/RTO and restore-test plan. | Responsible adult/operator; review BACKUP_AND_RESTORE_REVIEW_DESIGN.md. The connected Supabase org is Free; no R2 bucket or Workflow is configured, no off-platform export was verified, and D1 exports can temporarily interrupt database queries. Select the destination and test target before any export or resource creation. | D8 remains pending until an approved off-site copy and a successful isolated restore drill are evidenced. Do not claim independent backups or full recovery. |
 | Publication approval | Review the completed Privacy Policy and Terms against actual service behavior and applicable jurisdictions. | Responsible adult/operator and qualified legal reviewer; dated approval of the final public text. | Public publication remains blocked until approval and a verified production release. |
 
 ### Separate critical security gate — production database permissions
@@ -784,7 +784,7 @@ Gate 3 remains **NOT READY FOR PUBLICATION**. The checklist and decision registe
 | D5 | Legacy Maker/specialist Worker disposition: secure, disable or retire | Pending | | | |
 | D6 | Review of PRs #188/#189 Worker redaction, PR #185 deletion-route logging redaction, and overlapping worker.js branch integration | Pending | | | |
 | D7 | Owned PostHog Authorized URLs domain and reverse-proxy warning follow-up | Pending | | | |
-| D8 | Off-platform backup plan and restore-test evidence | Pending | | | |
+| D8 | Independent backup destination, cadence/retention, RPO/RTO and restore-test evidence | Pending | | | |
 | D9 | Final Privacy Policy and Terms review/publication approval by the responsible operator and qualified legal reviewer | Pending | | | |
 
 ### Separate production database security authorization
@@ -940,3 +940,29 @@ The branch adds the static validator `scripts/validate-worker-error-logging.mjs`
 Reference: [PostHog event retention](https://posthog.com/docs/data/events-retention).
 
 **No PostHog project settings, retention configuration, collected events or user records were changed by this check.** D2 remains pending for the full provider inventory; this recheck only narrows the PostHog event-retention unknown.
+
+
+## 32. Independent backup and restore plan — current connected account evidence
+
+**Checked:** 2026-12-21 local / 2026-12-22 UTC. This section summarizes the detailed design in [BACKUP_AND_RESTORE_REVIEW_DESIGN.md](BACKUP_AND_RESTORE_REVIEW_DESIGN.md). All live account checks were read-only.
+
+### Connected provider configuration
+
+- Supabase organization Combinze (ID cujwrwzuhkyushsrsomn) reports plan Free.
+- Production Combinze Supabase project xijmhboevhtjqlirdsoc and staging project dkpxnlfzmpbszodjfljl both report ACTIVE_HEALTHY. PostgreSQL versions are 17.12.0.002 and 17.12.0.010 respectively.
+- Cloudflare account lists three D1 databases, each on storage version production: production combinze-usage-ledger (65,536-byte file-size value), staging combinze-account-deletion-staging (73,728), and staging combinze-chat-staging (81,920).
+- Cloudflare R2 bucket listing returned HTTP 403: R2 must be enabled through the Dashboard. No Workflows were listed. Prior account inventory found no Cloudflare Worker Cron schedules and no Supabase pg_cron job.
+- The account's Workers Free/Paid tier was not confirmed. D1's 7-day Free or 30-day Paid Time Travel retention must not be presented as a verified Combinze entitlement. A historical production bookmark older than 20 days is consistent with the Paid window, but does not prove a full 30-day window.
+
+### Provider documentation and implications
+
+- Supabase's current backup documentation says Pro, Team and Enterprise projects receive automatic daily database backups, while Free projects should regularly export with the CLI and maintain off-site backups. Database backup snapshots do not include Storage object bytes. [Supabase Database Backups](https://supabase.com/docs/guides/platform/backups).
+- The current Supabase CLI v3 db dump documentation says managed auth/storage and extension schemas are excluded; the default dump is schema-only and does not include data or custom roles. Data/role export must be explicit. Restore target default privileges may broaden access; recheck table, function and sequence grants as well as RLS. [Supabase CLI db dump](https://supabase.com/docs/reference/cli/supabase-db-dump).
+- Cloudflare D1 Time Travel is built-in recovery, not an independent off-account copy. It supports 7 days on Workers Free and 30 days on Workers Paid for production-storage D1 databases, and restore overwrites the database in place. [D1 Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/).
+- Cloudflare's D1 export process can make the database unavailable to serve queries while the export is in progress and must be continually polled. Plan an approved low-traffic window and export one DB at a time. [D1 Import and Export](https://developers.cloudflare.com/d1/best-practices/import-export-data/).
+
+### Outstanding D8 evidence
+
+No Supabase database dump, D1 export, off-site upload, scheduled backup, restore, or restore drill was performed. R2 was not enabled and no Workflow or destination was created. D8 remains Pending until the operator selects an independent destination, approves access/encryption/retention and export windows, sets RPO/RTO, and records a successful restore to an isolated target. The details and acceptance checklist are in BACKUP_AND_RESTORE_REVIEW_DESIGN.md.
+
+**Privacy boundary:** a backup can retain personal data after live application deletion. Final policy wording must describe the actual retention and deletion process only after backups are implemented and verified; do not promise immediate erasure from historical backup copies.
