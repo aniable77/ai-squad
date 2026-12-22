@@ -12,7 +12,7 @@ Prepared 2026-12-22 from the current GitHub PR heads and documented read-only en
 | Guarded account deletion integration | [PR #192](https://github.com/aniable77/ai-squad/pull/192) | Draft; exact-head frontend and browser workflows passed on `47845de2fa6829cf8414dd7bffd3560a85349017`. | Not production-ready or deployed. Staging-only and synthetic tests do not prove the complete live user lifecycle. |
 | Privacy & Terms review package | [PR #195](https://github.com/aniable77/ai-squad/pull/195) | Draft; latest head `80cb963d6f38d85aa09d56443122fec38eacec35` passed frontend/legal-artifact validation (run `51187362103`), including the handoff formatting and current GeoIP v2 wording corrections. | Internal drafts only. Required operator facts and qualified privacy/legal review remain incomplete. |
 | Billing scaffold | [PR #193](https://github.com/aniable77/ai-squad/pull/193) | Draft; exact-head billing and frontend workflows passed on `a071d605cd1605a0d8050bbcfd27e6af52f12f32`; targeted disposable-PostgreSQL tests passed. | No live Stripe sandbox acceptance, production migration, payment object, or entitlement lifecycle. Billing is not required for the free-first beta and should remain off. |
-| Launch-gate record | [PR #196](https://github.com/aniable77/ai-squad/pull/196) | Draft; exact-head frontend validation passed on the original documentation commit and on prior packet head `b81f554a523de1ac9c8c513b8284cce855574dec` (run `51187277484`). The final validation-status sync is a later documentation-only commit and is awaiting its own CI result. | Documentation only; no production action was performed. |
+| Launch-gate record and operator packet | [PR #196](https://github.com/aniable77/ai-squad/pull/196) | Draft; current head `8bbac8d55d2e1fe8c968c994520579e73739e845` passed Frontend validation (run `51187500725`). | Documentation only; no production action was performed. |
 
 All listed PRs are drafts. Passing CI means only that the checked source and isolated tests passed; it is not approval to merge, deploy, publish policies, change production data, or accept payments.
 
@@ -34,6 +34,39 @@ Record each item explicitly. “Yes” to one item does not imply “yes” to a
 - [ ] Confirm the production Worker logging remediation and the other Worker snapshot reviews have been checked against each deployed Worker/version. Repository snapshots alone do not change deployed Workers.
 - [ ] Confirm who owns the staging OAuth setup and provide an operator-owned staging Google OAuth client plus two controlled disposable test identities. Staging Google OAuth is currently disabled; the real two-account, cross-device, and two-user RLS acceptance tests cannot be completed without this setup.
 
+### B1. Exact production-versus-staging database verification (read-only, 2026-12-22)
+
+This is the latest direct metadata readback from the connected production and staging Supabase databases. It did not change either database.
+
+| Object | Production client-role privileges | Staging client-role privileges |
+|---|---|---|
+| `conversations` and `projects` | `authenticated` has row CRUD **plus** TRUNCATE, REFERENCES, TRIGGER, and PostgreSQL 17 MAINTAIN. `anon` has no direct grants. | `authenticated` has SELECT/INSERT/UPDATE/DELETE only; no TRUNCATE, REFERENCES, TRIGGER or MAINTAIN. `anon` has none. |
+| `squad_memories` | Both `anon` and `authenticated` have SELECT/INSERT/UPDATE/DELETE **plus** TRUNCATE, REFERENCES, TRIGGER, and MAINTAIN. RLS does not constrain these non-row-level powers. | `authenticated` has row CRUD only; `anon` has no direct grants; no client role has TRUNCATE, REFERENCES, TRIGGER or MAINTAIN. |
+| `admin_members` | `authenticated` SELECT only; `anon` none. | Same. |
+| `app_control` | `anon` SELECT; `authenticated` SELECT/UPDATE; both roles also currently have MAINTAIN. | Only the intended SELECT/UPDATE grants; no client MAINTAIN. |
+| `username_signup_attempts` | No direct table grants to `anon` or `authenticated`. However, both roles have USAGE/SELECT/UPDATE on `username_signup_attempts_id_seq`. | The table and sequence are absent from this staging schema. |
+
+All six production application tables have RLS enabled; that does not remove object privileges such as TRUNCATE, MAINTAIN, REFERENCES, or TRIGGER. Production's current migration history does not contain the four proposed hardening migrations; staging's migration history does. Production also still has broad default privileges for future `postgres`-owned public tables, sequences and functions. Staging's `postgres` defaults have been hardened. The managed `supabase_admin` defaults remain broad and cannot be altered by project migrations; do not attempt to impersonate or change that managed role. The detailed review reports no current application relations owned by `supabase_admin`; treat its defaults as a future-object ownership concern.
+
+The four prepared migrations are:
+1. `20261221203113_harden_public_table_privileges.sql`
+2. `20261221214126_harden_public_sequence_privileges.sql`
+3. `20261221225716_harden_public_function_privileges.sql`
+4. `20261221225818_revoke_global_public_function_execute.sql`
+
+They are on draft [PR #186](https://github.com/aniable77/ai-squad/pull/186) and have passed staging privilege checks. They remove broad client grants and restore only application-required grants. Their staging success does **not** authorize applying them to production. Before any production execution, the operator/database owner must approve the exact project and migration sequence, confirm a recoverable backup and rollback plan, use a controlled change window, then verify effective privileges and app behavior.
+
+The latest production Supabase security issue readback returned one warning: leaked-password protection is disabled. This is separate from the table-privilege migrations and was not changed by them. The current plan has a limitation; do not upgrade or enable a paid feature without the account holder's explicit decision.
+
+### B2. Production username-signup pause status (read-only, 2026-12-22)
+
+- Production `username-signup` is ACTIVE at version 3 and its live source has **no** beta-pause guard; it can proceed to Auth user creation after request validation.
+- Staging `username-signup` is ACTIVE at version 6 and its live source has `USERNAME_SIGNUPS_ENABLED = false`, returning HTTP 403 before account creation.
+- The same pause guard is proposed in draft PR #186; existing username/password login is a separate frontend/Auth flow and remains in the beta source.
+- No production signup request, new user creation, Edge Function deployment, or Auth setting change was performed by this inspection.
+
+The operator's production decision is separate from the app code review: approve or reject the controlled production function update, identify the exact target project, require a backup/rollback plan, and post-deploy verify the pause response while confirming existing-account login still works. Staging source inspection is not production proof.
+
 ### C. PostHog / analytics
 
 - [ ] Decide whether optional analytics is needed for the beta. If no, keep it disabled. If yes, approve the consent-first approach only after qualified review.
@@ -43,6 +76,8 @@ Record each item explicitly. “Yes” to one item does not imply “yes” to a
 - [ ] Review actual PostHog project-member access in the provider UI and verify production build token/host configuration without disclosing secrets.
 
 ### D. Privacy & Terms facts and review
+
+The current source-of-truth review package is [PR #195](https://github.com/aniable77/ai-squad/pull/195); its exact current head passed the internal-draft/public-artifact validation. The older internal working policy drafts on [PR #187](https://github.com/aniable77/ai-squad/pull/187) are supporting/historical review material, not a replacement for the refreshed PR #195 drafts.
 
 The operator must supply or confirm the following before final policy text can be approved:
 
@@ -68,6 +103,18 @@ Once the operator provides the staging OAuth setup and the decisions above, engi
 5. Verify PostHog settings and the final consent flow against the operator's choices without exposing secrets or inspecting real user content.
 6. Have the qualified reviewer approve the completed policies against the verified deployed behavior.
 7. Perform final production smoke tests and record an explicit release authorization before any public release.
+
+## 3A. Supporting operator-review material
+
+The following internal review documents provide the detailed evidence behind the checklist. They are all non-public and do not themselves authorize changes:
+
+- [Gate 3 operator review brief](https://github.com/aniable77/ai-squad/blob/docs/privacy-terms-requirements/OPERATOR_GATE3_REVIEW_BRIEF.md)
+- [Detailed privacy/terms decision register](https://github.com/aniable77/ai-squad/blob/docs/privacy-terms-requirements/PRIVACY_TERMS_REQUIREMENTS_INTERNAL.md)
+- [Production database privilege remediation review](https://github.com/aniable77/ai-squad/blob/polish/first-public-beta-ui/SECURITY_PRIVILEGE_REMEDIATION_REVIEW.md)
+- [Production backup and restore review](https://github.com/aniable77/ai-squad/blob/docs/privacy-terms-requirements/BACKUP_AND_RESTORE_REVIEW_DESIGN.md)
+- [Legacy Maker/specialist Worker disposition review](https://github.com/aniable77/ai-squad/blob/docs/privacy-terms-requirements/LEGACY_WORKER_DISPOSITION_REVIEW.md)
+- [Account-deletion production review design](https://github.com/aniable77/ai-squad/blob/docs/privacy-terms-requirements/ACCOUNT_DELETION_PRODUCTION_REVIEW_DESIGN.md)
+- [PR #185 source-branch integration review](https://github.com/aniable77/ai-squad/blob/docs/privacy-terms-requirements/PR185_SOURCE_BRANCH_INTEGRATION_REVIEW.md)
 
 ## 4. Deliberately excluded from this beta decision
 
