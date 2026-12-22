@@ -130,3 +130,16 @@ Earlier integration attempts:
 - [PR #1](https://github.com/aniable77/ai-squad/pull/1) remains open/draft; its scaffold CI is green, but billing model, lifecycle and production activation remain undecided/incomplete.
 
 All active work remains draft/unmerged except PRs #190 and #191, which are closed without merge. No production migration, Worker deployment, Supabase/Cloudflare/PostHog setting change, Stripe activation, or Pages deployment occurred. Passing CI is not a substitute for operator review or exact release authorization.
+
+## PR #192 implementation decisions requiring operator review
+
+PR #192 has passing Frontend validation #1358 and Chromium smoke #816, but it remains draft. Before production work, the responsible operator should explicitly decide:
+
+- **Administrator policy:** the route currently blocks every admin account from self-deletion, not only the final administrator.
+- **Rate limiting:** deletion uses the existing shared `CHAT_LIMITER` binding with a separate `account-delete:` key. Confirm its effective capacity and whether a dedicated limiter is needed.
+- **Secrets and migration:** no production service-role secret was provisioned and the proposed operation-ledger migration has not been applied. Review exact project pin, secret management and migration/rollback steps before any production action.
+- **Unresolved operations:** the D1 ledger retains a pseudonymous user key and opaque operation reference; unresolved locks do not automatically expire. Choose the approved reconciliation identity approach (A/B/C in `ACCOUNT_DELETION_RECONCILIATION_DESIGN.md`) and define access, two-person approval and retention.
+- **Hosted staging acceptance:** the latest Worker parser/log changes are in source only. Unit tests and mocked browser tests are not real OAuth or live deletion acceptance. A separately authorized staging deployment and disposable username/Google account tests remain outstanding.
+- **Deletion scope:** the route does not erase global aggregates, guest hashes, provider logs, AI-provider copies, backups, PostHog events or other-device browser storage. Public policy wording must not promise complete erasure of those copies.
+
+Section 37 of the detailed checklist records the source-level behavior, test boundaries and exact approvals.
