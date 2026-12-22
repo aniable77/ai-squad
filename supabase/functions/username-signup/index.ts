@@ -39,7 +39,7 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   if (!USERNAME_SIGNUPS_ENABLED) {
-    return json({ error: "Username/password account creation is paused during this beta. Use Google sign-in or guest mode." }, 403);
+    return json({ error: "Username/password account creation is paused during this beta. You can continue in guest mode." }, 403);
   }
 
   try {
