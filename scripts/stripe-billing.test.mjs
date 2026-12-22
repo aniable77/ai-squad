@@ -199,7 +199,9 @@ test("webhook rejects an invalid signature without writing to Supabase", async (
 
 test("webhook verifies the signature before storing a subscription update", async () => {
   const rawBody = JSON.stringify({
+    id: "evt-mock-123",
     type: "customer.subscription.updated",
+    created: Math.floor(Date.now() / 1000),
     data: {
       object: {
         id: "sub-mock-123",
@@ -228,7 +230,7 @@ test("webhook verifies the signature before storing a subscription update", asyn
 
   await withFetch(async (input, init = {}) => {
     const url = String(input);
-    assert.equal(url, "https://project.example.supabase.co/rest/v1/subscriptions?on_conflict=stripe_subscription_id");
+    assert.equal(url, "https://project.example.supabase.co/rest/v1/rpc/apply_stripe_subscription_event");
     assert.equal(init.method, "POST");
     assert.equal(init.headers.Authorization, "Bearer service-role-mock");
     savedPayload = JSON.parse(init.body);
@@ -244,10 +246,12 @@ test("webhook verifies the signature before storing a subscription update", asyn
     assert.deepEqual(await response.json(), { received: true });
   });
 
-  assert.equal(savedPayload.user_id, "user-123");
-  assert.equal(savedPayload.stripe_customer_id, "cus-mock-123");
-  assert.equal(savedPayload.stripe_subscription_id, "sub-mock-123");
-  assert.equal(savedPayload.status, "active");
+  assert.equal(savedPayload.p_event_id, "evt-mock-123");
+  assert.equal(savedPayload.p_event_type, "customer.subscription.updated");
+  assert.equal(savedPayload.p_user_id, "user-123");
+  assert.equal(savedPayload.p_customer_id, "cus-mock-123");
+  assert.equal(savedPayload.p_subscription_id, "sub-mock-123");
+  assert.equal(savedPayload.p_status, "active");
 });
 
 
@@ -272,6 +276,17 @@ test("subscription migration explicitly limits table grants", () => {
     migration,
     /for select\s+to authenticated\s+using\s*\(\s*auth\.uid\(\)\s*=\s*user_id\s*\)/i
   );
+  const ledgerPath = fileURLToPath(
+    new URL("../supabase/migrations/202612220001_stripe_webhook_event_ledger.sql", import.meta.url)
+  );
+  const ledger = readFileSync(ledgerPath, "utf8");
+  assert.match(ledger, /create table if not exists public\.stripe_webhook_events/i);
+  assert.match(ledger, /stripe_event_id text primary key/i);
+  assert.match(ledger, /on conflict \(stripe_event_id\) do nothing/i);
+  assert.match(ledger, /create or replace function public\.apply_stripe_subscription_event/i);
+  assert.match(ledger, /revoke all on function public\.apply_stripe_subscription_event/i);
+  assert.match(ledger, /grant execute on function public\.apply_stripe_subscription_event/i);
+  assert.match(ledger, /alter table public\.stripe_webhook_events enable row level security/i);
 });
 
 
