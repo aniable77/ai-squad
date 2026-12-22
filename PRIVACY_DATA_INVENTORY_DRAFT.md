@@ -483,3 +483,11 @@ The current PR #186 head is `e4588809e5242e104a2092840ee7d4f02dee76ac`. After th
 The staging artifact is build validation only and was not deployed. The browser suite uses mocked PostHog behavior and blocks live vendor traffic. These runs validate the draft source and publication guards; they do not demonstrate production deployment, real event delivery, vendor retention/deletion, or legal sufficiency.
 
 No PostHog project setting, authorized app URL, cohort membership, GitHub secret/variable, production Pages/Worker deployment, or user data was changed during this checkpoint.
+
+### GeoIP transformation exact readback — 2026-12-22
+
+A read-only pipeline inventory and detail readback now resolves the earlier GeoIP uncertainty. The project's **GeoIP transformation is enabled** (type `transformation`, name `GeoIP`, enabled `true`). Its current function code reads `event.properties.$ip` unless `$geoip_disable` is set, performs a GeoIP lookup, and may add `$geoip_*` and `$initial_geoip_*` properties for city, subdivision/administrative region, country, continent, postal code, latitude, longitude, accuracy radius, and timezone. This is approximate IP-derived location enrichment; it is not merely an unknown possibility.
+
+The successful lookup path also executes a `print` statement containing the derived `location` object. This is a separate pipeline-function log surface. The current readback did not establish log retention, visibility, access control, or whether those messages are retained beyond the runtime. The responsible operator must verify those details and decide whether the transformation and location fields are needed. Raw-IP anonymization remains enabled; it should not be presented as stopping GeoIP enrichment or the transformation's location-object log output.
+
+No transformation, project setting, or logging setting was changed. Do not disable or retain GeoIP by assumption; record the operator's explicit decision and the qualified privacy review.
