@@ -102,7 +102,7 @@ Current D1 export APIs can temporarily take the selected database out of query s
 
 The current integration path is [PR #192](https://github.com/aniable77/ai-squad/pull/192), based on the latest consent-first beta source. Its branch compares **15 commits ahead and zero behind** the beta base, and GitHub reports it mergeable.
 
-Current head `47845de2fa6824c21f...`:
+Current head `47845de2fa6829cf8414dd7bffd3560a85349017`:
 - Frontend validation #1358 ([run 50959994894](https://github.com/aniable77/ai-squad/actions/runs/50959994894)) — **passed**.
 - Chromium browser smoke #816 ([run 50959994870](https://github.com/aniable77/ai-squad/actions/runs/50959994870)) — **passed**.
 
@@ -119,7 +119,7 @@ Earlier integration attempts:
 
 ## Latest verified PR and CI status — 2026-12-22
 
-- [PR #192](https://github.com/aniable77/ai-squad/pull/192) is the current refreshed account-deletion integration review, open/draft and mergeable. Its branch is 15 commits ahead and zero behind the beta base. On current head `47845de2fa6824c21f...`, Frontend validation #1358 and Chromium browser smoke #816 both passed.
+- [PR #192](https://github.com/aniable77/ai-squad/pull/192) is the current refreshed account-deletion integration review, open/draft and mergeable. Its branch is 15 commits ahead and zero behind the beta base. On current head `47845de2fa6829cf8414dd7bffd3560a85349017`, Frontend validation #1358 and Chromium browser smoke #816 both passed.
 - [PR #191](https://github.com/aniable77/ai-squad/pull/191) is closed and unmerged as superseded by #192. Its own Frontend #1342 and Chromium #810 had passed.
 - [PR #190](https://github.com/aniable77/ai-squad/pull/190) is closed and unmerged as superseded.
 - [PR #185](https://github.com/aniable77/ai-squad/pull/185) remains open/draft, not mergeable, and untouched as the historical source proposal. No current-head CI result was returned.
