@@ -1791,3 +1791,15 @@ The earlier Gate 3 checkpoint identified that PR #186 requested the PostHog SDK 
 - The local-preview Chromium assertions now require zero PostHog asset/event/feature-flag requests before consent and after denial, plus one asset request after opt-in. The static privacy validator enforces that the consent guard appears before script creation.
 
 This is an engineering hardening change on the PR branch, not production behavior. The production `main` bundle remains unchanged until a separately authorized release. The overall consent basis/disclosure, PostHog vendor request handling after grant, audience/age decisions, provider terms, retention, and qualified review remain open. Keep PR #186 and PR #144 draft; release decision remains NO-GO.
+
+
+## Consent-first SDK load hardening and staging OAuth result — 2026-12-22
+
+The PostHog pre-choice network request identified in the prior Gate 3 review was addressed on PR #186 branch `polish/first-public-beta-ui` at code commit `3beec06ba79dd933be80b48851930c4e1dfd2e82`:
+
+- The consent check now runs before insertion of the remote PostHog script element. Pending, denied, and unavailable consent should result in no PostHog SDK asset, event, or feature-flag request. A current or stored grant permits the SDK to load; capture/persistence still start opted out.
+- Browser-smoke assertions were updated to enforce zero asset requests before consent and after denial, and one asset request after an explicit grant.
+- Static PostHog privacy validation and frontend CI passed on that code commit; the isolated staging Pages artifact build also passed. Chromium local-preview smoke is still in progress at the time of this note; do not mark the consent change fully browser-verified until it completes successfully.
+- Hosted staging acceptance failed because staging Supabase Auth has Google provider disabled: OAuth initiation returned HTTP 400 `Unsupported provider: provider is not enabled` rather than a redirect. This confirms the separate staging OAuth configuration gate remains open; no production OAuth setting was changed.
+
+This implementation update applies only to the draft PR branch. Production `main` and production PostHog client behavior remain unchanged. No production deployment, database migration, Worker update, OAuth mutation, or user-data change was made.
