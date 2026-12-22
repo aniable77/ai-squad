@@ -1895,6 +1895,8 @@ try {
   const signedInProjectDeleteRequests = [];
   let failSignedInProjectDelete = false;
   const signedInConversationDeleteRequests = [];
+  let signedInConversationSyncReads = 0;
+  let signedInConversationUpserts = 0;
   const mockedCloudConversations = [];
   let failSignedInConversationDelete = false;
   let delaySignedInConversationDelete = false;
@@ -1973,6 +1975,7 @@ try {
       return;
     }
     if (url.pathname === "/rest/v1/conversations" && request.method() === "GET") {
+      signedInConversationSyncReads++;
       await route.fulfill({
         status: 200,
         headers: corsHeaders,
@@ -1981,6 +1984,7 @@ try {
       return;
     }
     if (url.pathname === "/rest/v1/conversations" && request.method() === "POST") {
+      signedInConversationUpserts++;
       const row = request.postDataJSON();
       const index = mockedCloudConversations.findIndex(existing => existing.id === row.id && existing.user_id === row.user_id);
       if (index >= 0) mockedCloudConversations[index] = row;
@@ -2257,7 +2261,14 @@ try {
     await loginPage.locator("#featureContent .library-chat-row").filter({ hasText: "New chat" })
       .getByRole("button", { name: "Delete" }).click();
     await failedConversationDeleteConfirm;
+    const syncReadsBeforeDeleteLock = signedInConversationSyncReads;
+    const syncWritesBeforeDeleteLock = signedInConversationUpserts;
     await loginPage.locator("#featureContent").getByRole("button", { name: "Sync now" }).click();
+    await loginPage.waitForTimeout(120);
+    assert.equal(signedInConversationSyncReads, syncReadsBeforeDeleteLock,
+      "A Cloud Library sync requested during deletion must wait rather than reading the record mid-delete");
+    assert.equal(signedInConversationUpserts, syncWritesBeforeDeleteLock,
+      "A Cloud Library sync requested during deletion must not upsert the record until deletion finishes");
     const failedConversationAlert = await failedConversationDeleteAlert;
     assert.equal(failedConversationAlert.type(), "alert",
       "A failed signed-in conversation delete should be announced");
