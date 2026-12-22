@@ -148,7 +148,7 @@ The live `ai-squad-backend` architecture inspection reported a Workers AI bindin
 ### Still outstanding
 
 - [ ] Confirm whether the responsible operator maintains manual/off-site Supabase backups for the Free-plan projects; the current Supabase docs say Free projects do not receive automatic daily database backups.
-- [ ] Obtain Cloudflare D1 backup/time-travel and deletion behavior applicable to each database, plus any relevant account/Worker log retention terms.
+- [x] Confirm all three D1 databases report the production storage version that supports Time Travel; the production usage-ledger bookmark lookup succeeded for a point at or before 2026-12-01 (at least a 20-day lookback as of 2026-12-21). Exact maximum retention and plan tier remain unverified.
 - [ ] Review query-string handling by Worker: ai-squad-backend has query-string redaction disabled, while combinze-agent-router has it enabled. Determine whether user-provided identifiers can enter request query strings and obtain adult-operator review before changing either setting.
 - [x] Trace production usage-ledger table-level read/write paths in the deployed combinze-agent-router source (Section 15).
 - [x] Read the live PostHog project's privacy settings and event-retention configuration (details in Section 9).
@@ -347,6 +347,14 @@ These two health warnings do not change the finding that the consent-first imple
 | account_daily_messages | Reads and writes the per-account daily usage record; increments call count and checks the current daily usage cap. | Includes an account key, UTC usage day, request ID, creation time and call count. The source forms signed-in keys from the user ID and guest keys from a SHA-256 digest of the request IP. A hash should not be described as anonymous data. |
 | feedback_submissions | Signed-in feedback route inserts feedback; admin feedback route reads recent submissions. | Stores user ID, category, rating, free-text feedback message and timestamp. This is user-submitted content, not just analytics metadata. |
 | analytics_errors | Inserts error records with an ID, endpoint, HTTP status and timestamp. | Error/diagnostic metadata; the inspected insert does not store a request body or conversation text. |
+
+### D1 Time Travel and actual restore-window observation
+
+Cloudflare's [D1 Time Travel documentation](https://developers.cloudflare.com/d1/reference/time-travel/) states that Time Travel is always enabled on supported D1 storage and permits restoration within the last 7 days on Workers Free or 30 days on Workers Paid. The Cloudflare D1 inventory returned storage version production for all three Combinze D1 databases; Cloudflare documentation identifies that storage version as supporting the Time Travel API.
+
+A read-only GET request to the production combinze-usage-ledger Time Travel bookmark endpoint, with a target timestamp of 2026-12-01T00:00:00Z, succeeded and returned a valid bookmark. As of 2026-12-21, this establishes that the production usage-ledger has a restore point at or before a date at least 20 days earlier. This is beyond the 7-day Workers Free window and is consistent with the documented 30-day Workers Paid window, but this observation alone does not prove the account subscription tier or exact maximum retention limit. No restore operation was performed.
+
+The staging databases are also on the Time Travel-capable storage version, but they were created on 2026-12-21; this pass did not establish a comparable multi-week staging restore window. Time Travel is backup/restore history, not a promise of application-level deletion. Rows removed now may still exist in earlier restore points until those points age out of the applicable provider retention window.
 
 ### What this establishes — and what it does not
 
