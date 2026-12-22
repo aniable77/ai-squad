@@ -67,6 +67,10 @@ The 12-month value is an event-retention setting only; do not reuse it as a rete
 
 ## 5. User rights, retention, and deletion
 
+**Current export implementation — PR #186 draft only:** the combined “Export loaded chats & projects” action exports the browser's currently loaded conversation and project arrays. It does not wait for a new cloud sync and therefore is not proof that every server-side record is included. Raw image/attachment content fields are removed; attachment names, types, and sizes may remain as metadata. It excludes separate account/authentication records, saved Squad memories, feedback, provider logs, and backups. The separate Data Controls backup exports conversations only. Neither is a comprehensive account-level access/export workflow. The draft UI and JSON metadata are being updated to communicate this limited scope; this remains unmerged and undeployed.
+
+Before publication, the responsible operator and qualified reviewer must decide how complete access/export requests are received, assembled across providers, verified, and delivered. Do not treat the current browser backup as fulfilling every account-data access or portability request.
+
 - How can users request access, correction, export, or deletion? **[OPERATOR + QUALIFIED REVIEW]**
 - Who receives and responds to those requests? **[OPERATOR TO SUPPLY]**
 - What are the retention periods for account data, chats, feedback, security records, analytics, logs, and backups? **[OPERATOR + PROVIDERS TO CONFIRM]**
