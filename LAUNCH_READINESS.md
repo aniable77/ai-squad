@@ -1913,3 +1913,14 @@ No PostHog settings, app URL allowlist, cohort membership, secrets, or productio
 ### GeoIP transformation/log confirmation — 2026-12-22
 
 A read-only PostHog pipeline inventory and function readback confirmed the project's GeoIP transformation is enabled. It may add city, subdivision, country, continent, postal-code, latitude/longitude, accuracy-radius, and timezone properties derived from the incoming IP. The transformation also prints the derived location object; log retention, visibility, and access are not verified. Raw IP anonymization remains enabled but does not disable this transformation. No PostHog setting was changed. Operator decision and qualified privacy review remain required.
+
+### GeoIP pipeline log contents — 2026-12-22
+
+A read-only source inspection of the enabled GeoIP transform (function ID `01a21e56-0b5a-0000-c459-688c2c463835`) found:
+- The success path prints the derived location object to pipeline logs.
+- The lookup-failure path prints the incoming event IP value to pipeline logs.
+- The function also logs a fixed replacement IP for its local/private-development spoofing path.
+
+Aggregate execution metrics for 2026-12-15 through 2026-12-22 returned 100 successes and 0 failures. No individual log entries were read because they may contain location/IP data. The log API's query window is not proof of log retention. Access control, retention, export, and deletion behavior remain unverified.
+
+Raw-IP anonymization on stored events does not prevent the transform from using the IP before the event is stored, nor does it remove data already written by the transform to its own logs. The operator should decide whether GeoIP enrichment is necessary; if retained, a privacy-minimizing follow-up should remove location-object and IP-value logging, then verify the deployed function and logs. No PostHog pipeline/project setting was changed. This remains an operator/privacy-review item.
