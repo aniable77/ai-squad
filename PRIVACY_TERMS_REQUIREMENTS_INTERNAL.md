@@ -270,17 +270,20 @@ The current main branch points to commit 2a26e4f0e3b2f80a3589a30d12a65d621609b13
 
 The connected Cloudflare account Pages project inventory returned **combinze-staging** with hostname **combinze-staging.pages.dev**, production branch **staging**. No production Pages project was listed in that Cloudflare account. Therefore, do not describe Cloudflare Pages as the production hosting service based on the current account inventory.
 
-### Repository-declared canonical URL; live Pages settings not independently exposed
+### Production Pages URL confirmed by deployment output
 
-The main-branch index.html explicitly declares `https://aniable77.github.io/ai-squad/` in its canonical link and Open Graph URL, and sitemap.xml lists the same URL. The deployed combinze-agent-router source also allows the browser Origin `https://aniable77.github.io`. These independent repository/deployed-source values agree on the intended production origin and canonical path:
+The main-branch index.html explicitly declares `https://aniable77.github.io/ai-squad/` in its canonical link and Open Graph URL, and sitemap.xml lists the same URL. The deployed combinze-agent-router source also allows the browser Origin `https://aniable77.github.io`.
+
+In addition, the successful GitHub Pages production deployment job (run number 185) logged the evaluated GitHub Pages environment URL as:
 
 **https://aniable77.github.io/ai-squad/**
 
-This is now the repository-declared canonical URL and intended browser origin, rather than merely a URL inferred from the GitHub Pages naming convention. However, the connected read-only GitHub interface did not expose the repository Pages custom-domain setting and a direct fetch of the live Pages URL was unavailable during this pass. A custom domain or live redirect configuration therefore remains unverified. Do not add domains to PostHog Authorized URLs until the adult operator confirms which domains Combinze owns. If a custom domain is attached, its browser Origin would not match the currently inspected router CORS allowlist without a separately reviewed Worker change.
+These independent repository, deployed Worker and production deployment-job values agree on the intended production URL. The connected read-only GitHub interface did not expose the repository Pages custom-domain setting, so a separate custom-domain alias or redirect configuration remains unverified. Do not add domains to PostHog Authorized URLs until the adult operator confirms which domains Combinze owns. If a custom domain is attached, its browser Origin would not match the currently inspected router CORS allowlist without a separately reviewed Worker change.
 
 ### Operator follow-up
 
-- [ ] Adult operator confirms whether GitHub Pages has a custom domain or redirects that differ from the repository-declared canonical URL, and verifies the live HTTPS page.
+- [x] Confirm the production Pages environment URL from the successful deployment job output: https://aniable77.github.io/ai-squad/.
+- [ ] Adult operator checks repository Settings → Pages for any separate custom-domain alias or redirect configuration and confirms its HTTPS behavior.
 - [ ] Confirm the deployed production site matches the latest intended public artifact.
 - [ ] Only after confirmation, decide which owned production/staging domains belong in PostHog Authorized URLs for toolbar access and verify toolbar behavior. Do not treat this setting as restricting SDK event collection.
 - [ ] Keep combinze-staging.pages.dev and the staging Worker endpoints out of the public production-host disclosure unless the audience needs them.
