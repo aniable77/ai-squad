@@ -2387,9 +2387,9 @@ try {
     assert.match(signedInMemoryId, /^[0-9a-f-]{36}$/i, "The signed-in memory fixture should have a UUID");
     assert.ok(mockedCloudMemories.some(row => row.id === signedInMemoryId && row.user_id === secondMockUser.id),
       "A signed-in memory should be present in the mocked cloud before deletion");
-    const memoryDeleteButton = loginPage.locator("#featureContent .squad-memory-delete");
+    const memoryDeleteButton = loginPage.locator(`#featureContent .feature-row[data-memory-id="${signedInMemoryId}"] .squad-memory-delete`);
     assert.equal(await memoryDeleteButton.count(), 1,
-      "The newly added signed-in memory should have one visible Delete control");
+      "The newly added signed-in memory should have one stable Delete control");
 
     failSignedInMemoryDelete = true;
     delaySignedInMemoryDelete = true;
@@ -2401,9 +2401,14 @@ try {
     const memoryDeleteResponse = loginPage.waitForResponse(response =>
       response.url().includes("/rest/v1/squad_memories") && response.request().method() === "DELETE"
     ).catch(() => null);
-    const queuedMemorySyncResponse = loginPage.waitForResponse(response =>
-      response.url().includes("/rest/v1/squad_memories") && response.request().method() === "POST" && response.status() === 204
-    ).catch(() => null);
+    const queuedMemorySyncResponses = Promise.all([
+      loginPage.waitForResponse(response =>
+        response.url().includes("/rest/v1/squad_memories") && response.request().method() === "POST" && response.status() === 204
+      ).catch(() => null),
+      loginPage.waitForResponse(response =>
+        response.url().includes("/rest/v1/squad_memories") && response.request().method() === "POST" && response.status() === 204
+      ).catch(() => null)
+    ]);
     await memoryDeleteButton.click();
     await memoryDeleteConfirm;
     const deleteRequest = await memoryDeleteRequest;
@@ -2414,32 +2419,45 @@ try {
       "The memory delete must be scoped to the signed-in account");
     assert.match(signedInMemoryDeleteRequests.at(-1).authorization, /^Bearer /,
       "The memory delete must use the verified account session");
+
     const memoryUpsertsBeforeQueuedSync = signedInMemoryUpserts;
-    await loginPage.evaluate(() => document.querySelector("#featureContent [role='status']")?.textContent || "");
+    const secondMemoryText = "A second preference saved while the first note is being deleted.";
+    await loginPage.locator('#featureContent textarea[placeholder="Add a preference for the Squad to remember…"]').fill(secondMemoryText);
+    await loginPage.locator("#featureContent button").filter({ hasText: "Add memory" }).click();
     await loginPage.waitForTimeout(120);
     assert.equal(signedInMemoryUpserts, memoryUpsertsBeforeQueuedSync,
-      "Background memory upload must wait while a single-memory deletion is in flight");
+      "Adding a second memory must queue its cloud upload while the first deletion is in flight");
+
     const failedMemoryDeleteResponse = await memoryDeleteResponse;
     assert.ok(failedMemoryDeleteResponse, "The failed memory DELETE should return a response");
     assert.equal(failedMemoryDeleteResponse.status(), 503,
       "A failed single-memory delete should receive the mocked 503 response");
     await loginPage.locator("#featureContent [role='status']").filter({ hasText: "Memory delete failed (503)" })
       .waitFor({ state: "visible", timeout: 10000 });
-    const memoryAfterFailure = await loginPage.evaluate(({ userId, id }) =>
-      JSON.parse(localStorage.getItem("combinze_squad_memory_" + userId) || "[]").some(item => item.id === id),
-      { userId: secondMockUser.id, id: signedInMemoryId }
-    );
-    assert.equal(memoryAfterFailure, true,
+    const memoryAfterFailure = await loginPage.evaluate(({ userId, id, secondText }) => {
+      const items = JSON.parse(localStorage.getItem("combinze_squad_memory_" + userId) || "[]");
+      return { first: items.some(item => item.id === id), second: items.some(item => item.text === secondText) };
+    }, { userId: secondMockUser.id, id: signedInMemoryId, secondText: secondMemoryText });
+    assert.equal(memoryAfterFailure.first, true,
       "A failed cloud memory delete must keep the local memory");
+    assert.equal(memoryAfterFailure.second, true,
+      "The second memory added during the delete must remain locally saved");
     assert.ok(mockedCloudMemories.some(row => row.id === signedInMemoryId && row.user_id === secondMockUser.id),
       "A failed cloud memory delete must keep the mocked server-side memory");
-    const queuedMemorySync = await queuedMemorySyncResponse;
-    assert.ok(queuedMemorySync, "A queued memory sync should run once the failed delete unlocks");
-    assert.equal(queuedMemorySync.status(), 204, "The deferred memory sync should complete after deletion unlocks");
-    assert.equal(signedInMemoryUpserts, memoryUpsertsBeforeQueuedSync + 1,
-      "The queued memory sync should run once deletion settles and preserve the still-saved memory");
+
+    const queuedMemorySync = await queuedMemorySyncResponses;
+    assert.ok(queuedMemorySync.every(Boolean), "The queued memory sync should upload both retained memories after the failed delete unlocks");
+    assert.ok(queuedMemorySync.every(response => response.status() === 204));
+    assert.equal(signedInMemoryUpserts, memoryUpsertsBeforeQueuedSync + 2,
+      "The deferred memory sync should upload the two retained notes after deletion settles");
     assert.ok(mockedCloudMemories.some(row => row.id === signedInMemoryId && row.user_id === secondMockUser.id),
-      "The queued sync after a failed delete must not lose the still-saved memory");
+      "The queued sync after a failed delete must preserve the still-saved memory");
+    const secondMemoryId = await loginPage.evaluate(({ userId, text }) => {
+      const items = JSON.parse(localStorage.getItem("combinze_squad_memory_" + userId) || "[]");
+      return items.find(item => item.text === text)?.id || "";
+    }, { userId: secondMockUser.id, text: secondMemoryText });
+    assert.ok(mockedCloudMemories.some(row => row.id === secondMemoryId && row.user_id === secondMockUser.id),
+      "The queued sync must upload the second memory that was added during deletion");
 
     failSignedInMemoryDelete = false;
     delaySignedInMemoryDelete = false;
@@ -2460,6 +2478,8 @@ try {
     );
     assert.equal(mockedCloudMemories.some(row => row.id === signedInMemoryId && row.user_id === secondMockUser.id), false,
       "A successful cloud memory delete must remove the server-side memory");
+    assert.ok(mockedCloudMemories.some(row => row.id === secondMemoryId && row.user_id === secondMockUser.id),
+      "Deleting one memory must retain the other account-owned memory");
     await loginPage.waitForTimeout(150);
     assert.equal(mockedCloudMemories.some(row => row.id === signedInMemoryId && row.user_id === secondMockUser.id), false,
       "Queued memory sync must not recreate a successfully deleted memory");
