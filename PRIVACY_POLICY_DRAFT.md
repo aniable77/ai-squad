@@ -278,3 +278,9 @@ A synthetic-only test invocation of the saved function used a localhost test IP 
 The earlier source finding about printing the incoming IP on lookup failure and the derived location object on success describes the **superseded version 1** source only. The current transformation still uses incoming event IP for GeoIP lookup and may attach approximate city/region/country/continent/postal/coordinate/accuracy/timezone properties. Raw-IP discard for stored events remains enabled but does not make the event location-free.
 
 Platform-generated execution logs/metrics remain a separate surface whose retention, access, export and deletion behavior is not verified. Removing the source-level print statements does not establish the retention/access behavior of platform logs or erase historical records. No public policy wording is approved by this engineering verification.
+
+### Historical GeoIP v1 source-log finding — superseded by active version 2
+
+The earlier source-level log finding describes **superseded version 1** of the GeoIP transformation. The active function is now **version 2** and contains zero `print(...)` calls. Its GeoIP lookup and location enrichment remain enabled, so approximate location fields may still be attached to events. This is not a claim that GeoIP processing stopped or that analytics is location-free.
+
+The active `hog` source was read back after the change, and synthetic test-invocations succeeded. Those tests confirmed enrichment can remain present without the old source-level IP/location debug prints. Platform-generated pipeline execution logs and metrics remain a separate surface; their retention, access, export and deletion behavior still require operator verification. No individual production log entries were opened.
