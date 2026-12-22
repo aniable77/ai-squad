@@ -1763,3 +1763,19 @@ The current staging app/Worker isolation is otherwise confirmed: the stable Page
 ### Current release status
 
 PR #186 remains open, draft, unmerged, and must stay draft. Step 1 is complete in isolated staging and fully prepared for production operator review; production remediation is not applied. Step 2 has a precise blocker: Google is disabled in staging Auth. Real OAuth sign-in, two-account ownership isolation, cross-browser sync, and adversarial two-user RLS acceptance remain unpassed. Release decision remains **NO-GO**. No production database, Auth provider, OAuth, Worker, Pages, analytics, billing, or user-data settings were changed during this checkpoint.
+
+
+## Gate 3 Privacy & Terms engineering checkpoint — 2026-12-22
+
+PR #144 remains open and draft. The following internal review and publication-safety work is now present on its branch `docs/privacy-terms-drafts-dec18` at `a86c7cefa1a69b37e5282d9a92b9cb9daf7abeb5`:
+
+- Added `PRIVACY_TERMS_REVIEW_CHECKLIST.md` with the operator/legal decisions and engineering evidence still needed before publication.
+- Updated the Privacy Notice to record that PR #186 loads the PostHog SDK asset from the project's asset host while the visitor's choice is pending. Event capture and SDK persistence remain opted out, but the third-party asset request itself still occurs. The mocked browser suite does not verify what request metadata the live asset host receives or retains; this needs vendor and qualified privacy review. Do not equate “no analytics event before consent” with “no third-party request before consent.”
+- Added a CI guard that builds the public Pages artifact and verifies that the Privacy Notice draft, Terms draft, and internal checklist keep their draft-only banners and remain outside the explicit public-file allowlist/artifact.
+- Exact-head frontend validation [run 50956587542](https://github.com/aniable77/ai-squad/actions/runs/50956587542) passed.
+
+### Gate 3 status
+
+**Engineering documentation and artifact-exclusion checks are improved; publication remains blocked.** The operator identity/contact and jurisdiction, minimum age/guardian approach, lawful consent/disclosure, SDK asset-host request handling, provider/subprocessor terms and regions, data retention/deletion, account-rights workflow, user-content processing license, support/enforcement process, consumer/dispute language, and qualified legal/privacy approval remain unresolved.
+
+PR #144 is not approved or published. No privacy/terms links or acceptance flow were enabled. No production Pages/Worker/Supabase/PostHog/Stripe setting, migration, secret, customer data, or payment state was changed by this checkpoint.
