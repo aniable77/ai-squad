@@ -1837,3 +1837,12 @@ The updated consent implementation on PR #186 code head `cd1813027e9030b1618eea9
 The PR #144 legal-draft and publication guard also passed frontend validation on head `6ab4364982c5f33ba91232730212a106adac92f9`: [run 50958843105](https://github.com/aniable77/ai-squad/actions/runs/50958843105) — success. Its legal/operator placeholders remain unfilled pending the later adult/operator and qualified review.
 
 Hosted staging Google OAuth remains a separate failure because the staging Supabase Auth provider is disabled. No production deployment, database/configuration mutation, GeoIP transformation change, or release authorization occurred. Gate 3 remains active; no move to Gate 4.
+
+
+## PostHog event-retention readback — Gate 3 privacy follow-up — 2026-12-22
+
+A read-only retention lookup for project 772685 found no project-level or organization-level override; the inherited default event retention is 12 months, with a plan maximum of 12 months and `default_period_deletes=true`. `retention_months` and `retained_from` were null in the response, so do not state that old events have already been purged or that queries are already restricted to a precise cutoff. The next monthly cleanup date returned was 2027-01-03. PostHog removes expired events in batches; person profiles/properties, recordings, logs, and backups are not covered by the event-retention period and need separate review.
+
+The Privacy Notice, checklist, operator handoff, and internal data inventory are being updated with this scoped, project-specific evidence. No retention setting was changed. Confirm current settings and the complete multi-provider retention schedule before final publication.
+
+PostHog reference: https://posthog.com/docs/data/events-retention
