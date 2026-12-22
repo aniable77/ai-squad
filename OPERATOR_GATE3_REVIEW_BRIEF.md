@@ -107,7 +107,7 @@ A new defensive review of draft PR #185 found that its previous freshness parser
 
 ## Latest verified PR and CI status — 2026-12-22
 
-- [PR #187](https://github.com/aniable77/ai-squad/pull/187) remains open/draft, mergeable, and its current head `d08d722b6c01c22594c941b0bbc35abd0db582f6` passed Frontend validation run #1303 (`50956165007`).
+- [PR #187](https://github.com/aniable77/ai-squad/pull/187) remains open/draft, mergeable, and its current head `251cf89a1e8cb508df0bdfe8a8db60a80e78ddfe` passed Frontend validation run #1305 (`50956321223`).
 - [PR #186](https://github.com/aniable77/ai-squad/pull/186) is open/draft and mergeable; its latest recorded Frontend, Chromium browser smoke and staging artifact workflows passed.
 - [PR #188](https://github.com/aniable77/ai-squad/pull/188) is open/draft and mergeable; its Frontend validation passed.
 - [PR #189](https://github.com/aniable77/ai-squad/pull/189) is open/draft and mergeable; both Worker snapshot validation and Frontend validation passed.
