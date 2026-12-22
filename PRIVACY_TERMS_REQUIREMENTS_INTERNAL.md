@@ -169,7 +169,7 @@ The live PostHog project API returned:
 - Performance capture opt-in disabled (`capture_performance_opt_in: false`).
 - Console capture opt-in disabled (`capture_console_log_opt_in: false`).
 - Session recording opt-in disabled (`session_recording_opt_in: false`). A 30-day session-recording retention value is configured in the project settings, but recording capture is currently set to opt-in disabled; do not imply recordings are being collected from that setting alone.
-- No canonical app URL allowlist is configured (`app_urls: []`).
+- No PostHog Authorized URLs are configured (`app_urls: []`). PostHog documents this as the toolbar domain authorization/security boundary; with no URLs, the toolbar cannot launch on the product site and some web analytics filters may not work. This setting is not an analytics consent gate and does not prove that SDK event capture is blocked on unlisted domains. See https://posthog.com/docs/health-checks/authorized-urls.
 - A test-account exclusion filter references cohort ID 766034. The cohort's membership was separately observed as 0 at the time of the earlier check, so do not state that it currently excludes any populated group.
 
 ### PostHog event retention
@@ -197,7 +197,7 @@ The connected Supabase organization metadata reports the Free plan. The project 
 ### Remaining operator actions
 
 - [ ] Confirm the PostHog event deletion schedule and effective behavior with the provider before describing deletion timing.
-- [ ] Decide/approve whether to configure a canonical PostHog app URL allowlist; do not change it without operator review and production test plan.
+- [ ] Adult operator verifies which domains Combinze owns and decides which to add to PostHog Authorized URLs for toolbar access. This is a toolbar/security boundary, not the analytics-consent control; do not update it until domain ownership is confirmed.
 - [ ] Confirm deployed data-flow ownership between `combinze-agent-router`, `ai-squad-backend` and the usage ledger at route/source level.
 - [ ] Verify Supabase production backup and Auth-log retention in the dashboard or provider confirmation.
 - [ ] Confirm Cloudflare account plan, log export destinations and applicable retention/metadata-location settings.
@@ -282,7 +282,7 @@ This is a derived default-format address, not a verified current canonical hostn
 
 - [ ] Adult operator confirms the actual published GitHub Pages URL, any custom domain, and HTTPS status from repository Pages settings.
 - [ ] Confirm the deployed production site matches the latest intended public artifact.
-- [ ] Only after confirmation, decide whether to add the canonical host to PostHog's currently empty app URL allowlist and test the resulting analytics behavior.
+- [ ] Only after confirmation, decide which owned production/staging domains belong in PostHog Authorized URLs for toolbar access and verify toolbar behavior. Do not treat this setting as restricting SDK event collection.
 - [ ] Keep combinze-staging.pages.dev and the staging Worker endpoints out of the public production-host disclosure unless the audience needs them.
 
 **Scope:** Read-only hosting/deployment inventory. No DNS records, GitHub Pages settings, Cloudflare Pages settings, PostHog allowlist values, repository deployment workflows, or live deployments were changed.
