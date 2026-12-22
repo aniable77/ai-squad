@@ -501,3 +501,16 @@ A second read-only inspection of the enabled GeoIP function's source shows two d
 Aggregate function metrics for the PostHog tool's seven-day query window (labels 2026-12-15 through 2026-12-22) showed 100 successful executions and zero failures: 26 on Dec 16, 40 on Dec 17, 18 on Dec 18, and 16 on Dec 21. No individual function log entries were opened, because they may contain the IP/location data being reviewed. The metrics establish execution, not log retention or who can access the logs.
 
 **Privacy implication:** treat pipeline-function logs as an additional data store. The source-level logging statements create a plausible path for derived location data and, on lookup failures, raw IP values to enter those logs. The current API readback does not establish their retention, visibility, access controls, export, or deletion schedule. Have the responsible adult/operator verify those controls and decide whether GeoIP is necessary. A data-minimizing code change would avoid logging the location object and avoid printing the input IP on failure; alternatively, the operator can decide to disable GeoIP enrichment. No function, project setting, or log setting was changed in this review.
+
+## GeoIP function log minimization — live function update, 2026-12-22
+
+After the previous source review found IP/location-bearing `print` statements, the active PostHog GeoIP transformation was updated through the connected PostHog project. This was a **live function configuration change**, not a staged draft or a repository-only proposal.
+
+Read-only verification immediately afterward returned:
+- Function ID `01a21e56-0b5a-0000-c459-688c2c463835`, enabled `true`, version **2**, updated at `2026-12-22T06:07:49.818151Z`.
+- Source-level `print(...)` count: **0**. The four diagnostic prints for missing IP, local/private development address, lookup failure (which previously printed the incoming IP), and successful lookup (which previously printed the derived location object) were removed.
+- The GeoIP lookup and enrichment assignments remain in place. Synthetic test-invokes succeeded, including a success-path mock using a non-user test IP; country/continent and approximate coordinate/accuracy/timezone fields still flowed through. The test-invoke logs contained only the platform execution summary, not the removed diagnostic IP/location values.
+
+No real visitor event or individual production log entry was opened. These synthetic invocations are not a guarantee that every platform log or other dataset has no IP/location data. Pipeline execution logs/metrics still exist, and their retention/access/export/deletion controls remain unverified.
+
+**Current privacy state:** the transformation remains enabled and still uses incoming event IP to add approximate location properties. The source-level IP/location debug logging has been removed. Raw-IP discard remains enabled for stored events. Consent wording should continue to describe the enabled GeoIP enrichment; do not describe the analytics as location-free or anonymous. No PostHog event-retention setting, app URL allowlist, cohort, or Session Replay setting was changed by this function edit.
