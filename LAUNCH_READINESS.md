@@ -1984,3 +1984,20 @@ This addendum supersedes the older Gate 2 commit and test counts in the precedin
 The draft has stronger automated SQL evidence, but staging parity, broader transactional stress, Stripe sandbox acceptance, full lifecycle/risk handling, customer self-service, entitlement enforcement, and adult-operator business decisions remain outstanding. Billing remains unmounted and default-off; no migrations were applied and no payment objects or production settings were created.
 
 **Gate 2 remains open for release. Gate 4 remains NO-GO / NOT AUTHORIZED.** No PR was merged, no public policy was published, and no production deployment or migration was performed by this checkpoint.
+
+
+## Task 4 billing parallel-session verification delta — 2026-12-22
+
+This addendum supersedes the immediately preceding Gate 2 head and run references. It does not change the release decision.
+
+PR #193 remains open, Draft, and unmerged. Its latest head is `10b14b892e975433ead7ab8d01a0ca64c9d74ed3`; the code-bearing workflow commit is `a33265083540a7f455e5c87656cdfdc4cc82c297`.
+
+Exact code-head CI:
+- Stripe billing workflow [run 51176483809](https://github.com/aniable77/ai-squad/actions/runs/51176483809) — success.
+- Frontend validation [run 51176483983](https://github.com/aniable77/ai-squad/actions/runs/51176483983) — success.
+
+The disposable PostgreSQL 17 job applied all five proposed migrations and passed the migration/integration assertions, the focused two-session lock-ordering test, and a new parallel test using 24 independent PostgreSQL clients. The parallel test observed 18 simultaneous lock waiters and verified that the newest event (created value 324) was the final persisted subscription state. The job log explicitly reported: `Parallel delivery check passed: 24 independent clients; 18 observed lock waiters; final event 324 persisted.`
+
+This is stronger targeted regression evidence, not exhaustive transaction stress, full snapshot/webhook race coverage, or real Supabase staging parity. Stripe sandbox acceptance, full lifecycle/risk handling, customer self-service, entitlement enforcement, and operator business decisions remain open. Billing stays unmounted and default-off; all proposed migrations remain unapplied.
+
+**Gate 2 remains open for release. Gate 4 remains NO-GO / NOT AUTHORIZED.** No PR was merged, no payment object was created, and no production setting, database, or deployment was changed by this verification.
