@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { reconcilePendingStripeSubscriptions } from "./reconcile-stripe-subscriptions.mjs";
 
 const baseEnv = {
@@ -193,4 +194,15 @@ test("reconciliation fails closed when an RPC or Stripe read fails", async () =>
     }),
     /Supabase reconciliation RPC failed/
   );
+});
+
+test("reconciliation migration uses balanced PL/pgSQL dollar-quoted function bodies", async () => {
+  const sql = await readFile(
+    new URL("../supabase/migrations/202612220004_stripe_webhook_reconciliation.sql", import.meta.url),
+    "utf8"
+  );
+  assert.equal((sql.match(/\\bas\\s+\\$\\$/gmi) || []).length, 3);
+  assert.equal((sql.match(/^\\$\\$;$/gm) || []).length, 3);
+  assert.doesNotMatch(sql, /^as \\$$/m);
+  assert.doesNotMatch(sql, /^\\$;$/m);
 });
