@@ -758,6 +758,7 @@ Gate 3 remains **NOT READY FOR PUBLICATION**. The checklist and decision registe
 
 **Review details**
 
+- Review invitation status: The responsible adult/operator agreed to review the complete Gate 3 topic set. This records willingness to conduct the review only; it does not record an outcome for D1–D9 or authorize a production change.
 - Review date (include timezone):
 - Reviewer and role:
 - Other participants and roles:
