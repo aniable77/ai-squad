@@ -1892,6 +1892,8 @@ try {
   const passwordLoginRequests = [];
   const forbiddenSignupRequests = [];
   const unexpectedAuthRequests = [];
+  const signedInProjectDeleteRequests = [];
+  let failSignedInProjectDelete = false;
   const existingLoginEmail = "u-" + createHash("sha256").update("existingbetauser").digest("hex") + "@users.combinze.invalid";
   const mockLoginUser = {
     id: "11111111-1111-4111-8111-111111111111",
@@ -1964,6 +1966,18 @@ try {
     }
     if (url.pathname === "/rest/v1/rpc/combinze_is_admin") {
       await route.fulfill({ status: 200, headers: corsHeaders, body: "false" });
+      return;
+    }
+    if (url.pathname === "/rest/v1/projects" && request.method() === "DELETE") {
+      signedInProjectDeleteRequests.push({
+        projectId: url.searchParams.get("id")?.replace(/^eq\./, "") || "",
+        authorization: request.headers()["authorization"] || ""
+      });
+      if (failSignedInProjectDelete) {
+        await route.fulfill({ status: 503, headers: corsHeaders, body: JSON.stringify({ message: "Synthetic project delete failure." }) });
+      } else {
+        await route.fulfill({ status: 204, headers: corsHeaders, body: "" });
+      }
       return;
     }
     if (url.pathname.startsWith("/rest/v1/")) {
@@ -2100,6 +2114,74 @@ try {
       "The browser should complete both isolated synthetic existing-account logins");
     assert.equal(passwordLoginRequests[1].email, secondLoginEmail,
       "The second account should use its own established username alias");
+
+    // Signed-in project deletes must be server-confirmed before the local cache is removed.
+    await loginPage.waitForFunction(
+      () => document.getElementById("cloudSyncStatus")?.textContent?.startsWith("Cloud synced"),
+      null,
+      { timeout: 15000 }
+    );
+    await loginPage.locator("#menuBtn").click();
+    await loginPage.locator('[data-view="projects"]').click();
+    await loginPage.locator("#featureContent .feature-note").filter({ hasText: "Cloud synced" })
+      .waitFor({ state: "visible", timeout: 15000 });
+    const deleteProjectName = "Account B Delete Test Project";
+    await loginPage.locator("#projectNameInput").fill(deleteProjectName);
+    await loginPage.locator("#featureContent button").filter({ hasText: "Create project" }).click();
+    await loginPage.locator("#featureContent .feature-row").filter({ hasText: deleteProjectName })
+      .waitFor({ state: "visible", timeout: 15000 });
+    const deleteProjectState = await loginPage.evaluate(userId =>
+      JSON.parse(localStorage.getItem("combinze_projects_" + userId) || "[]")
+        .find(project => project.name === "Account B Delete Test Project"),
+      secondMockUser.id
+    );
+    assert.ok(deleteProjectState?.id, "The signed-in delete fixture should have a local project ID");
+
+    failSignedInProjectDelete = true;
+    const failedProjectDeleteDialog = loginPage.waitForEvent("dialog").then(async dialog => {
+      assert.equal(dialog.type(), "confirm", "Deleting a signed-in project should require confirmation");
+      await dialog.accept();
+    });
+    await loginPage.locator("#featureContent .feature-row").filter({ hasText: deleteProjectName })
+      .getByRole("button", { name: "Delete" }).click();
+    await failedProjectDeleteDialog;
+    await loginPage.locator("#featureContent .feature-note")
+      .filter({ hasText: "Delete failed" }).waitFor({ state: "visible", timeout: 10000 });
+    const afterFailedDelete = await loginPage.evaluate(userId => ({
+      projects: JSON.parse(localStorage.getItem("combinze_projects_" + userId) || "[]"),
+      rowCount: [...document.querySelectorAll("#featureContent .feature-row")]
+        .filter(row => row.textContent.includes("Account B Delete Test Project")).length
+    }), secondMockUser.id);
+    assert.ok(afterFailedDelete.projects.some(project => project.id === deleteProjectState.id),
+      "A failed cloud delete must keep the signed-in project in local storage");
+    assert.equal(afterFailedDelete.rowCount, 1,
+      "A failed cloud delete must keep the project visible for retry");
+    assert.equal(signedInProjectDeleteRequests.length, 1,
+      "The failed project delete should issue one cloud DELETE");
+    assert.equal(signedInProjectDeleteRequests[0].projectId, deleteProjectState.id,
+      "The failed delete should target only the selected project");
+    assert.match(signedInProjectDeleteRequests[0].authorization, /^Bearer /,
+      "The cloud delete must use the signed-in account session");
+
+    failSignedInProjectDelete = false;
+    const successfulProjectDeleteDialog = loginPage.waitForEvent("dialog").then(async dialog => {
+      assert.equal(dialog.type(), "confirm", "Retrying a signed-in project delete should require confirmation");
+      await dialog.accept();
+    });
+    await loginPage.locator("#featureContent .feature-row").filter({ hasText: deleteProjectName })
+      .getByRole("button", { name: "Delete" }).click();
+    await successfulProjectDeleteDialog;
+    await loginPage.waitForFunction(({ userId, id }) =>
+      !JSON.parse(localStorage.getItem("combinze_projects_" + userId) || "[]")
+        .some(project => project.id === id),
+      { userId: secondMockUser.id, id: deleteProjectState.id },
+      { timeout: 10000 }
+    );
+    assert.equal(signedInProjectDeleteRequests.length, 2,
+      "A successful retry should issue exactly one additional cloud DELETE");
+    assert.equal(signedInProjectDeleteRequests[1].projectId, deleteProjectState.id,
+      "The successful retry should target the same selected project");
+
   } finally {
     await loginPage.close();
   }
