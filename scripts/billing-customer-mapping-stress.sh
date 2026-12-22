@@ -5,7 +5,7 @@ set -euo pipefail
 
 readonly user_id="00000000-0000-0000-0000-000000000002"
 readonly other_user_id="00000000-0000-0000-0000-000000000003"
-readonly customer_id="cus_ci_mapping_stress"
+readonly customer_id="cus_cimappingstress"
 readonly expected_sessions=24
 readonly minimum_waiters=12
 readonly lock_seconds=8
@@ -130,7 +130,7 @@ fi
 
 # A user cannot be rebound to a different Stripe Customer.
 if psql "$BILLING_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -c "
-  SELECT public.register_stripe_customer('$user_id', 'cus_ci_conflict');
+  SELECT public.register_stripe_customer('$user_id', 'cus_ciconflict');
 " >"$tmp_dir/user-conflict.out" 2>&1; then
   echo "A conflicting Customer ID was unexpectedly accepted for the same user."
   exit 1
