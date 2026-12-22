@@ -133,13 +133,16 @@ assert.ok(
 );
 
 assert.ok(
-  privacyNotice.includes("lookup-failure path also prints the incoming event IP value") &&
-    privacyNotice.includes("100 successful executions and zero failures") &&
-    handoffDraft.includes("lookup-failure path prints the incoming event IP value") &&
-    handoffDraft.includes("No individual log entries were opened") &&
-    checklistDraft.includes("lookup-failure path prints the incoming event IP") &&
-    checklistDraft.includes("remove the location-object and IP-value print statements"),
-  "Privacy review must retain the verified GeoIP pipeline-log/IP exposure and the remediation decision"
+  privacyNotice.includes("Historical GeoIP v1 source-log finding") &&
+    privacyNotice.includes("superseded version 1") &&
+    privacyNotice.includes("version 2") &&
+    privacyNotice.includes("contains zero `print(...)` calls") &&
+    handoffDraft.includes("Historical GeoIP v1 source-log finding — resolved in active v2") &&
+    handoffDraft.includes("active `hog` source has no `print(...)` calls") &&
+    handoffDraft.includes("synthetic-only test invocation") &&
+    checklistDraft.includes("GeoIP function v1 source-log risk — remediation and residual review") &&
+    checklistDraft.includes("Confirm platform-generated pipeline execution-log retention"),
+  "Privacy review must distinguish superseded GeoIP v1 source logging from active v2 and retain residual platform-log review"
 );
 
 assert.ok(
