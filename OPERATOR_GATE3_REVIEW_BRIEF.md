@@ -98,23 +98,32 @@ The latest read-only inventory confirms the Supabase Combinze organization is on
 
 Current D1 export APIs can temporarily take the selected database out of query service while the export runs, so a backup window and one-at-a-time process must be planned. No export, off-site upload, schedule or restore was performed. Full details and a restore acceptance checklist are in `BACKUP_AND_RESTORE_REVIEW_DESIGN.md`. D8 remains pending until an independent copy and isolated restore drill are evidenced.
 
-## Latest account-deletion prototype review
+## Latest account-deletion integration review — PR #192
 
-A new defensive review of draft PR #185 found that its previous freshness parser could accept a recent auth_time or an older allowed AMR entry even when the latest AMR event was recovery or token refresh. The PR #185 source branch has now been tightened to require only the first (most recent) AMR entry, with an allowlisted interactive method and a fresh numeric timestamp; auth_time is ignored. Production-source and staging regression tests and the static validator were updated for the mixed-claim cases.
+The current integration path is [PR #192](https://github.com/aniable77/ai-squad/pull/192), based on the latest consent-first beta branch. Its branch compares 15 commits ahead and zero behind the beta base, and GitHub currently reports it mergeable.
 
-**Verification is still pending:** the latest connected GitHub workflow query returned no CI run for the updated PR #185 head. The PR remains draft and reports mergeable=false against its base branch, so its overlapping worker.js edits must be reconciled before integration. The staging Worker currently deployed has not been updated with this newest parser. No Worker deployment or production data change occurred. See Section 34 of the detailed checklist.
+Current head `47845de2fa6829cf8414dd7bffd3560a85349017`:
+- Frontend validation #1358 ([run 50959994894](https://github.com/aniable77/ai-squad/actions/runs/50959994894)) — **passed**.
+- Chromium browser smoke #816 ([run 50959994870](https://github.com/aniable77/ai-squad/actions/runs/50959994870)) — **still running at this update**.
 
+The browser test uses a synthetic account and intercepts all Supabase/Worker requests. It does not delete a real account.
+
+PR #192 includes the Settings action, guarded production route, newest-AMR-only five-minute freshness policy, production/staging regression tests, static-only Worker logging across both sources, one proposed production D1 operation-ledger migration and a separate staging-only D1 schema.
+
+Earlier PR #191 passed its own Frontend #1342 and Chromium #810 checks but became stale as the beta base advanced. PR #190 is closed and unmerged as superseded. PR #185 remains open/draft and untouched as the original, diverged source proposal.
+
+**Release boundaries remain:** PR #192 is draft and undeployed. No production migration, secret/binding, Worker route or Pages deployment has changed. The staging Worker itself has not been deployed with the newest AMR/logging changes; hosted Google OAuth acceptance remains outstanding. Review the shared CHAT_LIMITER policy, all-admin deletion block, reconciliation identifier/retention, backup/restore and rollback design before any release authorization.
 
 ## Latest verified PR and CI status — 2026-12-22
 
-- [PR #192](https://github.com/aniable77/ai-squad/pull/192) is the current refreshed account-deletion integration review, open/draft and currently reported mergeable. It is based on the latest beta tip. At the moment of this update, its Frontend validation and Chromium browser smoke are running; their own results must be checked before calling the new integration fully validated.
-- [PR #191](https://github.com/aniable77/ai-squad/pull/191) is an earlier integration attempt. Its Frontend validation #1342 and Chromium browser smoke #810 passed, but the beta base advanced afterward; use PR #192 instead.
-- [PR #190](https://github.com/aniable77/ai-squad/pull/190) is closed and unmerged as superseded by PR #191.
-- [PR #185](https://github.com/aniable77/ai-squad/pull/185) remains open/draft, not mergeable, and untouched as the historical source proposal. Do not merge or retarget it.
-- [PR #187](https://github.com/aniable77/ai-squad/pull/187) remains open/draft and mergeable; its last recorded Frontend validation #1308 passed on an earlier docs head. These current docs edits will trigger a new validation run; check its exact head before reporting a final result.
-- [PR #186](https://github.com/aniable77/ai-squad/pull/186) remains open/draft and undeployed; its recorded Frontend, Chromium and staging artifact workflows passed on its earlier head.
-- [PR #188](https://github.com/aniable77/ai-squad/pull/188) remains open/draft; its recorded production-router logging validation passed.
+- [PR #192](https://github.com/aniable77/ai-squad/pull/192) is the current refreshed account-deletion integration review, open/draft and currently mergeable. Its branch is 15 commits ahead and zero behind the beta base. On current head `47845de2fa6829cf8414dd7bffd3560a85349017`, Frontend validation #1358 passed; Chromium browser smoke #816 is still running.
+- [PR #191](https://github.com/aniable77/ai-squad/pull/191) is an earlier integration attempt. Its Frontend #1342 and Chromium #810 passed, but the beta base later advanced; use PR #192 as the preferred current diff.
+- [PR #190](https://github.com/aniable77/ai-squad/pull/190) is closed, unmerged and superseded.
+- [PR #185](https://github.com/aniable77/ai-squad/pull/185) remains open/draft, not mergeable, and untouched as the historical source proposal. No current-head CI result was returned.
+- [PR #187](https://github.com/aniable77/ai-squad/pull/187) remains open/draft and mergeable. Its earlier Frontend #1308 passed, but these latest documentation changes need their own validation on the current head.
+- [PR #186](https://github.com/aniable77/ai-squad/pull/186) remains open/draft and undeployed; its recorded Frontend, Chromium and staging artifact workflows passed on an earlier head.
+- [PR #188](https://github.com/aniable77/ai-squad/pull/188) remains open/draft; its recorded production-router log validation passed.
 - [PR #189](https://github.com/aniable77/ai-squad/pull/189) remains open/draft; its recorded Worker snapshot and Frontend validation workflows passed.
-- [PR #1](https://github.com/aniable77/ai-squad/pull/1) remains open/draft; its scaffold CI is green, but business model, lifecycle and production activation remain undecided/incomplete.
+- [PR #1](https://github.com/aniable77/ai-squad/pull/1) remains open/draft; its scaffold CI is green, but billing model, lifecycle and production activation remain undecided/incomplete.
 
-All work remains draft/unmerged except the superseded PR #190, which is closed without merge. No production migration, Worker deployment, Supabase/Cloudflare/PostHog setting change, Stripe activation, or Pages deployment occurred. Passing CI is not a substitute for operator review or exact release authorization.
+All active work remains draft/unmerged except PR #190, which is closed without merge. No production migration, Worker deployment, Supabase/Cloudflare/PostHog setting change, Stripe activation, or Pages deployment occurred. Passing CI is not a substitute for operator review or exact release authorization.
