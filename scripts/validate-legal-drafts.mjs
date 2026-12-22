@@ -156,6 +156,7 @@ assert.ok(
 );
 
 
+const inventoryDraft = readFileSync(resolve("PRIVACY_DATA_INVENTORY_DRAFT.md"), "utf8");
 const cloudflareLogAndRecoveryTerms = [
   "persistent invocation logs",
   "100% head sampling",
