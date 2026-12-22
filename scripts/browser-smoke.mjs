@@ -2019,7 +2019,8 @@ try {
       }
       return;
     }
-    if (url.pathname === "/rest/v1/squad_memories" && request.method() === "GET") {
+    const normalizedPath = url.pathname.replace(/\\/+$/, "");
+    if (normalizedPath === "/rest/v1/squad_memories" && request.method() === "GET") {
       signedInMemoryReads++;
       await route.fulfill({
         status: 200,
@@ -2028,7 +2029,7 @@ try {
       });
       return;
     }
-    if (url.pathname === "/rest/v1/squad_memories" && request.method() === "POST") {
+    if (normalizedPath === "/rest/v1/squad_memories" && request.method() === "POST") {
       signedInMemoryUpserts++;
       const row = request.postDataJSON();
       const index = mockedCloudMemories.findIndex(existing => existing.id === row.id && existing.user_id === row.user_id);
@@ -2037,7 +2038,7 @@ try {
       await route.fulfill({ status: 204, headers: corsHeaders, body: "" });
       return;
     }
-    if (url.pathname === "/rest/v1/squad_memories" && request.method() === "PATCH") {
+    if (normalizedPath === "/rest/v1/squad_memories" && request.method() === "PATCH") {
       const idValue = url.searchParams.get("id") || "";
       const userIdValue = url.searchParams.get("user_id") || "";
       const id = idValue.startsWith("eq.") ? idValue.slice(3) : idValue;
@@ -2048,7 +2049,7 @@ try {
       await route.fulfill({ status: 204, headers: corsHeaders, body: "" });
       return;
     }
-    if (url.pathname === "/rest/v1/squad_memories" && request.method() === "DELETE") {
+    if (normalizedPath === "/rest/v1/squad_memories" && request.method() === "DELETE") {
       const idValue = url.searchParams.get("id") || "";
       const userIdValue = url.searchParams.get("user_id") || "";
       const id = idValue.startsWith("eq.") ? idValue.slice(3) : idValue;
@@ -2426,6 +2427,8 @@ try {
     await memoryDeleteConfirm;
     const deleteRequest = await memoryDeleteRequest;
     assert.ok(deleteRequest, "The signed-in memory DELETE request should reach the mocked cloud");
+    assert.ok(signedInMemoryDeleteRequests.length > 0,
+      "The memory DELETE should reach the expected mocked Supabase project; received request URL: " + deleteRequest.url());
     assert.equal(signedInMemoryDeleteRequests.at(-1).id, signedInMemoryId,
       "The memory delete should target only the selected note");
     assert.equal(signedInMemoryDeleteRequests.at(-1).userId, secondMockUser.id,
