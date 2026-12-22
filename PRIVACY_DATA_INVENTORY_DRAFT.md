@@ -1,6 +1,6 @@
 # Privacy data inventory — internal draft
 
-Status: internal engineering inventory, not a public privacy policy, legal advice, or a complete retention schedule. Prepared from a source-code review of the current `main` branch. Verify every item against deployed Cloudflare, Supabase, model-provider, and analytics settings before publishing any user-facing privacy notice.
+Status: internal engineering inventory, not a public privacy policy, legal advice, or a complete retention schedule. The original source inventory is a point-in-time snapshot; the current production-versus-draft comparison is appended in the 2026-12-21 section below. Verify every item against deployed Cloudflare, Supabase, model-provider, and analytics settings before publishing any user-facing privacy notice.
 
 ## Confirmed from the frontend source
 
@@ -13,10 +13,16 @@ Status: internal engineering inventory, not a public privacy policy, legal advic
 
 ### Conversations and projects
 - Conversation data is stored locally in browser local storage.
-- For signed-in users, conversation records (including title, timestamps, and message payload) are synchronized through Supabase REST endpoints.
+- For signed-in users, conversation records (including title, timestamps, and message payload) are synchronized through Supabase REST endpoints. Individual signed-in chat deletion requires a verified session and a successful cloud DELETE before the local copy is removed; a failed request keeps the conversation and reports the failure. Cloud deletion is serialized against background Library sync to avoid re-uploading a chat during deletion.
 - Before cloud synchronization, the frontend removes `image` and `attachmentData` fields from message objects. This does not mean the original attachments are never transmitted elsewhere; see the AI request section.
-- Project records are synchronized through Supabase REST endpoints.
+- Project records are synchronized through Supabase REST endpoints. A signed-in project delete is sent through the verified account session before its local cache is removed; a failed cloud delete keeps the project visible for retry. Guest project deletes remain device-local. Signed-in Squad memory edits and individual deletes are serialized against background memory uploads; failed cloud deletes keep the note in local memory, while a successful cloud delete is not re-uploaded by a queued sync.
 - The app currently limits the local/cloud conversation list to 100 records and skips individual cloud records larger than 240,000 bytes. These are application limits, not retention periods.
+
+### Squad memory
+- The app lets a user approve or add preference notes up to 500 characters, edit them, delete individual notes, or clear all notes. The browser stores notes under a scope-specific local-storage key (`combinze_squad_memory_<scope>`); guest-mode notes remain on that device and are not synchronized to Supabase.
+- For signed-in users, the client reads and writes the Supabase `public.squad_memories` table. The sync payload includes the record ID, verified Auth user ID, note content, source label, and update timestamp; reads include record ID, content, and creation/update timestamps. This is user-linked preference data, not merely anonymous telemetry.
+- The existing Supabase RLS policies are owner-scoped using `auth.uid() = user_id`. Separately, the production `SECURITY_REVIEW.md` records broad direct table privileges on `public.squad_memories` for `anon`, including `TRUNCATE`, and `authenticated` also has `TRUNCATE`; row-level security does not constrain `TRUNCATE`. The draft privilege-hardening migration has not been applied to production. Treat this as a critical unresolved production security blocker, not as a control fixed by RLS or by the frontend deletion UI.
+- PR #186 changes serialize single-note edits/deletes with background memory uploads and retain a note locally after a failed cloud delete; browser verification of those new race/failure paths is pending on the current draft head. Guest notes remain local-only. Current browser chat/project exports do not include Squad memories, and no comprehensive account-level export or deletion workflow is available.
 
 ### AI requests and attachments
 - Chat requests are sent to the Combinze Agent Router Cloudflare Worker at `/chat`.
@@ -28,12 +34,27 @@ Status: internal engineering inventory, not a public privacy policy, legal advic
 
 ### Feedback
 - Signed-in feedback is sent to the Agent Router's `/feedback` endpoint with category, rating, and the user's feedback message.
+- The Worker stores each submission in the Cloudflare D1 `feedback_submissions` table with a generated record ID, the verified Supabase Auth `user_id`, category (`bug`, `idea`, or `general`), a 1–5 rating, free-text message (10–2,000 characters), and creation timestamp.
+- The admin feedback endpoint returns the 50 most recent submissions to callers whose verified Supabase user is present in `admin_members`. The frontend and deployed Worker source do not establish an automatic retention period or a user-facing deletion path for feedback records.
+
+### Cloudflare D1 operational records
+- The `account_daily_messages` table supports the daily message allowance. Signed-in rows use `user:<verified Supabase Auth user ID>`; guest rows use `guest:<SHA-256 digest of the source IP address>`. Each row stores the UTC usage day, request ID, creation timestamp, and call count. The guest digest is a pseudonymous quota key, not proof of anonymous processing.
+- The `usage_daily` table stores aggregate UTC-day totals for estimated AI cost, chat requests, image requests, and blocked requests; `budget_settings` stores the global budget configuration.
+- The `analytics_errors` table stores a generated ID, Worker endpoint path, HTTP status, and timestamp for 5xx responses. Its application schema does not include a user ID, prompt, response body, or raw IP address. This does not establish what separate Cloudflare platform/request logs may contain.
+
+### Cloudflare platform logs and D1 recovery snapshot
+- A read-only Cloudflare API check of the production `combinze-agent-router` reports Workers Observability enabled, head sampling rate `1` (100%), persistent logs enabled, invocation logs enabled, query-string redaction enabled, tracing disabled, and Logpush disabled. The source currently uses `console.error` for selected exception/error paths; it does not intentionally log chat request bodies in the reviewed code. Exact emitted exception fields and dashboard access still require operator verification.
+- Cloudflare's current Workers Logs documentation states a maximum retention period of 7 days. Confirm the effective retention for this account/plan and any separate datasets or exports before stating a product-specific retention promise.
+- The production D1 database `combinze-usage-ledger` reports backend version `production`, running region `ENAM`, `jurisdiction` unset, and read replication disabled. Cloudflare documents automatic D1 Time Travel for production-backend databases, with a point-in-time recovery window of 7 days on Workers Free or 30 days on Workers Paid. The account's applicable plan/window has not been confirmed; treat this as a recovery/backup limitation, not the application's row-retention schedule. Deleting a row from the live database should not be described as immediate removal from all recovery history.
+- The checked-in Worker and read-only D1 inventory do not show a scheduled cleanup policy for these operational rows or a per-user D1 deletion route. Actual retention, backups, and provider-level logs remain unverified and must be confirmed with the operator.
 
 ### Analytics
-- The frontend contains PostHog initialization configured for `us.i.posthog.com`, with pageview, pageleave, and performance capture enabled; automatic DOM autocapture is disabled.
-- The current checked-in PostHog project token is a placeholder, and the production initialization guard now skips PostHog when the token is missing or a placeholder. Therefore do not describe analytics as currently active based only on this source.
-- If a real token is configured later, the frontend also contains calls to identify an authenticated user by Supabase user ID and capture sign-in/sign-up method, chat-submission metadata (specialist count, whether attachments are present, Maker mode), and image-generation-request events. Reassess consent, data minimization, retention, and disclosure before enabling it.
-- No claim is made here about PostHog server-side logs, IP handling, or retention settings.
+- Production `main` contains a PostHog initializer configured for the US ingestion host. The Pages build replaces the checked-in token placeholder with the `POSTHOG_PROJECT_TOKEN` GitHub Actions secret. The secret value and whether it is currently populated are not exposed by the repository read interface.
+- When a valid token is injected, production `main` initializes PostHog during page load with automatic pageview, pageleave, and Web Vitals capture enabled; DOM autocapture is disabled. The production source has no consent choice or opt-out-by-default initialization.
+- The production frontend identifies signed-in visitors by Supabase user UUID and captures login method, specialist count, attachment-present boolean, Maker-mode boolean, and image-generation-request metadata. The reviewed custom properties do not include message text, prompt text, or attachment bytes.
+- A read-only project event-schema/ingestion review found pageviews, Web Vitals, chat-submission metadata, and identify events. This establishes that those event types exist in project history, not the exact current token/secret state or every event's retention.
+- PR #186 contains a draft consent-gated analytics implementation; it must not be described as production behavior until it is separately approved, deployed, and verified.
+- See the current PostHog project settings and production-versus-draft section appended below. Do not infer provider-side request logs, retention, or deletion from frontend source alone.
 
 ### Payments and advertising
 - The support page states checkout is not connected, does not collect payment details, and does not charge users.
@@ -59,10 +80,325 @@ This is a point-in-time dashboard/API snapshot, not a full security audit. Reche
 5. **Analytics:** decide whether to enable PostHog at all; if enabled, verify consent requirements, event properties, user-ID handling, retention, and deletion.
 6. **User controls:** define and test export, conversation deletion, account deletion, and any backup/log deletion limits. A frontend sign-out or local deletion must not be described as complete server-side erasure.
 7. **Age and audience:** confirm intended minimum age, parental/guardian requirements if any, and applicable child/teen privacy obligations with a qualified adult/legal reviewer.
-8. **Security incident and retention policy:** establish actual retention periods and incident/contact procedures; do not invent them from code defaults.
+8. **Security incident and retention policy:** establish actual retention periods and incident/contact procedures; do not invent them from code defaults. Include D1 quota rows (including guest IP digests), user-linked feedback, daily aggregates, and endpoint/status error records; confirm whether scheduled cleanup exists and who owns it.
 
 ## Publication guardrails
 - This file is intentionally not included in the Pages public-file allowlist.
 - Do not copy this inventory verbatim into a public policy.
 - Do not promise end-to-end encryption, zero retention, immediate deletion, anonymous analytics, or no third-party processing without independent evidence.
 - Have the responsible adult/operator and qualified legal reviewer approve the final policy and terms before publication.
+
+
+## PostHog live configuration recheck — 2026-12-21
+
+This read-only recheck supplements the source-code snapshot above:
+
+- The connected PostHog project is Combinze (project ID 772685) on the US ingestion host.
+- The GitHub Pages deployment workflow injects `POSTHOG_PROJECT_TOKEN` from a GitHub Actions secret at build time. The checked-in HTML intentionally retains a placeholder; the project token value is not committed to source.
+- PostHog's current event schema contains recent `$pageview`, `$web_vitals`, `combinze_chat_submission_started`, and `$identify` events. The chat-submission event's custom properties are specialist count, attachment-present boolean, and Maker-mode boolean; it does not include the prompt text or attachment bytes in those custom properties.
+- The frontend identifies signed-in visitors using the Supabase user UUID, resets on sign-out, captures pageviews/page leaves/Web Vitals, and disables automatic DOM autocapture.
+- PostHog's event schema includes automatically derived GeoIP properties such as city, region, and country from visitor IP data.
+- Current project health has warnings for no authorized URLs configured and no reverse proxy detected. The sampled pageview host is `aniable77.github.io`; domain ownership must be confirmed by the operator before adding it to the authorized URL allowlist.
+
+Revisit consent basis, access controls, retention, GeoIP, and any other live project settings with the responsible operator and qualified privacy reviewer. This note reports observed configuration, not a legal conclusion or retention promise.
+
+
+## Analytics privacy settings recheck — 2026-12-21
+
+A read-only PostHog project-settings inspection was performed against the Combinze project (project ID 772685). No project settings were changed.
+
+Observed settings:
+- Project ingestion host: `https://us.i.posthog.com`.
+- Authorized app URL list (`app_urls`): empty. The sampled event host is `aniable77.github.io`, but the operator must confirm ownership and approve the exact authorized URL before adding it.
+- IP anonymization (`anonymize_ips`): false. PostHog event schemas include GeoIP-derived city, region, and country properties. Do not describe analytics as anonymous or IP-anonymized.
+- Console-log capture project setting: enabled. Session recording is currently disabled (`session_recording_opt_in=false`), and the frontend source does not enable session replay. Have the operator/privacy reviewer decide whether console-log capture is needed; the data-minimizing default is to turn it off.
+- Performance capture project setting: enabled. The frontend SDK captures pageviews, page leaves, and Web Vitals only.
+- Session recording: disabled. No session replay configuration or recording start call is present in the frontend source.
+- An internal/test cohort filter is configured (cohort ID 766034). The read response did not include a definitive value for whether test-account exclusion is selected by default; verify it in the PostHog project UI.
+- The frontend identifies authenticated people by Supabase user UUID and resets the analytics identity on sign-out. Reviewed custom events are login method, specialist count, attachment-present boolean, Maker-mode boolean, and image-generation-requested. Prompt text, chat contents, attachment bytes, passwords, and email addresses are not included in those custom event properties.
+- Automatic DOM autocapture remains disabled in the frontend SDK.
+
+### Ingestion configuration change in draft PR #186
+
+The checked-in HTML no longer hard-codes the regional PostHog host. GitHub Pages build now expects:
+- `POSTHOG_PROJECT_TOKEN` from the existing GitHub Actions secret.
+- `POSTHOG_API_HOST` from a GitHub Actions repository variable, using the exact host returned by the active PostHog project (`https://us.i.posthog.com`).
+
+The frontend initializes PostHog only if both values are present and the host is a valid HTTPS hostname. Missing configuration fails closed and disables analytics instead of silently sending to a hard-coded host. A new CI privacy validator checks the guard, build-time injection, no-autocapture/no-session-recording settings in source, identity reset, and metadata-only custom events.
+
+The `POSTHOG_API_HOST` repository variable has not been independently verified as configured. Until an authorized operator sets it to the exact active project's ingestion host and confirms the authorized Pages URL, the next Pages build will intentionally leave PostHog inactive. No PostHog project setting, GitHub secret, GitHub variable, or production Pages deployment was modified in this review.
+
+### Operator/privacy review still required
+
+1. Confirm ownership of `https://aniable77.github.io` and add it to PostHog's authorized app URL allowlist.
+2. Decide whether to enable IP anonymization. The current setting is false and GeoIP enrichment is present.
+3. Verify whether the project console-log setting activates capture through SDK remote configuration; keep console-log capture off unless a documented requirement exists. Session recording is currently off.
+4. Verify that cohort 766034 is excluded by default in reports.
+5. Confirm a suitable consent/disclosure basis and retention/deletion requirements for the intended teen/everyone-first audience.
+
+
+## PostHog project settings refresh — 2026-12-21
+
+A further read-only `project-get` and cohort readback was completed for Combinze project 772685. This supplements, rather than replaces, the earlier checks. No PostHog settings, cohort membership, GitHub secrets/variables, or production deployments were changed.
+
+The current project response reports:
+- `app_urls` is still empty.
+- `anonymize_ips=false`; GeoIP-derived location fields may therefore be present in analytics.
+- `capture_console_log_opt_in=true`; the project-level setting remains enabled, but active browser collection has not been established without checking SDK/remote-config behavior.
+- `capture_performance_opt_in=true`; performance capture remains enabled.
+- `session_recording_opt_in=false`; session recording remains disabled. The configured session-recording retention period is `30d`, which is not evidence that recordings are currently being collected.
+- `test_account_filters` still contains cohort 766034 with operator `not_in`.
+- `revenue_analytics_config.filter_test_accounts=false` and `marketing_analytics_config.filter_test_accounts=false`. These product-specific settings do not currently enable test-account filtering in Revenue Analytics or Marketing Analytics.
+- `is_ai_data_processing_approved=true` remains set. This is one PostHog approval flag only; it is not a substitute for the separate privacy, disclosure, retention, or operator review.
+- `access_control=false` is returned by the project API. The practical project-member access policy should be reviewed in the PostHog UI; this flag alone is not enough to infer who can see the project's data.
+
+The cohort readback confirms:
+- Cohort 766034 is named **Internal / Test users** and dynamically matches people whose person property `$internal_or_test_user` is `true`.
+- The cohort's latest available calculation is dated 2026-12-21 and its count is **0**. The configured exclusion therefore currently matches no people.
+
+The source review on this PR branch also confirms that the browser SDK fails closed when either the build-time token or host is missing/invalid, disables DOM autocapture, does not enable session recording, and limits custom analytics events to the reviewed metadata properties. The Pages build reads the project token from a GitHub Actions secret and the regional host from a repository variable. The values of those GitHub settings were not exposed by the read-only repository interface, so their live configuration remains unverified.
+
+### Required decisions before enabling or relying on production analytics
+
+1. A responsible adult/operator must confirm the exact production origin and ownership before adding an authorized URL.
+2. Decide whether to enable IP anonymization and disable console-log capture unless a documented need justifies retaining it.
+3. Add only approved internal/test identities to the cohort; do not guess identities. Then verify cohort population and the project-wide test-account default in the PostHog UI.
+4. Enable test-account filtering in Revenue Analytics and Marketing Analytics only if those products are used and the operator approves.
+5. Review PostHog project-member access, consent/disclosure, data retention, and deletion obligations with the responsible adult/operator and qualified privacy reviewer.
+6. Verify that the intended GitHub Actions secret and repository variable are configured without exposing their values, then use a controlled production pageview check only after authorization.
+
+These are open operator/privacy gates, not completed configuration changes. Analytics must not be described as anonymous, fully privacy-approved, or verified to be live merely from these settings.
+
+
+## Frontend consent-gate source review — 2026-12-21
+
+A read-only review of the current PR branch's `index.html` and `scripts/validate-posthog-privacy.mjs` found an additional open gate:
+
+- When valid build-time token and API-host values are present, the frontend calls `posthog.init` immediately during page load.
+- The configured SDK automatically captures pageviews, page leaves, and Web Vitals. DOM autocapture is disabled.
+- The frontend identifies signed-in visitors with their Supabase user UUID and resets that identity at sign-out.
+- No consent UI, consent-state check, or opt-out call (`opt_out_capturing`) is implemented in the current frontend source. The SDK privacy validator does not currently test for a consent/opt-out gate.
+- Therefore, the current code is **configuration-gated**, but not **user-consent-gated**: supplying the production build values is enough to start the configured analytics collection.
+
+This is a source-code finding, not a legal conclusion. Given the intended broad audience, do not treat a project setting or the PostHog AI-processing approval flag as a substitute for a reviewed user choice, disclosure, and age-appropriate privacy approach. Before production analytics is enabled, the responsible adult/operator and qualified privacy reviewer should decide the required consent model and approve the user-facing wording. Until then, keep analytics disabled in production builds or add a reviewed consent gate before initializing the SDK. The privacy validator should then enforce the chosen behavior.
+
+
+## Consent-first analytics implementation proposal — current PR #186 source — 2026-12-21
+
+This section supersedes the earlier source-review statement that the beta branch contained no consent gate. It describes proposed code on the open draft beta PR only; it does **not** describe the deployed production Pages build.
+
+- The PR branch does **not initialize PostHog or request its external SDK asset at all** while analytics consent is pending or denied. The SDK loader is defined but is called only after an explicit Allow choice or a previously stored `granted` choice. Once consent is granted, PostHog initializes with `opt_out_capturing_by_default: true` and `opt_out_persistence_by_default: true`, disables automatic pageview capture, and disables unused feature-flag fetching. Both event capture and PostHog browser persistence remain off until `opt_in_capturing()` runs after the explicit grant. A pageview is queued manually only after that grant.
+- After the visitor enters the workspace and dismisses the first-run intro/onboarding, the app shows an optional analytics choice with Allow and No thanks, avoiding interference with the landing and onboarding controls. No choice means opted out. The decision is stored in origin-local browser storage under `combinze_analytics_consent_v1`; users can change it later from Settings.
+- A denial/withdrawal resets the PostHog identity first and then reapplies the explicit opt-out. On sign-out, the SDK identity is reset and the locally saved choice is reapplied; the prior account identity is not carried to a later account.
+- The consent copy discloses that PostHog may process IP data to infer approximate location. This is important because the live project currently reports `anonymize_ips=false` and its event schema includes GeoIP-derived location fields. Do not describe analytics as anonymous or location-free.
+- Once opted in, the intended limited event set remains pageviews, page leaves, Web Vitals, and the reviewed metadata-only custom events. Custom properties remain login method, specialist count, attachment-present boolean, and Maker-mode boolean. No chat text, prompt, attachment bytes, credential, or email field is in the reviewed custom event allowlist. Signed-in identity is set only after consent.
+- DOM autocapture and session recording remain disabled. The SDK now explicitly sets `enable_recording_console_log: false` and `logs.captureConsoleLogs: false`, covering both Session Replay console logs and the separate Logs console autocapture path. The project still reports `capture_console_log_opt_in=true`; no live project setting was changed. The SDK also has `advanced_disable_flags: true`, so PostHog remote flag/config requests are disabled in this beta build. The responsible operator should still turn the project-level console switch off as defense in depth before production approval.
+- A `before_send` sanitizer strips query strings and fragments from `$current_url`, `$initial_current_url`, `$session_entry_url`, `$referrer`, and `$initial_referrer`, while preserving useful URL paths and unrelated reviewed properties. `disable_capture_url_hashes: true` is also set. This reduces the chance that OAuth codes, state values, access tokens, or refresh tokens in callback URLs enter analytics properties. The browser test uses synthetic secret-like URL values and asserts the query/fragment are removed; it sends no actual PostHog event.
+- The browser consent choice is origin-local in localStorage, not a cross-device or cross-hostname consent system. Staging does not receive PostHog credentials, so it should fail closed with analytics unavailable/off.
+
+The current PostHog docs recommend initializing opted out and applying the visitor's allow/deny choice through the SDK controls. They also state that `reset()` clears consent state; therefore the branch resets identity first, then reapplies the saved choice. References:
+- https://posthog.com/docs/privacy/data-collection
+- https://posthog.com/docs/libraries/js/1.x.x
+
+### Verification and release status
+
+The latest consent-first implementation passed all three required checks on current beta head `d3ca60dd7e2f753f0354c028b7b95c52b2ca6bc1`: frontend validation [run 50917820623](https://github.com/aniable77/ai-squad/actions/runs/50917820623), isolated staging Pages artifact validation [run 50917820568](https://github.com/aniable77/ai-squad/actions/runs/50917820568), and Chromium browser smoke [run 50917820610](https://github.com/aniable77/ai-squad/actions/runs/50917820610). The browser test asserts that a first-time visitor has no SDK initialization, no PostHog asset/API request, and no capture before a choice; declining leaves the SDK unloaded; selecting Allow in Settings initializes it once, loads the blocked synthetic asset URL, enables capture/persistence, and sends one pageview. It also verifies URL query/fragment redaction, SDK console-capture disable, consent withdrawal, and storage-failure behavior. The browser uses a synthetic PostHog client and blocks all external PostHog network traffic; no real analytics event is sent. The staging artifact is validation-only and not deployed. PR #186 remains open, draft, unmerged, and undeployed. These checks verify code behavior only; they do not verify production PostHog delivery, operator configuration, or legal sufficiency. No live PostHog settings, cohorts, production secrets, or production deployment were changed.
+
+This implementation is an engineering proposal, not a legal conclusion. The responsible adult/operator and qualified privacy reviewer must still approve the audience/age approach, consent model, exact wording, data retention, provider terms, and remaining project configuration before production enablement.
+
+
+## PostHog performance telemetry minimization — 2026-12-21
+
+A current PostHog JavaScript SDK documentation search confirms that `capture_performance: false` disables both Web Vitals and network-timing capture. In the current beta branch, `index.html` now explicitly sets `capture_performance: false` while preserving manually triggered pageviews after explicit analytics consent. `capture_pageleave: true` remains enabled for the consented page-activity baseline; it is distinct from performance capture.
+
+The privacy validator now requires the explicit false setting, and the Chromium consent test checks the resolved SDK init config after opt-in. This is defense-in-depth for the beta browser SDK.
+
+**Important distinction:** the live PostHog project still reports `capture_performance_opt_in=true`. The client SDK override now suppresses the feature in this app's reviewed browser integration, but the account-level project switch remains on and should be changed to false by the responsible project operator after approval, so other SDK clients/integrations do not inherit unnecessary performance capture. No PostHog project setting was changed.
+
+Other live project privacy state remains:
+- `app_urls` is empty. The repository's current canonical/main app origin is `https://aniable77.github.io`; this is a proposed allowlist candidate for the operator to verify before saving.
+- `anonymize_ips=false`; GeoIP-derived city/region/country properties may therefore be present.
+- `capture_console_log_opt_in=true`; both console-capture paths remain explicitly disabled in the beta SDK config, but the project-level switch still requires operator review.
+- Session Replay remains off.
+- The internal/test cohort 766034 is configured as `$internal_or_test_user = true` with a not-in filter, but currently matches **zero** persons, so it excludes no one at present.
+- Revenue Analytics and Marketing Analytics each report `filter_test_accounts=false`.
+- The project readback does not expose a value for `test_account_filters_default_checked`; treat that default as unverified, not as enabled.
+
+The operator must still confirm the owned production app origin, decide IP anonymization, turn off project-level console/performance capture, mark test identities correctly, enable the appropriate test-account defaults/product filters where applicable, and review access/retention before production analytics approval. No project setting, cohort member, production event, or user record was changed during this audit.
+
+## PostHog consent implementation and production settings update — 2026-12-21
+
+This section is the current engineering status and supersedes earlier statements above that the SDK loader itself was withheld until the visitor granted consent.
+
+### Live PostHog project settings
+
+A project-settings update was applied and then read back successfully for Combinze project 772685. The current project reports:
+
+| Setting | Current value |
+|---|---|
+| IP anonymization | **Enabled** |
+| Console-log capture | **Disabled** |
+| Performance capture | **Disabled** |
+| Project autocapture | **Opted out** |
+| Session recording | **Disabled** |
+
+These are project-level configuration changes. IP anonymization applies to newly ingested events; this does not delete or rewrite historical events. The app URL allowlist remains empty and still needs operator review.
+
+### Current PR #186 implementation
+
+PostHog's current data-collection documentation recommends loading the SDK opted out by default, rather than withholding the SDK loader until consent. The beta branch was updated accordingly:
+
+- When the build has valid PostHog values, the SDK initializes at startup with `opt_out_capturing_by_default: true` and `opt_out_persistence_by_default: true`.
+- The visitor remains opted out while consent is pending or denied. No pageview/custom analytics event is sent before a grant; feature-flag requests are disabled.
+- A grant calls `opt_in_capturing()` and then emits the reviewed manual pageview. Automatic pageview capture remains off.
+- Denial/withdrawal resets the PostHog identity and reapplies opt-out. Sign-out resets identity and preserves the saved choice.
+- `capture_performance: false`, both console-capture options false, DOM autocapture false, session recording disabled, and URL query/fragment redaction remain explicit.
+- The consent description now states that client IP addresses are discarded by the project; it does not claim anonymous analytics.
+
+The Playwright test was updated to require one SDK initialization while opted out, zero capture/API/feature-flag requests before a choice, and reuse of that initialized client after consent. It also checks consent withdrawal and the one-pageview behavior. The PostHog privacy validator now enforces initialization-before-consent with opt-out-by-default, not a consent-gated loader.
+
+### Important production-vs-PR boundary
+
+The current live GitHub Pages source on `main` is still the older build: it calls `posthog.init` with `capture_pageview: true` and `capture_performance: { web_vitals: true }`, and does not set `opt_out_capturing_by_default`. PostHog's SDK documentation states that an explicit `capture_performance` object overrides the remote project setting, and that `capture_pageview` is separate from interaction autocapture. Therefore, although the live project settings were hardened above, the old production bundle can still capture pageviews and Web Vitals until the consent-first code is released. Do not describe production event collection as fully consent-gated yet.
+
+PR #186 remains draft, unmerged, and undeployed. The consent-first code and its tests are prepared on the draft branch; production rollout remains part of the later release-authorization gate. No GitHub Pages production deployment or PR merge was performed as part of this settings update.
+
+Current PostHog documentation references:
+- [Controlling data collection](https://posthog.com/docs/privacy/data-collection)
+- [JavaScript Web SDK configuration](https://posthog.com/docs/libraries/js/1.x.x)
+- [Autocapture and navigation capture](https://posthog.com/docs/product-analytics/autocapture)
+
+## PostHog gate 1 CI closeout — 2026-12-21
+
+The latest corrected consent-first beta branch revision passed:
+- Frontend validation: [run 50931406628](https://github.com/aniable77/ai-squad/actions/runs/50931406628) — success.
+- Staging Pages artifact validation (build-only, not deployed): [run 50931406704](https://github.com/aniable77/ai-squad/actions/runs/50931406704) — success.
+- Chromium browser smoke, including first-visit pending consent, no pre-consent capture, explicit allow/deny/withdraw, single SDK initialization, one post-consent pageview, URL query/fragment redaction, and storage-failure behavior: [run 50931406636](https://github.com/aniable77/ai-squad/actions/runs/50931406636) — success.
+
+The browser test failure on the preceding revision was a test-harness error (a browser `window` variable was read directly in the Node process). The assertion was corrected to use Playwright's `page.evaluate`; the latest run above passed. The test uses a mocked PostHog client and blocks actual PostHog network calls, so it verifies code behavior without generating a production analytics event.
+
+The production PostHog project 772685 settings were independently read back after the update and remain: IP anonymization enabled; project console capture disabled; project performance capture disabled; project autocapture opted out; session recording disabled. Historical data is not retroactively removed. The production GitHub Pages `main` bundle is still the legacy initializer and has not received the consent-first client code. The final client behavior will be released only through the later authorized beta release step; do not describe production analytics as already consent-gated. The app URL allowlist remains empty pending operator verification of the exact canonical hostname.
+
+**Gate 1 engineering work is complete for the current PR and live project defaults.** Production deployment, allowlist approval, any additional age/legal/privacy signoff, and release authorization remain separate gates.
+
+## PostHog gate verification — 2026-12-21
+
+### Live project configuration re-read
+
+The Combinze PostHog project (ID 772685) was read back after the privacy-settings update. The returned values are:
+
+- `anonymize_ips=true`
+- `capture_console_log_opt_in=false`
+- `capture_performance_opt_in=false`
+- `autocapture_opt_out=true`
+- `session_recording_opt_in=false`
+- `app_urls=[]` (the authorized application origin is still not configured)
+
+These are live project-level settings. IP anonymization applies to new ingestion; it does not remove historical event data. The empty application URL allowlist and the project member access/retention controls still require operator review.
+
+### Draft consent-first code and CI
+
+The consent-first implementation remains present on current draft PR #186 head `dbd646fb0277e8e338b223a6b248ffd3e8723853` and includes the revised PostHog initialization pattern: initialize the SDK opted out by default, disable feature-flag requests and unused capture paths, keep manual pageview/custom events behind explicit consent, and reset identity when consent is withdrawn or a user signs out.
+
+The corrected Playwright test no longer references browser `window` from the Node process; it reads the mock SDK state through the browser page context. The current head passed:
+- Frontend validation on latest PR head: [run 50931686837](https://github.com/aniable77/ai-squad/actions/runs/50931686837) — success.
+- Staging Pages artifact build/validation on latest PR head: [run 50931686667](https://github.com/aniable77/ai-squad/actions/runs/50931686667) — success.
+- Chromium browser smoke on latest PR head: [run 50931686637](https://github.com/aniable77/ai-squad/actions/runs/50931686637) — success.
+
+The browser test uses a mocked PostHog SDK and blocks external analytics traffic. It verifies the consent state machine and capture configuration; it does not send a live event to PostHog or prove production delivery.
+
+### Production deployment boundary remains open
+
+The production `main` HTML still uses the older SDK config with `capture_pageview: true` and `capture_performance: { web_vitals: true }`, and it does not set `opt_out_capturing_by_default`. A client-side `capture_performance` object overrides the remote project setting, so the project-level performance-off setting alone does not prove that the currently deployed production bundle has stopped Web Vitals capture.
+
+PR #186 remains draft, unmerged, and undeployed. No production Pages deployment was triggered. The consent-first privacy implementation is code- and CI-verified on the draft branch, but the production consent gate remains open until the responsible operator authorizes the PR review/merge and a controlled post-deployment verification. This is a release-authorization step, not a reason to claim the new code is already live.
+
+### Latest PR-head confirmation — 2026-12-21
+
+Latest draft PR #186 head `dbd646fb0277e8e338b223a6b248ffd3e8723853` passed all three CI checks:
+- Frontend validation: [50931686837](https://github.com/aniable77/ai-squad/actions/runs/50931686837)
+- Isolated staging artifact build: [50931686667](https://github.com/aniable77/ai-squad/actions/runs/50931686667)
+- Chromium browser smoke: [50931686637](https://github.com/aniable77/ai-squad/actions/runs/50931686637)
+
+The PR remains draft, unmerged, and undeployed. Live project defaults are hardened, but the production `main` HTML remains the legacy SDK initializer until separately authorized release.
+
+
+## Current production-versus-draft comparison — 2026-12-21
+
+This is the current source comparison for the Privacy & Terms review. It supplements, rather than silently rewriting, the earlier dated point-in-time snapshots above.
+
+### Revisions reviewed
+
+- Production `main`: `2a26e4f0e3b2f80a3589a30d12a65d621609b134`.
+- Public-beta PR #186 code branch: `52e7f5521d76f52922516b00c69400de850d5771`.
+- Privacy & Terms PR #144 remains a separate internal-documentation draft. Neither PR is merged or deployed.
+
+### Production `main` behavior
+
+- The Pages build script replaces `__COMBINZE_POSTHOG_TOKEN__` with the `POSTHOG_PROJECT_TOKEN` GitHub Actions secret. The checked-in HTML alone does not reveal the secret value or prove whether the secret is populated.
+- If a real token is present at build time, production `main` initializes PostHog immediately on page load using the US ingestion host. It enables automatic pageviews, page-leave capture, and Web Vitals/performance capture; DOM autocapture is disabled.
+- Production `main` does not show an analytics consent choice and does not initialize opted out by default. Do not state that production analytics is consent-gated.
+- The source identifies signed-in visitors by Supabase user UUID and uses the reviewed product-metadata events. Their custom properties do not include chat text, prompt text, or attachment bytes. This does not establish what may be present in provider request logs or other separately collected technical data.
+
+### Live PostHog project readback
+
+The connected Combinze project is 772685 on the US ingestion host. The latest settings readback in the internal launch log reports:
+- IP anonymization enabled for new ingestion.
+- Project console-log capture disabled.
+- Project performance capture disabled.
+- Project autocapture opted out.
+- Session recording disabled.
+- Authorized application URL list empty.
+
+These project-level settings do not override every client-side SDK option. In particular, production `main` explicitly enables Web Vitals capture in its SDK configuration. IP anonymization does not retroactively rewrite historical events. The exact app-origin allowlist, project-member access, data retention, test-account exclusion, and applicable privacy disclosures still require review.
+
+### Draft PR #186 behavior
+
+- The current draft branch checks the stored consent value before creating the PostHog script element. Pending, denied, or unavailable consent should cause no PostHog SDK asset, event, or feature-flag request.
+- A saved or explicit `granted` choice permits the browser to load the PostHog JavaScript asset from the PostHog asset host. The SDK initializes with capture and persistence opted out by default, then the app explicitly opts in and sends one manual pageview.
+- The draft notice now discloses that the browser loads the PostHog SDK asset only after optional analytics is allowed. The consent choice is stored in origin-local browser storage, not shared account-wide or across devices automatically.
+- The draft disables automatic pageviews, Web Vitals/performance capture, DOM autocapture, session recording, console-log capture, and feature-flag requests. It redacts URL query strings and fragments before event capture.
+- The local Playwright suite uses a mocked PostHog client and blocks real PostHog traffic. It verifies application request gating and UI state; it does not verify live vendor delivery, vendor-side retention, or legal sufficiency.
+
+### Other data and capability boundaries
+
+- Chat and image requests are routed through the Combinze Worker and use Cloudflare Workers AI. Submitted chat text, relevant conversation context, and attachment contents may be sent for AI processing. Exact model-provider retention, training, region, and subprocessor terms remain to be confirmed.
+- Signed-in feedback can include category, rating, and free text and is stored through the Worker-backed feedback path. Who can access it, its retention, and its support/complaint handling still require operator confirmation.
+- Account deletion remains unimplemented as a production user-facing capability. PR #185 is a separate guarded prototype and must not be represented as available deletion.
+- Checkout remains disconnected in production. PR #1 is a recurring-subscription scaffold only, with a default-off switch and no production checkout/webhook integration. No approved payment offer is currently recorded.
+- Source code does not prove provider-side log retention, backup deletion, AI-provider training behavior, or a complete export/deletion process.
+
+### Publication rule
+
+This inventory is internal engineering evidence, not the public Privacy Notice. Do not publish it verbatim or convert unknown values into promises. The operator and qualified reviewer must complete the data-flow, provider, audience/age, retention, user-rights, payment, and legal decisions in `PRIVACY_TERMS_OPERATOR_HANDOFF.md` before any publication approval.
+
+
+## PostHog IP discard and GeoIP clarification — 2026-12-21
+
+The current read-only project readback reports raw client IP discard enabled for Combinze project 772685. This setting prevents raw client IP from being stored with events, but does not necessarily prevent location enrichment. PostHog documentation states that GeoIP transformations may use the incoming IP before it is discarded and can attach approximate city/region/country properties. The project API response did not expose the current GeoIP transformation state. Verify that state and inspect current event samples before describing analytics as location-free or deciding whether GeoIP should be disabled.
+
+Reference: https://posthog.com/docs/privacy/data-storage#discarding-ip-addresses-at-project-level
+
+
+## PostHog events retention readback — 2026-12-21
+
+A read-only `events-retention-get` call for Combinze project 772685 returned no project override and no organization override; the inherited default event retention is 12 months and `default_period_deletes=true`. The plan maximum is 12 months. The response also returned `retention_months=null` and `retained_from=null`, which indicates the current query-visible range has not been narrowed to a cutoff; do not claim historical events have already been purged. The next monthly cleanup date returned was 2027-01-03. PostHog's documentation says expiry and physical deletion are not always simultaneous because expired events are removed in batches. This setting applies to event data only; person profiles/properties, recordings, logs, and backups have their own retention/deletion processes.
+
+PostHog reference: https://posthog.com/docs/data/events-retention
+
+
+## Consent-only analytics measurement caveat — 2026-12-21
+
+The beta's consent-only analytics approach excludes visitors who decline or never choose, so resulting analytics describes only the consented subset and may be selection-biased. This is a deliberate privacy/measurement trade-off for the operator to approve; do not label those counts as all visitors or the full user base.
+
+## Consent-page exit activity disclosure — 2026-12-21
+
+The current PR #186 browser SDK configuration sets `capture_pageleave: true`. After an explicit or previously saved analytics grant, the SDK can therefore send PostHog page-leave (`$pageleave`) events in addition to the manually emitted pageview and reviewed product-metadata events. This navigation-lifecycle event is separate from DOM interaction autocapture, which remains disabled. The optional-analytics notice now describes this as “page-exit activity”; the static PostHog privacy validator and Chromium smoke test require that disclosure. This describes the open draft beta branch only; production `main` remains a separate legacy implementation until authorized release.
+
+PostHog reference: https://posthog.com/docs/product-analytics/autocapture
+
+## Browser export scope — 2026-12-21
+
+The current PR #186 draft changes the combined export label to “Export loaded chats & projects” and adds `exportScope: "loaded-browser-workspace"` to the JSON. It serializes the `chats` and `projects` arrays currently held in browser memory without waiting for a fresh cloud synchronization. The export uses `cloudSafeChat`, which removes inline image and raw `attachmentData` fields; attachment names/types/sizes may remain as message metadata. It does not include all Auth/account data, saved Squad memories, feedback submissions, provider logs, or provider backups. The distinct Data Controls backup exports conversations only. Neither feature is a comprehensive account-level access/export workflow.
+
+The browser smoke test validates the download scope marker, explanatory note, omitted attachment contents, and export button wording. These are PR #186 draft-branch changes, not production behavior until separately authorized release.
