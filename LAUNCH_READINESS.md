@@ -1964,3 +1964,23 @@ Exact-head frontend/legal-draft validation on PR #195 head `fe461ac1b8ef904916ab
 ### Gate 4 — Release authorization
 
 **NO-GO / NOT AUTHORIZED.** Do not merge PR #186, PR #193, or PR #195; do not publish the Privacy Notice or Terms; do not deploy the consent-first beta; do not apply production database/Worker changes or activate billing. Reassess only after the responsible adult/operator and qualified reviewers close the outstanding decisions and the staging/security acceptance gates have been rerun against exact current heads.
+
+
+## Task 4 billing verification delta — 2026-12-22
+
+This addendum supersedes the older Gate 2 commit and test counts in the preceding cross-gate checkpoint. It does not change the release decision.
+
+### PR #193 current state
+- PR #193 remains **open, Draft, unmerged**, and based on current `main`.
+- Latest PR head is `415c4761bb4cac5bd636eac57e013762c1a69870`. This is a documentation-only commit updating `billing/README.md` and the PR description to record the focused PostgreSQL concurrency evidence.
+- The latest code-bearing commit is `3c6ecb2a42e43e863ce3ef5041640207562df55b`. On that exact code head:
+  - Stripe billing workflow [run 50999901909](https://github.com/aniable77/ai-squad/actions/runs/50999901909) — success.
+  - Frontend validation [run 50999901916](https://github.com/aniable77/ai-squad/actions/runs/50999901916) — success.
+- The disposable PostgreSQL 17 job applied the five proposed migrations and passed the grants/RLS/RPC, event deduplication, stale/same-second ordering, and reconciliation assertions.
+- A focused two-connection advisory-lock ordering test passed: a newer event persisted while an older event waited on the same subscription lock; the older event was then marked stale. This is a targeted regression check, **not** broad concurrency stress testing.
+- No workflow run was returned for the later documentation-only commit `415c4761bb4cac5bd636eac57e013762c1a69870`.
+
+### Gate 2 decision
+The draft has stronger automated SQL evidence, but staging parity, broader transactional stress, Stripe sandbox acceptance, full lifecycle/risk handling, customer self-service, entitlement enforcement, and adult-operator business decisions remain outstanding. Billing remains unmounted and default-off; no migrations were applied and no payment objects or production settings were created.
+
+**Gate 2 remains open for release. Gate 4 remains NO-GO / NOT AUTHORIZED.** No PR was merged, no public policy was published, and no production deployment or migration was performed by this checkpoint.
