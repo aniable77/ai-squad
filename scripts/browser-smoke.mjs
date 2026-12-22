@@ -2401,14 +2401,21 @@ try {
     const memoryDeleteResponse = loginPage.waitForResponse(response =>
       response.url().includes("/rest/v1/squad_memories") && response.request().method() === "DELETE"
     ).catch(() => null);
-    const queuedMemorySyncResponses = Promise.all([
-      loginPage.waitForResponse(response =>
-        response.url().includes("/rest/v1/squad_memories") && response.request().method() === "POST" && response.status() === 204
-      ).catch(() => null),
-      loginPage.waitForResponse(response =>
-        response.url().includes("/rest/v1/squad_memories") && response.request().method() === "POST" && response.status() === 204
-      ).catch(() => null)
-    ]);
+    const queuedMemorySyncStatuses = [];
+    let resolveQueuedMemorySyncs;
+    const queuedMemorySyncsDone = new Promise(resolve => { resolveQueuedMemorySyncs = resolve; });
+    const queuedMemorySyncListener = response => {
+      if (response.url().includes("/rest/v1/squad_memories") &&
+          response.request().method() === "POST" &&
+          queuedMemorySyncStatuses.length < 2) {
+        queuedMemorySyncStatuses.push(response.status());
+        if (queuedMemorySyncStatuses.length === 2) {
+          loginPage.off("response", queuedMemorySyncListener);
+          resolveQueuedMemorySyncs();
+        }
+      }
+    };
+    loginPage.on("response", queuedMemorySyncListener);
     await memoryDeleteButton.click();
     await memoryDeleteConfirm;
     const deleteRequest = await memoryDeleteRequest;
@@ -2445,9 +2452,9 @@ try {
     assert.ok(mockedCloudMemories.some(row => row.id === signedInMemoryId && row.user_id === secondMockUser.id),
       "A failed cloud memory delete must keep the mocked server-side memory");
 
-    const queuedMemorySync = await queuedMemorySyncResponses;
-    assert.ok(queuedMemorySync.every(Boolean), "The queued memory sync should upload both retained memories after the failed delete unlocks");
-    assert.ok(queuedMemorySync.every(response => response.status() === 204));
+    await queuedMemorySyncsDone;
+    assert.deepEqual(queuedMemorySyncStatuses, [204, 204],
+      "The deferred memory sync should upload both retained memories after the failed delete unlocks");
     assert.equal(signedInMemoryUpserts, memoryUpsertsBeforeQueuedSync + 2,
       "The deferred memory sync should upload the two retained notes after deletion settles");
     assert.ok(mockedCloudMemories.some(row => row.id === signedInMemoryId && row.user_id === secondMockUser.id),
