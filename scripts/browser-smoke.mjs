@@ -2370,7 +2370,7 @@ try {
     await loginPage.locator('[data-view="settings"]').click();
     await loginPage.locator("#featureContent .feature-row").filter({ hasText: "Squad memory" })
       .getByRole("button", { name: "Manage" }).click();
-    await loginPage.locator("#featureContent [role="status"]").filter({ hasText: "Private memories synced." })
+    await loginPage.locator("#featureContent [role='status']").filter({ hasText: "Private memories synced." })
       .waitFor({ state: "visible", timeout: 15000 });
     const signedInMemoryText = "Account B approved preference for concise coding answers.";
     await loginPage.locator('#featureContent textarea[placeholder="Add a preference for the Squad to remember…"]').fill(signedInMemoryText);
@@ -2405,24 +2405,28 @@ try {
       "Background memory upload must wait while a single-memory deletion is in flight");
     await loginPage.waitForFunction(() =>
       document.querySelector("#featureContent [role='status']")?.textContent?.includes("Memory delete failed (503)"),
+      null,
       { timeout: 10000 }
     );
-    const memoryAfterFailure = await loginPage.evaluate(({ userId, id }) => ({
-      local: JSON.parse(localStorage.getItem("combinze_squad_memory_" + userId) || "[]").some(item => item.id === id),
-      cloud: window.__unused
-    }), { userId: secondMockUser.id, id: signedInMemoryId });
-    assert.equal(memoryAfterFailure.local, true,
+    const memoryAfterFailure = await loginPage.evaluate(({ userId, id }) =>
+      JSON.parse(localStorage.getItem("combinze_squad_memory_" + userId) || "[]").some(item => item.id === id),
+      { userId: secondMockUser.id, id: signedInMemoryId }
+    );
+    assert.equal(memoryAfterFailure, true,
       "A failed cloud memory delete must keep the local memory");
     assert.ok(mockedCloudMemories.some(row => row.id === signedInMemoryId && row.user_id === secondMockUser.id),
       "A failed cloud memory delete must keep the mocked server-side memory");
 
-    await loginPage.waitForFunction(async () => {
-      return true;
-    }, { timeout: 1000 }).catch(() => {});
-    await loginPage.evaluate(() => syncSquadMemoryToCloud());
-    await loginPage.waitForFunction(() => document.querySelector("#featureContent [role='status']")?.textContent?.includes("Memory delete failed (503)"),
+    await loginPage.waitForFunction(() =>
+      document.querySelector("#featureContent [role='status']")?.textContent?.includes("Memory delete failed (503)"),
+      null,
       { timeout: 10000 }
     );
+    await loginPage.waitForTimeout(150);
+    assert.equal(signedInMemoryUpserts, memoryUpsertsBeforeQueuedSync + 1,
+      "The queued memory sync should run once deletion settles and preserve the still-saved memory");
+    assert.ok(mockedCloudMemories.some(row => row.id === signedInMemoryId && row.user_id === secondMockUser.id),
+      "The queued sync after a failed delete must not lose the still-saved memory");
 
     failSignedInMemoryDelete = false;
     delaySignedInMemoryDelete = false;
