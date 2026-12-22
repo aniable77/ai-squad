@@ -55,6 +55,7 @@ The detailed Worker-by-Worker results and limitations are in Section 28 of the t
 
 Two working drafts are now included in the Gate 3 review branch:
 
+- `ACCOUNT_DELETION_PRODUCTION_REVIEW_DESIGN.md` — internal D3 design and acceptance-test proposal for a future production account-deletion workflow. It is not implemented and does not authorize production changes.
 - `PRIVACY_POLICY_WORKING_DRAFT_NOT_FOR_PUBLICATION.md` — source-backed draft covering data categories, AI/provider processing, browser and synced data, analytics, retention, user controls and outstanding verification.
 - `TERMS_OF_SERVICE_WORKING_DRAFT_NOT_FOR_PUBLICATION.md` — working draft covering eligibility, accounts, service scope, user content/output, AI limitations, acceptable use, payments and legal terms requiring qualified review.
 
