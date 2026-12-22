@@ -65,6 +65,66 @@ async function createCheckoutIdempotencyKey(userId, clientKey) {
   return "combinze-checkout-" + hex;
 }
 
+async function callSupabaseBillingRpc(env, functionName, payload) {
+  const supabaseUrl = getSupabaseBaseUrl(env);
+  if (!supabaseUrl || !env.SUPABASE_SERVICE_ROLE_KEY) {
+    throw new Error("Billing database configuration is missing");
+  }
+  const response = await fetch(supabaseUrl + "/rest/v1/rpc/" + functionName, {
+    method: "POST",
+    headers: {
+      apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+      Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(payload)
+  });
+  if (!response.ok) throw new Error("Billing customer mapping request failed");
+  return response.json();
+}
+
+async function createCustomerIdempotencyKey(userId) {
+  const digest = new Uint8Array(await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode("combinze-customer:" + userId)
+  ));
+  const hex = Array.from(digest, value => value.toString(16).padStart(2, "0")).join("");
+  return "combinze-customer-" + hex;
+}
+
+async function getOrCreateStripeCustomer(env, userId) {
+  const existing = await callSupabaseBillingRpc(env, "get_stripe_customer_for_user", {
+    p_user_id: userId
+  });
+  if (typeof existing === "string" && /^cus_[A-Za-z0-9]+$/.test(existing)) {
+    return existing;
+  }
+  if (existing !== null) {
+    throw new Error("Stored Stripe Customer mapping is invalid");
+  }
+
+  const customer = await stripeRequest(
+    env,
+    "customers",
+    { "metadata[supabase_user_id]": userId },
+    await createCustomerIdempotencyKey(userId)
+  );
+  if (typeof customer?.id !== "string" ||
+      !/^cus_[A-Za-z0-9]+$/.test(customer.id) ||
+      customer.metadata?.supabase_user_id !== userId) {
+    throw new Error("Stripe Customer response could not be verified");
+  }
+
+  const registered = await callSupabaseBillingRpc(env, "register_stripe_customer", {
+    p_user_id: userId,
+    p_customer_id: customer.id
+  });
+  if (registered !== customer.id) {
+    throw new Error("Stripe Customer mapping registration did not match");
+  }
+  return customer.id;
+}
+
 async function stripeRequest(env, path, params, idempotencyKey) {
   const response = await fetch("https://api.stripe.com/v1/" + path, {
     method: "POST",
@@ -160,7 +220,7 @@ export async function handleBillingRequest(request, env, url) {
     if (typeof env.STRIPE_RESTRICTED_KEY !== "string" ||
         !/^rk_(?:test|live)_/.test(env.STRIPE_RESTRICTED_KEY) ||
         !env.STRIPE_PRICE_ID || !appBaseUrl || !supabaseUrl ||
-        !env.SUPABASE_PUBLISHABLE_KEY) {
+        !env.SUPABASE_PUBLISHABLE_KEY || !env.SUPABASE_SERVICE_ROLE_KEY) {
       return billingJson({ error: "Monthly billing is not configured yet." }, 503);
     }
     const user = await getUser(request, env);
@@ -183,6 +243,8 @@ export async function handleBillingRequest(request, env, url) {
       "cancel_url": appBaseUrl + "/?billing=cancelled"
     };
     try {
+      const customerId = await getOrCreateStripeCustomer(env, user.id);
+      form.customer = customerId;
       const session = await stripeRequest(env, "checkout/sessions", form, idempotencyKey);
       return billingJson({ url: session.url });
     } catch (error) {
