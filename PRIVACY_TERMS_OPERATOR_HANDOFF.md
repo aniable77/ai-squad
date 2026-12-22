@@ -109,7 +109,7 @@ Do not add a broad ownership transfer or training license by default.
 
 ## 7. Payments
 
-Current engineering status: checkout is not connected; production billing is inactive. PR #1 is a recurring-subscription scaffold with a default-off switch, not a live payment feature.
+Current engineering status: checkout is not connected; production billing is inactive. PR #193 is the current recurring-subscription scaffold with a default-off switch, not a live payment feature. Its mocked route and disposable PostgreSQL migration/concurrency tests pass, but Stripe sandbox acceptance and complete billing lifecycle work remain outstanding.
 
 - Confirm whether beta remains entirely free and checkout remains disconnected: **[OPERATOR TO CONFIRM]**
 - Decide whether a future offer is one-time voluntary support, recurring subscriptions, or neither: **[OPERATOR DECISION]**
