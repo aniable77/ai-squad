@@ -678,7 +678,7 @@ test("rejects an auth_time-only token without a recognized AMR method", async ()
   } finally { h.restore(); }
 });
 
-test("rejects string-typed auth_time and AMR timestamps", async () => {
+test("rejects string-typed latest AMR timestamps even when auth_time is present", async () => {
   const h = createHarness();
   try {
     const payload = Buffer.from(JSON.stringify({
