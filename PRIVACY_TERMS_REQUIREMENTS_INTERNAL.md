@@ -101,3 +101,56 @@ These are release-blocking inputs, not assumptions the engineering team should f
 - [ ] Effective date/version recorded and publication/deployment independently verified.
 
 **Gate status:** NOT READY FOR PUBLICATION. This file is an internal requirements checklist only. It does not complete Gate 3 and must not be linked as a user-facing policy.
+
+
+## 8. Live provider observations — read-only technical pass
+
+**Checked:** 2026-12-21 local date (provider API timestamps may be UTC). These observations are evidence from connected provider APIs, not operator/legal decisions.
+
+### Supabase project metadata
+
+- The connected Supabase account exposes a production project named `Combinze` in `us-east-2` and a staging project named `combinze-staging` in `us-east-1`. Both report `ACTIVE_HEALTHY` and PostgreSQL 17.12.
+- The project metadata response does not expose the configured database backup retention, Auth log retention, or a complete provider deletion schedule. Those remain operator/provider-console verification items.
+- No database, auth, project, or billing settings were changed.
+
+### Cloudflare D1 inventory
+
+The connected Cloudflare account lists three D1 databases:
+
+- `combinze-usage-ledger`
+- `combinze-chat-staging`
+- `combinze-account-deletion-staging`
+
+Read-only schema enumeration found these tables:
+
+- `combinze-usage-ledger`: `account_daily_messages`, `analytics_errors`, `budget_settings`, `feedback_submissions`, `usage_daily`.
+- `combinze-chat-staging`: `account_daily_messages`, `analytics_errors`, `budget_settings`, `feedback_submissions`, `usage_daily`.
+- `combinze-account-deletion-staging`: `account_daily_messages`, `account_deletion_operations`, `account_deletion_rate_limits`, `analytics_errors`, `feedback_submissions`.
+
+This confirms the named databases and schema objects exist; it does not establish their contents, production traffic, retention, or deletion behavior. No row data was queried.
+
+### Deployed Worker observability
+
+A read-only Cloudflare API inspection of `ai-squad-backend` reported:
+
+- Worker observability enabled.
+- Invocation logs enabled, persistence enabled, and log head sampling rate set to 1.0.
+- Query-string redaction disabled.
+- Traces disabled.
+- Logpush disabled.
+
+The API response does not state the applicable log expiration/retention period. Do not infer one from these flags; the operator must verify the actual plan-specific retention and any account-level log destinations/exports.
+
+### Deployment/configuration reconciliation item
+
+The live Worker architecture inspection reported a Workers AI resource binding but did not report a D1 resource binding for `ai-squad-backend`. At the same time, the Cloudflare account contains the D1 databases and the usage-ledger schema listed above. This is an unresolved discrepancy between the earlier source-based data-flow inventory and the currently inspected deployed Worker configuration. Before describing D1 as connected to the live Worker, verify the exact deployed Worker version, all environments/other Workers, and the actual path used to write these tables. Do not assume that a database's existence proves production connectivity.
+
+### Still outstanding
+
+- [ ] Obtain the actual Supabase plan/backup and Auth log retention settings from the operator's dashboard or written provider confirmation.
+- [ ] Obtain Cloudflare D1 backup/time-travel and deletion behavior applicable to each database, plus any relevant account/Worker log retention terms.
+- [ ] Confirm whether query strings can contain user-provided or identifying data and whether redaction should be enabled; do not change the setting without operator review and a deployment/test plan.
+- [ ] Reconcile the D1 binding discrepancy before finalizing the public data-flow description.
+- [ ] Confirm PostHog retention and actual production project settings separately; no PostHog retention period was established in this pass.
+
+**Scope:** Read-only provider inspection only. No production data rows, secrets, user content, provider settings, billing settings, or deployments were changed.
