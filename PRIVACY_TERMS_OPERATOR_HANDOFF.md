@@ -160,3 +160,14 @@ A read-only PostHog pipeline readback confirms the GeoIP transformation is **ena
 - Record the operator decision and qualified privacy review outcome here before publication.
 
 No transformation or project setting was changed during the readback. This finding supersedes the earlier statement that the GeoIP transformation state was unknown.
+
+### GeoIP pipeline log data path — additional source-level finding (2026-12-22)
+
+A read-only inspection of the enabled PostHog GeoIP function source found a second logging detail that needs explicit review:
+- The successful lookup path prints a derived location object, which can contain city, administrative subdivisions, country, continent, postal code, latitude/longitude, accuracy radius, and timezone.
+- The lookup-failure path prints the incoming event IP value. Consequently, raw IP may appear in pipeline-function logs on lookup failures even though the project's stored-event IP anonymization setting is enabled. The function also prints a fixed development test IP for its local/private-address test path.
+- Aggregate function metrics for 2026-12-15 through 2026-12-22 returned 100 successful executions and zero failures. No individual log entries were opened because they may contain the location/IP data being reviewed.
+
+PostHog API readback did not establish pipeline-function log retention, visibility, access roles, export, or deletion behavior. Do not infer these from event retention. The adult operator should verify the log surface and decide whether the GeoIP transformation is required. If retained, a data-minimizing code change should remove the location-object and IP-value print statements; if not required, the operator can decide to disable the transformation. No live PostHog function, project, or logging setting was changed.
+
+This finding should be reflected in the final Privacy Notice if the transformation or logs remain enabled. The beta consent banner already discloses the event-level IP receipt and the approximate-location fields; it does not currently enumerate pipeline-function logs.
