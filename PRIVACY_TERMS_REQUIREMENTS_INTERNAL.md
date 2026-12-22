@@ -984,7 +984,7 @@ A dedicated internal decision memo is now available at [LEGACY_WORKER_DISPOSITIO
 
 The memo records three operator choices: keep and secure; retire after dependency verification; or temporarily restrict under a specific approved plan. It lists authentication, durable rate limiting, budget enforcement, worker source-of-truth, logging remediation and staging verification considerations. No Worker, route, binding, secret, rate limiter, workers.dev setting or deployment was changed. D5 remains Pending.
 
-## 32. Account-deletion authentication freshness review
+## 34. Account-deletion authentication freshness review
 
 **Checked:** 2026-12-22 local date, by reviewing the current PR #185 production-source and staging Worker code, tests and Supabase JWT documentation.
 
@@ -1029,7 +1029,7 @@ References:
 **Gate 3 implication:** D3 and D6 remain pending. This correction strengthens the draft but does not complete Google OAuth hosted acceptance, operator reconciliation, retention, branch integration, CI verification, production review or release authorization.
 
 
-## 34. PR #185 source-branch divergence and integration requirement
+## 35. PR #185 source-branch divergence and integration requirement
 
 A read-only GitHub compare completed on 2026-12-21/22 found:
 
