@@ -148,7 +148,7 @@ The live `ai-squad-backend` architecture inspection reported a Workers AI bindin
 ### Still outstanding
 
 - [ ] Confirm whether the responsible operator maintains manual/off-site Supabase backups for the Free-plan projects; the current Supabase docs say Free projects do not receive automatic daily database backups.
-- [x] Confirm all three D1 databases report the production storage version that supports Time Travel; the production usage-ledger bookmark lookup succeeded for a point at or before 2026-12-01 (at least a 20-day lookback as of 2026-12-21). Exact maximum retention and plan tier remain unverified.
+- [x] Confirm all three D1 databases report the storage version that supports Time Travel and that the production usage-ledger returns a historical bookmark at or before 2026-11-30T12:00:00Z (more than 20 days before the 2026-12-21 check). This exceeds Cloudflare's documented 7-day Workers Free window; the exact account plan and maximum recovery window remain unverified.
 - [ ] Review query-string handling by Worker: ai-squad-backend has query-string redaction disabled, while combinze-agent-router has it enabled. Determine whether user-provided identifiers can enter request query strings and obtain adult-operator review before changing either setting.
 - [x] Trace production usage-ledger table-level read/write paths in the deployed combinze-agent-router source (Section 15).
 - [x] Read the live PostHog project's privacy settings and event-retention configuration (details in Section 9).
@@ -466,7 +466,7 @@ The live PostHog project returned 26 total $pageview events for a query with dat
 **Scope:** Aggregate event-count query only. No person-level, session-level, URL-level or user-content records were queried.
 
 
-## 16. Cloudflare D1 Time Travel and recovery-window verification
+## 19. Cloudflare D1 Time Travel and recovery-window verification
 
 **Checked:** 2026-12-21 local date. Read-only D1 database metadata and current-bookmark API calls were made for the production usage ledger and both staging databases.
 
@@ -493,7 +493,7 @@ Cloudflare's [D1 Time Travel documentation](https://developers.cloudflare.com/d1
 
 The Cloudflare account plan was not established in the connected read-only checks. Therefore, the effective 7-day versus 30-day recovery window for Combinze's three databases remains **unverified**. A successful current-bookmark response proves that the API can return the current bookmark; it does not prove the oldest available recovery point.
 
-No old-timestamp bookmark probe was made, and no destructive restore was attempted. Do not promise a 7-day or 30-day Combinze recovery window until the adult operator confirms the Workers plan and the actual oldest available Time Travel point in the dashboard.
+A historical read-only bookmark lookup was made against the production usage-ledger for the nearest bookmark at or before 2026-11-30T12:00:00Z. The request succeeded and returned a bookmark. The ledger was created on 2026-11-28, so the requested point was within its lifetime and more than 20 days before the 2026-12-21 local-date check. This demonstrates an accessible recovery point older than Cloudflare's documented 7-day Workers Free window and is consistent with the documented 30-day Workers Paid window. It does not prove a full 30-day window or the account's billing tier. The two staging databases were created on 2026-12-21; their current-bookmark lookups succeeded, but an older timestamp was not tested for them. No destructive restore was attempted. The adult operator should confirm the account tier and oldest available point in the dashboard before any exact recovery-window promise is made.
 
 ### Operator follow-up
 
@@ -505,7 +505,7 @@ No old-timestamp bookmark probe was made, and no destructive restore was attempt
 **Scope:** Read-only database metadata/current bookmark checks and current Cloudflare documentation. No database rows, secrets, backup exports, restores, account subscriptions, or Worker settings were changed.
 
 
-## 17. Cloudflare R2 and Workflows backup-destination inventory
+## 20. Cloudflare R2 and Workflows backup-destination inventory
 
 **Checked:** 2026-12-21 local date. Read-only Cloudflare account resource inventory.
 
@@ -521,3 +521,39 @@ No old-timestamp bookmark probe was made, and no destructive restore was attempt
 - [ ] If longer retention or off-platform copies are required, the adult operator should decide on a backup design and retention policy before any resource is enabled or configured.
 
 **Scope:** Read-only account resource inventory. R2 was not enabled, no Workflow was created or modified, no data was exported, and no databases or production settings were changed.
+
+
+## 21. Supabase Auth audit-log storage and recent activity
+
+**Checked:** 2026-12-21 local date. The audit used schema metadata, aggregate-only Postgres SQL, and aggregate-only unified-log SQL. No individual Auth event rows, user identifiers, IP addresses, user agents, or event messages were retrieved.
+
+### Postgres audit-log table
+
+The production and staging databases both expose the Supabase system table auth.audit_log_entries. A read-only aggregate query returned:
+
+- Production: 0 rows; no oldest or newest entry timestamp.
+- Staging: 0 rows; no oldest or newest entry timestamp.
+
+This means the table currently supplies no Postgres-resident audit events for the inventory. It does not, by itself, prove the Auth audit-log database-writing toggle is disabled or establish a deletion/retention policy.
+
+### Supabase external Auth log stream
+
+An aggregate-only query against Supabase's unified logs stream for the preceding 24 hours returned:
+
+- Production: 6 events from source auth_audit_logs and 60 from source auth_logs.
+- Staging: 14 events from source auth_audit_logs and 49 from source auth_logs.
+
+This confirms that Auth and Auth-audit log activity is visible in the provider's external log stream during the checked window. It is not a count of unique people or accounts, and the query did not retrieve individual event details.
+
+Supabase's [Auth Audit Logs documentation](https://supabase.com/docs/guides/auth/audit-logs) describes two default storage destinations: the project's Postgres auth.audit_log_entries table and external log storage. It also documents a dashboard option to disable Postgres-table storage while keeping external log storage. The observed combination (external Auth-audit activity, empty Postgres table) is consistent with Postgres-table storage being disabled, but the live dashboard toggle was not directly inspected; do not state that its exact setting is confirmed.
+
+Supabase's [Logs documentation](https://supabase.com/docs/guides/observability/logs) states that log retention depends on the project's pricing plan. The connected organization is on the Free plan, but the documentation retrieved for this pass did not establish an exact numeric retention period for Auth-audit events in external log storage. The Auth Audit Logs documentation also does not specify a universal numeric expiry. No retention period is inferred from the last-24-hour query window.
+
+### Operator follow-up
+
+- [ ] Adult operator checks Authentication → Audit Logs for both projects and records whether writing to auth.audit_log_entries is disabled.
+- [ ] Confirm the exact retention period and deletion behavior for external Supabase Auth audit logs applicable to the Free-plan projects.
+- [ ] Do not claim Auth audit events are absent: recent aggregate counts show activity in the external provider log stream.
+- [ ] Do not promise a numeric Auth-log retention period until a provider dashboard setting or written provider confirmation establishes it.
+
+**Scope:** Schema metadata and aggregate counts only. No individual event rows, identities, IP addresses, user agents, event payloads, or user content were read. No Auth settings, database settings, records, or provider configurations were changed.
