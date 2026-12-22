@@ -12,7 +12,7 @@ This brief is internal only. It is not a Privacy Policy, Terms of Service, legal
 |---|---|---|
 | D1 | Operator, contact and audience | Legal operator identity; monitored privacy/support contact; intended audience and age eligibility, with qualified review of any guardian requirements. |
 | D2 | Providers and retention | Actual provider roles, account plans/terms, storage locations, retention and deletion behavior across Supabase, Cloudflare, PostHog and Workers AI. Record unknowns instead of guessing. |
-| D3 | Account-wide deletion | End-to-end user deletion approach, including production D1 usage/feedback records and residual copies in backups, logs and third-party systems. The current production UI does not offer complete account deletion. |
+| D3 | Account-wide deletion | Review the guarded implementation prototype in PR #185 and its successful disposable-account staging acceptance. Decide remaining real Google OAuth verification, all-admin blocking, operation-reference reconciliation, completed-record retention, production migrations/configuration, backup/rollback and provider-copy limits. Production still has no deployed deletion route. |
 | D4 | Analytics and consent | Reconcile current deployed analytics capture with the intended consent/opt-out approach. Draft PR #186 is not deployed; do not describe a production consent gate as live. |
 | D5 | Legacy Maker / specialists | Choose whether the publicly addressable legacy Maker entry point and specialist Workers should be secured with real caller authentication, disabled, or retired. Origin checks alone are not authentication. |
 | D6 | Exception-log redaction | Review draft PR #188. It covers the production router's `worker.js`; it does not cover the staging account-deletion Worker or legacy Maker/specialists. |
@@ -31,7 +31,11 @@ Any proposed production database privilege remediation must have its own specifi
 - **Production-router exception-log redaction (draft; not deployed):** [PR #188](https://github.com/aniable77/ai-squad/pull/188)
 - **Other Worker redaction snapshots (review-only; not deployed):** [PR #189](https://github.com/aniable77/ai-squad/pull/189)
 
-All four PRs #186–#189 are open, draft and unmerged at the time this brief was prepared. No production settings, database privileges, Worker deployments, or public policy pages are changed by this brief.
+All four PRs #186–#189 are open, draft and unmerged at the time this brief was prepared.
+- **Account-deletion implementation prototype with hosted staging acceptance (draft; production not deployed):** [PR #185](https://github.com/aniable77/ai-squad/pull/185)
+- **Account-deletion implementation runbook (draft):** [PR #145](https://github.com/aniable77/ai-squad/pull/145)
+
+PRs #185–#189 are separate draft workstreams and remain unmerged. PR #185 is based on the beta branch rather than main; its staged disposable-account success does not authorize a production release. No production settings, database privileges, Worker deployments, or public policy pages are changed by this brief.
 
 ## How to record decisions
 
@@ -67,3 +71,12 @@ Both are prominently marked **NOT FOR PUBLICATION**. Operator identity/contact, 
 The latest read-only PostHog project readback (2026-12-22) reports IP anonymization enabled, project console/performance capture disabled, DOM autocapture opted out, and session recording disabled. The Authorized URLs list is still empty and needs the operator to confirm the owned production origin before configuration.
 
 Draft PR #186 implements event capture opt-out by default, with pageviews and reviewed custom events only after explicit consent. The SDK script itself loads before consent, while event capture remains opted out; the reviewer should assess provider asset/CDN request metadata separately from analytics events. PR #186 is draft and undeployed, so the production site is not yet consent-gated. Section 29 of the detailed checklist records the current settings and this distinction.
+
+
+## Latest technical evidence — account deletion prototype
+
+Draft [PR #185](https://github.com/aniable77/ai-squad/pull/185) contains a guarded self-service account-deletion implementation, but it targets the beta branch and has not been merged or deployed to production. The draft source includes a five-minute session-bound authentication freshness requirement, verified caller identity, all-admin blocking, account-keyed D1 cleanup, durable operation states, Supabase Auth completion checks and account-scoped browser cleanup.
+
+A disposable non-admin staging account was successfully deleted using the strict session-bound policy. Independent read-only checks recorded empty staging Auth/user-data and linked D1 cleanup tables, plus a completed operation record. Latest recorded frontend validation and Chromium browser smoke runs passed. A real hosted Google OAuth sign-in/deletion test remains outstanding; the staging acceptance page's PKCE flow is currently covered only by regression/simulation tests.
+
+Remaining D3 decisions include the completed-operation retention period, a privacy-reviewed way to correlate unresolved operation references to the Auth subject, real Google OAuth provider verification, production migration 0005 and protected service-role configuration, review of the production shared CHAT_LIMITER policy, and explicit backup/rollback/release authorization. The separate reconciliation-identity proposal is not approved. See the full technical update in Section 22 and the production review design in `ACCOUNT_DELETION_PRODUCTION_REVIEW_DESIGN.md`.
