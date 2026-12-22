@@ -131,4 +131,4 @@ for (const testName of [
   assert.ok(stagingWorkerTests.includes(testName), "Staging account-deletion regression test missing: " + testName);
 }
 
-console.log("Account deletion static safeguards passed (" + checks.length + " checks + " + requiredWorkerTests.length + " production + 6 staging regression-test presence guards).");
+console.log("Account deletion static safeguards passed (" + checks.length + " checks + " + requiredWorkerTests.length + " production + 10 staging regression-test presence guards).");
