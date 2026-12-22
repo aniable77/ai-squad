@@ -195,3 +195,9 @@ The enabled GeoIP transformation was updated directly in the connected PostHog p
 - Record the operator decision and qualified review outcome before publication.
 
 The function update was a real live PostHog configuration change to remove diagnostic logging. It did not publish the Privacy Notice, close Gate 1, change event retention, or authorize deployment/release.
+
+### Historical GeoIP v1 source-log finding — resolved in active v2
+
+The earlier finding that the transformation printed a derived location object and incoming IP described **version 1**, which is now superseded. The active `hog` source has no `print(...)` calls; the function remains enabled and retains GeoIP lookup/location assignments. A synthetic-only test invocation succeeded and confirmed approximate location fields can still be emitted without the former source-level debug statements.
+
+This resolves the specific source-code print path only. Platform-generated execution logs and metrics remain a separate review item. Confirm their retention, access, export and deletion behavior before final policy approval. GeoIP remains enabled pending the operator's decision about whether approximate location is required.
