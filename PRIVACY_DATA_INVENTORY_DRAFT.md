@@ -277,12 +277,12 @@ These are live project-level settings. IP anonymization applies to new ingestion
 
 ### Draft consent-first code and CI
 
-Current draft PR #186 head `a8ba10f0d3b0b33711ad0699c9430c3eb7ca69e3` includes the revised PostHog initialization pattern: initialize the SDK opted out by default, disable feature-flag requests and unused capture paths, keep manual pageview/custom events behind explicit consent, and reset identity when consent is withdrawn or a user signs out.
+The consent-first implementation remains present on current draft PR #186 head `dbd646fb0277e8e338b223a6b248ffd3e8723853` and includes the revised PostHog initialization pattern: initialize the SDK opted out by default, disable feature-flag requests and unused capture paths, keep manual pageview/custom events behind explicit consent, and reset identity when consent is withdrawn or a user signs out.
 
 The corrected Playwright test no longer references browser `window` from the Node process; it reads the mock SDK state through the browser page context. The current head passed:
-- Frontend validation: [run 50931406628](https://github.com/aniable77/ai-squad/actions/runs/50931406628)
-- Staging Pages artifact build/validation: [run 50931406704](https://github.com/aniable77/ai-squad/actions/runs/50931406704)
-- Chromium browser smoke: [run 50931406636](https://github.com/aniable77/ai-squad/actions/runs/50931406636)
+- Frontend validation on latest PR head: [run 50931686837](https://github.com/aniable77/ai-squad/actions/runs/50931686837) — success.
+- Staging Pages artifact build/validation on latest PR head: [run 50931686667](https://github.com/aniable77/ai-squad/actions/runs/50931686667) — success.
+- Chromium browser smoke on latest PR head: [run 50931686637](https://github.com/aniable77/ai-squad/actions/runs/50931686637) — success.
 
 The browser test uses a mocked PostHog SDK and blocks external analytics traffic. It verifies the consent state machine and capture configuration; it does not send a live event to PostHog or prove production delivery.
 
@@ -291,3 +291,12 @@ The browser test uses a mocked PostHog SDK and blocks external analytics traffic
 The production `main` HTML still uses the older SDK config with `capture_pageview: true` and `capture_performance: { web_vitals: true }`, and it does not set `opt_out_capturing_by_default`. A client-side `capture_performance` object overrides the remote project setting, so the project-level performance-off setting alone does not prove that the currently deployed production bundle has stopped Web Vitals capture.
 
 PR #186 remains draft, unmerged, and undeployed. No production Pages deployment was triggered. The consent-first privacy implementation is code- and CI-verified on the draft branch, but the production consent gate remains open until the responsible operator authorizes the PR review/merge and a controlled post-deployment verification. This is a release-authorization step, not a reason to claim the new code is already live.
+
+### Latest PR-head confirmation — 2026-12-22
+
+Latest draft PR #186 head `dbd646fb0277e8e338b223a6b248ffd3e8723853` passed all three CI checks:
+- Frontend validation: [50931686837](https://github.com/aniable77/ai-squad/actions/runs/50931686837)
+- Isolated staging artifact build: [50931686667](https://github.com/aniable77/ai-squad/actions/runs/50931686667)
+- Chromium browser smoke: [50931686637](https://github.com/aniable77/ai-squad/actions/runs/50931686637)
+
+The PR remains draft, unmerged, and undeployed. Live project defaults are hardened, but the production `main` HTML remains the legacy SDK initializer until separately authorized release.
