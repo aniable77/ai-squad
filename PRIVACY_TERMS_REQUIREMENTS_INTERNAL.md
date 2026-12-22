@@ -750,7 +750,7 @@ Read-only GET calls to the Cloudflare Worker Schedules API returned an empty sch
 | Blocking | Review the guarded account-deletion prototype and decide production scope, residual records, reconciliation and retention. | Responsible adult/operator; review draft PR #185 (based on the beta branch, not deployed), its successful disposable-account hosted staging acceptance, PR #145 runbook, and the reconciliation-identity proposal. Confirm the uncompleted real Google OAuth acceptance, all-admin blocking rule, completed-operation retention, operation-reference correlation, production migration/configuration, rollback and backup plan. Production still has no live user-facing deletion route or deployed D1 per-user cleanup. | Do not describe account-wide deletion as available until Google/provider coverage, reconciliation/retention decisions, production controls, legal disclosures and authorized release verification are complete. |
 | Blocking | Reconcile production analytics behavior with the intended consent/opt-out design. | Responsible adult/operator; verify the deployed frontend and review the consent-first implementation in draft PR #186 before any release. Main-branch source still explicitly captures pageviews/pageleave and Web Vitals; PR #186 is not deployed. | Do not describe a production consent gate or analytics opt-out behavior that is not live. |
 | Blocking security review | Decide whether to disable, authenticate or retire the legacy Maker and specialist Workers. | Responsible adult/operator; inspect the separate Worker entry point and its caller/authentication, budget and log controls. The Maker workers.dev endpoint remains enabled and its /chat route does not require a signed-in user token; no invocation metric rows appeared in the checked seven-day window, which does not prove historical non-use. | Keep the legacy route decision open; do not change or represent it as retired without authorized verification. |
-| Blocking review | Review production-router exception-log redaction before merge/deploy. | Responsible adult/operator; review draft PR #188 and its passing CI. That PR covers worker.js only, not the staging account-deletion Worker or legacy Maker/specialists. | No production logging change is made by this checklist. |
+| Blocking review | Review account-wide Worker exception-log redaction and branch integration before merge/deploy. | Responsible adult/operator; review PR #188 for the main-based production-router patch, PR #189 for eight other review-only snapshots, and PR #185's beta-branch router source where the deletion route adds 11 more exception-log arguments. Reconcile the overlapping worker.js changes and confirm the new PR #185 validator's CI result. | No deployed Worker logging change is made by these draft branches. |
 | Blocking review | Confirm the PostHog Authorized URLs domain and triage the reverse-proxy warning. | Responsible adult/operator; confirm the exact owned production domain before configuring Authorized URLs; investigate proxy topology separately. app_urls is a toolbar authorization boundary, not an analytics consent control. | Do not add a guessed domain or claim the warning is resolved. |
 | Operational decision | Establish an off-platform backup and restore-test plan for production data. | Responsible adult/operator; Supabase Free plan has no automatic daily database backups in the reviewed documentation; no maintained off-platform export was verified. D1 Time Travel is not a substitute for an independent backup. | Record the chosen backup plan and test evidence before relying on restoration claims. |
 | Publication approval | Review the completed Privacy Policy and Terms against actual service behavior and applicable jurisdictions. | Responsible adult/operator and qualified legal reviewer; dated approval of the final public text. | Public publication remains blocked until approval and a verified production release. |
@@ -782,7 +782,7 @@ Gate 3 remains **NOT READY FOR PUBLICATION**. The checklist and decision registe
 | D3 | Account-wide deletion scope, residual records, backups, logs and third-party copies | Pending | | | |
 | D4 | Production analytics consent/opt-out approach and whether PR #186 is acceptable for a later release | Pending | | | |
 | D5 | Legacy Maker/specialist Worker disposition: secure, disable or retire | Pending | | | |
-| D6 | Review of PR #188 exception-log redaction, including uncovered Workers | Pending | | | |
+| D6 | Review of PRs #188/#189 Worker redaction, PR #185 deletion-route logging redaction, and overlapping worker.js branch integration | Pending | | | |
 | D7 | Owned PostHog Authorized URLs domain and reverse-proxy warning follow-up | Pending | | | |
 | D8 | Off-platform backup plan and restore-test evidence | Pending | | | |
 | D9 | Final Privacy Policy and Terms review/publication approval by the responsible operator and qualified legal reviewer | Pending | | | |
@@ -894,3 +894,20 @@ The source intentionally loads the PostHog SDK script before consent while keepi
 PR #186 has passing CI and browser smoke checks on its previously reported head, but it remains draft, unmerged and undeployed. Its source-level consent control is not present in the production `main` bundle. Do not publish a claim that production analytics is consent-gated until the exact PR is reviewed, merged/deployed under the release process, and verified after deployment.
 
 The latest live project settings are hardened, but Authorized URLs, project-member access review, legal basis/age disclosures, retention/deletion and production bundle parity remain open. D4 remains pending.
+
+
+## 30. Account-deletion prototype logging and source-branch reconciliation
+
+**Checked:** 2026-12-22 local date. A read-only source audit of draft PR #185's current beta-branch `worker.js` found 46 `console.error` calls. The branch initially contained 42 raw caught-exception arguments: 31 inherited from the existing router and 11 added by the new account-deletion route. The updated PR #185 branch now removes all 42, retains one `ph.status` metadata argument, and leaves three static-message-only calls.
+
+The branch adds the static validator `scripts/validate-worker-error-logging.mjs` from PR #188 and invokes it in `.github/workflows/frontend-validation.yml`. The source update is in PR #185 branch only. At the time of this check, the connected GitHub workflow query had not returned a new run for the latest branch head `d44adafcc9887f87ec04aa010e3353b56ab5692d`; therefore this added validator is not yet recorded as CI-passed.
+
+### Important integration constraint
+
+- PR #188 updates `worker.js` from `main` with the router exception-log redaction, but it does not include the account-deletion route.
+- PR #185 updates `worker.js` from `polish/first-public-beta-ui`, includes the deletion route and now contains redaction across the full 46-call file.
+- Do not blindly merge/copy one `worker.js` over the other. Reconcile the exact file diff so the account-deletion route, account-deletion safeguards, and static-only log policy all survive the integration.
+- PR #189 remains review-only snapshots for the other deployed Worker sources; it does not replace the source-branch integration work described here.
+- No deployed Worker was changed by these edits. No production account, D1 row, secret, binding, route or environment setting was modified.
+
+**D6 remains pending.** Review PRs #188/#189 and the PR #185 overlapping source change together, confirm the new validator's CI result, and authorize any deployment separately.
