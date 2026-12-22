@@ -491,3 +491,13 @@ A read-only pipeline inventory and detail readback now resolves the earlier GeoI
 The successful lookup path also executes a `print` statement containing the derived `location` object. This is a separate pipeline-function log surface. The current readback did not establish log retention, visibility, access control, or whether those messages are retained beyond the runtime. The responsible operator must verify those details and decide whether the transformation and location fields are needed. Raw-IP anonymization remains enabled; it should not be presented as stopping GeoIP enrichment or the transformation's location-object log output.
 
 No transformation, project setting, or logging setting was changed. Do not disable or retain GeoIP by assumption; record the operator's explicit decision and the qualified privacy review.
+
+### GeoIP transformation log content — source-level confirmation — 2026-12-22
+
+A second read-only inspection of the enabled GeoIP function's source shows two distinct log paths:
+- After a successful GeoIP lookup, the function prints the derived `location` object. It can contain city, country, continent, postal code, latitude/longitude, accuracy radius, timezone, and administrative subdivision fields.
+- If the GeoIP lookup fails, the function prints the input `ip` value. That means the pipeline-function log path can contain the incoming IP on lookup failures even though the project-level raw-IP discard setting is enabled for stored events. The transform also prints a development-only spoofing message for localhost/private-network inputs after replacing the value with a fixed test IP.
+
+Aggregate function metrics for the PostHog tool's seven-day query window (labels 2026-12-15 through 2026-12-22) showed 100 successful executions and zero failures: 26 on Dec 16, 40 on Dec 17, 18 on Dec 18, and 16 on Dec 21. No individual function log entries were opened, because they may contain the IP/location data being reviewed. The metrics establish execution, not log retention or who can access the logs.
+
+**Privacy implication:** treat pipeline-function logs as an additional data store. The source-level logging statements create a plausible path for derived location data and, on lookup failures, raw IP values to enter those logs. The current API readback does not establish their retention, visibility, access controls, export, or deletion schedule. Have the responsible adult/operator verify those controls and decide whether GeoIP is necessary. A data-minimizing code change would avoid logging the location object and avoid printing the input IP on failure; alternatively, the operator can decide to disable GeoIP enrichment. No function, project setting, or log setting was changed in this review.
