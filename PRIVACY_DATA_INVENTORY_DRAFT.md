@@ -352,3 +352,10 @@ These project-level settings do not override every client-side SDK option. In pa
 ### Publication rule
 
 This inventory is internal engineering evidence, not the public Privacy Notice. Do not publish it verbatim or convert unknown values into promises. The operator and qualified reviewer must complete the data-flow, provider, audience/age, retention, user-rights, payment, and legal decisions in `PRIVACY_TERMS_OPERATOR_HANDOFF.md` before any publication approval.
+
+
+## PostHog IP discard and GeoIP clarification — 2026-12-22
+
+The current read-only project readback reports raw client IP discard enabled for Combinze project 772685. This setting prevents raw client IP from being stored with events, but does not necessarily prevent location enrichment. PostHog documentation states that GeoIP transformations may use the incoming IP before it is discarded and can attach approximate city/region/country properties. The project API response did not expose the current GeoIP transformation state. Verify that state and inspect current event samples before describing analytics as location-free or deciding whether GeoIP should be disabled.
+
+Reference: https://posthog.com/docs/privacy/data-storage#discarding-ip-addresses-at-project-level
