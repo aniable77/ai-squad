@@ -67,6 +67,33 @@ Read-only effective-privilege checks on staging confirmed:
 
 This is a staging ACL verification, not a production change, a real two-account ownership test, or proof that Google OAuth/cloud synchronization is accepted.
 
+## 3A. Fresh default-ACL catalog and effective-privilege comparison — 2026-12-22
+
+A further read-only catalog check queried `pg_default_acl` and effective `has_table_privilege` results directly in the connected production and staging projects. No SQL writes were executed.
+
+### Default privileges for objects created by postgres
+
+| Object class / scope | Production catalog | Staging catalog after the prepared migrations |
+|---|---|---|
+| Tables in `public` | The postgres-owned `public` default ACL contains broad privileges for both `anon` and `authenticated`, including row CRUD, TRUNCATE, REFERENCES, TRIGGER, and MAINTAIN. | No `anon`, `authenticated`, or `PUBLIC` entries remain for postgres-owned `public` table defaults. The `service_role` entry remains. |
+| Sequences in `public` | The postgres-owned `public` sequence default ACL gives `anon` and `authenticated` USAGE, SELECT, and UPDATE. | No `anon`, `authenticated`, or `PUBLIC` entries remain for postgres-owned `public` sequence defaults. The `service_role` entry remains. |
+| Functions in `public` | The postgres-owned `public` function default ACL contains EXECUTE for `anon` and `authenticated`; PostgreSQL's built-in global default also grants EXECUTE to `PUBLIC`. | The `public`-schema ACL contains only the intended owner / `service_role` entries, and the explicit global default-ACL override records EXECUTE only for `postgres`, removing the built-in `PUBLIC` default for functions created by this owner. |
+
+The production catalog contained no separate global default-ACL rows for tables or sequences; the observed problematic client grants for those object classes were attached to the `public` schema. The Storage schema has its own explicit defaults for Storage API objects. The table/sequence changes are deliberately scoped to `public`, and the function change removes the implicit global `PUBLIC` default while leaving the explicit Storage-schema entries intact. Do not broaden these migrations to Supabase-managed schemas without a separate platform-supported review.
+
+### Fresh effective privilege check
+
+The production result still shows the previously documented exposure: `authenticated` has TRUNCATE, REFERENCES, TRIGGER, and MAINTAIN on `conversations` and `projects`; both client roles have those extra privileges on `squad_memories`; and both client roles have MAINTAIN on `app_control`. Production `username_signup_attempts` remains without direct table privileges.
+
+The staging result after the prepared migrations shows:
+- `authenticated` has only SELECT/INSERT/UPDATE/DELETE on `conversations`, `projects`, and `squad_memories`; no client TRUNCATE, REFERENCES, TRIGGER, or MAINTAIN.
+- `authenticated` has SELECT only on `admin_members`.
+- `app_control` retains anon SELECT and authenticated SELECT/UPDATE, without client MAINTAIN or other extra privileges.
+- `anon` has no direct privileges on the three user-data tables or `admin_members`.
+- The production-only `username_signup_attempts` table and sequence are absent from staging, so staging cannot be used to claim live verification of those two existing production objects. The sequence migration does revoke all existing public sequences from client roles, and the signup function is designed to access the attempts table through its server-side service-role client.
+
+This new readback confirms the intended `public`-schema default-ACL changes are represented in staging and confirms production remains unmodified and vulnerable until the separately authorized migration window. It does not prove hosted two-account behavior, backup recoverability, or production readiness.
+
 ## 4. Required operator review before production execution
 
 Before applying any production migration, the responsible adult/operator and qualified database owner should:
