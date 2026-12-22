@@ -201,8 +201,8 @@ test("reconciliation migration uses balanced PL/pgSQL dollar-quoted function bod
     new URL("../supabase/migrations/202612220004_stripe_webhook_reconciliation.sql", import.meta.url),
     "utf8"
   );
-  assert.equal((sql.match(/\\bas\\s+\\$\\$/gmi) || []).length, 3);
-  assert.equal((sql.match(/^\\$\\$;$/gm) || []).length, 3);
-  assert.doesNotMatch(sql, /^as \\$$/m);
-  assert.doesNotMatch(sql, /^\\$;$/m);
+  assert.equal((sql.match(/^as \$\$$/gmi) || []).length, 3);
+  assert.equal((sql.match(/^\$\$;$/gm) || []).length, 3);
+  assert.doesNotMatch(sql, /^as \$$/m);
+  assert.doesNotMatch(sql, /^\$;$/m);
 });
