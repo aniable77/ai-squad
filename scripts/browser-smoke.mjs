@@ -278,10 +278,14 @@ try {
     assert.equal(analyticsInitial.available, true, "The browser test must use the synthetic PostHog configuration.");
     assert.equal(analyticsInitial.choice, null, "A first visit must have no saved analytics choice.");
     assert.equal(analyticsInitial.bannerVisible, true, "The analytics choice must appear after the intro and onboarding overlays.");
-    assert.match(analyticsInitial.bannerText, /When you allow optional analytics, your browser loads the PostHog SDK from PostHog.s asset host/i,
+    assert.match(analyticsInitial.bannerText, /When you allow optional analytics, your browser loads the PostHog SDK from PostHog's asset host/i,
       "The optional analytics notice must disclose that the SDK asset is fetched only after consent.");
     assert.match(analyticsInitial.bannerText, /PostHog receives your IP address with these requests/i,
       "The optional analytics notice must disclose IP processing after consent.");
+    assert.match(analyticsInitial.bannerText, /discard the raw client IP before storing events/i,
+      "The optional analytics notice must explain that raw IP is discarded before event storage.");
+    assert.match(analyticsInitial.bannerText, /GeoIP processing may use it first to infer approximate location/i,
+      "The optional analytics notice must disclose that GeoIP may use IP before raw-IP discard.");
     assert.match(analyticsInitial.bannerText, /approximate location/i,
       "The optional analytics notice must disclose possible GeoIP location enrichment.");
     assert.equal(analyticsInitial.initCalls, 0, "PostHog must not initialize before a visitor grants consent.");
