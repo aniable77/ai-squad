@@ -137,3 +137,20 @@ assert.ok(
     operatorHandoff.includes("person profiles/properties, session recordings, logs, and backups"),
   "Operator handoff must preserve the exact PostHog event-retention scope and separate data types"
 );
+
+
+const d1RetentionTerms = [
+  "account_daily_messages",
+  "SHA-256(source IP)",
+  "feedback_submissions",
+  "analytics_errors",
+  "scheduled retention cleanup",
+  "per-user D1 deletion"
+];
+assert.ok(
+  d1RetentionTerms.every(term => operatorHandoff.includes(term) || reviewChecklist.includes(term)) &&
+    privacyNotice.includes("guest digest is pseudonymous") &&
+    privacyNotice.includes("no per-user deletion route for Cloudflare D1") &&
+    handoffDraft.includes("The reviewed application schema does not put prompt text or raw IP in the D1 error table"),
+  "Privacy review documents must disclose D1 user-linked feedback/quota records, guest IP digests, error metadata, and unresolved retention/deletion handling"
+);
