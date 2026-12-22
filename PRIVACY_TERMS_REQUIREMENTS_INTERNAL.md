@@ -633,3 +633,37 @@ The live production and staging databases both report the following authenticate
 - [ ] Confirm how any copies in backups, logs, exports and third-party services are handled when an individual row is deleted.
 
 **Scope:** Postgres catalog metadata only. No user rows, conversations, projects, memories, identities, feedback messages or other user content were read or changed.
+
+
+## 24. Production username-signup IP-hash rate-limit storage
+
+**Checked:** 2026-12-21 local date. The Supabase production Edge Function inventory, deployed username-signup version 3 source, applied migration list, table-column metadata, RLS catalog and table grants were inspected read-only.
+
+### Live deployment and processing
+
+- Production lists one active Edge Function, username-signup, version 3, with JWT verification disabled. The function handles its own request validation and is intended for unauthenticated account creation.
+- The deployed source checks the Origin against the configured production Pages origin, requires JSON, caps request-body length, validates username/password formats, and uses the service-role client only on the server.
+- It reads the CF-Connecting-IP request header and computes SHA-256 over the service-role key concatenated with the IP. The derived value is sent to the service-role-only reserve_username_signup_attempt(text) RPC.
+- The RPC applies an advisory transaction lock, removes rate-limit rows older than one hour, counts recent attempts for that derived IP key, blocks at five attempts within the rolling hour, and inserts an attempt row when allowed.
+- Production's applied migration history includes atomic_username_signup_rate_limit (version 20261214000117), matching the repository migration that defines this cleanup and reservation function.
+
+### Table access and stored fields
+
+- public.username_signup_attempts has RLS enabled, with no client policies.
+- Its columns are id, ip_hash and created_at. The table does not store the raw IP address in the inspected schema.
+- Read-only privilege checks returned no SELECT or INSERT table privilege for anon or authenticated; service_role has SELECT and INSERT privileges.
+- The deployed Edge Function passes only the derived hash to the RPC; the service-role key is not returned to the client.
+
+### Retention caveat
+
+The migration deletes rows older than one hour only when reserve_username_signup_attempt is called by a new signup attempt. There is no separate scheduled cleanup job or Cron schedule for this process. Therefore, an attempt row older than one hour can remain in the table until another signup request invokes the RPC. Do not state that this table has a guaranteed one-hour maximum storage lifetime or that cleanup runs continuously.
+
+The SHA-256 value is a pseudonymous derived identifier, not anonymous data. It is based on a secret-prefixed IP input, but it remains a stable rate-limit key during the relevant window.
+
+### Policy and operator implications
+
+- The policy should describe an IP-derived rate-limit identifier used to protect username signup, not raw IP address storage in this table.
+- The retention wording should say that older attempt rows are removed on subsequent signup attempts, subject to operational use of the function; do not promise automatic deletion at exactly one hour.
+- The responsible operator should decide whether a scheduled cleanup is required and approve any future change separately. No cleanup schedule was added.
+
+**Scope:** Provider deployment metadata, function source, applied migration metadata, table schema, RLS policy metadata and role privileges only. No signup attempts, IP addresses, usernames, passwords, account records or user content were queried. No migrations, function deployments, tables, grants or settings were changed.
