@@ -105,41 +105,47 @@ async function verifyStripeSignature(rawBody, signatureHeader, secret) {
   });
 }
 
-async function saveSubscription(env, subscription) {
+async function saveSubscription(env, event) {
   const supabaseUrl = getSupabaseBaseUrl(env);
-  const userId = subscription.metadata?.supabase_user_id;
+  const subscription = event.data?.object;
+  const userId = subscription?.metadata?.supabase_user_id;
   if (!supabaseUrl || !env.SUPABASE_SERVICE_ROLE_KEY ||
-      !userId || !subscription.id) {
-    throw new Error("Subscription mapping or server configuration is missing");
+      typeof event.id !== "string" || !event.id ||
+      typeof event.type !== "string" ||
+      !Number.isSafeInteger(event.created) ||
+      !userId || !subscription?.id || typeof subscription.status !== "string") {
+    throw new Error("Subscription event mapping or server configuration is missing");
   }
   const payload = {
-    user_id: userId,
-    stripe_customer_id: typeof subscription.customer === "string"
+    p_event_id: event.id,
+    p_event_type: event.type,
+    p_event_created: event.created,
+    p_user_id: userId,
+    p_customer_id: typeof subscription.customer === "string"
       ? subscription.customer
-      : subscription.customer?.id,
-    stripe_subscription_id: subscription.id,
-    stripe_price_id: subscription.items?.data?.[0]?.price?.id || null,
-    status: subscription.status,
-    current_period_end: subscription.current_period_end
+      : subscription.customer?.id || null,
+    p_subscription_id: subscription.id,
+    p_price_id: subscription.items?.data?.[0]?.price?.id || null,
+    p_status: subscription.status,
+    p_current_period_end: subscription.current_period_end
       ? new Date(subscription.current_period_end * 1000).toISOString()
       : null,
-    cancel_at_period_end: !!subscription.cancel_at_period_end,
-    updated_at: new Date().toISOString()
+    p_cancel_at_period_end: !!subscription.cancel_at_period_end
   };
   const response = await fetch(
-    supabaseUrl + "/rest/v1/subscriptions?on_conflict=stripe_subscription_id",
+    supabaseUrl + "/rest/v1/rpc/apply_stripe_subscription_event",
     {
       method: "POST",
       headers: {
         apikey: env.SUPABASE_SERVICE_ROLE_KEY,
         Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY,
         "Content-Type": "application/json",
-        Prefer: "resolution=merge-duplicates,return=minimal"
+        Prefer: "return=minimal"
       },
       body: JSON.stringify(payload)
     }
   );
-  if (!response.ok) throw new Error("Could not update subscription entitlement");
+  if (!response.ok) throw new Error("Could not apply subscription event");
 }
 
 export async function handleBillingRequest(request, env, url) {
@@ -202,7 +208,7 @@ export async function handleBillingRequest(request, env, url) {
         "customer.subscription.updated",
         "customer.subscription.deleted"
       ].includes(event.type)) {
-        await saveSubscription(env, event.data.object);
+        await saveSubscription(env, event);
       }
       return billingJson({ received: true });
     } catch (error) {
