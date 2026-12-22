@@ -62,7 +62,7 @@ assert.ok(
 );
 assert.ok(
   privacyNotice.includes("deferred-asset implementation") &&
-    privacyNotice.includes("zero PostHog SDK asset, event, or feature-flag request"),
+    privacyNotice.includes("no PostHog SDK asset, event, or feature-flag request"),
   "The Privacy Notice review record must describe the current consent-gated asset behavior"
 );
 assert.ok(
