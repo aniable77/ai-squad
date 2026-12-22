@@ -751,3 +751,43 @@ Production database privilege remediation remains a separate critical security g
 ### Gate 3 disposition
 
 Gate 3 remains **NOT READY FOR PUBLICATION**. The checklist and decision register are internal engineering/operator materials only. They do not substitute for the public policy text, legal review, operator decisions, implementation, or release verification.
+
+## 27. Operator review record — complete during handoff
+
+**Purpose:** Record the responsible reviewer's actual answers to the Section 26 decision register. Leave entries pending until the relevant person has made the decision. A blank field is not approval. This record is internal and must not be published as policy text.
+
+**Review details**
+
+- Review date (include timezone):
+- Reviewer and role:
+- Other participants and roles:
+- Evidence reviewed (PR links, provider-console exports, legal-review reference; do not paste secrets or unnecessary personal data):
+
+| Ref. | Decision to record | Outcome (pending / approved / declined / deferred) | Decision, conditions or remaining work | Evidence/reference | Reviewer/date |
+|---|---|---|---|---|---|
+| D1 | Legal operator, monitored contact, intended audience and age eligibility | Pending | | | |
+| D2 | Provider roles, applicable plans/terms, and retention/deletion facts | Pending | | | |
+| D3 | Account-wide deletion scope, residual records, backups, logs and third-party copies | Pending | | | |
+| D4 | Production analytics consent/opt-out approach and whether PR #186 is acceptable for a later release | Pending | | | |
+| D5 | Legacy Maker/specialist Worker disposition: secure, disable or retire | Pending | | | |
+| D6 | Review of PR #188 exception-log redaction, including uncovered Workers | Pending | | | |
+| D7 | Owned PostHog Authorized URLs domain and reverse-proxy warning follow-up | Pending | | | |
+| D8 | Off-platform backup plan and restore-test evidence | Pending | | | |
+| D9 | Final Privacy Policy and Terms review/publication approval by the responsible operator and qualified legal reviewer | Pending | | | |
+
+### Separate production database security authorization
+
+This is not a substitute for Section 26's separate critical security gate. Complete it only when there is a concrete proposed production database privilege change:
+
+- Proposed change / migration reference:
+- Exact production project and objects/roles affected:
+- Intended privilege change and reason:
+- Impact and risk review:
+- Tested rollback/recovery plan:
+- Responsible operator review outcome and date:
+- Explicit authorization for this specific production change (yes/no; who and when):
+- Execution and post-change verification evidence (complete only after an authorized change):
+
+**Do not infer authorization from this checklist, a general agreement to help, a passing CI run, or approval of an unrelated decision.** No production database mutation, provider setting change, merge or deployment is authorized by filling in this template alone; use the project's explicit release/change process.
+
+**Current state:** All outcomes above are intentionally left **Pending**. This section records no approval and does not change Gate 3's **NOT READY FOR PUBLICATION** disposition.
