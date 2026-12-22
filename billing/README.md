@@ -243,7 +243,7 @@ This prevents a snapshot read from being overwritten by an older event delivered
 
 ## Current engineering verification — 2026-12-22
 
-PR #193 current head at this checkpoint: `a33265083540a7f455e5c87656cdfdc4cc82c297` (47 commits; draft PR remains unmerged).
+PR #193 latest head: `10b14b892e975433ead7ab8d01a0ca64c9d74ed3` (48 commits; draft PR remains unmerged). The latest code-bearing commit tested by CI is `a33265083540a7f455e5c87656cdfdc4cc82c297`; the PR-head README update is documentation-only.
 
 - Dedicated billing workflow [run 51176483809](https://github.com/aniable77/ai-squad/actions/runs/51176483809) — success.
 - Frontend validation [run 51176483983](https://github.com/aniable77/ai-squad/actions/runs/51176483983) — success.
