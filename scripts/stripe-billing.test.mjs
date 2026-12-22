@@ -451,6 +451,13 @@ test("subscription migration explicitly limits table grants", () => {
   assert.match(reconciliation, /reconcile_stripe_subscription_snapshot/i);
   assert.match(reconciliation, /Stripe Customer ownership mapping does not match this snapshot/i);
   assert.match(reconciliation, /older_snapshot_ignored/i);
+  assert.match(reconciliation, /create or replace function public\.apply_stripe_subscription_event/i);
+  assert.match(reconciliation, /stripe_snapshot_retrieved_at/i);
+  assert.match(reconciliation, /p_event_created < snapshot_floor/i);
+  assert.match(reconciliation, /p_event_created = snapshot_floor/i);
+  assert.match(reconciliation, /latest_event_created >= snapshot_floor/i);
+  assert.match(reconciliation, /event_created < snapshot_floor/i);
+  assert.match(reconciliation, /snapshot_ambiguous_with_pending_event/i);
   assert.match(reconciliation, /grant execute on function public\.reconcile_stripe_subscription_snapshot/i);
 });
 
