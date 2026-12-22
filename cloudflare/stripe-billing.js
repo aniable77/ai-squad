@@ -53,19 +53,25 @@ async function getUser(request, env) {
   return typeof user?.id === "string" ? user : null;
 }
 
-function randomIdentifierSuffix() {
-  const alphabet = "abcdefghijklmnopqrstuvwxyz";
-  const bytes = new Uint8Array(8);
-  crypto.getRandomValues(bytes);
-  return Array.from(bytes, value => alphabet[value % alphabet.length]).join("");
+async function createCheckoutIdempotencyKey(userId, clientKey) {
+  if (typeof clientKey !== "string" || !/^[A-Za-z0-9._:-]{16,128}$/.test(clientKey)) {
+    return null;
+  }
+  const digest = new Uint8Array(await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(userId + ":" + clientKey)
+  ));
+  const hex = Array.from(digest, value => value.toString(16).padStart(2, "0")).join("");
+  return "combinze-checkout-" + hex;
 }
 
-async function stripeRequest(env, path, params) {
+async function stripeRequest(env, path, params, idempotencyKey) {
   const response = await fetch("https://api.stripe.com/v1/" + path, {
     method: "POST",
     headers: {
       Authorization: "Bearer " + env.STRIPE_RESTRICTED_KEY,
       "Stripe-Version": "2026-11-18.endive",
+      "Idempotency-Key": idempotencyKey,
       "Content-Type": "application/x-www-form-urlencoded"
     },
     body: new URLSearchParams(params)
@@ -153,6 +159,13 @@ export async function handleBillingRequest(request, env, url) {
     }
     const user = await getUser(request, env);
     if (!user) return billingJson({ error: "Sign in before choosing a plan." }, 401);
+    const idempotencyKey = await createCheckoutIdempotencyKey(
+      user.id,
+      request.headers.get("Idempotency-Key")
+    );
+    if (!idempotencyKey) {
+      return billingJson({ error: "A valid checkout idempotency key is required." }, 400);
+    }
     const form = {
       mode: "subscription",
       "line_items[0][price]": env.STRIPE_PRICE_ID,
@@ -160,12 +173,11 @@ export async function handleBillingRequest(request, env, url) {
       "client_reference_id": user.id,
       "metadata[supabase_user_id]": user.id,
       "subscription_data[metadata][supabase_user_id]": user.id,
-      "integration_identifier": "combinze_" + randomIdentifierSuffix(),
       "success_url": appBaseUrl + "/?billing=success&session_id={CHECKOUT_SESSION_ID}",
       "cancel_url": appBaseUrl + "/?billing=cancelled"
     };
     try {
-      const session = await stripeRequest(env, "checkout/sessions", form);
+      const session = await stripeRequest(env, "checkout/sessions", form, idempotencyKey);
       return billingJson({ url: session.url });
     } catch (error) {
       console.error("Stripe checkout creation failed", error);
