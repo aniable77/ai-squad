@@ -65,6 +65,18 @@ for (const file of publicHtmlFiles) {
 
 console.log("Legal draft guard passed: review files remain marked internal and excluded from the staged Pages artifact.");
 
+const policyDraft = readFileSync(resolve("PRIVACY_POLICY_DRAFT.md"), "utf8");
+const handoffDraft = readFileSync(resolve("PRIVACY_TERMS_OPERATOR_HANDOFF.md"), "utf8");
+const checklistDraft = readFileSync(resolve("PRIVACY_TERMS_REVIEW_CHECKLIST.md"), "utf8");
+assert.ok(
+  policyDraft.includes("Export loaded chats & projects") &&
+    policyDraft.includes("not a comprehensive account-level access/export process") &&
+    handoffDraft.includes("does not wait for a new cloud sync") &&
+    handoffDraft.includes("saved Squad memories, feedback, provider logs, and backups") &&
+    checklistDraft.includes("do not constitute a comprehensive account/provider export"),
+  "Privacy review documents must accurately describe the limited browser-workspace export and keep full account export as an open workflow"
+);
+
 const termsDraft = readFileSync(resolve("TERMS_OF_SERVICE_DRAFT.md"), "utf8");
 
 assert.ok(
