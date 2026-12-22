@@ -889,9 +889,19 @@ The source intentionally loads the PostHog SDK script before consent while keepi
 - [PostHog — Controlling data collection](https://posthog.com/docs/privacy/data-collection): recommends initializing opted out by default and using opt-in/opt-out APIs; explains that feature flags can continue while opted out unless disabled.
 - [PostHog — JavaScript Web SDK 1.x](https://posthog.com/docs/libraries/js/1.x.x): documents `opt_out_capturing` and `opt_in_capturing` behavior.
 
+### Latest recorded CI confirmation
+
+The connected GitHub workflow readback for current PR #186 head `8417874aa3f0f53c0f4f9610624cf2ff082fca25` returned three successful workflows:
+
+- Frontend validation run `50931897935` — success.
+- Browser smoke tests run `50931897948` — success.
+- Staging Pages artifact build run `50931897946` — success.
+
+These checks validate the draft branch and staging artifact only. They do not deploy the consent-first code to production or verify a live PostHog event. PR #186 remains draft and unmerged.
+
 ### Gate interpretation
 
-PR #186 has passing CI and browser smoke checks on its previously reported head, but it remains draft, unmerged and undeployed. Its source-level consent control is not present in the production `main` bundle. Do not publish a claim that production analytics is consent-gated until the exact PR is reviewed, merged/deployed under the release process, and verified after deployment.
+PR #186 has passing CI and browser smoke checks on its current reported head, but it remains draft, unmerged and undeployed. Its source-level consent control is not present in the production `main` bundle. Do not publish a claim that production analytics is consent-gated until the exact PR is reviewed, merged/deployed under the release process, and verified after deployment.
 
 The latest live project settings are hardened, but Authorized URLs, project-member access review, legal basis/age disclosures, retention/deletion and production bundle parity remain open. D4 remains pending.
 
