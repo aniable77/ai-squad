@@ -104,7 +104,7 @@ assert.ok(
 );
 
 assert.ok(
-  operatorHandoff.includes("12-month default event-retention period") &&
+  operatorHandoff.includes("inherited default event-retention period is 12 months") &&
     operatorHandoff.includes("person profiles/properties, session recordings, logs, and backups"),
   "Operator handoff must preserve the exact PostHog event-retention scope and separate data types"
 );
