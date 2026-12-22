@@ -2222,6 +2222,7 @@ try {
       "The successful retry should target the same selected project");
 
     // Signed-in chat deletes must serialize with the background Library sync.
+    await loginPage.locator("#featureClose").click();
     await loginPage.locator("#menuBtn").click();
     await loginPage.locator("#newChat").click();
     await loginPage.waitForFunction(userId => {
