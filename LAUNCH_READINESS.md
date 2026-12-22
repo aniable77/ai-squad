@@ -1852,3 +1852,14 @@ PostHog reference: https://posthog.com/docs/data/events-retention
 A source-to-notice audit found that the PR #186 SDK configuration sets `capture_pageleave: true`, but the optional-analytics notice described page visits and feature-use counts without mentioning page-exit activity. PostHog documents pageleave as a separate navigation event. The notice now says “page visits, page-exit activity, and a small set of feature-use counts.” The PostHog static validator and Chromium smoke test require the disclosure. The code continues to disable automatic pageviews, performance/Web Vitals, DOM interaction autocapture, session recording, console capture, and feature-flag requests; manual pageview and pageleave remain post-consent behaviors. This is a documentation and regression-test correction on the draft beta branch, not a production change.
 
 PostHog reference: https://posthog.com/docs/product-analytics/autocapture
+
+## Privacy data export scope review — 2026-12-22
+
+A review of the PR #186 draft branch found two distinct browser backup/export controls:
+
+- The combined export downloads the conversations and projects currently loaded in the browser workspace. It does not wait for a new cloud sync, removes image and raw attachment-content fields, and may retain attachment names/types/sizes as metadata. It is not a full account export.
+- The separate Data Controls backup exports conversations only.
+
+The combined action is now labeled “Export loaded chats & projects”, its JSON includes `exportScope: "loaded-browser-workspace"`, and its note explicitly says that it is not a comprehensive export of account/authentication data, saved memories, feedback, provider logs, or backups. Browser tests assert the limited scope and attachment-data exclusion.
+
+**Gate 3 implication:** do not describe the current controls as a complete access/export process. A responsible operator must define how verified user requests are fulfilled across the actual providers and separately held records. These updates are on the draft PR only; production has not changed.
