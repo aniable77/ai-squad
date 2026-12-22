@@ -359,3 +359,10 @@ This inventory is internal engineering evidence, not the public Privacy Notice. 
 The current read-only project readback reports raw client IP discard enabled for Combinze project 772685. This setting prevents raw client IP from being stored with events, but does not necessarily prevent location enrichment. PostHog documentation states that GeoIP transformations may use the incoming IP before it is discarded and can attach approximate city/region/country properties. The project API response did not expose the current GeoIP transformation state. Verify that state and inspect current event samples before describing analytics as location-free or deciding whether GeoIP should be disabled.
 
 Reference: https://posthog.com/docs/privacy/data-storage#discarding-ip-addresses-at-project-level
+
+
+## PostHog events retention readback — 2026-12-22
+
+A read-only `events-retention-get` call for Combinze project 772685 returned no project override and no organization override; the inherited default event retention is 12 months and `default_period_deletes=true`. The plan maximum is 12 months. The response also returned `retention_months=null` and `retained_from=null`, which indicates the current query-visible range has not been narrowed to a cutoff; do not claim historical events have already been purged. The next monthly cleanup date returned was 2027-01-03. PostHog's documentation says expiry and physical deletion are not always simultaneous because expired events are removed in batches. This setting applies to event data only; person profiles/properties, recordings, logs, and backups have their own retention/deletion processes.
+
+PostHog reference: https://posthog.com/docs/data/events-retention
