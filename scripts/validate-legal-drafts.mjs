@@ -173,3 +173,22 @@ assert.ok(
     operatorHandoff.includes("the effective account plan and retention window must be checked directly"),
   "Privacy review documents must distinguish live D1 data from Time Travel recovery and record verified persistent Worker log settings"
 );
+
+
+const squadMemoryPrivacyTerms = [
+  "### Squad memory",
+  "500 characters",
+  "public.squad_memories",
+  "Auth user ID",
+  "guest notes remain local"
+];
+assert.ok(
+  squadMemoryPrivacyTerms.every(term => inventoryDraft.toLowerCase().includes(term.toLowerCase())) &&
+    privacyNotice.includes("User-approved Squad memories") &&
+    privacyNotice.includes("Saved memories are not included") &&
+    operatorHandoff.includes("Production direct table grants currently give anon broad privileges including TRUNCATE") &&
+    operatorHandoff.includes("RLS does not constrain TRUNCATE") &&
+    reviewChecklist.includes("Critical production security finding") &&
+    reviewChecklist.includes("TRUNCATE"),
+  "Privacy review documents must inventory signed-in and guest Squad memories, export omissions, and the unresolved production table-privilege blocker"
+);
