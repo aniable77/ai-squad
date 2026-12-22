@@ -133,6 +133,16 @@ assert.ok(
 );
 
 assert.ok(
+  privacyNotice.includes("lookup-failure path also prints the incoming event IP value") &&
+    privacyNotice.includes("100 successful executions and zero failures") &&
+    handoffDraft.includes("lookup-failure path prints the incoming event IP value") &&
+    handoffDraft.includes("No individual log entries were opened") &&
+    checklistDraft.includes("lookup-failure path prints the incoming event IP") &&
+    checklistDraft.includes("remove the location-object and IP-value print statements"),
+  "Privacy review must retain the verified GeoIP pipeline-log/IP exposure and the remediation decision"
+);
+
+assert.ok(
   operatorHandoff.includes("inherited default event-retention period is 12 months") &&
     operatorHandoff.includes("person profiles/properties, session recordings, logs, and backups"),
   "Operator handoff must preserve the exact PostHog event-retention scope and separate data types"
