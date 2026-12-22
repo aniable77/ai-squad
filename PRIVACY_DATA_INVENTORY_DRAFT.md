@@ -331,7 +331,7 @@ This is the current source comparison for the Privacy & Terms review. It supplem
 
 - Production `main`: `2a26e4f0e3b2f80a3589a30d12a65d621609b134`.
 - Public-beta PR #186 code branch: `52e7f5521d76f52922516b00c69400de850d5771`.
-- Privacy & Terms PR #144 remains a separate internal-documentation draft. Neither PR is merged or deployed.
+- Privacy & Terms PR #195 remains a separate internal-documentation draft. Neither PR is merged or deployed.
 
 ### Production `main` behavior
 
@@ -365,7 +365,7 @@ These project-level settings do not override every client-side SDK option. In pa
 - Chat and image requests are routed through the Combinze Worker and use Cloudflare Workers AI. Submitted chat text, relevant conversation context, and attachment contents may be sent for AI processing. Exact model-provider retention, training, region, and subprocessor terms remain to be confirmed.
 - Signed-in feedback can include category, rating, and free text and is stored through the Worker-backed feedback path. Who can access it, its retention, and its support/complaint handling still require operator confirmation.
 - Account deletion remains unimplemented as a production user-facing capability. PR #185 is a separate guarded prototype and must not be represented as available deletion.
-- Checkout remains disconnected in production. PR #1 is a recurring-subscription scaffold only, with a default-off switch and no production checkout/webhook integration. No approved payment offer is currently recorded.
+- Checkout remains disconnected in production. PR #193 is the current monthly-subscription scaffold only, with a default-off switch and no production checkout/webhook integration. No approved payment offer is currently recorded.
 - Source code does not prove provider-side log retention, backup deletion, AI-provider training behavior, or a complete export/deletion process.
 
 ### Publication rule
