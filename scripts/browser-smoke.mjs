@@ -2019,7 +2019,7 @@ try {
       }
       return;
     }
-    const normalizedPath = url.pathname.replace(/\\/+$/, "");
+    const normalizedPath = url.pathname.replace(/\/+$/, "");
     if (normalizedPath === "/rest/v1/squad_memories" && request.method() === "GET") {
       signedInMemoryReads++;
       await route.fulfill({
