@@ -493,6 +493,7 @@ Cloudflare's [D1 Time Travel documentation](https://developers.cloudflare.com/d1
 - Workers Paid plan: restore to any minute within the last 30 days.
 - Time Travel is always on for databases using the production storage subsystem; it does not need separate activation.
 - Restoring is destructive and overwrites the database in place.
+- The same documentation explicitly lists a prior `DELETE` statement as an example of a change that can be recovered by Time Travel. Therefore, deleting a row from the current D1 database does not immediately remove it from every retained historical restore point; earlier bookmarks can still represent the pre-deletion state until they age out of the applicable recovery window. Do not promise immediate erasure from D1 recovery history.
 
 ### What remains unverified for Combinze
 
