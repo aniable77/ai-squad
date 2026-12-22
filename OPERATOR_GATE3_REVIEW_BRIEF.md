@@ -41,3 +41,9 @@ Do not mark a topic approved merely because it was discussed. Preserve unresolve
 ## Release disposition
 
 **Gate 3 remains NOT READY FOR PUBLICATION.** A review agreement is permission to conduct the review; it is not a legal conclusion, a completed implementation, or blanket permission to merge, deploy, publish, change provider settings, or alter production database permissions.
+
+## Latest technical evidence — Worker error logging
+
+A read-only check of deployed Cloudflare script source found **18 caught-exception objects passed to `console.error` across six Workers**: Maker (2), four specialists (1 each), and the staging-only account-deletion Worker (12). The other three `console.error` calls in the staging Worker emit static messages. These are separate from the production-router source covered by draft PR #188.
+
+The detailed call-site counts, limitations, and follow-up are in Section 28 of the technical checklist. No deployed Worker was modified. D6 therefore remains pending; the existing PR is a partial fix, not full account-wide Worker log remediation.
