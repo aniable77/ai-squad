@@ -149,8 +149,8 @@ The live `ai-squad-backend` architecture inspection reported a Workers AI bindin
 
 - [ ] Confirm whether the responsible operator maintains manual/off-site Supabase backups for the Free-plan projects; the current Supabase docs say Free projects do not receive automatic daily database backups.
 - [ ] Obtain Cloudflare D1 backup/time-travel and deletion behavior applicable to each database, plus any relevant account/Worker log retention terms.
-- [ ] Confirm whether query strings can contain user-provided or identifying data and whether redaction should be enabled; do not change the setting without operator review and a deployment/test plan.
-- [ ] Reconcile the D1 binding discrepancy before finalizing the public data-flow description.
+- [ ] Review query-string handling by Worker: ai-squad-backend has query-string redaction disabled, while combinze-agent-router has it enabled. Determine whether user-provided identifiers can enter request query strings and obtain adult-operator review before changing either setting.
+- [ ] Confirm source/route ownership for each usage-ledger table before describing which Worker writes which records; the deployed USAGE_DB binding on combinze-agent-router is confirmed, but the binding alone does not prove every table-level write path.
 - [x] Read the live PostHog project's privacy settings and event-retention configuration (details in Section 9).
 
 **Scope:** Read-only provider inspection only. No production data rows, secrets, user content, provider settings, billing settings, or deployments were changed.
