@@ -146,6 +146,15 @@ assert.ok(
 );
 
 assert.ok(
+  privacyNotice.includes("generic function-completion record") &&
+    handoffDraft.includes("Historical GeoIP pipeline-log minimization proposal — implemented in active v2") &&
+    handoffDraft.includes("only the decision about whether GeoIP itself is needed") &&
+    checklistDraft.includes("active function version 2") &&
+    checklistDraft.includes("Platform-generated pipeline execution logs/metrics still exist"),
+  "Privacy review must describe source-log remediation as complete while retaining GeoIP and platform-log decisions"
+);
+
+assert.ok(
   operatorHandoff.includes("inherited default event-retention period is 12 months") &&
     operatorHandoff.includes("person profiles/properties, session recordings, logs, and backups"),
   "Operator handoff must preserve the exact PostHog event-retention scope and separate data types"
