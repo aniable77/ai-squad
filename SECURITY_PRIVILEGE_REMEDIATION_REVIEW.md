@@ -94,6 +94,28 @@ The staging result after the prepared migrations shows:
 
 This new readback confirms the intended `public`-schema default-ACL changes are represented in staging and confirms production remains unmodified and vulnerable until the separately authorized migration window. It does not prove hosted two-account behavior, backup recoverability, or production readiness.
 
+### Rollback-only staging probes — 2026-12-22
+
+Because the production signup-attempt sequence is absent from staging, a disposable transaction tested the prepared sequence revocation against a pre-granted sequence:
+
+1. Begin a staging transaction and create `public.combinze_acl_existing_sequence_probe`.
+2. Deliberately grant ALL sequence privileges to `anon`, `authenticated`, and `PUBLIC`.
+3. Execute the same `REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM anon, authenticated, public` statement used by the migration.
+4. Read back effective permissions before rollback: anon USAGE/SELECT/UPDATE = false; authenticated USAGE/SELECT/UPDATE = false; service_role USAGE = true.
+5. Roll back the transaction.
+
+A second rollback-only staging transaction created `public.combinze_acl_default_function_probe()` under the applied function defaults. Effective EXECUTE was false for anon and authenticated and true for service_role. Both test transactions were rolled back; a separate read-only catalog check confirmed that neither probe object remained.
+
+### Existing production function and sequence privileges — fresh read-only check
+
+The connected production project still reports USAGE, SELECT, and UPDATE on `public.username_signup_attempts_id_seq` for both anon and authenticated; service_role retains USAGE. This production-only sequence finding is unchanged and remains to be remediated by the separately authorized migration.
+
+The fresh existing-function check found:
+- `combinze_admin_overview()`, `reserve_username_signup_attempt(text)`, and `rls_auto_enable()` are SECURITY DEFINER, not executable by anon or authenticated, and remain executable by service_role.
+- `combinze_is_admin()` is SECURITY INVOKER, not executable by anon, executable by authenticated, and executable by service_role.
+
+The existing production function grants therefore remain consistent with the reviewed application access paths. The staging default-function probe validates future function creation under the prepared defaults; it does not replace the existing-function inventory.
+
 ## 4. Required operator review before production execution
 
 Before applying any production migration, the responsible adult/operator and qualified database owner should:
