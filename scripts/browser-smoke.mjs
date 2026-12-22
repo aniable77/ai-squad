@@ -277,15 +277,14 @@ try {
     assert.equal(analyticsInitial.available, true, "The browser test must use the synthetic PostHog configuration.");
     assert.equal(analyticsInitial.choice, null, "A first visit must have no saved analytics choice.");
     assert.equal(analyticsInitial.bannerVisible, true, "The analytics choice must appear after the intro and onboarding overlays.");
-    assert.equal(analyticsInitial.initCalls, 1, "PostHog must initialize once when the configured app starts.");
-    assert.equal(analyticsInitial.sdkLoaded, true, "The PostHog client must initialize before a consent choice.");
-    assert.equal(analyticsInitial.config.opt_out_capturing_by_default, true, "The SDK must start opted out by default.");
-    assert.equal(analyticsInitial.config.opt_out_persistence_by_default, true, "SDK persistence must start disabled.");
+    assert.equal(analyticsInitial.initCalls, 0, "PostHog must not initialize before a visitor grants consent.");
+    assert.equal(analyticsInitial.sdkLoaded, false, "The PostHog SDK must remain unloaded before a consent choice.");
+    assert.equal(analyticsInitial.config, null, "No SDK configuration should exist before a consent choice.");
     assert.equal(analyticsInitial.optedIn, false, "A first-time visitor must remain opted out.");
     assert.equal(analyticsInitial.events, 0, "No analytics event may be sent before a choice.");
     assert.equal(analyticsInitial.captureCalls, 0, "No capture call may be queued before consent.");
-    assert.deepEqual(mockedPostHogRequests.map(request => request.pathname), ["/static/array.js"],
-      "The SDK asset may load, but no PostHog event or feature-flag API call may happen before consent.");
+    assert.deepEqual(mockedPostHogRequests.map(request => request.pathname), [],
+      "No third-party PostHog SDK asset, event, or feature-flag request may occur before consent.");
 
 
 
@@ -301,10 +300,10 @@ try {
     assert.equal(analyticsDeclined.choice, "denied", "No thanks must persist the declined choice.");
     assert.equal(analyticsDeclined.optedIn, false, "Declining must leave analytics off.");
     assert.equal(analyticsDeclined.events, 0, "Declining must not capture events.");
-    assert.ok(analyticsDeclined.optOutCalls >= 2, "SDK startup and explicit denial must both leave capture opted out.");
-    assert.equal(analyticsDeclined.initCalls, 1, "Declining must not initialize a second PostHog client.");
-    assert.equal(mockedPostHogRequests.filter(request => request.pathname === "/static/array.js").length, 1,
-      "Declining must not reload the already initialized PostHog SDK.");
+    assert.equal(analyticsDeclined.optOutCalls, 0, "A first-visit denial must not need SDK opt-out calls because the SDK was never loaded.");
+    assert.equal(analyticsDeclined.initCalls, 0, "Declining must not initialize the PostHog SDK.");
+    assert.equal(mockedPostHogRequests.filter(request => request.pathname === "/static/array.js").length, 0,
+      "Declining must not request the third-party PostHog SDK asset.");
     assert.equal(mockedPostHogRequests.some(request => request.pathname === "/flags" || request.pathname === "/e/"), false,
       "An opted-out visitor must not make feature-flag or event requests.");
 
@@ -370,7 +369,7 @@ try {
       window.__posthogMockState.events.some(event => event.name === "$pageview")
     );
     assert.equal(mockedPostHogRequests.filter(request => request.pathname === "/static/array.js").length, 1,
-      "Explicit opt-in must reuse the SDK that was initialized while opted out.");
+      "The third-party PostHog SDK asset must be requested once, only after explicit opt-in.");
     const enabledAnalyticsConfig = await page.evaluate(() => window.__posthogMockState.config);
     assert.equal(enabledAnalyticsConfig.opt_out_capturing_by_default, true, "The SDK should retain its safe default.");
     assert.equal(enabledAnalyticsConfig.opt_out_persistence_by_default, true, "SDK persistence should start disabled.");
@@ -380,7 +379,7 @@ try {
     assert.equal(enabledAnalyticsConfig.capture_pageview, false, "Automatic pageviews must remain disabled.");
     assert.equal(enabledAnalyticsConfig.capture_performance, false, "Automatic network timing and Web Vitals must remain disabled.");
     const postGrantInitCalls = await page.evaluate(() => window.__posthogMockState.initCalls);
-    assert.equal(postGrantInitCalls, 1, "Granting consent must not initialize a second SDK instance.");
+    assert.equal(postGrantInitCalls, 1, "An explicit grant must initialize exactly one SDK instance.");
     const sanitizedUrlProperties = await page.evaluate(() => {
       const beforeSend = window.__posthogMockState.config.before_send;
       const event = {
