@@ -66,10 +66,12 @@ const consentDescriptionEnd = html.indexOf("</p>", consentDescriptionStart);
 const consentDescription = consentDescriptionStart >= 0 && consentDescriptionEnd > consentDescriptionStart
   ? html.slice(consentDescriptionStart, consentDescriptionEnd)
   : "";
-if (!consentDescription.includes("page visits") ||
+if (!consentDescription.includes("When you allow optional analytics, your browser loads the PostHog SDK from PostHog\'s asset host.") ||
+    !consentDescription.includes("page visits") ||
     !consentDescription.includes("Performance measurements and session recordings are currently off.") ||
+    !consentDescription.includes("IP anonymization is enabled") ||
     consentDescription.includes("performance measurements,")) {
-  fail("the analytics consent notice must not promise performance telemetry or session recordings that the SDK keeps disabled");
+  fail("the analytics consent notice must disclose the post-grant SDK asset request and accurately describe the disabled capture paths and IP anonymization setting");
 }
 if (!html.includes("enable_recording_console_log: false") ||
     !html.includes("logs: { captureConsoleLogs: false }")) {
