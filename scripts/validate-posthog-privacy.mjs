@@ -35,13 +35,15 @@ const lazyInitEnd = html.indexOf('\n  };', lazyInitStart);
 const lazyInit = lazyInitStart >= 0 && lazyInitEnd > lazyInitStart
   ? html.slice(lazyInitStart, lazyInitEnd)
   : "";
+const consentLoadedGuard = lazyInit.indexOf('window.combinzeGetAnalyticsConsent() !== "granted"');
+const posthogInitOffset = lazyInit.indexOf("posthog.init(token");
 if (lazyInitStart < 0 || lazyInitEnd < 0 ||
     initIndex < lazyInitStart || initIndex > lazyInitEnd ||
-    lazyInit.includes('window.combinzeGetAnalyticsConsent() !== "granted"') ||
+    consentLoadedGuard < 0 || posthogInitOffset < 0 ||
+    consentLoadedGuard < posthogInitOffset ||
     !lazyInit.includes('t.createElement("script")') ||
-    !lazyInit.includes("window.__COMBINZE_POSTHOG_INITIALIZING") ||
-    !lazyInit.includes("posthog.init(token")) {
-  fail("the PostHog SDK must initialize once at startup and rely on opt-out-by-default instead of gating the loader behind consent");
+    !lazyInit.includes("window.__COMBINZE_POSTHOG_INITIALIZING")) {
+  fail("the SDK must initialize at startup first, with the consent check applied only after loading and before opt-in");
 }
 const consentInitStart = html.indexOf("async function setAnalyticsConsent");
 const consentInitEnd = html.indexOf("function showAnalyticsConsentIfNeeded", consentInitStart);
