@@ -377,3 +377,9 @@ The beta's consent-only analytics approach excludes visitors who decline or neve
 The current PR #186 browser SDK configuration sets `capture_pageleave: true`. After an explicit or previously saved analytics grant, the SDK can therefore send PostHog page-leave (`$pageleave`) events in addition to the manually emitted pageview and reviewed product-metadata events. This navigation-lifecycle event is separate from DOM interaction autocapture, which remains disabled. The optional-analytics notice now describes this as “page-exit activity”; the static PostHog privacy validator and Chromium smoke test require that disclosure. This describes the open draft beta branch only; production `main` remains a separate legacy implementation until authorized release.
 
 PostHog reference: https://posthog.com/docs/product-analytics/autocapture
+
+## Browser export scope — 2026-12-22
+
+The current PR #186 draft changes the combined export label to “Export loaded chats & projects” and adds `exportScope: "loaded-browser-workspace"` to the JSON. It serializes the `chats` and `projects` arrays currently held in browser memory without waiting for a fresh cloud synchronization. The export uses `cloudSafeChat`, which removes inline image and raw `attachmentData` fields; attachment names/types/sizes may remain as message metadata. It does not include all Auth/account data, saved Squad memories, feedback submissions, provider logs, or provider backups. The distinct Data Controls backup exports conversations only. Neither feature is a comprehensive account-level access/export workflow.
+
+The browser smoke test validates the download scope marker, explanatory note, omitted attachment contents, and export button wording. These are PR #186 draft-branch changes, not production behavior until separately authorized release.
