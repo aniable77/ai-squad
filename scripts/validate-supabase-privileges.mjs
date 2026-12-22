@@ -51,7 +51,7 @@ if (JSON.stringify(userDataGrantTables) !== JSON.stringify([
 ])) {
   fail("only conversations, projects, and squad_memories may receive authenticated CRUD grants; signup attempts must remain server-only");
 }
-if (/\\bgrant\\b[^;]*\\bon\\s+(?:table\\s+)?public\\.username_signup_attempts\\b[^;]*\\bto\\s+(?:anon|authenticated|public)\\b/i.test(sql)) {
+if (/\bgrant\b[^;]*\bon\s+(?:table\s+)?public\.username_signup_attempts\b[^;]*\bto\s+(?:anon|authenticated|public)\b/i.test(sql)) {
   fail("username_signup_attempts must remain unavailable to browser roles");
 }
 if (!sql.includes("grant select on table public.admin_members to authenticated")) {
