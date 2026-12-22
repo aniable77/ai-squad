@@ -20,9 +20,19 @@ for (const file of requiredDrafts) {
   );
 }
 
+// Keep the documents clearly marked as drafts, but do not require placeholder
+// tokens forever: the responsible operator must be able to complete the fields
+// while the documents remain unpublished and unapproved.
 for (const file of ["PRIVACY_POLICY_DRAFT.md", "TERMS_OF_SERVICE_DRAFT.md"]) {
   const content = readFileSync(resolve(file), "utf8");
-  assert.match(content, /\[REQUIRED/i, `${file} must retain unresolved operator/legal placeholders until approval`);
+  assert.ok(
+    content.includes("DRAFT ONLY — NOT APPROVED FOR PUBLICATION OR EFFECTIVE USE"),
+    `${file} must remain visibly unapproved until the separate sign-off and release gates are complete`
+  );
+  assert.ok(
+    content.includes("Publication checklist"),
+    `${file} must keep its publication checklist`
+  );
 }
 
 const stagingSource = readFileSync(resolve("scripts/stage-pages.mjs"), "utf8");
