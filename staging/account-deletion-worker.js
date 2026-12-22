@@ -67,7 +67,7 @@ async function handleAccountDeletion(request,env,origin){
     if(!verified.ok)return json({error:"Your sign-in session could not be verified."},401,origin);
     user=await verified.json();
     if(!user||typeof user.id!=="string"||!user.id)return json({error:"Your sign-in session could not be verified."},401,origin);
-  }catch(e){console.error("Account deletion auth verification failed",e);return json({error:"Account deletion is temporarily unavailable."},503,origin);}
+  }catch(e){console.error("Account deletion auth verification failed");return json({error:"Account deletion is temporarily unavailable."},503,origin);}
   // Use only signed, session-bound authentication timestamps. The user's
   // last_sign_in_at field is account-wide and is not evidence that this
   // particular session was recently reauthenticated.
@@ -90,7 +90,7 @@ async function handleAccountDeletion(request,env,origin){
     ).bind(rateKey,rateNow).first();
     if(!rateRow||Number(rateRow.attempts)>5)return json({error:"Please wait before trying account deletion again."},429,origin);
   }catch(e){
-    console.error("Account deletion D1 rate limit unavailable",e);
+    console.error("Account deletion D1 rate limit unavailable");
     return json({error:"Account deletion protection is temporarily unavailable."},503,origin);
   }
   try{
@@ -99,7 +99,7 @@ async function handleAccountDeletion(request,env,origin){
     const adminRows=await membership.json();
     if(!Array.isArray(adminRows))return json({error:"Administrator status could not be verified. No account data was deleted."},503,origin);
     if(adminRows.length)return json({error:"Transfer administrator access before deleting this account."},409,origin);
-  }catch(e){console.error("Account deletion administrator check failed",e);return json({error:"Administrator status could not be verified. No account data was deleted."},503,origin);}
+  }catch(e){console.error("Account deletion administrator check failed");return json({error:"Administrator status could not be verified. No account data was deleted."},503,origin);}
   let userKey,operationId;
   try{
     userKey=await accountDeletionUserKey(user.id);
@@ -111,7 +111,7 @@ async function handleAccountDeletion(request,env,origin){
       return json({error:"An account deletion attempt is already recorded or requires support. Contact Combinze support before retrying.",reference:existing?.operation_id||null},409,origin);
     }
   }catch(e){
-    console.error("Account deletion operation lock unavailable",e);
+    console.error("Account deletion operation lock unavailable");
     return json({error:"Account deletion is not ready. Its operation record could not be created."},503,origin);
   }
   let cleanupResults;
@@ -128,18 +128,18 @@ async function handleAccountDeletion(request,env,origin){
       try{
         await env.USAGE_DB.prepare("UPDATE account_deletion_operations SET status='needs_reconciliation',updated_at=? WHERE user_key=? AND operation_id=? AND status IN ('started','auth_delete_pending')")
           .bind(Math.floor(Date.now()/1000),userKey,operationId).run();
-      }catch(reconcileError){console.error("Account deletion operation state could not be reconciled",reconcileError);}
+      }catch(reconcileError){console.error("Account deletion operation state could not be reconciled");}
       return json({error:"Account deletion could not confirm its cleanup state. Contact Combinze support before retrying.",reference:operationId},503,origin);
     }
   }catch(e){
-    console.error("Account deletion D1 cleanup failed",e);
+    console.error("Account deletion D1 cleanup failed");
     let lockReleased=false;
     try{
       const released=await env.USAGE_DB.prepare("DELETE FROM account_deletion_operations WHERE user_key=? AND operation_id=? AND status='started'")
         .bind(userKey,operationId).run();
       lockReleased=released?.success===true&&released?.meta?.changes===1;
       if(!lockReleased)console.error("Account deletion pre-Auth lock release could not be confirmed; operator reconciliation is required");
-    }catch(releaseError){console.error("Account deletion pre-Auth lock release failed; operator reconciliation is required",releaseError);}
+    }catch(releaseError){console.error("Account deletion pre-Auth lock release failed; operator reconciliation is required");}
     return json({
       error:lockReleased
         ?"Account deletion could not continue. Your sign-in account was not deleted; please try again later."
@@ -151,11 +151,11 @@ async function handleAccountDeletion(request,env,origin){
   try{
     deleted=await fetch(supabaseUrl+"/auth/v1/admin/users/"+encodeURIComponent(user.id),{method:"DELETE",headers:{apikey:serviceKey,Authorization:"Bearer "+serviceKey}});
   }catch(e){
-    console.error("Account deletion Auth request outcome is uncertain",e);
+    console.error("Account deletion Auth request outcome is uncertain");
     try{
       await env.USAGE_DB.prepare("UPDATE account_deletion_operations SET status='needs_reconciliation',updated_at=? WHERE user_key=? AND operation_id=? AND status='auth_delete_pending'")
         .bind(Math.floor(Date.now()/1000),userKey,operationId).run();
-    }catch(reconcileError){console.error("Account deletion uncertain outcome could not be recorded",reconcileError);}
+    }catch(reconcileError){console.error("Account deletion uncertain outcome could not be recorded");}
     return json({error:"Account deletion outcome could not be confirmed. Contact Combinze support before retrying.",reference:operationId},503,origin);
   }
   // Supabase documents HTTP 200 for a completed deletion. A 202 Accepted or any other
@@ -164,7 +164,7 @@ async function handleAccountDeletion(request,env,origin){
     try{
       await env.USAGE_DB.prepare("UPDATE account_deletion_operations SET status='needs_reconciliation',updated_at=? WHERE user_key=? AND operation_id=? AND status='auth_delete_pending'")
         .bind(Math.floor(Date.now()/1000),userKey,operationId).run();
-    }catch(reconcileError){console.error("Account deletion failed outcome could not be recorded",reconcileError);}
+    }catch(reconcileError){console.error("Account deletion failed outcome could not be recorded");}
     return json({error:"Account deletion did not complete. Contact Combinze support before retrying.",reference:operationId},503,origin);
   }
   let completionRecorded=false;
@@ -173,7 +173,7 @@ async function handleAccountDeletion(request,env,origin){
       .bind(Math.floor(Date.now()/1000),userKey,operationId).run();
     completionRecorded=completed?.meta?.changes===1;
     if(!completionRecorded)console.error("Account deletion completed but its operation record still needs reconciliation");
-  }catch(e){console.error("Account deletion succeeded but operation completion could not be recorded",e);}
+  }catch(e){console.error("Account deletion succeeded but operation completion could not be recorded");}
   return json(completionRecorded
     ?{success:true,deleted:true}
     :{success:true,deleted:true,reconciliationRequired:true,reference:operationId},200,origin);
@@ -256,7 +256,7 @@ export default {
       for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
       request=new Request(request.url,{method:request.method,headers:request.headers,body:bytes});
     }catch(e){
-      console.error("Staging account-deletion request body read failed",e);
+      console.error("Staging account-deletion request body read failed");
       return json({error:"Could not read request body"},400,origin);
     }
     return await handleAccountDeletion(request,env,origin);
