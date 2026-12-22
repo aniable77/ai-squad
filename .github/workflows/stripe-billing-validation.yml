@@ -12,6 +12,7 @@ on:
       - "supabase/migrations/*.sql"
       - "scripts/billing-migrations.integration.sql"
       - "scripts/billing-concurrency-stress.sh"
+      - "scripts/billing-customer-mapping-stress.sh"
       - ".github/workflows/stripe-billing-validation.yml"
 permissions:
   contents: read
@@ -151,3 +152,7 @@ jobs:
       - name: Stress-test parallel webhook ordering with independent PostgreSQL sessions
         shell: bash
         run: bash scripts/billing-concurrency-stress.sh
+
+      - name: Stress-test concurrent Stripe Customer mapping registration
+        shell: bash
+        run: bash scripts/billing-customer-mapping-stress.sh
