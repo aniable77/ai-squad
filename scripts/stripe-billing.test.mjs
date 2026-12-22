@@ -87,8 +87,10 @@ test("checkout rejects non-HTTPS app and Supabase URLs before network access", a
   });
 });
 
-test("checkout verifies the user and creates a path-preserving hosted Checkout Session", async () => {
+test("checkout creates and persists one authenticated Stripe Customer before hosted Checkout", async () => {
   let stripeRequest = null;
+  let customerRequest = null;
+  let registeredMapping = null;
   await withFetch(async (input, init = {}) => {
     const url = String(input);
     if (url.endsWith("/auth/v1/user")) {
@@ -96,6 +98,23 @@ test("checkout verifies the user and creates a path-preserving hosted Checkout S
       return new Response(JSON.stringify({ id: "user-123" }), {
         status: 200,
         headers: { "Content-Type": "application/json" }
+      });
+    }
+    if (url.endsWith("/rpc/get_stripe_customer_for_user")) {
+      assert.deepEqual(JSON.parse(init.body), { p_user_id: "user-123" });
+      return new Response("null", { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    if (url === "https://api.stripe.com/v1/customers") {
+      customerRequest = { headers: init.headers, body: new URLSearchParams(init.body) };
+      return new Response(JSON.stringify({
+        id: "cus-mock-123",
+        metadata: { supabase_user_id: "user-123" }
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    if (url.endsWith("/rpc/register_stripe_customer")) {
+      registeredMapping = JSON.parse(init.body);
+      return new Response(JSON.stringify("cus-mock-123"), {
+        status: 200, headers: { "Content-Type": "application/json" }
       });
     }
     if (url === "https://api.stripe.com/v1/checkout/sessions") {
@@ -119,7 +138,12 @@ test("checkout verifies the user and creates a path-preserving hosted Checkout S
     assert.deepEqual(await response.json(), { url: "https://checkout.stripe.test/session/mock" });
   });
 
-  assert.ok(stripeRequest, "Stripe Checkout request should be made after user verification");
+  assert.ok(customerRequest, "a Stripe Customer should be created after Supabase authentication");
+  assert.equal(customerRequest.headers.Authorization, "Bearer rk_test_mock");
+  assert.match(customerRequest.headers["Idempotency-Key"], /^combinze-customer-[a-f0-9]{64}$/);
+  assert.equal(customerRequest.body.get("metadata[supabase_user_id]"), "user-123");
+  assert.deepEqual(registeredMapping, { p_user_id: "user-123", p_customer_id: "cus-mock-123" });
+  assert.ok(stripeRequest, "Stripe Checkout request should follow the persisted customer mapping");
   assert.equal(stripeRequest.headers.Authorization, "Bearer rk_test_mock");
   assert.equal(stripeRequest.headers["Stripe-Version"], "2026-11-18.endive");
   const expectedDigest = new Uint8Array(await crypto.subtle.digest(
@@ -129,6 +153,7 @@ test("checkout verifies the user and creates a path-preserving hosted Checkout S
   const expectedKey = "combinze-checkout-" +
     Array.from(expectedDigest, value => value.toString(16).padStart(2, "0")).join("");
   assert.equal(stripeRequest.headers["Idempotency-Key"], expectedKey);
+  assert.equal(stripeRequest.body.get("customer"), "cus-mock-123");
   assert.equal(stripeRequest.body.get("mode"), "subscription");
   assert.equal(
     stripeRequest.body.get("success_url"),
@@ -137,6 +162,47 @@ test("checkout verifies the user and creates a path-preserving hosted Checkout S
   assert.equal(stripeRequest.body.get("cancel_url"), "https://app.example.test/ai-squad/?billing=cancelled");
   assert.equal(stripeRequest.body.has("integration_identifier"), false);
   assert.equal(stripeRequest.body.has("payment_method_types"), false);
+});
+
+test("checkout reuses an existing durable Stripe Customer mapping", async () => {
+  let customerCreateCalled = false;
+  let stripeRequest = null;
+  await withFetch(async (input, init = {}) => {
+    const url = String(input);
+    if (url.endsWith("/auth/v1/user")) {
+      return new Response(JSON.stringify({ id: "user-123" }), {
+        status: 200, headers: { "Content-Type": "application/json" }
+      });
+    }
+    if (url.endsWith("/rpc/get_stripe_customer_for_user")) {
+      return new Response(JSON.stringify("cus-existing-123"), {
+        status: 200, headers: { "Content-Type": "application/json" }
+      });
+    }
+    if (url === "https://api.stripe.com/v1/customers") {
+      customerCreateCalled = true;
+      throw new Error("an existing mapping must be reused");
+    }
+    if (url === "https://api.stripe.com/v1/checkout/sessions") {
+      stripeRequest = new URLSearchParams(init.body);
+      return new Response(JSON.stringify({ url: "https://checkout.stripe.test/session/existing" }), {
+        status: 200, headers: { "Content-Type": "application/json" }
+      });
+    }
+    throw new Error("Unexpected mocked fetch URL: " + url);
+  }, async () => {
+    const request = new Request("https://worker.example/billing/checkout", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer user-access-token",
+        "Idempotency-Key": "checkout-attempt-existing-123"
+      }
+    });
+    const response = await handleBillingRequest(request, baseEnv, new URL(request.url));
+    assert.equal(response.status, 200);
+  });
+  assert.equal(customerCreateCalled, false);
+  assert.equal(stripeRequest.get("customer"), "cus-existing-123");
 });
 
 test("checkout rejects missing or malformed idempotency keys before creating a Stripe session", async () => {
@@ -297,6 +363,20 @@ test("subscription migration explicitly limits table grants", () => {
   assert.match(ordering, /p_event_created < latest_event_created/i);
   assert.match(ordering, /p_event_created = latest_event_created/i);
   assert.match(ordering, /needs_reconciliation/i);
+  const customerMappingPath = fileURLToPath(
+    new URL("../supabase/migrations/202612220003_stripe_customer_mapping.sql", import.meta.url)
+  );
+  const customerMapping = readFileSync(customerMappingPath, "utf8");
+  assert.match(customerMapping, /create table if not exists public\.stripe_customer_accounts/i);
+  assert.match(customerMapping, /user_id uuid primary key/i);
+  assert.match(customerMapping, /stripe_customer_id text not null unique/i);
+  assert.match(customerMapping, /revoke all on table public\.stripe_customer_accounts/i);
+  assert.match(customerMapping, /create or replace function public\.get_stripe_customer_for_user/i);
+  assert.match(customerMapping, /create or replace function public\.register_stripe_customer/i);
+  assert.match(customerMapping, /grant execute on function public\.get_stripe_customer_for_user\(uuid\) to service_role/i);
+  assert.match(customerMapping, /grant execute on function public\.register_stripe_customer\(uuid, text\) to service_role/i);
+  assert.match(customerMapping, /Stripe Customer ownership mapping does not match this event/i);
+  assert.match(customerMapping, /Subscription ownership cannot be reassigned/i);
 });
 
 
