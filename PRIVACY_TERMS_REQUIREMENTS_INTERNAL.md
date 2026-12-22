@@ -747,10 +747,10 @@ Read-only GET calls to the Cloudflare Worker Schedules API returned an empty sch
 |---|---|---|---|
 | Blocking | Confirm the legal operator, monitored privacy/support contact, intended audience and age eligibility. | Responsible adult/operator; qualified legal review for the audience and any guardian process. | Required before Privacy Policy or Terms publication. |
 | Blocking | Confirm provider roles, applicable plans/terms, and retention/deletion behavior across Supabase, Cloudflare Workers/D1/logs/Time Travel, PostHog and Workers AI. | Responsible adult/operator; current provider-console evidence and applicable provider terms. Record uncertainty rather than inventing exact expiry dates. | Required before accurate privacy disclosures can be approved. |
-| Blocking | Review the guarded account-deletion prototype and decide production scope, residual records, reconciliation and retention. | Responsible adult/operator; review draft PR #185 (based on the beta branch, not deployed), its successful disposable-account hosted staging acceptance, PR #145 runbook, and the reconciliation-identity proposal. Confirm the uncompleted real Google OAuth acceptance, all-admin blocking rule, completed-operation retention, operation-reference correlation, production migration/configuration, rollback and backup plan. Production still has no live user-facing deletion route or deployed D1 per-user cleanup. | Do not describe account-wide deletion as available until Google/provider coverage, reconciliation/retention decisions, production controls, legal disclosures and authorized release verification are complete. |
-| Blocking | Reconcile production analytics behavior with the intended consent/opt-out design. | Responsible adult/operator; verify the deployed frontend and review the consent-first implementation in draft PR #186 before any release. Main-branch source still explicitly captures pageviews/pageleave and Web Vitals; PR #186 is not deployed. | Do not describe a production consent gate or analytics opt-out behavior that is not live. |
+| Blocking | Review the guarded account-deletion integration and decide production scope, residual records, reconciliation and retention. | Responsible adult/operator; review current draft PR #192, which is stacked on the consent-first beta branch and remains undeployed. Its exact-head CI passed, but browser tests use synthetic accounts and intercepted Supabase/Worker calls. The deployed staging deletion Worker is not updated to the newest AMR/logging source, and real hosted Google OAuth deletion acceptance remains outstanding. Review all-admin blocking, shared CHAT_LIMITER capacity, completed-operation retention, operation-reference correlation, production migration/configuration, rollback and backup plan. PR #185 is a historical, non-mergeable source proposal; do not merge or retarget it. | Do not describe account-wide deletion as available until staging parity/Google OAuth acceptance, reconciliation/retention decisions, production controls, legal disclosures and authorized release verification are complete. |
+| Blocking | Reconcile production analytics behavior with the intended consent/opt-out design. | Responsible adult/operator; production `main` still has the legacy no-consent-gate client. The current PR #186 draft now defers creation/request of the PostHog SDK asset itself until an explicit or previously saved `granted` choice; pending, denied or unreadable consent results in no SDK asset/event/feature-flag request. Its exact-head frontend, isolated Pages artifact and Chromium workflows passed (runs 51182735039, 51182734961 and 51182734991). The code is still draft and not deployed. | Do not describe a production consent gate or analytics opt-out behavior that is not live. Review the asset request after a grant, GeoIP enrichment, audience/age approach and qualified privacy basis before release. |
 | Blocking security review | Decide whether to secure, retire or temporarily restrict the legacy Maker and four specialist Workers. | Responsible adult/operator; review LEGACY_WORKER_DISPOSITION_REVIEW.md. Read-only source check confirms the Maker uses an Origin gate and isolate-local limiter but does not verify Supabase user sessions; specialists require the internal service token but do not verify end-user sessions. Current main frontend does not reference them; no rows in the last seven-day metrics query does not prove non-use. | Do not disable, change routes, rotate tokens or deploy until consumers are checked and the operator approves a specific disposition and rollback plan. |
-| Blocking review | Review account-wide Worker exception-log redaction and branch integration before merge/deploy. | Responsible adult/operator; review PR #188 for the main-based production-router patch, PR #189 for eight other review-only snapshots, and PR #185's beta-branch router source where the deletion route adds 11 more exception-log arguments. Reconcile the overlapping worker.js changes and confirm the new PR #185 validator's CI result. | No deployed Worker logging change is made by these draft branches. |
+| Blocking review | Review account-wide Worker exception-log redaction and branch integration before merge/deploy. | Responsible adult/operator; review PR #188 for the main-based production-router patch, PR #189 for eight other review-only snapshots, and PR #192's beta-based account-deletion integration which contains static-message-only logging in its production/staging source. PR #185 is historical and non-mergeable. Reconcile the overlapping `worker.js` changes and confirm each deployed Worker/version before any rollout. | No deployed Worker logging change is made by these draft branches. |
 | Blocking review | Confirm the PostHog Authorized URLs domain and triage the reverse-proxy warning. | Responsible adult/operator; confirm the exact owned production domain before configuring Authorized URLs; investigate proxy topology separately. app_urls is a toolbar authorization boundary, not an analytics consent control. | Do not add a guessed domain or claim the warning is resolved. |
 | Operational decision | Approve an independent backup destination, cadence, retention, RPO/RTO and restore-test plan. | Responsible adult/operator; review BACKUP_AND_RESTORE_REVIEW_DESIGN.md. The connected Supabase org is Free; no R2 bucket or Workflow is configured, no off-platform export was verified, and D1 exports can temporarily interrupt database queries. Select the destination and test target before any export or resource creation. | D8 remains pending until an approved off-site copy and a successful isolated restore drill are evidenced. Do not claim independent backups or full recovery. |
 | Publication approval | Review the completed Privacy Policy and Terms against actual service behavior and applicable jurisdictions. | Responsible adult/operator and qualified legal reviewer; dated approval of the final public text. | Public publication remains blocked until approval and a verified production release. |
@@ -769,7 +769,7 @@ Gate 3 remains **NOT READY FOR PUBLICATION**. The checklist and decision registe
 
 **Review details**
 
-- Review invitation status: The responsible adult/operator agreed to review the complete Gate 3 topic set. This records willingness to conduct the review only; it does not record an outcome for D1–D9 or authorize a production change.
+- Review invitation/status: The project owner reports that the responsible adult/operator reviewed and approved the materials sent to them, including the handoff. This is a user-reported status and is not independently verified in this repository. Formal reviewer identity/role, actual review date, conditions and individual D1–D9 outcomes remain blank/pending; qualified privacy/legal review is separate. This report does not authorize production changes.
 - Review date (include timezone):
 - Reviewer and role:
 - Other participants and roles:
@@ -869,10 +869,10 @@ The current setting readback agrees with the most recent 2026-12-22 PostHog upda
 
 ### PR #186 source behavior — still draft and undeployed
 
-Current PR #186 head at this check: `8417874aa3f0f53c0f4f9610624cf2ff082fca25`. The current `index.html` in that branch implements:
+Current PR #186 head at this check: `f5cd70a63a20299d4851c74d6921fc342311c5cb`. The current `index.html` in that branch implements:
 
 - A consent state of pending/granted/denied stored in origin-local `localStorage`. A first-time visitor stays opted out unless they explicitly grant consent; storage errors fail closed to denied.
-- The PostHog SDK script is loaded at startup when valid build-time token/host configuration is available, with `opt_out_capturing_by_default: true` and `opt_out_persistence_by_default: true`. It is not loaded only after consent.
+- The SDK script element and asset request are deferred until an explicit or previously saved `granted` consent choice. Pending, denied, or unreadable consent causes no PostHog SDK asset, event, or feature-flag request. After consent is granted, the SDK initializes with capture/persistence opted out by default, then the app opts in and sends the reviewed manual pageview. This is current draft PR #186 behavior only, not production behavior.
 - Manual `$pageview` and reviewed product events occur only after an explicit grant. `capture_pageview` is false; `capture_pageleave` is true but the client remains opted out until a grant. Performance capture, DOM autocapture, console capture and session recording remain disabled in the client configuration.
 - Feature-flag requests are disabled with `advanced_disable_flags: true`. This matters because PostHog's general opt-out documentation states that feature-flag requests can continue while a client is opted out unless separately disabled.
 - On consent withdrawal the SDK identity is reset before opt-out is applied. On sign-out, identity is reset and the locally saved consent choice is reapplied.
@@ -882,7 +882,7 @@ Current PR #186 head at this check: `8417874aa3f0f53c0f4f9610624cf2ff082fca25`. 
 
 ### SDK asset request caveat
 
-The source intentionally loads the PostHog SDK script before consent while keeping event capture opted out. This matches PostHog's current data-collection recommendation to load the SDK and control collection through opt-in/opt-out APIs, rather than withholding the SDK snippet. However, loading the script is itself a network request to PostHog's asset host before a choice is made. The operator/privacy reviewer must assess whether the provider's asset/CDN request metadata and retention need to be described separately from the event-capture consent control. Do not equate “no analytics events before consent” with “no network request to PostHog before consent.”
+The current PR #186 implementation does not create the PostHog SDK script element or request its asset while consent is pending, denied, or unreadable. Once a visitor explicitly grants or has a saved grant, the browser requests the SDK asset and then sends the reviewed events. The operator/qualified reviewer must still assess the post-grant asset/CDN request metadata and retention separately from analytics-event handling. This is draft behavior only; production `main` still has the legacy initializer until a separately approved merge/deploy and post-deploy check.
 
 ### Provider documentation checked
 
@@ -891,11 +891,11 @@ The source intentionally loads the PostHog SDK script before consent while keepi
 
 ### Latest recorded CI confirmation
 
-The connected GitHub workflow readback for current PR #186 head `8417874aa3f0f53c0f4f9610624cf2ff082fca25` returned three successful workflows:
+The connected GitHub workflow readback for current PR #186 head `f5cd70a63a20299d4851c74d6921fc342311c5cb` returned three successful workflows:
 
-- Frontend validation run `50931897935` — success.
-- Browser smoke tests run `50931897948` — success.
-- Staging Pages artifact build run `50931897946` — success.
+- Frontend validation run `51182735039` — success.
+- Staging Pages artifact build run `51182734961` — success.
+- Browser smoke tests run `51182734991` — success.
 
 These checks validate the draft branch and staging artifact only. They do not deploy the consent-first code to production or verify a live PostHog event. PR #186 remains draft and unmerged.
 
@@ -1121,3 +1121,81 @@ No migration, secret, binding, Worker, Supabase setting, user account, or Pages 
 - PR #192 remains a proposal. It has not changed a deployed Worker, service-role secret, D1 schema, Supabase setting, user account, or public Pages artifact.
 
 **Gate 3 / D3 status: NOT READY FOR PRODUCTION RELEASE.** The code and current CI are prepared for review; the operator decisions, hosted staging deployment and Google OAuth acceptance, independent backups/rollback, retention, reconciliation and explicit production change authorization remain outstanding.
+
+
+## 38. Current production-versus-staging and beta release snapshot — 2026-12-22
+
+**This section supersedes older PR, CI, PostHog SDK-loading, signup-pause and production privilege status statements in earlier sections wherever they differ.** It is a read-only engineering status record and does not approve production changes or policy publication.
+
+### 38.1 Current canonical PRs and exact-head verification
+
+| PR | Scope | Current head | Exact-head workflow status | Disposition |
+|---|---|---|---|---|
+| [#186](https://github.com/aniable77/ai-squad/pull/186) | First public beta / consent-first UI | `f5cd70a63a20299d4851c74d6921fc342311c5cb` | Frontend 51182735039, staging artifact 51182734961, Chromium 51182734991 — all passed. | Open, draft, unmerged; no production deployment. |
+| [#192](https://github.com/aniable77/ai-squad/pull/192) | Account-deletion integration stacked on #186 | `47845de2fa6829cf8414dd7bffd3560a85349017` | Frontend 50959994894 and Chromium 50959994870 — passed. | Open, draft, unmerged. Browser test is synthetic and intercepts Supabase/Worker requests. The deployed staging deletion Worker has not been updated to the newest source; real hosted Google OAuth deletion acceptance remains outstanding. |
+| [#193](https://github.com/aniable77/ai-squad/pull/193) | Default-off monthly billing scaffold | `a071d605cd1605a0d8050bbcfd27e6af52f12f32` | Billing 51180930792 and Frontend 51180930810 — passed; targeted disposable-PostgreSQL concurrency tests passed. | Open, draft, unmerged; no live Stripe objects or activation. Billing is optional for the free-first beta. |
+| [#195](https://github.com/aniable77/ai-squad/pull/195) | Canonical refreshed Privacy & Terms internal review package | `80cb963d6f38d85aa09d56443122fec38eacec35` | Frontend/legal-artifact validation 51187362103 — passed. | Open, draft, unmerged; internal drafts only, not published or linked in the public app. Qualified privacy/legal review and operator-supplied facts remain outstanding. |
+| [#196](https://github.com/aniable77/ai-squad/pull/196) | Consolidated readiness record and operator decision packet | `ebb30308d7491bbe6f405fda10f91ada20c5d9b0` | Frontend validation 51188138933 — passed. | Open, draft, unmerged; documentation only. |
+| [#187](https://github.com/aniable77/ai-squad/pull/187) | Supporting Gate 3 technical review documents | `ec43fc29e409e90a902a1e66fa8ba62b38d5dc0e` | Frontend validation 51188211459 — passed. | Open, draft, unmerged; supporting internal evidence. Use #195 as the canonical current policy-draft package. |
+| [#188](https://github.com/aniable77/ai-squad/pull/188) | Main-based production-router log redaction | Current state is a draft source proposal. | Earlier recorded validator passed on its checked head; no current deployed change. | Open, draft; not deployed. |
+| [#189](https://github.com/aniable77/ai-squad/pull/189) | Eight review-only Worker source snapshots | Current state is review-only source snapshots. | Earlier recorded snapshot/Frontend checks passed on their checked heads. | Open, draft; snapshots are not deployment artifacts. |
+
+PR #194 was closed unmerged as a duplicate/superseded legal-document branch; #195 is the sole current canonical Privacy & Terms draft package. PRs #190 and #191 are closed unmerged as superseded account-deletion integration attempts. PR #185 remains open/draft/non-mergeable as a historical account-deletion source proposal; do not merge, retarget, rebase or force-push it. All active feature/review PRs remain draft and unmerged.
+
+### 38.2 PostHog current behavior and live configuration
+
+The current PR #186 consent-first source does **not** request the PostHog SDK asset before consent. The script element is created only after an explicit or previously saved `granted` state. Pending, denied or unreadable consent causes no SDK asset, event or feature-flag request. After grant, the SDK loads, stays opted out by default until initialization checks the saved state, and sends the reviewed manual pageview/custom events. The consent notice describes the GeoIP-derived location categories.
+
+Production `main` is still a different implementation: its legacy initializer has no consent gate. PR #186 is draft and undeployed, so do not describe production analytics as consent-gated.
+
+Latest live PostHog project 772685 readback records:
+- US ingestion host `https://us.i.posthog.com`.
+- Stored raw-IP anonymization/discard enabled; project console capture disabled; performance capture disabled; autocapture opted out; Session Replay disabled.
+- Authorized app URL list empty.
+- Dynamic Internal / Test users cohort 766034 currently matches zero people; Revenue Analytics and Marketing Analytics test filters are disabled.
+- Event retention inherits 12 months for events only. Profiles, logs, exports and backups have separate retention/deletion handling.
+- GeoIP transformation remains enabled and may attach approximate city/region/country/continent/postal/coordinate/accuracy/timezone fields derived from incoming event IP. The active transformation is version 2 and contains zero source-level `print(...)` calls; this removes the former IP/location diagnostic print path but does not disable enrichment. Platform-generated pipeline execution logs/metrics remain a separate surface with retention/access/export/deletion controls not verified.
+
+The operator must confirm ownership of the exact app origin before adding it to Authorized URLs, define verified internal/test identities rather than guess, review project-member access in the provider UI, and decide whether GeoIP is required. Qualified privacy review must approve the actual audience/age, consent basis, provider terms and disclosures. No live PostHog settings were changed during this snapshot.
+
+### 38.3 Direct production-versus-staging Supabase privilege comparison
+
+A direct read-only metadata query on 2026-12-22 compared the production Supabase project (`xijmhboevhtjqlirdsoc`) with staging (`dkpxnlfzmpbszodjfljl`). No SQL migration or data mutation was executed.
+
+| Object | Production | Staging |
+|---|---|---|
+| `conversations`, `projects` | `authenticated` has CRUD plus TRUNCATE, REFERENCES, TRIGGER and MAINTAIN. `anon` has no direct grants. | `authenticated` has CRUD only; no TRUNCATE, REFERENCES, TRIGGER or MAINTAIN. `anon` has none. |
+| `squad_memories` | Both `anon` and `authenticated` have CRUD plus TRUNCATE, REFERENCES, TRIGGER and MAINTAIN. | `authenticated` has CRUD only; `anon` has none; no client role has the extra privileges. |
+| `admin_members` | `authenticated` SELECT only; `anon` none. | Same. |
+| `app_control` | Intended anon SELECT and authenticated SELECT/UPDATE are present, but both roles also have MAINTAIN. | Only the intended SELECT/UPDATE grants; no client MAINTAIN. |
+| `username_signup_attempts` | No direct anon/authenticated table grants, but both roles have USAGE/SELECT/UPDATE on `username_signup_attempts_id_seq`. | Table and sequence absent from staging. |
+
+All six production application tables have RLS enabled. This does not constrain TRUNCATE or MAINTAIN and does not remove the extra object privileges. Production migration history does not include the four hardening migrations; staging history does. Staging exact effective-privilege checks match the intended grant model.
+
+The four prepared migration files on draft PR #186 are:
+1. `20261221203113_harden_public_table_privileges.sql`
+2. `20261221214126_harden_public_sequence_privileges.sql`
+3. `20261221225716_harden_public_function_privileges.sql`
+4. `20261221225818_revoke_global_public_function_execute.sql`
+
+They remove broad client grants and restore only application-needed grants, and they have been tested/applied in staging. Production also retains broad default ACLs for future `postgres`-owned public tables/sequences/functions; staging's corresponding postgres defaults are hardened. Managed `supabase_admin` defaults remain broad and cannot be altered through a project migration; no current application public relation was found owned by that managed role in the documented ownership inventory. Do not impersonate or alter `supabase_admin`.
+
+**Production remains unresolved and requires a separate critical change authorization.** The responsible operator/database owner must review the exact migrations, confirm a recoverable backup/rollback plan, authorize the exact project and change window, then verify effective privileges and application behavior after execution. Staging results do not authorize production SQL.
+
+### 38.4 Production username-signup deployment status
+
+Production `username-signup` remains ACTIVE at version 3 without the beta pause guard. Staging is ACTIVE at version 6 with `USERNAME_SIGNUPS_ENABLED = false`, returning HTTP 403 before account creation. PR #186 contains the proposed pause guard; no production Edge Function deployment or signup test was performed. The operator must decide whether to deploy the pause, then authorize the exact function change, rollback plan and post-deploy test proving that new username/password signup is paused while existing-account login still works.
+
+### 38.5 Account deletion, backups and other release dependencies
+
+- PR #192 is the current account-deletion integration review; #185 is historical/non-mergeable. The staging Worker is still on its earlier deployed version, real hosted Google OAuth acceptance is outstanding, and current #192 Chromium tests use synthetic data with intercepted Supabase/Worker calls.
+- Account deletion still needs an operator decision on blanket admin blocking, the shared `CHAT_LIMITER` binding's effective capacity, operation-ledger correlation/reconciliation and retention, production secret provisioning, migration/rollback and residual provider/log/backup copies.
+- D8 independent backup/restore is not evidenced: no independent off-site Supabase/D1 export, configured R2 destination/Workflow, or isolated restore drill was found in the supporting review. D1 exports can temporarily interrupt queries; the Cloudflare plan/Time Travel window must be confirmed before any retention promise.
+- Legacy Maker/specialist Worker disposition remains pending. Do not disable, retire, rotate or change routes until dependencies are checked and the operator approves a specific plan.
+- Worker logging changes in PRs #188/#189 are source proposals/snapshots; deployed Worker versions have not been changed by those PRs.
+- Production Supabase security readback has a separate leaked-password protection warning. It is plan-limited; do not upgrade or enable a paid feature without account-holder approval.
+- Billing PR #193 remains off and optional for the free-first beta; there is no need to activate billing for this decision.
+
+### 38.6 Current release disposition
+
+**NO-GO / NOT AUTHORIZED.** The branch-level checks are green, but they do not close the production privilege gate, live staging identity acceptance, account deletion acceptance, operator-supplied policy facts, qualified privacy/legal review, backup/restore evidence or explicit release authorization. No production configuration, migrations, secrets, deployed Worker/Edge Function, public policy, billing state or user data were changed by this snapshot.
