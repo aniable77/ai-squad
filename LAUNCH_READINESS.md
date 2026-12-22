@@ -1932,3 +1932,35 @@ The active PostHog GeoIP transformation (function ID `01a21e56-0b5a-0000-c459-68
 Three synthetic test-invocations succeeded. The enabled-path test used a synthetic test IP and confirmed that country/continent, approximate coordinates, accuracy radius and timezone still flow through; no source-level IP/location diagnostic messages appeared. No real visitor events or individual live log entries were inspected.
 
 This resolves the specific source-code logging path identified in the preceding section: the function no longer intentionally prints the incoming IP on lookup failure or the derived location object on success. It does **not** disable GeoIP or remove location properties from events. Platform execution logs/metrics still exist; their retention, access, export and deletion controls remain unverified. Continue to treat approximate location as processed data. No event-retention setting, cohort, app URL allowlist, or production Pages deployment changed.
+
+## Task 4 cross-gate checkpoint — current PRs and live PostHog state — 2026-12-22
+
+This checkpoint supersedes earlier PR/status wording above where it conflicts. **Release decision remains NO-GO.** No production Pages/Worker deployment, database migration, Stripe activation, public policy publication, or release authorization occurred.
+
+### Gate 1 — PostHog privacy
+
+The connected Combinze project 772685 readback currently reports: IP anonymization/discard enabled for stored events; project console capture disabled; performance capture disabled; autocapture opted out; Session Replay disabled; authorized app URL list empty; 12-month inherited event retention (events only). The Internal / Test users cohort 766034 is a dynamic `$internal_or_test_user=true` cohort with **zero matching people**; Revenue Analytics and Marketing Analytics test-account filters remain off. Project-member visibility, secret/variable presence, historical event deletion, profile/log/backup retention, and GeoIP necessity remain operator review items.
+
+The enabled GeoIP transformation is now live at **version 2**. Its active `hog` source was read back and contains **zero source-level `print(...)` calls**; the lookup and location assignments remain. A synthetic-only invocation succeeded and returned the expected approximate-location field categories; it showed only the generic function-completion log. No visitor event was ingested and no individual live log records were opened. GeoIP still uses incoming event IP to derive approximate location; raw-IP discard does not stop that processing. Platform-generated pipeline logs/metrics still exist, and their retention/access/export/deletion controls remain unverified.
+
+Production `main` still contains the legacy PostHog client with automatic pageviews, pageleave, and Web Vitals and no consent gate. The consent-first browser code exists only on draft PR #186 and remains undeployed.
+
+### Gate 2 — Billing
+
+Draft PR #193 remains open and unmerged on current `main`. The branch contains authenticated Checkout, user-bound idempotency, durable Customer mapping, webhook event deduplication/order protection, a guarded readback reconciliation tool, and the new race guard preventing a canonical snapshot from overwriting newer or same-second ambiguous webhook state.
+
+Latest-head checks on `5619090694205cfd4d98d44e2908e3f27237f668` passed:
+- Stripe billing and reconciliation tests [run 50988879786](https://github.com/aniable77/ai-squad/actions/runs/50988879786): **19 passed, 0 failed**.
+- Frontend validation [run 50988879814](https://github.com/aniable77/ai-squad/actions/runs/50988879814): success.
+
+The module remains unmounted and `STRIPE_BILLING_ENABLED` remains unset/false. The SQL migrations have not been applied, the reconciliation utility has not been run against an environment, and no Stripe products/prices/customers/payments/webhook endpoints or secrets were created. Live PostgreSQL/RLS/concurrency tests, Stripe sandbox acceptance, client idempotency persistence, complete lifecycle/risk events, customer self-service, server entitlement enforcement, and the business-model/price/refund/tax/support decisions remain open.
+
+### Gate 3 — Privacy & Terms
+
+The old internal-documentation PR #144 was closed without merging. Its files were carried forward onto a clean current-`main` draft PR #195, which is zero commits behind its base. It includes the internal Privacy Notice and Terms drafts, operator handoff, checklist, expanded data inventory, and a frontend CI guard that stages the public Pages artifact and confirms all internal review files remain excluded.
+
+Exact-head frontend/legal-draft validation on PR #195 head `fe461ac1b8ef904916ab038f8ec52d2887b996b8` passed: [run 50988415149](https://github.com/aniable77/ai-squad/actions/runs/50988415149). The Pages artifact was a build-only validation; nothing was deployed. The documents remain Draft, internal-only, and not legal advice or approved publication text. Operator identity/contact, jurisdiction, audience/age/guardian approach, consent basis, provider terms, account rights/export/deletion, user-content license, support/consumer terms, and qualified legal/privacy sign-off remain unresolved.
+
+### Gate 4 — Release authorization
+
+**NO-GO / NOT AUTHORIZED.** Do not merge PR #186, PR #193, or PR #195; do not publish the Privacy Notice or Terms; do not deploy the consent-first beta; do not apply production database/Worker changes or activate billing. Reassess only after the responsible adult/operator and qualified reviewers close the outstanding decisions and the staging/security acceptance gates have been rerun against exact current heads.
