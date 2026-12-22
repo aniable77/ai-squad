@@ -204,3 +204,45 @@ Other live project privacy state remains:
 - The project readback does not expose a value for `test_account_filters_default_checked`; treat that default as unverified, not as enabled.
 
 The operator must still confirm the owned production app origin, decide IP anonymization, turn off project-level console/performance capture, mark test identities correctly, enable the appropriate test-account defaults/product filters where applicable, and review access/retention before production analytics approval. No project setting, cohort member, production event, or user record was changed during this audit.
+
+## PostHog consent implementation and production settings update — 2026-12-22
+
+This section is the current engineering status and supersedes earlier statements above that the SDK loader itself was withheld until the visitor granted consent.
+
+### Live PostHog project settings
+
+A project-settings update was applied and then read back successfully for Combinze project 772685. The current project reports:
+
+| Setting | Current value |
+|---|---|
+| IP anonymization | **Enabled** |
+| Console-log capture | **Disabled** |
+| Performance capture | **Disabled** |
+| Project autocapture | **Opted out** |
+| Session recording | **Disabled** |
+
+These are project-level configuration changes. IP anonymization applies to newly ingested events; this does not delete or rewrite historical events. The app URL allowlist remains empty and still needs operator review.
+
+### Current PR #186 implementation
+
+PostHog's current data-collection documentation recommends loading the SDK opted out by default, rather than withholding the SDK loader until consent. The beta branch was updated accordingly:
+
+- When the build has valid PostHog values, the SDK initializes at startup with `opt_out_capturing_by_default: true` and `opt_out_persistence_by_default: true`.
+- The visitor remains opted out while consent is pending or denied. No pageview/custom analytics event is sent before a grant; feature-flag requests are disabled.
+- A grant calls `opt_in_capturing()` and then emits the reviewed manual pageview. Automatic pageview capture remains off.
+- Denial/withdrawal resets the PostHog identity and reapplies opt-out. Sign-out resets identity and preserves the saved choice.
+- `capture_performance: false`, both console-capture options false, DOM autocapture false, session recording disabled, and URL query/fragment redaction remain explicit.
+- The consent description now states that client IP addresses are discarded by the project; it does not claim anonymous analytics.
+
+The Playwright test was updated to require one SDK initialization while opted out, zero capture/API/feature-flag requests before a choice, and reuse of that initialized client after consent. It also checks consent withdrawal and the one-pageview behavior. The PostHog privacy validator now enforces initialization-before-consent with opt-out-by-default, not a consent-gated loader.
+
+### Important production-vs-PR boundary
+
+The current live GitHub Pages source on `main` is still the older build: it calls `posthog.init` with `capture_pageview: true` and `capture_performance: { web_vitals: true }`, and does not set `opt_out_capturing_by_default`. PostHog's SDK documentation states that an explicit `capture_performance` object overrides the remote project setting, and that `capture_pageview` is separate from interaction autocapture. Therefore, although the live project settings were hardened above, the old production bundle can still capture pageviews and Web Vitals until the consent-first code is released. Do not describe production event collection as fully consent-gated yet.
+
+PR #186 remains draft, unmerged, and undeployed. The consent-first code and its tests are prepared on the draft branch; production rollout remains part of the later release-authorization gate. No GitHub Pages production deployment or PR merge was performed as part of this settings update.
+
+Current PostHog documentation references:
+- [Controlling data collection](https://posthog.com/docs/privacy/data-collection)
+- [JavaScript Web SDK configuration](https://posthog.com/docs/libraries/js/1.x.x)
+- [Autocapture and navigation capture](https://posthog.com/docs/product-analytics/autocapture)
