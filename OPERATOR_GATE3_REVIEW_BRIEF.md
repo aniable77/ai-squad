@@ -1,145 +1,81 @@
-# Combinze beta — Gate 3 operator review brief
+# Combinze first-public-beta — Gate 3 operator review brief
 
-**Purpose:** A short companion to `PRIVACY_TERMS_REQUIREMENTS_INTERNAL.md`. Use this page to organize the responsible operator's full review. The detailed checklist contains the supporting technical observations and limitations.
+**INTERNAL REVIEW ONLY — NOT LEGAL ADVICE, NOT PUBLIC POLICY, NOT RELEASE AUTHORIZATION**
 
-**Status:** Review is welcomed and the responsible operator has agreed to review the full set of topics. The individual outcomes below remain **pending** until the relevant decision is made and recorded in Section 27 of the detailed checklist.
+Updated 2026-12-22 from current PR heads, current source checks, and read-only production/staging provider readbacks. Use the consolidated [operator decision packet in PR #196](https://github.com/aniable77/ai-squad/pull/196) as the short action checklist; this document and the detailed requirements register provide supporting evidence.
 
-This brief is internal only. It is not a Privacy Policy, Terms of Service, legal advice, release approval, or authorization to change production.
+The project owner reports that the responsible operator reviewed and approved the materials sent to them, including the handoff. That report is not independently verified in this repository and is not a formal signed decision record. Reviewer identity/role, date, conditions and individual D1–D9 outcomes remain pending. Qualified privacy/legal review remains separate.
 
-## What needs review
+## 1. What needs an explicit operator decision
 
-| Ref. | Review / decision | What needs to be confirmed |
+Record each D1–D9 item as **Pending**, **Approved**, **Declined** or **Deferred**, with decision, conditions, evidence, reviewer and date in Section 27 of `PRIVACY_TERMS_REQUIREMENTS_INTERNAL.md`. Do not treat a general agreement or a single “yes” as approval for unrelated production changes.
+
+| Ref. | Review / decision | What must be confirmed |
 |---|---|---|
-| D1 | Operator, contact and audience | Legal operator identity; monitored privacy/support contact; intended audience and age eligibility, with qualified review of any guardian requirements. |
-| D2 | Providers and retention | Actual provider roles, account plans/terms, storage locations, retention and deletion behavior across Supabase, Cloudflare, PostHog and Workers AI. Record unknowns instead of guessing. |
-| D3 | Account-wide deletion | Review the guarded implementation prototype in PR #185 and its successful disposable-account staging acceptance. Decide remaining real Google OAuth verification, all-admin blocking, operation-reference reconciliation, completed-record retention, production migrations/configuration, backup/rollback and provider-copy limits. Production still has no deployed deletion route. |
-| D4 | Analytics and consent | Review current live PostHog settings and draft PR #186. Its current head has passing frontend validation, browser smoke and staging artifact checks, but remains unmerged/undeployed. The SDK asset loads before consent while event capture remains opted out. Approve provider asset/CDN disclosure, age/consent approach, Authorized URLs and production release verification. |
-| D5 | Legacy Maker / specialists | Review [LEGACY_WORKER_DISPOSITION_REVIEW.md](https://github.com/aniable77/ai-squad/blob/docs/privacy-terms-requirements/LEGACY_WORKER_DISPOSITION_REVIEW.md). Choose whether to secure, retire after dependency verification, or temporarily restrict the Maker and four specialists. The Maker does not verify a Supabase user session; an Origin check and isolate-local limiter are not authentication or durable global limits. |
-| D6 | Exception-log redaction | Review PR #188 (main-based router), PR #189 (eight review-only Worker snapshots), and PR #185's beta-branch router file, which now redacts 42 caught-exception arguments across the deletion route and existing router. Reconcile overlapping `worker.js` edits and confirm the new PR #185 validator's CI result. |
-| D7 | PostHog warnings and domain | Confirm the exact owned domain before configuring PostHog Authorized URLs; separately triage the reverse-proxy warning. Authorized URLs are not analytics consent. |
-| D8 | Independent backups | Review [BACKUP_AND_RESTORE_REVIEW_DESIGN.md](https://github.com/aniable77/ai-squad/blob/docs/privacy-terms-requirements/BACKUP_AND_RESTORE_REVIEW_DESIGN.md). The connected Supabase org is Free; no off-site export was verified, Cloudflare R2 is not enabled, no Workflow is configured, and D1 export can temporarily interrupt queries. Approve a destination, encryption/access, retention, cadence, RPO/RTO and isolated restore drill. |
-| D9 | Public policy approval | Review completed Privacy Policy and Terms against actual service behavior and applicable jurisdictions with a qualified legal reviewer; approve publication only after that review. |
+| D1 — Operator, contact and audience | Legal operator/entity; monitored privacy/support/security contact; jurisdiction; intended audience; minimum age and guardian process with qualified review. |
+| D2 — Providers, retention and rights | Actual provider roles, models/subprocessors, account plans/terms, processing locations, retention/deletion and data-rights process across Supabase, Cloudflare Workers/D1/logs/Time Travel, PostHog and Workers AI. Unknowns must remain explicit. |
+| D3 — Account-wide deletion | Decide whether deletion is required for this beta or is deferred until the guarded workflow is fully accepted. Current integration draft is [PR #192](https://github.com/aniable77/ai-squad/pull/192), stacked on the consent-first beta. Its exact-head Frontend validation and Chromium browser smoke passed, but its browser tests intercept Supabase/Worker requests and use synthetic data. The deployed staging deletion Worker has not been updated to the newest AMR/logging source, and hosted Google OAuth deletion acceptance remains outstanding. The older [PR #185](https://github.com/aniable77/ai-squad/pull/185) is a historical, non-mergeable source proposal; do not merge or retarget it. Decide the all-admin blocking rule, shared `CHAT_LIMITER` capacity, operation-ledger correlation/retention, protected service-role configuration, backup/rollback and exact release scope. |
+| D4 — Analytics and consent | Decide whether optional analytics is needed. Current [PR #186](https://github.com/aniable77/ai-squad/pull/186) now defers creating/requesting the PostHog SDK asset until an explicit or previously saved `granted` choice; pending, denied or unreadable consent makes no SDK asset/event/feature-flag request. This is the current draft source, not production behavior. Production `main` still has the legacy no-consent-gate client. Review GeoIP, app URL authorization, cohort/test-account handling, provider asset requests after consent, retention, age/consent basis and legal disclosure. |
+| D5 — Legacy Maker / specialists | Choose secure, retire after dependency verification, or temporarily restrict the Maker and four specialists. The Maker does not verify a Supabase user session; an Origin check and isolate-local limiter are not authentication or durable global limits. The specialist endpoints require the internal token but do not verify end-user sessions. The current main frontend does not reference the five Worker names; a short metrics window does not prove non-use. |
+| D6 — Worker exception-log redaction | Review [PR #188](https://github.com/aniable77/ai-squad/pull/188) for the main-based production-router patch and [PR #189](https://github.com/aniable77/ai-squad/pull/189) for eight review-only Worker snapshots. The prior account-wide audit found 111 caught-exception arguments across nine deployed Workers. PR #188 removes 31 on the production router; PR #189 removes 80 across eight snapshot files. PR #192 also includes static-only logging in its beta/account-deletion source. None of these repository drafts deploys the live Workers. Reconcile overlapping `worker.js` sources and review each deployed Worker/version before any separately authorized rollout. |
+| D7 — PostHog domain and warnings | The live PostHog Authorized URLs list is empty. Confirm ownership of the exact production app origin before adding it. Triage the reverse-proxy warning separately; Authorized URLs are not analytics consent. |
+| D8 — Independent backup and restore | Approve a destination, encryption/access controls, retention, cadence, RPO/RTO, export window and isolated restore drill. The connected Supabase org is Free; no off-site export was verified. Cloudflare R2 is not enabled and no Workflow is configured. D1 exports can temporarily interrupt query service. Provider Time Travel is not a substitute for a separate off-account copy. |
+| D9 — Public policy approval | Review the refreshed Privacy Notice and Terms in [PR #195](https://github.com/aniable77/ai-squad/pull/195) against exact deployed behavior and applicable jurisdictions, with a qualified privacy/legal reviewer. The drafts remain internal-only and are not linked from the public app. |
 
-## Separate critical security gate — production database permissions
+## 2. Separate critical production database security gate
 
-Any proposed production database privilege remediation must have its own specific review: exact project/objects/roles, intended change, reason, impact/risk, tested rollback/recovery plan, and explicit authorization for that change. A general agreement to review the project, approval of a different item, or passing CI is **not** authorization to mutate production databases.
+Production database privilege remediation is a separate critical security gate, not an automatic consequence of approving Gate 3.
 
-## Current technical work and review links
+A read-only 2026-12-22 comparison found:
 
-- **Gate 3 internal checklist and decision record:** [PR #187](https://github.com/aniable77/ai-squad/pull/187)
-- **Consent-first beta UI implementation (draft; not deployed):** [PR #186](https://github.com/aniable77/ai-squad/pull/186)
-- **Production-router exception-log redaction (draft; not deployed):** [PR #188](https://github.com/aniable77/ai-squad/pull/188)
-- **Other Worker redaction snapshots (review-only; not deployed):** [PR #189](https://github.com/aniable77/ai-squad/pull/189)
+- Production `conversations` and `projects`: `authenticated` has row CRUD plus TRUNCATE, REFERENCES, TRIGGER and PostgreSQL 17 MAINTAIN.
+- Production `squad_memories`: both `anon` and `authenticated` have row CRUD plus TRUNCATE, REFERENCES, TRIGGER and MAINTAIN.
+- Production `app_control`: the intended anon SELECT/authenticated SELECT+UPDATE grants are present, but both client roles also have MAINTAIN.
+- Production `username_signup_attempts`: no direct anon/authenticated table grants, but both roles have USAGE/SELECT/UPDATE on `username_signup_attempts_id_seq`.
+- Staging has the intended least-privilege client grants on the comparable tables; client roles have no TRUNCATE, REFERENCES, TRIGGER or MAINTAIN on the user-data tables. The signup-attempt table/sequence is not present in staging.
 
-All four PRs #186–#189 are open, draft and unmerged at the time this brief was prepared.
-- **Account-deletion implementation prototype with hosted staging acceptance (draft; production not deployed):** [PR #185](https://github.com/aniable77/ai-squad/pull/185)
-- **Account-deletion implementation runbook (draft):** [PR #145](https://github.com/aniable77/ai-squad/pull/145)
+All six production application tables have RLS enabled. RLS does not constrain non-row-level privileges such as TRUNCATE or MAINTAIN. The four prepared migrations on PR #186 remove broad client grants and restore only required application grants; staging migration history and effective privilege reads confirm the intended pattern there. Production migration history does not include them, and no production migration has been applied.
 
-PRs #185–#189 are separate draft workstreams and remain unmerged. PR #185 is based on the beta branch rather than main; its staged disposable-account success does not authorize a production release. No production settings, database privileges, Worker deployments, or public policy pages are changed by this brief.
+Before any production execution, the responsible operator/database owner must review the exact migration sequence, confirm a recoverable backup and rollback plan, authorize the exact project and change window, and verify effective privileges plus application regression behavior after execution. Do not alter or impersonate Supabase's managed `supabase_admin` role. A general Gate 3 review or a green CI run is not authorization for production SQL.
 
-## How to record decisions
+Detailed SQL and review notes: [SECURITY_PRIVILEGE_REMEDIATION_REVIEW.md](https://github.com/aniable77/ai-squad/blob/polish/first-public-beta-ui/SECURITY_PRIVILEGE_REMEDIATION_REVIEW.md).
 
-For each D1–D9 item, record one of: **Pending**, **Approved**, **Declined**, or **Deferred**. Include the decision, any conditions or remaining work, supporting evidence/reference, reviewer, and date in Section 27 of `PRIVACY_TERMS_REQUIREMENTS_INTERNAL.md`.
+## 3. Other production operational decision
 
-Do not mark a topic approved merely because it was discussed. Preserve unresolved questions and uncertainty.
+The live production `username-signup` Edge Function is ACTIVE at version 3 and does not contain the proposed beta-pause guard. Staging is ACTIVE at version 6 with `USERNAME_SIGNUPS_ENABLED = false`; the current PR #186 source contains the same pause guard. The responsible operator must decide whether to deploy the pause to production and coordinate the exact function update plus a safe post-deploy test showing new username signup is paused while existing-account login still works. No production function deployment or signup request was performed in this review.
 
-## Release disposition
+The production Supabase security readback currently reports a separate leaked-password protection warning. The connected plan limits this control; do not upgrade a plan or enable paid features without an explicit account-holder decision.
 
-**Gate 3 remains NOT READY FOR PUBLICATION.** A review agreement is permission to conduct the review; it is not a legal conclusion, a completed implementation, or blanket permission to merge, deploy, publish, change provider settings, or alter production database permissions.
+## 4. Current technical work and exact CI evidence
 
-## Latest technical evidence — account-wide Worker error logging
+| PR | Scope | Current state and exact evidence | Boundary |
+|---|---|---|---|
+| [#186](https://github.com/aniable77/ai-squad/pull/186) | Consent-first beta app | Draft; head `f5cd70a63a20299d4851c74d6921fc342311c5cb`; Frontend run 51182735039, staging artifact run 51182734961, Chromium run 51182734991 — all passed. | Not merged/deployed; production `main` remains legacy analytics and current production signup function remains unpaused. |
+| [#192](https://github.com/aniable77/ai-squad/pull/192) | Guarded account deletion integration | Draft; head `47845de2fa6829cf8414dd7bffd3560a85349017`; Frontend run 50959994894 and Chromium run 50959994870 — both passed. | Synthetic/mock tests; not a live deletion acceptance for the current integrated source; staging Worker parity and Google OAuth acceptance remain. |
+| [#193](https://github.com/aniable77/ai-squad/pull/193) | Default-off recurring billing scaffold | Draft; head `a071d605cd1605a0d8050bbcfd27e6af52f12f32`; billing run 51180930792 and Frontend run 51180930810 — both passed; targeted disposable-PostgreSQL checks passed. | No Stripe sandbox acceptance, product/price/payment, production migration or entitlement lifecycle. Billing is not required for this free-first beta. |
+| [#195](https://github.com/aniable77/ai-squad/pull/195) | Refreshed Privacy & Terms drafts | Draft; head `80cb963d6f38d85aa09d56443122fec38eacec35`; Frontend/legal-artifact run 51187362103 — passed. | Internal-only drafts; operator facts and qualified review remain outstanding. |
+| [#196](https://github.com/aniable77/ai-squad/pull/196) | Consolidated launch-readiness and operator packet | Draft; head `8bbac8d55d2e1fe8c968c994520579e73739e845`; Frontend run 51187500725 — passed. | Documentation only; does not itself authorize release. |
+| [#188](https://github.com/aniable77/ai-squad/pull/188) | Production router exception-log source patch | Draft; recorded source validator passed. | Not deployed to the live Worker. |
+| [#189](https://github.com/aniable77/ai-squad/pull/189) | Eight other Worker redaction snapshots | Draft; recorded source/snapshot checks passed. | Review-only snapshots; no deployment artifacts or live Worker changes. |
+| [#187](https://github.com/aniable77/ai-squad/pull/187) | Gate 3 supporting review documents | Draft; Frontend validation run 509??? passed on the documented review branch. | Internal-only supporting materials; latest canonical public-facing legal drafts are in #195. |
 
-A read-only scan of all **11 deployed Workers** found **117 `console.error` calls**, including **111 calls that pass caught exception objects** across nine Workers. Three separate router Workers each retain one `ph.status` HTTP-status metadata argument; three account-deletion staging calls use static messages only. Two Workers had no console calls.
+## 5. Supporting review material
 
-- The production Agent Router matches repository `main/worker.js` exactly. Draft [PR #188](https://github.com/aniable77/ai-squad/pull/188) prepares the production-router redaction for 31 caught-exception arguments and keeps the allowlisted status field. Its CI run passed, but it is not deployed.
-- Draft [PR #189](https://github.com/aniable77/ai-squad/pull/189) adds eight review-only redacted snapshots for the other affected Workers. It removes 80 caught-exception arguments and includes syntax/log validation. The snapshots are not deployment artifacts.
+- [Consolidated operator decision packet](https://github.com/aniable77/ai-squad/blob/docs/launch-readiness-dec22-current-gates/OPERATOR_DECISION_PACKET.md)
+- [Detailed Gate 3 requirements and decision register](https://github.com/aniable77/ai-squad/blob/docs/privacy-terms-requirements/PRIVACY_TERMS_REQUIREMENTS_INTERNAL.md)
+- [Backup and restore review design](https://github.com/aniable77/ai-squad/blob/docs/privacy-terms-requirements/BACKUP_AND_RESTORE_REVIEW_DESIGN.md)
+- [Legacy Worker disposition review](https://github.com/aniable77/ai-squad/blob/docs/privacy-terms-requirements/LEGACY_WORKER_DISPOSITION_REVIEW.md)
+- [Account-deletion production review design](https://github.com/aniable77/ai-squad/blob/docs/privacy-terms-requirements/ACCOUNT_DELETION_PRODUCTION_REVIEW_DESIGN.md)
+- [PR #185 source-branch integration review](https://github.com/aniable77/ai-squad/blob/docs/privacy-terms-requirements/PR185_SOURCE_BRANCH_INTEGRATION_REVIEW.md)
 
-The detailed Worker-by-Worker results and limitations are in Section 28 of the technical checklist. The staging Worker versions differ from production and must be reviewed separately. D6 remains pending; no deployed Worker has been changed by this audit.
+## 6. How to record the operator's decisions
 
-## Draft policy documents — internal review only
+For each item D1–D9, record **Pending / Approved / Declined / Deferred**, the specific decision, conditions, evidence/reference, reviewer and date in Section 27 of the detailed checklist. Do not mark an item approved because it was discussed or because the operator agreed to review it.
 
-Two working drafts are now included in the Gate 3 review branch:
+The production database permission change and production username-signup deployment require separate explicit change authorization. Qualified privacy/legal review is a distinct sign-off. Neither a blanket operator “yes” nor passing CI can substitute for these.
 
-- `ACCOUNT_DELETION_PRODUCTION_REVIEW_DESIGN.md` — internal D3 design and acceptance-test proposal for a future production account-deletion workflow. It is not implemented and does not authorize production changes.
-- `PRIVACY_POLICY_WORKING_DRAFT_NOT_FOR_PUBLICATION.md` — source-backed draft covering data categories, AI/provider processing, browser and synced data, analytics, retention, user controls and outstanding verification.
-- `TERMS_OF_SERVICE_WORKING_DRAFT_NOT_FOR_PUBLICATION.md` — working draft covering eligibility, accounts, service scope, user content/output, AI limitations, acceptable use, payments and legal terms requiring qualified review.
+## 7. Release disposition
 
-Both are prominently marked **NOT FOR PUBLICATION**. Operator identity/contact, audience/age rules, retention, legal positions, user-content licensing, payment terms and jurisdiction-specific provisions remain placeholders or explicit review decisions. These documents are not linked in the public app and are not included in the Pages public-file allowlist.
+**Gate 3 remains NOT READY FOR PUBLICATION. Overall production release remains NO-GO / NOT AUTHORIZED.**
 
-## Latest technical evidence — PostHog privacy and consent
-
-The latest read-only PostHog project readback (2026-12-22) reports IP anonymization enabled, project console/performance capture disabled, DOM autocapture opted out, and session recording disabled. The Authorized URLs list is still empty and needs the operator to confirm the owned production origin before configuration.
-
-Draft PR #186 implements event capture opt-out by default, with pageviews and reviewed custom events only after explicit consent. The SDK script itself loads before consent, while event capture remains opted out; the reviewer should assess provider asset/CDN request metadata separately from analytics events. PR #186 is draft and undeployed, so the production site is not yet consent-gated. Section 29 of the detailed checklist records the current settings and this distinction.
-
-
-## Latest technical evidence — account deletion prototype
-
-Draft [PR #185](https://github.com/aniable77/ai-squad/pull/185) contains a guarded self-service account-deletion implementation, but it targets the beta branch and has not been merged or deployed to production. The draft source includes a five-minute session-bound authentication freshness requirement, verified caller identity, all-admin blocking, account-keyed D1 cleanup, durable operation states, Supabase Auth completion checks and account-scoped browser cleanup.
-
-A disposable non-admin staging account was successfully deleted using the strict session-bound policy. Independent read-only checks recorded empty staging Auth/user-data and linked D1 cleanup tables, plus a completed operation record. Latest recorded frontend validation and Chromium browser smoke runs passed. A real hosted Google OAuth sign-in/deletion test remains outstanding; the staging acceptance page's PKCE flow is currently covered only by regression/simulation tests.
-
-Remaining D3 decisions include the completed-operation retention period, a privacy-reviewed way to correlate unresolved operation references to the Auth subject, real Google OAuth provider verification, production migration 0005 and protected service-role configuration, review of the production shared CHAT_LIMITER policy, and explicit backup/rollback/release authorization. The separate reconciliation-identity proposal is not approved. See the full technical update in Section 22 and the production review design in `ACCOUNT_DELETION_PRODUCTION_REVIEW_DESIGN.md`.
-
-## Latest technical evidence — PR #185 Worker logging
-
-Draft PR #185's beta-branch `worker.js` now has 46 `console.error` call sites: 42 caught-exception arguments have been removed, one allowlisted `ph.status` field retained, and three static-message-only calls left unchanged. The 11 new exception arguments introduced by the account-deletion route are included. PR #185 now invokes the static logger validator used by PR #188 in its frontend validation workflow.
-
-The update is source-only and has not changed any deployed Worker. The latest inspected PR #185 head is `00f51c8726752ff8ead7a6d1311455cd1cd00277`. A read-only re-audit of that exact source still finds 46 `console.error` calls and zero invalid argument lists; the validator is present and invoked by the branch workflow, but no Actions run was returned for this head, so the new validator is not independently CI-verified. GitHub currently reports PR #185 as not mergeable. PR #185 and PR #188 edit `worker.js` from different base branches; reconcile their source diffs and resolve the PR base/mergeability state before integration, so the deletion route is not overwritten and raw exception logging is not reintroduced.
-
-## Latest retention verification
-
-The latest PostHog event-retention readback confirms a 12-month configured default and a 12-month plan maximum, with no project- or organization-level override. The API also returns a null `next_deletion_on`, so the exact next event-deletion date is not established; do not promise a precise expiry. The Privacy Notice draft now discloses this known analytics setting separately from the still-unknown retention of app data, backups, D1, logs and AI provider processing. See Section 31 of the detailed checklist.
-
-
-## Latest technical evidence — D8 backups
-
-The latest read-only inventory confirms the Supabase Combinze organization is on the Free plan, with healthy production/staging projects; the provider documentation says Free does not receive automatic daily database backups and recommends manual CLI exports with off-site storage. The Cloudflare account contains three production-storage D1 databases, but R2 is not enabled and no Cloudflare Workflow is configured. The Cloudflare Workers plan is unverified, so the D1 Time Travel window (7 days Free / 30 days Paid) is not yet confirmed for Combinze.
-
-Current D1 export APIs can temporarily take the selected database out of query service while the export runs, so a backup window and one-at-a-time process must be planned. No export, off-site upload, schedule or restore was performed. Full details and a restore acceptance checklist are in `BACKUP_AND_RESTORE_REVIEW_DESIGN.md`. D8 remains pending until an independent copy and isolated restore drill are evidenced.
-
-## Latest account-deletion integration review — PR #192
-
-The current integration path is [PR #192](https://github.com/aniable77/ai-squad/pull/192), based on the latest consent-first beta source. Its branch compares **15 commits ahead and zero behind** the beta base, and GitHub reports it mergeable.
-
-Current head `47845de2fa6829cf8414dd7bffd3560a85349017`:
-- Frontend validation #1358 ([run 50959994894](https://github.com/aniable77/ai-squad/actions/runs/50959994894)) — **passed**.
-- Chromium browser smoke #816 ([run 50959994870](https://github.com/aniable77/ai-squad/actions/runs/50959994870)) — **passed**.
-
-The browser test uses a synthetic account and intercepts all Supabase/Worker requests. It does not delete a real account.
-
-PR #192 includes the Settings action, guarded production route, newest-AMR-only five-minute freshness policy, production/staging regression suites, static-only Worker logging across both sources, one proposed production D1 operation-ledger migration and a separate staging-only D1 schema.
-
-Earlier integration attempts:
-- [PR #191](https://github.com/aniable77/ai-squad/pull/191) is closed and unmerged as superseded; its own Frontend #1342 and Chromium #810 passed.
-- [PR #190](https://github.com/aniable77/ai-squad/pull/190) is closed and unmerged.
-- [PR #185](https://github.com/aniable77/ai-squad/pull/185) remains open/draft, not mergeable, and untouched as the original historical proposal.
-
-**Release boundaries remain:** PR #192 is draft and undeployed. No production migration, secret/binding, Worker route or Pages deployment has changed. The staging Worker itself has not been deployed with the newest AMR/logging changes; hosted Google OAuth acceptance remains outstanding. Review the shared CHAT_LIMITER policy, all-admin deletion block, reconciliation identifier/retention, backup/restore and rollback design before any release authorization.
-
-## Latest verified PR and CI status — 2026-12-22
-
-- [PR #192](https://github.com/aniable77/ai-squad/pull/192) is the current refreshed account-deletion integration review, open/draft and mergeable. Its branch is 15 commits ahead and zero behind the beta base. On current head `47845de2fa6829cf8414dd7bffd3560a85349017`, Frontend validation #1358 and Chromium browser smoke #816 both passed.
-- [PR #191](https://github.com/aniable77/ai-squad/pull/191) is closed and unmerged as superseded by #192. Its own Frontend #1342 and Chromium #810 had passed.
-- [PR #190](https://github.com/aniable77/ai-squad/pull/190) is closed and unmerged as superseded.
-- [PR #185](https://github.com/aniable77/ai-squad/pull/185) remains open/draft, not mergeable, and untouched as the historical source proposal. No current-head CI result was returned.
-- [PR #187](https://github.com/aniable77/ai-squad/pull/187) remains open/draft and mergeable; its refreshed document package passed Frontend validation #1361.
-- [PR #186](https://github.com/aniable77/ai-squad/pull/186) remains open/draft and undeployed; its recorded Frontend, Chromium and staging artifact workflows passed on an earlier head.
-- [PR #188](https://github.com/aniable77/ai-squad/pull/188) remains open/draft; its recorded production-router log validation passed.
-- [PR #189](https://github.com/aniable77/ai-squad/pull/189) remains open/draft; its recorded Worker snapshot and Frontend validation workflows passed.
-- [PR #1](https://github.com/aniable77/ai-squad/pull/1) remains open/draft; its scaffold CI is green, but billing model, lifecycle and production activation remain undecided/incomplete.
-
-All active work remains draft/unmerged except PRs #190 and #191, which are closed without merge. No production migration, Worker deployment, Supabase/Cloudflare/PostHog setting change, Stripe activation, or Pages deployment occurred. Passing CI is not a substitute for operator review or exact release authorization.
-
-## PR #192 implementation decisions requiring operator review
-
-PR #192 has passing Frontend validation #1358 and Chromium smoke #816, but it remains draft. Before production work, the responsible operator should explicitly decide:
-
-- **Administrator policy:** the route currently blocks every admin account from self-deletion, not only the final administrator.
-- **Rate limiting:** deletion uses the existing shared `CHAT_LIMITER` binding with a separate `account-delete:` key. Confirm its effective capacity and whether a dedicated limiter is needed.
-- **Secrets and migration:** no production service-role secret was provisioned and the proposed operation-ledger migration has not been applied. Review exact project pin, secret management and migration/rollback steps before any production action.
-- **Unresolved operations:** the D1 ledger retains a pseudonymous user key and opaque operation reference; unresolved locks do not automatically expire. Choose the approved reconciliation identity approach (A/B/C in `ACCOUNT_DELETION_RECONCILIATION_DESIGN.md`) and define access, two-person approval and retention.
-- **Hosted staging acceptance:** the latest Worker parser/log changes are in source only. Unit tests and mocked browser tests are not real OAuth or live deletion acceptance. A separately authorized staging deployment and disposable username/Google account tests remain outstanding.
-- **Deletion scope:** the route does not erase global aggregates, guest hashes, provider logs, AI-provider copies, backups, PostHog events or other-device browser storage. Public policy wording must not promise complete erasure of those copies.
-
-Section 37 of the detailed checklist records the source-level behavior, test boundaries and exact approvals.
+No production database migration, Edge Function/Worker deployment, PostHog setting change, public policy publication, Stripe activation, Pages deployment or user-data operation was performed by this review.
