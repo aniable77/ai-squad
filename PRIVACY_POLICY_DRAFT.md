@@ -101,7 +101,7 @@ The final notice should state its effective date and explain how material change
 
 ## Historical analytics review snapshots — superseded by the 2026-12-22 status below
 
-The dated notes in this historical section preserve earlier readbacks and source reviews for audit context only. They are not the current configuration. The authoritative current project settings and the production-versus-draft code distinction are recorded in **Current PostHog settings and production-vs-draft clarification — 2026-12-22** and the subsequent consent-gated SDK sections.
+This section contains historical snapshots. The dated notes preserve earlier readbacks and source reviews for audit context only; they are not the current configuration. The authoritative current project settings and the production-versus-draft code distinction are recorded in **Current PostHog settings and production-vs-draft clarification — 2026-12-22** and the subsequent consent-gated SDK sections.
 
 ### Historical snapshot — Latest analytics settings note for the qualified reviewer (internal, not a public promise)
 
