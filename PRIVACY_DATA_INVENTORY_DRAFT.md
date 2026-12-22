@@ -407,3 +407,68 @@ The browser smoke test validates the download scope marker, explanatory note, om
 ## Squad memory deletion/sync verification — 2026-12-21
 
 PR #186 now serializes signed-in single-note edits and deletes against background Supabase memory sync. The UI retains the note in local storage after a failed cloud DELETE and displays the failure; background sync is queued rather than allowed to reinsert the note while the mutation is in flight. The Chromium smoke test exercises a 503 failure, adds a second note while the first is being deleted, verifies that uploads wait until the lock is released, checks that the retained notes are synchronized, and then verifies that a successful retry removes only the intended note. The test uses synthetic account identities and intercepted Supabase REST calls; no production memory rows were changed. Exact-head browser run: 50969064506 on 4b8f53858923ea2b1118f01998e38585f1ed315d. The fix remains draft-only and is not deployed to production.
+
+## PostHog exact project readback — 2026-12-22
+
+This is the latest read-only project/API snapshot for Combinze project 772685. It supersedes older 2026-12-21 settings statements above wherever values differ. No PostHog project settings, cohorts, GitHub secrets/variables, production Pages build, or production app were changed during this recheck.
+
+### Current project-level settings
+
+| Setting | Readback |
+|---|---|
+| Project ingestion host | `https://us.i.posthog.com` |
+| Authorized application URLs (`app_urls`) | Empty |
+| Raw client IP anonymization/discard | Enabled (`anonymize_ips=true`) |
+| Project console-log capture | Disabled |
+| Project performance capture | Disabled |
+| Project autocapture | Opted out |
+| Session recording | Disabled |
+| Session-recording retention field | `30d` configured; does not mean recordings are being collected |
+| PostHog test-account filter | Cohort 766034, operator `not_in` |
+| Revenue Analytics test-account filter | Disabled |
+| Marketing Analytics test-account filter | Disabled |
+| Project access-control field | `false`; review actual project-member visibility in the PostHog UI rather than inferring permissions from this field |
+
+The response reports `ingested_event=true`; it does not disclose the secret value or prove whether the production Pages build currently has the right secret/variable values. Do not expose credentials in this inventory or rely on token presence as proof of user-consent behavior.
+
+### Internal/test cohort verification
+
+A read-only retrieval of cohort 766034 confirms:
+- Name: **Internal / Test users**.
+- Dynamic person-property rule: `$internal_or_test_user` exactly `true`.
+- Last cohort calculation: 2026-12-22 03:45:04 UTC.
+- Current matching count: **0**.
+
+The project-level test-account filter references this cohort with `not_in`, but a zero-member cohort currently excludes no people. Revenue Analytics and Marketing Analytics also have separate test-account filter settings set to false. The operator must define and verify a process for marking actual internal/test accounts, verify the exclusions in each relevant product, and avoid adding guessed identities or broad rules that could exclude real users.
+
+### Event retention
+
+The read-only retention lookup returned no project-level or organization-level override:
+- Inherited default event retention: **12 months**.
+- Plan maximum: **12 months**.
+- `default_period_deletes=true`.
+- `retention_months=null` and `retained_from=null`; do not claim that query-visible history has already been narrowed or that all past events have already been physically purged.
+- Next monthly cleanup date returned: **2027-01-03**.
+
+This period applies to **events only**. Person profiles/properties, session recordings, logs, exports, and backups have separate retention/deletion behavior. Expiry and physical deletion may occur in batches. Do not turn the event-retention setting into a universal deletion promise.
+
+### GeoIP and location
+
+Raw client IP anonymization/discard is enabled. The current project API response does **not** expose whether the GeoIP transformation is enabled. IP discard must not be described as proof that no approximate location is processed: verify the GeoIP transformation and current event properties in the PostHog UI before making a location-processing claim. No GeoIP setting was changed.
+
+### Production bundle versus beta proposal
+
+- Production `main` still initializes the PostHog browser SDK immediately if its build-time project token is present. It explicitly enables automatic pageviews, page-leave capture, and Web Vitals/performance capture and has no consent banner or consent-state gate. This is legacy production source behavior; current project-level performance-off does not replace a client-side explicit capture option.
+- The open draft PR #186 branch now gates the PostHog script element itself on an explicit or previously saved `granted` choice. Pending, denied, or unreadable consent does not request the PostHog SDK asset, send events, or make feature-flag requests. Its reviewed configuration disables DOM autocapture, performance capture, console capture, and session recording; manual pageview and page-exit activity are sent only after consent. The notice discloses page visits, page-exit activity, the reviewed feature-use metadata, and the possibility of approximate location enrichment.
+- The PR's local browser suite uses a mocked PostHog SDK and blocks actual PostHog traffic. It verifies the consent state machine and request gating; it does not prove live vendor delivery, vendor-side retention, or legal sufficiency.
+- PR #186 is still open and draft. Its current branch head passed Frontend validation, staging artifact build, and browser smoke on 2026-12-22. None of this changes production behavior until a separately authorized merge/deployment and post-deployment check.
+
+### Remaining PostHog Gate 1 decisions
+
+1. The responsible operator must confirm ownership of the production app hostname and decide whether to add the exact canonical origin to `app_urls`. The current list is empty; do not add a host based only on an observed event.
+2. Populate the Internal / Test users cohort only from verified internal/test identities and verify exclusion in standard insights, Revenue Analytics, and Marketing Analytics.
+3. Confirm GeoIP transformation state and whether approximate location enrichment is needed.
+4. Review project-member access in the UI and confirm production build secret/variable presence without exposing their values.
+5. Have the responsible adult/operator and qualified privacy reviewer approve the audience/age approach, consent/disclosure basis, vendor/subprocessor terms, and complete retention/deletion wording.
+
+**Gate status:** the latest project settings have materially improved data minimization, and the beta consent-first code/CI is prepared. The production app is still the legacy no-consent-gate client, the app URL allowlist is empty, the internal/test cohort has zero members, and the GeoIP transformation state is unknown. Gate 1 is therefore **not closed for production release**. No PostHog setting, cohort, production code, or deployment was changed by this readback.
