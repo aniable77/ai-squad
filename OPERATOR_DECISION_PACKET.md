@@ -1,0 +1,89 @@
+# Combinze first-public-beta — operator decision packet
+
+**INTERNAL HANDOFF — NOT A RELEASE AUTHORIZATION OR LEGAL OPINION**
+
+Prepared 2026-12-22 from the current GitHub PR heads and documented read-only environment checks. This packet is designed to let the responsible adult/operator make the remaining operational decisions in one review. A single blanket “yes” must not be treated as a substitute for the individual decisions, factual confirmations, qualified privacy/legal review, or post-change verification listed below.
+
+## 1. What engineering has prepared
+
+| Workstream | Current artifact | Verified state | What is not claimed |
+|---|---|---|---|
+| First-beta app and consent-first analytics | [PR #186](https://github.com/aniable77/ai-squad/pull/186) | Draft; exact-head frontend validation, isolated Pages artifact build, and Chromium browser smoke passed on `f5cd70a63a20299d4851c74d6921fc342311c5cb`. | Not merged or deployed. Mocked analytics tests do not prove live PostHog delivery or legal sufficiency. |
+| Guarded account deletion integration | [PR #192](https://github.com/aniable77/ai-squad/pull/192) | Draft; exact-head frontend and browser workflows passed on `47845de2fa6829cf8414dd7bffd3560a85349017`. | Not production-ready or deployed. Staging-only and synthetic tests do not prove the complete live user lifecycle. |
+| Privacy & Terms review package | [PR #195](https://github.com/aniable77/ai-squad/pull/195) | Draft; exact-head frontend/legal-artifact validation passed on `907f1ab3b8ea054cd670cfc5ace24805bfd3746f`. | Internal drafts only. Required operator facts and qualified privacy/legal review remain incomplete. |
+| Billing scaffold | [PR #193](https://github.com/aniable77/ai-squad/pull/193) | Draft; exact-head billing and frontend workflows passed on `a071d605cd1605a0d8050bbcfd27e6af52f12f32`; targeted disposable-PostgreSQL tests passed. | No live Stripe sandbox acceptance, production migration, payment object, or entitlement lifecycle. Billing is not required for the free-first beta and should remain off. |
+| Launch-gate record | [PR #196](https://github.com/aniable77/ai-squad/pull/196) | Draft; exact-head frontend validation passed on `cbdb7eccd69ffa094121c606d8364341f04ff85d`. | Documentation only; no production action was performed. |
+
+All listed PRs are drafts. Passing CI means only that the checked source and isolated tests passed; it is not approval to merge, deploy, publish policies, change production data, or accept payments.
+
+## 2. Decisions the responsible operator must make
+
+Record each item explicitly. “Yes” to one item does not imply “yes” to another.
+
+### A. Product scope for the first beta
+
+- [ ] Confirm the first beta remains free, with checkout disconnected and Stripe billing disabled.
+- [ ] Confirm which sign-in methods are intended to be offered. The proposed beta pauses new username/password signup while preserving existing-account login; Google OAuth must be verified in the intended staging Auth project before it is described as working.
+- [ ] Confirm the intended launch audience and regions. Do not set an age threshold or guardian-consent approach without qualified review.
+- [ ] Confirm whether account deletion is a required first-beta capability or whether launch must wait until the guarded workflow passes hosted staging acceptance and its cross-service data handling is verified. Do not advertise deletion before that verification.
+
+### B. Production security and operational changes
+
+- [ ] Approve or reject a controlled production deployment of the username-signup pause guard. Before deployment, verify the exact function bundle, backup/rollback path, and a safe test proving new signup is paused while existing login still works. Production is currently version 3 without the guard; staging is version 6 with the guard.
+- [ ] Approve or reject the prepared production database least-privilege remediation. The production `public.squad_memories` privilege finding is critical: broad direct grants include `TRUNCATE`, which is not constrained by RLS. The migration must be reviewed against current grants, backed up, applied by the authorized database owner in a controlled window, and followed by effective-privilege and application regression checks. Staging migration results do not authorize production changes.
+- [ ] Confirm the production Worker logging remediation and the other Worker snapshot reviews have been checked against each deployed Worker/version. Repository snapshots alone do not change deployed Workers.
+- [ ] Confirm who owns the staging OAuth setup and provide an operator-owned staging Google OAuth client plus two controlled disposable test identities. Staging Google OAuth is currently disabled; the real two-account, cross-device, and two-user RLS acceptance tests cannot be completed without this setup.
+
+### C. PostHog / analytics
+
+- [ ] Decide whether optional analytics is needed for the beta. If no, keep it disabled. If yes, approve the consent-first approach only after qualified review.
+- [ ] Confirm ownership of the exact production app origin before adding it to the currently empty PostHog authorized-app URL list.
+- [ ] Decide whether approximate GeoIP enrichment is necessary. It is currently enabled and attaches approximate location fields; source-level diagnostic prints were removed in active function version 2, but platform pipeline-log retention/access/export/deletion remain unverified.
+- [ ] Identify actual internal/test accounts through an operator-controlled process. The current dynamic cohort matches zero people; do not add guessed identities. Verify exclusion in the relevant PostHog products.
+- [ ] Review actual PostHog project-member access in the provider UI and verify production build token/host configuration without disclosing secrets.
+
+### D. Privacy & Terms facts and review
+
+The operator must supply or confirm the following before final policy text can be approved:
+
+- [ ] Legal operator/entity name and responsible privacy contact.
+- [ ] Monitored support/privacy/security contact and any required contact address.
+- [ ] Operating jurisdictions, intended audience, minimum age, and guardian-consent/enforcement approach.
+- [ ] Actual provider/model names, subprocessors, processing regions, data-use/training terms, retention, and deletion behavior.
+- [ ] Retention and cleanup ownership for Supabase data, Cloudflare D1 quota/feedback/error records, Worker logs, PostHog events/profiles/logs, and backups/recovery copies.
+- [ ] How verified access, correction, export, and deletion requests are received, authenticated, fulfilled, and tracked.
+- [ ] User-content processing license, AI-output terms, complaint/safety handling, suspension/appeal rules, and policy-change/acceptance process.
+- [ ] Formal reviewer identity/role, review date, conditions, and outcome.
+
+A qualified privacy/legal reviewer must separately approve the audience/age approach, consent basis, jurisdiction-specific disclosures, user rights, retention/deletion wording, content license, consumer terms, disclaimers, and final Privacy Notice and Terms. Operator approval alone does not substitute for this review.
+
+## 3. Work that can proceed after the operator supplies the inputs
+
+Once the operator provides the staging OAuth setup and the decisions above, engineering can complete the remaining controlled acceptance work:
+
+1. Reconfirm the exact PR heads and rerun CI after any requested edits.
+2. Run real staging Google OAuth and two-disposable-account tests for account isolation, cloud sync, and cross-device persistence.
+3. Run the account-deletion hosted staging acceptance with disposable accounts, verifying reauthentication, ownership checks, cross-service cleanup, retries/failure recovery, and no arbitrary-user deletion.
+4. Execute any approved production security changes only through the responsible operator/database owner, then verify effective grants, signup behavior, login, and application regression checks.
+5. Verify PostHog settings and the final consent flow against the operator's choices without exposing secrets or inspecting real user content.
+6. Have the qualified reviewer approve the completed policies against the verified deployed behavior.
+7. Perform final production smoke tests and record an explicit release authorization before any public release.
+
+## 4. Deliberately excluded from this beta decision
+
+- Account recovery remains a separate future project and is not reintroduced as a first-beta blocker.
+- Billing remains optional and default-off. Do not spend time activating payments for the free-first beta.
+- No production user records, account deletion, payment objects, production migrations, live policy publication, or production deployments are part of this packet.
+
+## 5. Sign-off record
+
+| Decision | Responsible party | Outcome / conditions | Date |
+|---|---|---|---|
+| Beta scope and free-first offer | Responsible adult/operator | [PENDING] | [PENDING] |
+| Production security changes | Responsible operator + database owner | [PENDING] | [PENDING] |
+| Analytics and provider settings | Responsible adult/operator | [PENDING] | [PENDING] |
+| Privacy facts and operational contacts | Responsible adult/operator | [PENDING] | [PENDING] |
+| Privacy Notice and Terms | Qualified privacy/legal reviewer | [PENDING] | [PENDING] |
+| Final release authorization | Authorized operator | [PENDING] | [PENDING] |
+
+**Current release decision: NO-GO / NOT AUTHORIZED.** The packet is complete as a decision handoff, not as proof that the release gates are closed. No one should treat a general “yes” as permission to perform an unreviewed production change or publish unfinished legal terms.
