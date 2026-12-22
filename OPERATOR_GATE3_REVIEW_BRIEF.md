@@ -61,3 +61,9 @@ Two working drafts are now included in the Gate 3 review branch:
 - `TERMS_OF_SERVICE_WORKING_DRAFT_NOT_FOR_PUBLICATION.md` — working draft covering eligibility, accounts, service scope, user content/output, AI limitations, acceptable use, payments and legal terms requiring qualified review.
 
 Both are prominently marked **NOT FOR PUBLICATION**. Operator identity/contact, audience/age rules, retention, legal positions, user-content licensing, payment terms and jurisdiction-specific provisions remain placeholders or explicit review decisions. These documents are not linked in the public app and are not included in the Pages public-file allowlist.
+
+## Latest technical evidence — PostHog privacy and consent
+
+The latest read-only PostHog project readback (2026-12-22) reports IP anonymization enabled, project console/performance capture disabled, DOM autocapture opted out, and session recording disabled. The Authorized URLs list is still empty and needs the operator to confirm the owned production origin before configuration.
+
+Draft PR #186 implements event capture opt-out by default, with pageviews and reviewed custom events only after explicit consent. The SDK script itself loads before consent, while event capture remains opted out; the reviewer should assess provider asset/CDN request metadata separately from analytics events. PR #186 is draft and undeployed, so the production site is not yet consent-gated. Section 29 of the detailed checklist records the current settings and this distinction.
