@@ -139,3 +139,13 @@ These findings are code-review items only. They are not reasons to turn billing 
 **Gate 2 is not ready for release.** The open decision remains whether Combinze will offer a one-time voluntary contribution or recurring monthly subscriptions. The current code is only a monthly subscription prototype. Keep the routes disabled, keep the migration unapplied, and do not create a recurring Price or wire a checkout button until the responsible adult/operator selects the model and approves the customer offer, pricing, currency, cancellation/refund/support terms, tax approach, and age/audience requirements.
 
 For any US or EU customer charging, the operator must consider Stripe Tax. Do not turn on automatic tax until registrations and the Product tax code / Price tax behavior are correctly configured. See [Collect taxes for recurring payments](https://docs.stripe.com/billing/taxes/collect-taxes.md).
+
+## Billing scaffold latest CI closeout — 2026-12-22
+
+The current billing branch head was validated by:
+- Stripe billing scaffold tests: [run 50931527861](https://github.com/aniable77/ai-squad/actions/runs/50931527861) — success.
+- Frontend validation on the same head: [run 50931528069](https://github.com/aniable77/ai-squad/actions/runs/50931528069) — success.
+
+These are syntax/mocked tests, not a Stripe sandbox acceptance. The test suite verifies the default-off routes, configuration failures, HTTPS URL restrictions, auth bearer verification, restricted-key guard, signed-webhook handling, and the static migration/RLS clauses. It does not verify a real Checkout Session, webhook delivery, replay/idempotency, customer mapping, lifecycle transitions, or paid feature entitlement.
+
+The audit remains unchanged: current feature PR is monthly subscription-only, while the supported offer/business model is not yet approved. Do not create a recurring Price, mount the module, configure a payment page, apply the migration, add live secrets, register a production webhook, or enable payment collection as a guess. The production Worker and frontend remain unmodified by this scaffold.
