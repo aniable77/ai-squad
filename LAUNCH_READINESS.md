@@ -1779,3 +1779,15 @@ PR #144 remains open and draft. The following internal review and publication-sa
 **Engineering documentation and artifact-exclusion checks are improved; publication remains blocked.** The operator identity/contact and jurisdiction, minimum age/guardian approach, lawful consent/disclosure, SDK asset-host request handling, provider/subprocessor terms and regions, data retention/deletion, account-rights workflow, user-content processing license, support/enforcement process, consumer/dispute language, and qualified legal/privacy approval remain unresolved.
 
 PR #144 is not approved or published. No privacy/terms links or acceptance flow were enabled. No production Pages/Worker/Supabase/PostHog/Stripe setting, migration, secret, customer data, or payment state was changed by this checkpoint.
+
+
+## Consent-gated PostHog SDK asset loading — implementation follow-up — 2026-12-22
+
+The earlier Gate 3 checkpoint identified that PR #186 requested the PostHog SDK JavaScript asset while consent was pending. The branch implementation has now been tightened:
+
+- The PostHog script creation and SDK initialization are guarded by the visitor's current consent value.
+- A pending, denied, or unreadable choice must not trigger the third-party SDK asset request or initialize PostHog.
+- An explicit allow choice, or a previously stored `granted` choice for that browser origin, permits the asset request. The SDK still initializes opted out by default before the explicit opt-in and manual pageview.
+- The local-preview Chromium assertions now require zero PostHog asset/event/feature-flag requests before consent and after denial, plus one asset request after opt-in. The static privacy validator enforces that the consent guard appears before script creation.
+
+This is an engineering hardening change on the PR branch, not production behavior. The production `main` bundle remains unchanged until a separately authorized release. The overall consent basis/disclosure, PostHog vendor request handling after grant, audience/age decisions, provider terms, retention, and qualified review remain open. Keep PR #186 and PR #144 draft; release decision remains NO-GO.
