@@ -69,7 +69,7 @@ This correction is prepared in PR #185 source only. The latest connected workflo
 
 ## 7. Final refreshed integration PR #192 — current preferred review path
 
-A final beta-based branch, `integration/account-deletion-beta-final-2026-12-22`, was created from the latest `polish/first-public-beta-ui` tip. It ports the account-deletion changes without copying the older full `index.html` or browser smoke file; only the targeted Settings block and synthetic deletion test block were applied to the current beta files.
+A final beta-based branch, `integration/account-deletion-beta-final-2026-12-22`, was created from the latest `polish/first-public-beta-ui` tip. It ports the account-deletion changes without copying older full versions of `index.html` or the browser smoke suite; only the targeted Settings block and synthetic deletion test block were applied to the current beta files.
 
 Current pull request: [PR #192 — Integrate guarded account deletion into current consent-first beta](https://github.com/aniable77/ai-squad/pull/192).
 
@@ -78,22 +78,23 @@ At the latest compare:
 - GitHub reports it mergeable.
 - The branch compares **15 commits ahead and 0 behind** `polish/first-public-beta-ui`.
 - Current head: `47845de2fa6829cf8414dd7bffd3560a85349017`.
-- Frontend validation #1358 (run `50959994894`) completed successfully on this exact head.
-- Chromium browser smoke #816 (run `50959994870`) is still in progress at this check; do not claim the current head is fully green until it completes.
+- Frontend validation #1358 (run `50959994894`) — **passed** on this head.
+- Chromium browser smoke #816 (run `50959994870`) — **passed** on this head.
 
-The branch includes the current beta consent-first UI plus the account-deletion route and Settings action, newest-AMR-only freshness policy, 46-call production-router and 15-call staging Worker static-only logging, production and staging regression suites, a production operation-ledger migration proposal, and a clearly staging-only D1 schema.
+The synthetic browser test intercepts all Supabase and Worker requests and uses a synthetic account only; it does not delete a real account.
+
+The branch includes the current beta consent-first UI plus the account-deletion route and Settings action, newest-AMR-only freshness policy, 46-call production-router and 15-call staging Worker static-only logging, production/staging regression suites, a proposed production operation-ledger migration and a clearly staging-only D1 schema.
 
 ### Superseded integration attempts
 
-- [PR #190](https://github.com/aniable77/ai-squad/pull/190) is closed and unmerged as superseded by the refreshed integration.
-- [PR #191](https://github.com/aniable77/ai-squad/pull/191) remains open/draft as an earlier integration attempt. Its Frontend #1342 and Chromium #810 passed, but its beta base advanced afterward and it is not the current preferred head.
-- **PR #185 remains open/draft and untouched** as the original source proposal. It is still not mergeable and should not be merged, retargeted or deployed.
+- [PR #191](https://github.com/aniable77/ai-squad/pull/191) is closed and unmerged as superseded by PR #192. Its own Frontend #1342 and Chromium #810 had passed.
+- [PR #190](https://github.com/aniable77/ai-squad/pull/190) is closed and unmerged as the earlier superseded attempt.
+- **PR #185 remains open/draft and untouched** as the original source proposal. It is still not mergeable and must not be merged, retargeted or deployed.
 
 ### Remaining approval boundaries
 
-- PR #192 remains a draft, not production authorization.
+- PR #192 remains draft and is not production authorization.
 - No production migration was applied, no Worker route deployed, no Supabase service-role secret/binding configured, and no valid staged account deletion was performed.
 - The staging Worker source contains the AMR-only correction and static log redaction, but the deployed staging Worker has not been updated with these changes.
 - Google OAuth hosted deletion acceptance remains outstanding.
-- Review the existing shared `CHAT_LIMITER` policy, the current policy that blocks all admin accounts from self-deletion, the D1 operation-ledger reconciliation/retention design, independent backup/restore evidence and production rollback plan.
-- A successful Frontend run alone is insufficient; check the current Chromium run and final diff before requesting any exact release approval.
+- Review the existing shared `CHAT_LIMITER` policy, current policy that blocks all admin accounts from self-deletion, D1 operation-ledger reconciliation/retention design, independent backup/restore evidence and production rollback plan.
