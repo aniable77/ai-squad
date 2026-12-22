@@ -86,3 +86,7 @@ Remaining D3 decisions include the completed-operation retention period, a priva
 Draft PR #185's beta-branch `worker.js` now has 46 `console.error` call sites: 42 caught-exception arguments have been removed, one allowlisted `ph.status` field retained, and three static-message-only calls left unchanged. The 11 new exception arguments introduced by the account-deletion route are included. PR #185 now invokes the static logger validator used by PR #188 in its frontend validation workflow.
 
 The update is source-only and has not changed any deployed Worker. A new Actions result for latest PR #185 head `d44adafcc9887f87ec04aa010e3353b56ab5692d` had not yet appeared in the connected status query, so the validator's new run is not marked passed. PR #185 and PR #188 edit `worker.js` from different base branches; their files must be diff-reconciled before integration so the deletion route is not overwritten and raw exception logging is not reintroduced.
+
+## Latest retention verification
+
+The latest PostHog event-retention readback confirms a 12-month configured default and a 12-month plan maximum, with no project- or organization-level override. The API also returns a null `next_deletion_on`, so the exact next event-deletion date is not established; do not promise a precise expiry. The Privacy Notice draft now discloses this known analytics setting separately from the still-unknown retention of app data, backups, D1, logs and AI provider processing. See Section 31 of the detailed checklist.
