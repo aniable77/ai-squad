@@ -99,7 +99,11 @@ The final notice should state its effective date and explain how material change
 - [ ] Only then publish and link the approved notice from the app.
 
 
-### Latest analytics settings note for the qualified reviewer (internal, not a public promise)
+## Historical analytics review snapshots — superseded by the 2026-12-22 status below
+
+The dated notes in this historical section preserve earlier readbacks and source reviews for audit context only. They are not the current configuration. The authoritative current project settings and the production-versus-draft code distinction are recorded in **Current PostHog settings and production-vs-draft clarification — 2026-12-22** and the subsequent consent-gated SDK sections.
+
+### Historical snapshot — Latest analytics settings note for the qualified reviewer (internal, not a public promise)
 
 A read-only PostHog settings check on 2026-12-21 found:
 - the project has no authorized app URLs configured yet;
@@ -112,7 +116,7 @@ A read-only PostHog settings check on 2026-12-21 found:
 Confirm the lawful basis, notice/consent requirements, retention, IP/GeoIP treatment, test-user exclusion, and authorized-domain configuration with the responsible operator and qualified reviewer. These are observations of the current settings, not a legal assessment.
 
 
-### PostHog configuration and consent review — additional internal findings (2026-12-21)
+### Historical snapshot — PostHog configuration and consent review — additional internal findings (2026-12-21)
 
 A fresh read-only project settings response for Combinze project 772685 confirmed the observations summarized in Section 6:
 - `app_urls` is empty; no production app origin is currently allowlisted in the project.
@@ -128,7 +132,7 @@ The currently deployed `main` frontend has historically initialized PostHog auto
 **Required before this notice is approved or analytics is enabled for the intended audience:** the responsible adult/operator and qualified privacy reviewer must determine the appropriate consent/disclosure approach, including age-appropriate treatment; confirm whether console-log capture is needed; decide IP-anonymization settings; confirm who may access project data; identify approved internal/test identities rather than guessing; verify project and product-specific test-account filters; and establish retention/deletion handling. Do not publish any claim that analytics is anonymous or that a user-consent mechanism exists until the corresponding settings and implementation have been independently checked.
 
 
-### Console-log capture interpretation — qualified reviewer note (2026-12-21)
+### Historical snapshot — Console-log capture interpretation — qualified reviewer note (2026-12-21)
 
 The PostHog project response reports `capture_console_log_opt_in=true`. Treat this as an enabled project setting, not proof by itself that console messages are currently being sent. PostHog documents console-log capture as controlled by SDK configuration and project-level settings/remote configuration. The reviewed Combinze browser `posthog.init` call does not explicitly set `enable_recording_console_log` or `logs.captureConsoleLogs`; session recording is disabled. However, the current SDK is loaded dynamically and may receive remote configuration, so the exact runtime behavior still needs to be verified in a controlled test and against the project's actual Logs/Session Replay settings.
 
@@ -162,7 +166,7 @@ The PostHog SDK documentation recommends loading the SDK opted out by default, t
 **Review/release status:** the consent-first SDK opt-out implementation is proposed on open draft PR #186, not deployed. On beta code head `a8ba10f0d3b0b33711ad0699c9430c3eb7ca69e3`, frontend validation passed ([run 50931406628](https://github.com/aniable77/ai-squad/actions/runs/50931406628)), isolated staging Pages artifact validation passed ([run 50931406704](https://github.com/aniable77/ai-squad/actions/runs/50931406704)), and Chromium browser smoke passed ([run 50931406636](https://github.com/aniable77/ai-squad/actions/runs/50931406636)). The browser test verifies one SDK initialization while opted out, no events or feature-flag API calls before a grant, denial staying opted out, and a later settings grant reusing that SDK and sending one manual pageview. It also tests URL redaction, console/performance settings, consent withdrawal, and storage-failure behavior with synthetic values and a mocked PostHog client; no real analytics event is sent. The staging artifact is validation-only and is not deployed. This is not a live PostHog delivery test or a legal conclusion that the proposed consent model satisfies applicable requirements. Confirm the age-appropriate approach, exact live data flows, retention, provider terms, lawful basis, and user rights before approving publication or deployment.
 
 
-### Performance telemetry minimization — beta code update (internal reviewer note, 2026-12-21)
+### Historical snapshot — Performance telemetry minimization — beta code update (internal reviewer note, 2026-12-21)
 
 The current consent-first proposal on PR #186 now sets `capture_performance: false`. PostHog's JavaScript SDK documentation says this disables both Web Vitals and network-timing capture. After opt-in, the proposed code retains manually triggered pageviews, pageleave, and the reviewed allowlisted product metadata events; it no longer intends to send Web Vitals/performance telemetry through this browser SDK path.
 
@@ -195,7 +199,7 @@ This update changes the internal engineering record only. It does not publish a 
 
 ### Consent-gated SDK asset loading — implementation hardening — 2026-12-22
 
-Following the earlier review note about a third-party asset request before a visitor's choice, the current PR #186 code now places the consent check before script creation. It does not request the PostHog SDK asset or initialize the client while consent is pending, denied, or unavailable. The asset is requested only after a visitor explicitly allows optional analytics, or when the same browser origin already has a saved `granted` choice. The SDK still initializes with capture and persistence opted out by default before the explicit opt-in call.
+Following the earlier review note about a third-party asset request before a visitor's choice, the current PR #186 code now places the consent check before script creation. The deferred-asset implementation makes **no PostHog SDK asset, event, or feature-flag request** while consent is pending, denied, or unavailable. It does not initialize the client in those states. The asset is requested only after a visitor explicitly allows optional analytics, or when the same browser origin already has a saved `granted` choice. The SDK still initializes with capture and persistence opted out by default before the explicit opt-in call.
 
 The local-preview browser test was revised to require zero PostHog asset, event, or feature-flag requests before the choice and no asset request after denial; it requires one asset request after opt-in. The static validator now requires the consent gate to precede script creation. These tests block real PostHog traffic and verify application behavior; they do not independently establish vendor-side retention once the asset is intentionally fetched after consent. This is an engineering change, not legal approval of the consent model or disclosure.
 
