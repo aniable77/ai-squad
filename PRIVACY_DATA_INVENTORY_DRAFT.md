@@ -1,6 +1,6 @@
 # Privacy data inventory — internal draft
 
-Status: internal engineering inventory, not a public privacy policy, legal advice, or a complete retention schedule. The original source inventory is a point-in-time snapshot; the current production-versus-draft comparison is appended in the 2026-12-22 section below. Verify every item against deployed Cloudflare, Supabase, model-provider, and analytics settings before publishing any user-facing privacy notice.
+Status: internal engineering inventory, not a public privacy policy, legal advice, or a complete retention schedule. The original source inventory is a point-in-time snapshot; the current production-versus-draft comparison is appended in the 2026-12-21 section below. Verify every item against deployed Cloudflare, Supabase, model-provider, and analytics settings before publishing any user-facing privacy notice.
 
 ## Confirmed from the frontend source
 
@@ -17,6 +17,12 @@ Status: internal engineering inventory, not a public privacy policy, legal advic
 - Before cloud synchronization, the frontend removes `image` and `attachmentData` fields from message objects. This does not mean the original attachments are never transmitted elsewhere; see the AI request section.
 - Project records are synchronized through Supabase REST endpoints. A signed-in project delete is sent through the verified account session before its local cache is removed; a failed cloud delete keeps the project visible for retry. Guest project deletes remain device-local. Signed-in Squad memory edits and individual deletes are serialized against background memory uploads; failed cloud deletes keep the note in local memory, while a successful cloud delete is not re-uploaded by a queued sync.
 - The app currently limits the local/cloud conversation list to 100 records and skips individual cloud records larger than 240,000 bytes. These are application limits, not retention periods.
+
+### Squad memory
+- The app lets a user approve or add preference notes up to 500 characters, edit them, delete individual notes, or clear all notes. The browser stores notes under a scope-specific local-storage key (`combinze_squad_memory_<scope>`); guest-mode notes remain on that device and are not synchronized to Supabase.
+- For signed-in users, the client reads and writes the Supabase `public.squad_memories` table. The sync payload includes the record ID, verified Auth user ID, note content, source label, and update timestamp; reads include record ID, content, and creation/update timestamps. This is user-linked preference data, not merely anonymous telemetry.
+- The existing Supabase RLS policies are owner-scoped using `auth.uid() = user_id`. Separately, the production `SECURITY_REVIEW.md` records broad direct table privileges on `public.squad_memories` for `anon`, including `TRUNCATE`, and `authenticated` also has `TRUNCATE`; row-level security does not constrain `TRUNCATE`. The draft privilege-hardening migration has not been applied to production. Treat this as a critical unresolved production security blocker, not as a control fixed by RLS or by the frontend deletion UI.
+- PR #186 changes serialize single-note edits/deletes with background memory uploads and retain a note locally after a failed cloud delete; browser verification of those new race/failure paths is pending on the current draft head. Guest notes remain local-only. Current browser chat/project exports do not include Squad memories, and no comprehensive account-level export or deletion workflow is available.
 
 ### AI requests and attachments
 - Chat requests are sent to the Combinze Agent Router Cloudflare Worker at `/chat`.
@@ -220,7 +226,7 @@ Other live project privacy state remains:
 
 The operator must still confirm the owned production app origin, decide IP anonymization, turn off project-level console/performance capture, mark test identities correctly, enable the appropriate test-account defaults/product filters where applicable, and review access/retention before production analytics approval. No project setting, cohort member, production event, or user record was changed during this audit.
 
-## PostHog consent implementation and production settings update — 2026-12-22
+## PostHog consent implementation and production settings update — 2026-12-21
 
 This section is the current engineering status and supersedes earlier statements above that the SDK loader itself was withheld until the visitor granted consent.
 
@@ -262,7 +268,7 @@ Current PostHog documentation references:
 - [JavaScript Web SDK configuration](https://posthog.com/docs/libraries/js/1.x.x)
 - [Autocapture and navigation capture](https://posthog.com/docs/product-analytics/autocapture)
 
-## PostHog gate 1 CI closeout — 2026-12-22
+## PostHog gate 1 CI closeout — 2026-12-21
 
 The latest corrected consent-first beta branch revision passed:
 - Frontend validation: [run 50931406628](https://github.com/aniable77/ai-squad/actions/runs/50931406628) — success.
@@ -275,7 +281,7 @@ The production PostHog project 772685 settings were independently read back afte
 
 **Gate 1 engineering work is complete for the current PR and live project defaults.** Production deployment, allowlist approval, any additional age/legal/privacy signoff, and release authorization remain separate gates.
 
-## PostHog gate verification — 2026-12-22
+## PostHog gate verification — 2026-12-21
 
 ### Live project configuration re-read
 
@@ -307,7 +313,7 @@ The production `main` HTML still uses the older SDK config with `capture_pagevie
 
 PR #186 remains draft, unmerged, and undeployed. No production Pages deployment was triggered. The consent-first privacy implementation is code- and CI-verified on the draft branch, but the production consent gate remains open until the responsible operator authorizes the PR review/merge and a controlled post-deployment verification. This is a release-authorization step, not a reason to claim the new code is already live.
 
-### Latest PR-head confirmation — 2026-12-22
+### Latest PR-head confirmation — 2026-12-21
 
 Latest draft PR #186 head `dbd646fb0277e8e338b223a6b248ffd3e8723853` passed all three CI checks:
 - Frontend validation: [50931686837](https://github.com/aniable77/ai-squad/actions/runs/50931686837)
@@ -317,7 +323,7 @@ Latest draft PR #186 head `dbd646fb0277e8e338b223a6b248ffd3e8723853` passed all 
 The PR remains draft, unmerged, and undeployed. Live project defaults are hardened, but the production `main` HTML remains the legacy SDK initializer until separately authorized release.
 
 
-## Current production-versus-draft comparison — 2026-12-22
+## Current production-versus-draft comparison — 2026-12-21
 
 This is the current source comparison for the Privacy & Terms review. It supplements, rather than silently rewriting, the earlier dated point-in-time snapshots above.
 
@@ -367,31 +373,31 @@ These project-level settings do not override every client-side SDK option. In pa
 This inventory is internal engineering evidence, not the public Privacy Notice. Do not publish it verbatim or convert unknown values into promises. The operator and qualified reviewer must complete the data-flow, provider, audience/age, retention, user-rights, payment, and legal decisions in `PRIVACY_TERMS_OPERATOR_HANDOFF.md` before any publication approval.
 
 
-## PostHog IP discard and GeoIP clarification — 2026-12-22
+## PostHog IP discard and GeoIP clarification — 2026-12-21
 
 The current read-only project readback reports raw client IP discard enabled for Combinze project 772685. This setting prevents raw client IP from being stored with events, but does not necessarily prevent location enrichment. PostHog documentation states that GeoIP transformations may use the incoming IP before it is discarded and can attach approximate city/region/country properties. The project API response did not expose the current GeoIP transformation state. Verify that state and inspect current event samples before describing analytics as location-free or deciding whether GeoIP should be disabled.
 
 Reference: https://posthog.com/docs/privacy/data-storage#discarding-ip-addresses-at-project-level
 
 
-## PostHog events retention readback — 2026-12-22
+## PostHog events retention readback — 2026-12-21
 
 A read-only `events-retention-get` call for Combinze project 772685 returned no project override and no organization override; the inherited default event retention is 12 months and `default_period_deletes=true`. The plan maximum is 12 months. The response also returned `retention_months=null` and `retained_from=null`, which indicates the current query-visible range has not been narrowed to a cutoff; do not claim historical events have already been purged. The next monthly cleanup date returned was 2027-01-03. PostHog's documentation says expiry and physical deletion are not always simultaneous because expired events are removed in batches. This setting applies to event data only; person profiles/properties, recordings, logs, and backups have their own retention/deletion processes.
 
 PostHog reference: https://posthog.com/docs/data/events-retention
 
 
-## Consent-only analytics measurement caveat — 2026-12-22
+## Consent-only analytics measurement caveat — 2026-12-21
 
 The beta's consent-only analytics approach excludes visitors who decline or never choose, so resulting analytics describes only the consented subset and may be selection-biased. This is a deliberate privacy/measurement trade-off for the operator to approve; do not label those counts as all visitors or the full user base.
 
-## Consent-page exit activity disclosure — 2026-12-22
+## Consent-page exit activity disclosure — 2026-12-21
 
 The current PR #186 browser SDK configuration sets `capture_pageleave: true`. After an explicit or previously saved analytics grant, the SDK can therefore send PostHog page-leave (`$pageleave`) events in addition to the manually emitted pageview and reviewed product-metadata events. This navigation-lifecycle event is separate from DOM interaction autocapture, which remains disabled. The optional-analytics notice now describes this as “page-exit activity”; the static PostHog privacy validator and Chromium smoke test require that disclosure. This describes the open draft beta branch only; production `main` remains a separate legacy implementation until authorized release.
 
 PostHog reference: https://posthog.com/docs/product-analytics/autocapture
 
-## Browser export scope — 2026-12-22
+## Browser export scope — 2026-12-21
 
 The current PR #186 draft changes the combined export label to “Export loaded chats & projects” and adds `exportScope: "loaded-browser-workspace"` to the JSON. It serializes the `chats` and `projects` arrays currently held in browser memory without waiting for a fresh cloud synchronization. The export uses `cloudSafeChat`, which removes inline image and raw `attachmentData` fields; attachment names/types/sizes may remain as message metadata. It does not include all Auth/account data, saved Squad memories, feedback submissions, provider logs, or provider backups. The distinct Data Controls backup exports conversations only. Neither feature is a comprehensive account-level access/export workflow.
 
