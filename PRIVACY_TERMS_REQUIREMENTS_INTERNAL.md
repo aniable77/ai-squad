@@ -667,3 +667,47 @@ The SHA-256 value is a pseudonymous derived identifier, not anonymous data. It i
 - The responsible operator should decide whether a scheduled cleanup is required and approve any future change separately. No cleanup schedule was added.
 
 **Scope:** Provider deployment metadata, function source, applied migration metadata, table schema, RLS policy metadata and role privileges only. No signup attempts, IP addresses, usernames, passwords, account records or user content were queried. No migrations, function deployments, tables, grants or settings were changed.
+
+
+## 25. Cloudflare Worker invocation inventory and legacy processor traffic
+
+**Checked:** 2026-12-21 local date; Cloudflare Analytics GraphQL aggregate query window 2026-12-15T00:00:00Z through 2026-12-22T00:00:00Z. The query returned per-Worker total requests and error counts only. No individual logs, request URLs, methods, payloads, user identifiers or prompt content were retrieved.
+
+| Deployed Worker | Requests | Errors | Inventory interpretation |
+|---|---:|---:|---|
+| ai-squad-backend | No rows | No rows | Legacy retirement responder; no invocation metric rows in the checked window. |
+| combinze-account-deletion-staging | 317 | 0 | Staging-only acceptance Worker received requests. Aggregate counts do not identify how many were health checks, page loads or actual account-deletion attempts. |
+| combinze-agent-router | 379 | 0 | Current production router received requests. |
+| combinze-agent-router-staging | No rows | No rows | No invocation metric rows in the checked window. |
+| combinze-builder | No rows | No rows | Separately deployed legacy specialist Worker; no invocation metric rows in the checked window. |
+| combinze-chat-staging | 284 | 0 | Staging chat Worker received requests. Aggregate counts do not establish user-content volume or request path. |
+| combinze-creator | No rows | No rows | Separately deployed legacy specialist Worker; no invocation metric rows in the checked window. |
+| combinze-maker | No rows | No rows | Legacy fan-out/synthesis Worker; no invocation metric rows in the checked window. |
+| combinze-researcher | No rows | No rows | Separately deployed legacy specialist Worker; no invocation metric rows in the checked window. |
+| combinze-thinker | No rows | No rows | Separately deployed legacy specialist Worker; no invocation metric rows in the checked window. |
+| stick-clash-arena | No rows | No rows | No invocation metric rows in the checked window; unrelated to the current Combinze chat flow. |
+
+A “no rows” result means the aggregate query returned no metric record for that script in the specified window; it is not proof that the Worker has never been called or that historical logs/events do not exist.
+
+### Legacy Maker and specialist Worker data path
+
+- The current main frontend and deployed production Agent Router source do not reference the separate combinze-maker or the individual specialist Worker endpoints.
+- The legacy combinze-maker source accepts a message and optional conversation context, then sends them to four specialist Worker endpoints (Thinker, Creator, Researcher and Builder) using the secret X-Combinze-Internal header; it then sends the successful specialist replies to a Workers AI synthesis call.
+- Each specialist Worker checks the INTERNAL_TOKEN header, calls its Workers AI binding directly, and has no D1 SQL statements in the inspected source. The Maker also has no D1 SQL statements in the inspected source.
+- These Workers remain deployed with Workers AI bindings and their own INTERNAL_TOKEN secrets. They have persistent invocation logging enabled at 100% sampling; query-string redaction is disabled. Their top-level observability flag is reported disabled while the nested logs.enabled setting is true. Keep the conflicting API flags distinct rather than claiming logging is off.
+- The Maker's entry route checks an Origin allowlist and applies a per-IP rate limiter, but Origin headers are not authentication for non-browser clients. It does not require a user access token on its own incoming /chat route. The specialist endpoints require the internal token for calls made to them.
+- Static source inspection found raw exception-object logging in the Maker and specialist Workers. These are not covered by production-router PR #188.
+- No requests were observed for Maker or the individual specialist Workers in the seven-day metrics window. Historical callers are not ruled out. Do not claim these endpoints have been retired or inaccessible unless the operator separately disables or removes them.
+
+### Scheduled cleanup inventory
+
+Read-only GET calls to the Cloudflare Worker Schedules API returned an empty schedule list for all 11 Workers listed above. No Cloudflare Cron Trigger was configured on those Workers at the time of inspection. This means the inspected Workers do not provide a scheduled D1 cleanup job; it does not rule out an external scheduler or manual cleanup process outside this Cloudflare account inventory.
+
+### Operator follow-up
+
+- [ ] Decide whether the legacy Maker and specialist Workers should remain deployed. If they remain, review the entry route's lack of user authentication, internal token controls, AI data path, persisted logs, and error-object logging.
+- [ ] Treat the active staging Worker request counts as staging traffic only; verify with the staging operator whether they came from acceptance tests, health checks or real test accounts.
+- [ ] Decide whether D1 tables need scheduled retention/deletion jobs or documented request-triggered cleanup behavior; no Cloudflare Cron triggers were found on these Workers.
+- [ ] Do not claim no data ever flowed through the legacy Maker/specialist endpoints based solely on the seven-day no-rows result.
+
+**Scope:** Aggregate invocation metrics, Worker deployment settings, schedule metadata and static source inspection only. No individual requests, user data, prompt content, or logs were retrieved. No Worker was disabled, modified or deployed.
