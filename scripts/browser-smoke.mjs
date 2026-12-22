@@ -1396,6 +1396,8 @@ try {
   const exportDownloadPromise = page.waitForEvent("download");
   assert.equal((await page.locator("#mobileExportAllData").textContent()).trim(), "Export loaded chats & projects",
     "The mobile action must not imply that it exports all account data.");
+  assert.match(await page.locator("#mobileExportAllData").getAttribute("title"), /not a complete account export/i,
+    "The export action must disclose that its browser-workspace scope is limited.");
   await page.locator("#mobileExportAllData").scrollIntoViewIfNeeded();
   await page.locator("#mobileExportAllData").click();
   const exportDownload = await exportDownloadPromise;
