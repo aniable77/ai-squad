@@ -363,7 +363,7 @@ if (!/async function clearAllSquadMemory\(\)/.test(html) ||
     !html.includes('"/rest/v1/squad_memories?user_id=eq."+encodeURIComponent(scope)') ||
     !/method:"DELETE",headers:cloudHeaders\(session\.access_token\)/.test(html) ||
     !html.includes("if(!response.ok)throw new Error(\"Cloud memory could not be cleared") ||
-    !html.includes("if(accountStorageId!==scope||squadMemoryClearLock)return")) {
+    !html.includes("if(accountStorageId!==scope||squadMemoryClearLock||squadMemoryMutationLock||revision!==squadMemoryRevision)return")) {
   throw new Error("Signed-in Squad memory clearing must delete the user's cloud rows and ignore stale sync responses");
 }
 if (!html.includes("await clearAllSquadMemory()") ||
@@ -513,4 +513,12 @@ if (memoryLoadStart < 0 || memoryClearStart < 0 || memoryUpdateStart < 0 ||
     !html.includes("revision!==squadMemoryRevision") ||
     !html.includes("Saved memories are being cleared. Please wait.")) {
   throw new Error("Bulk Squad memory clearing must invalidate stale loads/edits and wait for in-flight sync work");
+}
+
+if (!html.includes("let squadMemoryMutationLock=false;") ||
+    !html.includes("if(squadMemoryMutationLock){squadMemorySyncAgain=true;return;}") ||
+    !html.includes("await beginSquadMemoryMutation(scope,revision)") ||
+    !html.includes("function releaseSquadMemoryMutation()") ||
+    !html.includes("squadMemorySyncAgain=false;squadMemoryClearLock=false;")) {
+  throw new Error("Single-item Squad memory changes must serialize against background uploads and preserve bulk-clear cancellation");
 }
