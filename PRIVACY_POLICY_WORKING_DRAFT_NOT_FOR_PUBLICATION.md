@@ -128,11 +128,36 @@ Do not state that data is never shared with third parties: the AI and hosting se
 
 ## 7. Retention
 
-**Exact retention periods have not yet been established for every storage location.** This includes browser storage, Supabase application data and Auth, backups, Cloudflare D1, Cloudflare invocation logs, rate-limit systems, PostHog and AI-provider processing.
+Retention differs by provider and data type. The following is the latest engineering evidence available for this draft; it is not a complete retention schedule or a promise that every copy is deleted on the same timetable.
 
-Supabase Free projects do not receive automatic daily database backups under the plan documentation reviewed for this project. The independent off-platform backup arrangement has not been verified. Cloudflare D1 Time Travel is a recovery feature, not a guarantee of immediate deletion from historical recovery points.
+### Product analytics
 
-The responsible operator must approve a real retention schedule and deletion process before this section is completed. Do not insert guessed periods or promise immediate erasure.
+The latest read-only PostHog retention readback on 2026-12-22 reports:
+
+- no project-specific or organization-specific retention override;
+- a configured default event-retention period of **12 months**;
+- a plan maximum of **12 months**; and
+- the provider API reports that the default period deletes events.
+
+However, the same readback returned `retention_months: null`, `retained_from: null`, and `next_deletion_on: null`. It reports a next monthly cleanup date of 2027-01-03 and `first_pass_on: 2027-04-03`. The API therefore does not establish a precise next deletion date for this project. The operator should confirm the effective schedule with PostHog before making an absolute timing promise. IP anonymization is enabled for newly ingested events; that setting does not rewrite historical events.
+
+### Cloudflare logs and D1 recovery history
+
+Cloudflare's Workers Logs documentation describes a maximum log retention period of seven days. Confirm the applicable plan, log product and actual configuration before turning this into a public guarantee. A log-redaction change does not erase previously stored log entries.
+
+Cloudflare D1 Time Travel is a separate recovery mechanism, not ordinary application-record retention. The inspected production usage database had a historical bookmark more than 20 days old, but the Cloudflare account plan and a complete recovery window were not verified. D1 recovery points may retain historical database states after a live row is deleted; do not promise immediate erasure from those points.
+
+### Supabase and application data
+
+The connected Supabase organization was observed on the Free plan. Supabase Free does not include automatic daily database backups under the provider documentation reviewed for this project. No maintained off-platform backup/export arrangement has been verified. A backup/restore process and its retention remain unresolved.
+
+The production app does not have an automated age-based cleanup schedule for its D1 usage records, feedback, analytics error records or global usage aggregates. The production app also does not currently provide a complete account-wide deletion workflow. Do not state a fixed expiry for these records until an approved retention schedule and functioning cleanup process exist.
+
+### Other data and provider copies
+
+The exact retention and deletion behavior for browser-local data, Supabase Auth/application records, AI prompts/attachments/outputs, provider request logs, rate-limit records and any third-party support/diagnostic copies must be confirmed against current account plans, provider terms and production configuration. Browser clearing, sign-out, conversation deletion or account deletion in one service does not establish immediate removal from every backup, log, recovery point or provider system.
+
+The responsible operator and qualified reviewer must approve a data-type-by-data-type retention schedule and corresponding deletion process before publication. Do not insert guessed periods or promise immediate erasure.
 
 ## 8. Choices and user controls
 
