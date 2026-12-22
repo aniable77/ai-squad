@@ -171,3 +171,11 @@ The current-main draft now requires a caller-supplied `Idempotency-Key` for ever
 Mocked tests now assert the user-bound Stripe header and reject missing/malformed keys before calling Stripe. This closes the missing Checkout-request idempotency-header gap in the draft route, but it does **not** solve durable webhook event deduplication or out-of-order webhook protection. The route remains unmounted and disabled; no Stripe call was made during this code change.
 
 This note supersedes earlier historical audit bullets that said Checkout request idempotency was entirely absent. Webhook event deduplication/order, customer mapping, lifecycle handling, and entitlement enforcement remain open.
+
+## Durable webhook event-ID deduplication — 2026-12-22
+
+The current-main draft now records Stripe subscription event IDs in a private `stripe_webhook_events` table and applies the event plus subscription upsert in one restricted database function transaction. The unique event ID prevents the same Stripe event from being applied twice. The table has RLS enabled, no direct browser/service-role table grants, and the RPC is executable only by `service_role`.
+
+The Worker now calls that RPC with the verified event ID, type, creation timestamp, and subscription fields. Mocked tests assert the RPC payload, and the migration-content test checks the unique event key and restricted function grant.
+
+**Remaining limitation:** this deduplicates repeated event IDs but does not yet prevent an older, distinct event from overwriting a newer subscription state. Out-of-order reconciliation, Customer-to-user mapping, event-ledger retention/cleanup, lifecycle/risk handling, and entitlement enforcement remain open. The migration is proposed only; it has not been applied to staging or production. Billing remains unmounted and disabled.
