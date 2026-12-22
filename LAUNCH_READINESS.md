@@ -1814,3 +1814,12 @@ The earlier analytics implementation notes are now visibly marked as a supersede
 Exact latest PR #144 frontend validation passed on head `f48e6ad0a8b1dca5281cebe6d2686ca8fe5b404d`: [run 50958289687](https://github.com/aniable77/ai-squad/actions/runs/50958289687). The separate PR #186 consent-gated analytics tests remain green on code revision `3beec06ba79dd933be80b48851930c4e1dfd2e82`; the production `main` bundle has not been changed.
 
 Gate 3 is not legally approved or releasable yet. This handoff is ready for the adult/operator and qualified reviewer when requested. Do not publish or enable policy acceptance until those decisions, factual vendor checks, and approvals are completed. Production release remains NO-GO.
+
+
+## PostHog IP discard versus GeoIP enrichment — Gate 3 privacy follow-up — 2026-12-22
+
+A read-only PostHog project readback confirms project 772685 has raw client IP discard enabled. This must not be described as no location processing: PostHog's documentation says transformations such as GeoIP enrichment can still use the incoming IP before it is discarded and add approximate location properties. The project API response did not expose the current GeoIP transformation state. The Privacy Notice, operator handoff, checklist, and analytics consent copy are being updated to disclose the possibility of approximate location enrichment and to leave the GeoIP on/off decision for operator review.
+
+The draft app now states that, after analytics is allowed, PostHog receives the IP address with its requests, raw client IP is discarded before event storage, and approximate location may still be inferred. Automated checks require the disclosure in the consent UI and policy. This is documentation and draft-branch work; no PostHog transformation setting was changed, no production setting or code was altered, and no deployment occurred.
+
+Official PostHog reference: https://posthog.com/docs/privacy/data-storage#discarding-ip-addresses-at-project-level
