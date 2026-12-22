@@ -171,3 +171,20 @@ A read-only inspection of the enabled PostHog GeoIP function source found a seco
 PostHog API readback did not establish pipeline-function log retention, visibility, access roles, export, or deletion behavior. Do not infer these from event retention. The adult operator should verify the log surface and decide whether the GeoIP transformation is required. If retained, a data-minimizing code change should remove the location-object and IP-value print statements; if not required, the operator can decide to disable the transformation. No live PostHog function, project, or logging setting was changed.
 
 This finding should be reflected in the final Privacy Notice if the transformation or logs remain enabled. The beta consent banner already discloses the event-level IP receipt and the approximate-location fields; it does not currently enumerate pipeline-function logs.
+
+### Proposed GeoIP pipeline-log minimization (not applied)
+
+The responsible operator should choose one of these paths with the qualified privacy reviewer:
+
+1. **If approximate location is not needed:** disable the GeoIP transformation for project 772685, then verify it is disabled and new events no longer receive the GeoIP fields.
+2. **If GeoIP is retained:** preserve the lookup/enrichment behavior but remove sensitive values from pipeline-function logs. The current code can be minimized with these source-level replacements:
+
+| Current statement | Proposed replacement |
+|---|---|
+| `print('geoip lookup failed for ip', ip)` | `print('geoip lookup failed')` |
+| `print('geoip location data for ip:', location)` | Remove the statement; do not log the location object. |
+| `print('spoofing ip for local development', ip)` | `print('spoofing ip for local development')` |
+
+These replacements preserve the function's GeoIP lookup and event-property behavior while removing the IP/location payload from those log messages. They do not change what location properties are attached to events; the operator must separately approve whether those fields are necessary and adequately disclosed.
+
+After an approved change, verify the exact deployed function source, confirm the new log messages contain no IP/location fields without opening user-specific log entries, and verify log retention/access/deletion with PostHog. No pipeline change, project setting change, or log inspection was performed as part of preparing this proposal.
