@@ -28,6 +28,14 @@ Status: internal engineering inventory, not a public privacy policy, legal advic
 
 ### Feedback
 - Signed-in feedback is sent to the Agent Router's `/feedback` endpoint with category, rating, and the user's feedback message.
+- The Worker stores each submission in the Cloudflare D1 `feedback_submissions` table with a generated record ID, the verified Supabase Auth `user_id`, category (`bug`, `idea`, or `general`), a 1–5 rating, free-text message (10–2,000 characters), and creation timestamp.
+- The admin feedback endpoint returns the 50 most recent submissions to callers whose verified Supabase user is present in `admin_members`. The frontend and deployed Worker source do not establish an automatic retention period or a user-facing deletion path for feedback records.
+
+### Cloudflare D1 operational records
+- The `account_daily_messages` table supports the daily message allowance. Signed-in rows use `user:<verified Supabase Auth user ID>`; guest rows use `guest:<SHA-256 digest of the source IP address>`. Each row stores the UTC usage day, request ID, creation timestamp, and call count. The guest digest is a pseudonymous quota key, not proof of anonymous processing.
+- The `usage_daily` table stores aggregate UTC-day totals for estimated AI cost, chat requests, image requests, and blocked requests; `budget_settings` stores the global budget configuration.
+- The `analytics_errors` table stores a generated ID, Worker endpoint path, HTTP status, and timestamp for 5xx responses. Its application schema does not include a user ID, prompt, response body, or raw IP address. This does not establish what separate Cloudflare platform/request logs may contain.
+- The checked-in Worker and read-only D1 inventory do not show a scheduled cleanup policy for these operational rows or a per-user D1 deletion route. Actual retention, backups, and provider-level logs remain unverified and must be confirmed with the operator.
 
 ### Analytics
 - Production `main` contains a PostHog initializer configured for the US ingestion host. The Pages build replaces the checked-in token placeholder with the `POSTHOG_PROJECT_TOKEN` GitHub Actions secret. The secret value and whether it is currently populated are not exposed by the repository read interface.
@@ -61,7 +69,7 @@ This is a point-in-time dashboard/API snapshot, not a full security audit. Reche
 5. **Analytics:** decide whether to enable PostHog at all; if enabled, verify consent requirements, event properties, user-ID handling, retention, and deletion.
 6. **User controls:** define and test export, conversation deletion, account deletion, and any backup/log deletion limits. A frontend sign-out or local deletion must not be described as complete server-side erasure.
 7. **Age and audience:** confirm intended minimum age, parental/guardian requirements if any, and applicable child/teen privacy obligations with a qualified adult/legal reviewer.
-8. **Security incident and retention policy:** establish actual retention periods and incident/contact procedures; do not invent them from code defaults.
+8. **Security incident and retention policy:** establish actual retention periods and incident/contact procedures; do not invent them from code defaults. Include D1 quota rows (including guest IP digests), user-linked feedback, daily aggregates, and endpoint/status error records; confirm whether scheduled cleanup exists and who owns it.
 
 ## Publication guardrails
 - This file is intentionally not included in the Pages public-file allowlist.
