@@ -415,3 +415,36 @@ This checkpoint supersedes prior main/deployment references above and records th
 The earlier account-recovery, account-deletion, privacy/terms, and Stripe release gates remain unchanged. PR #143 is still a draft requiring approved non-production hosted acceptance and operator review; PR #145 remains a runbook, not deletion implementation; PR #144 remains internal legal drafts; older recovery PRs #116/#125 must not merge independently; and PR #1 remains an incomplete billing scaffold. Do not deploy these flows or activate paid services without the required adult/operator approval, review, and non-production verification.
 
 This documentation change is internal-only. `LAUNCH_READINESS.md` remains outside the explicit GitHub Pages public-file allowlist. No production settings, secrets, accounts, data, or billing state were changed.
+
+## Verified current public-beta gate checkpoint (2026-12-22)
+
+This checkpoint supersedes the older 2026-12-19 guest-suite references above for current branch and release-gate status. It is an internal engineering handoff, not legal approval or release authorization.
+
+### Current main and beta implementation proposal
+
+- Current `main` baseline: `2a26e4f0e3b2f80a3589a30d12a65d621609b134`.
+- Consent-first first-beta implementation remains in draft PR [#186](https://github.com/aniable77/ai-squad/pull/186), not in `main` and not deployed.
+- Exact PR-head checks on `f5cd70a63a20299d4851c74d6921fc342311c5cb` completed successfully: frontend validation (run `51182735039`), isolated staging Pages artifact build (run `51182734961`), and Chromium browser smoke (run `51182734991`).
+- The Pages artifact was built for review and was **not deployed**. The browser suite uses a mocked PostHog client; it does not demonstrate live vendor delivery or settle privacy/legal questions.
+
+### Gate status
+
+1. **PostHog and analytics privacy — open.** The current readback records US ingestion, stored raw-IP discard, disabled console/performance capture, opted-out autocapture, and disabled Session Replay. GeoIP enrichment remains enabled and derives approximate location from event IP. Platform-generated pipeline log/metric retention, access, export, and deletion remain unverified. The consent-first SDK-load guard is proposed on PR #186 only; production `main` still has the legacy initializer without a consent gate. Do not describe production analytics as consent-gated.
+
+2. **Production operational controls — open.** The production `username-signup` Edge Function remains ACTIVE at version 3 without the proposed beta-pause guard; staging is ACTIVE at version 6 with the guard. The proposed production pause has not been deployed or tested. Production database privilege-remediation migrations remain unapplied; their staging results do not authorize production changes. Any production change requires the responsible operator/database owner, a reviewed backup and rollback plan, and post-change verification.
+
+3. **Staging identity acceptance — open.** Staging Google OAuth is disabled. Real OAuth, two-account cloud-sync, cross-device persistence, and two-user RLS acceptance still need an operator-owned staging OAuth client and controlled disposable test identities. Mocked browser tests are not a substitute.
+
+4. **Privacy & Terms — review only.** Draft PR [#195](https://github.com/aniable77/ai-squad/pull/195) contains internal-only review materials and its exact-head frontend/legal-artifact validation passed (run `51183290639`). Nothing is published or linked from the public app. The owner-reported operator review is not recorded as completed formal sign-off: reviewer name/role, review date, and conditions remain blank, and qualified privacy/legal review plus factual policy decisions remain outstanding. Older parallel review branches should not be merged together; compare their exact file changes before closing or superseding any branch.
+
+5. **Billing — optional for the free-first beta; not enabled.** Draft PR [#193](https://github.com/aniable77/ai-squad/pull/193) passed its Stripe scaffold and frontend workflows (run `51180930792` and `51180930810`) plus targeted disposable-PostgreSQL concurrency checks. It remains default-off and unmerged. No live Stripe sandbox acceptance, complete lifecycle, entitlement enforcement, production migration, secret, payment object, or billing activation has been completed. Automated tests do not authorize enabling payments.
+
+6. **Account deletion — separate draft integration.** PR [#192](https://github.com/aniable77/ai-squad/pull/192) is an unmerged draft based on the consent-first beta branch. Its tests use intercepted services and synthetic accounts; hosted Google OAuth deletion acceptance, the current staging Worker version, and remaining operator decisions are unresolved. Do not treat account deletion as deployed or run destructive production account operations.
+
+### Release decision
+
+**NO-GO — NOT AUTHORIZED.** Passing CI and isolated browser tests establish only the tested branch behavior. They do not authorize merging the beta, deploying a Worker or Edge Function, applying production migrations, changing analytics settings, publishing legal policies, enabling billing, or performing production user-data operations. Those actions remain separate, explicit operator-controlled release gates.
+
+Account recovery remains a separate future project and is not added as a blocker to this first-public-beta checkpoint.
+
+No production configuration, secrets, database, user records, payment state, Pages deployment, or live Worker/Edge Function was changed by this documentation checkpoint.
