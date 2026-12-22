@@ -2329,7 +2329,7 @@ try {
       await deletionPage.close();
     }
 
-   with isolated mock traffic.
+  // Independently exercise each single-specialist route with isolated mock traffic.
   // This supplements the default Thinker and All Four collaboration scenarios above.
   const specialistPage = await browser.newPage({
     viewport: { width: 390, height: 844 },
