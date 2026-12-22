@@ -147,7 +147,7 @@ The live `ai-squad-backend` architecture inspection reported a Workers AI bindin
 
 ### Still outstanding
 
-- [ ] Obtain the actual Supabase plan/backup and Auth log retention settings from the operator's dashboard or written provider confirmation.
+- [ ] Confirm whether the responsible operator maintains manual/off-site Supabase backups for the Free-plan projects; the current Supabase docs say Free projects do not receive automatic daily database backups.
 - [ ] Obtain Cloudflare D1 backup/time-travel and deletion behavior applicable to each database, plus any relevant account/Worker log retention terms.
 - [ ] Confirm whether query strings can contain user-provided or identifying data and whether redaction should be enabled; do not change the setting without operator review and a deployment/test plan.
 - [ ] Reconcile the D1 binding discrepancy before finalizing the public data-flow description.
@@ -204,3 +204,35 @@ The connected Supabase organization metadata reports the Free plan. The project 
 - [ ] Have the responsible adult/operator and qualified legal reviewer approve any public wording derived from these findings.
 
 **Scope:** Read-only inspection. No provider settings, user records, retention settings, production data, deployments, or billing configuration were changed.
+
+
+## 10. Supabase plan-specific backup and logging documentation
+
+**Documentation checked:** current Supabase documentation retrieved 2026-12-21. These are provider documentation facts combined with the connected organization's observed Free-plan metadata; they are not proof that manual backup exports exist.
+
+### Database backups on the observed Free plan
+
+The connected Supabase organization metadata reports the Free plan. The current Supabase [Database Backups documentation](https://supabase.com/docs/guides/platform/backups) states that automatic daily backups are provided for Pro, Team and Enterprise projects. It recommends that Free-tier projects regularly export their data with the Supabase CLI \`db dump\` command and maintain off-site backups.
+
+Therefore, do not describe Combinze's Free-plan Supabase projects as having automatic daily database backups or a daily-backup retention window. The connected project tools did not expose a backup inventory or a manual export schedule. Whether the operator has created and maintained independent backups remains unverified.
+
+The same Supabase documentation states that database backups do not include objects stored through the Storage API; they include only the database metadata about those objects. Do not promise that a database backup restores uploaded Storage objects.
+
+### Auth audit logs and log drains
+
+Supabase's [Auth Audit Logs documentation](https://supabase.com/docs/guides/auth/audit-logs) states that Auth audit events are automatically captured and, by default, stored in two places: the project's Postgres \`auth.audit_log_entries\` table and external log storage accessible through the dashboard. The project can disable Postgres storage while retaining the external log storage.
+
+The documentation retrieved here does not specify a universal retention period for those two Auth audit-log destinations. The live project tools did not expose the project-level toggle or external-store retention schedule. Treat both the live toggle and exact expiry period as unverified until the adult operator checks the dashboard or obtains written provider confirmation.
+
+Supabase's [Log Drains documentation](https://supabase.com/docs/guides/observability/log-drains) states that log drains are available only on Pro, Team and Enterprise plans. Do not assume a Supabase log drain is configured for the observed Free-plan organization.
+
+Supabase's [Platform Audit Logs documentation](https://supabase.com/docs/guides/security/platform-audit-logs) states that organization platform audit logs are available only on Team and Enterprise plans. Do not promise access to those platform audit records under the observed Free plan.
+
+### Policy and operational implications
+
+- [ ] Adult operator confirms whether manual database exports and off-site backups are currently maintained for production.
+- [ ] Adult operator inspects Auth > Audit Logs configuration on each Supabase project and records whether Postgres audit-log storage is enabled.
+- [ ] Adult operator confirms the external Auth audit-log retention schedule and any accessible deletion controls with Supabase.
+- [ ] Do not write a numerical Supabase backup or Auth audit-log retention commitment into the public policy unless the operator has documented evidence for it.
+
+**Source boundary:** plan entitlement is supported by connected account metadata; backup and audit-log behavior above is supported by the linked Supabase documentation; current per-project toggles, manual backup operations, and retention periods remain unverified.
