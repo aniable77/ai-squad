@@ -1084,3 +1084,40 @@ No migration, secret, binding, Worker, Supabase setting, user account, or Pages 
 - All active PRs remain draft and unmerged. Passing CI does not deploy the feature, apply migrations, configure secrets, or authorize production use.
 - The production operation-ledger migration remains unapplied; the staging-only D1 schema must never be applied to production. The newest AMR/logging changes are in source only; the deployed staging deletion Worker has not been updated.
 - No production database, Worker, Supabase, PostHog, Stripe or Pages deployment settings were changed during this status refresh. The separate production database privilege remediation and release authorization gates remain open.
+
+## 37. PR #192 account-deletion implementation review and remaining decisions
+
+**Reviewed:** current draft PR #192 head `47845de2fa6829cf8414dd7bffd3560a85349017`. Frontend validation #1358 and Chromium browser smoke #816 both passed on this head. This section records source-level behavior and the remaining operator/release decisions; CI success is not authorization to deploy.
+
+### Exact production behavior in the draft
+
+- The production `POST /account/delete` route requires the exact production origin, valid JSON/confirmation, a bearer session verified by the exact pinned production Supabase project, and the verified caller's identity.
+- Authentication freshness uses only `amr[0]`, the newest signed AMR entry, with an allowlisted interactive method and a positive safe-integer timestamp no more than five minutes old. `auth_time`, older AMR entries, JWT `iat` and account-wide `last_sign_in_at` do not qualify.
+- The route currently rejects **every account with an `admin_members` row**, not only the last remaining administrator. It does not implement admin transfer or owner handoff.
+- Per-user deletion attempts use the existing `CHAT_LIMITER` binding with an `account-delete:<verified-user-id>` key. This is a separate key namespace within the shared binding, not a separate deletion-specific Cloudflare rate-limit binding.
+- The production route requires explicit runtime configuration: `SUPABASE_URL` must match the exact production project, `SUPABASE_PUBLISHABLE_KEY` must be set, and `SUPABASE_SERVICE_ROLE_KEY` must be present as a protected Worker secret. The service-role secret and bindings have **not** been configured or changed for this draft.
+- A single proposed production D1 migration creates `account_deletion_operations`. The route first claims a per-user operation lock, then deletes only `account_daily_messages` rows for `user:<verified-id>` and matching `feedback_submissions`, updates the operation state, and calls the Supabase Auth Admin delete endpoint.
+- Confirmed Auth deletion is accepted only for HTTP 200 or idempotent 404. An uncertain Auth outcome or failed completion bookkeeping leaves an operation record for reconciliation. A successful Auth delete with a failed completion update returns a success result with `reconciliationRequired`; a support process must reconcile the durable record.
+- The route does not delete global usage aggregates, budget settings, guest IP-derived usage hashes, non-attributable error aggregates, other devices' browser storage, PostHog events, Cloudflare invocation logs, provider backups, AI-provider copies, or provider-side Auth logs. Any public deletion wording must explain relevant limitations and exceptions.
+
+### Required operator decisions before production
+
+| Decision | Current implementation/evidence | Required approval or work |
+|---|---|---|
+| Admin deletion policy | All admins are blocked, including an admin when other admins remain. | Confirm whether to keep the blanket prohibition, implement authorized ownership transfer, or adopt another reviewed policy. Do not silently change it to last-admin-only. |
+| Rate limiting | Uses the shared `CHAT_LIMITER` binding under a distinct `account-delete:` key. | Confirm the binding's effective limits, capacity and interaction with chat traffic; decide whether a dedicated deletion limiter is required. |
+| Production secrets/configuration | No `SUPABASE_SERVICE_ROLE_KEY` has been added for this feature. | Approve exact production project URL, publishable key, protected service-role secret provisioning, access controls and rotation plan. Never add secret values to Git or chat. |
+| D1 migration | `migrations/0005_account_deletion_operations.sql` is proposed only. | Review exact SQL, take/verify backup, apply in staging first, inspect schema/index/lock behavior, then separately authorize any production migration. |
+| Operation correlation/reconciliation | D1 stores a purpose-prefixed SHA-256 user key and opaque operation reference. The reference alone cannot recover the Auth subject. Unresolved locks do not expire automatically. | Select and approve one design in `ACCOUNT_DELETION_RECONCILIATION_DESIGN.md` (A: break-glass enumeration, B: authenticated-encrypted subject, or C: approved private case system); define retention and two-person reconciliation approval. |
+| Hosted acceptance | Unit/browser tests use synthetic accounts and mocked network calls. CI probes staging health and negative guards only. | Deploy the reviewed staging source under explicit staging authorization and test real disposable username and Google OAuth accounts, with independent Auth/table/D1 verification. No real user account. |
+| Deployed staging parity | The current staging Worker remains on the prior deployed version; the newest AMR-only and static-log changes are source-only in PR #192. | Compare deployed version to reviewed source, update only the isolated staging Worker under authorization, then rerun live acceptance and health checks. |
+| Rollback and backup | No rollback procedure has been executed for this feature; D1/Supabase backups need independent confirmation. | Document and test rollback/restore and partial-failure reconciliation before the production gate. |
+
+### Current CI evidence and limits
+
+- PR #192 is open/draft and mergeable, 15 commits ahead and 0 behind the current beta base at this check.
+- Frontend validation #1358 passed. It includes static frontend, PostHog and privilege validators, Worker log checks for production and staging deletion Workers, production and staging account-deletion unit suites, and read-only staging health/negative-route/acceptance-page probes.
+- Chromium browser smoke #816 passed the synthetic account deletion scenario with intercepted Supabase and Worker requests. It does not make a real account deletion.
+- PR #192 remains a proposal. It has not changed a deployed Worker, service-role secret, D1 schema, Supabase setting, user account, or public Pages artifact.
+
+**Gate 3 / D3 status: NOT READY FOR PRODUCTION RELEASE.** The code and current CI are prepared for review; the operator decisions, hosted staging deployment and Google OAuth acceptance, independent backups/rollback, retention, reconciliation and explicit production change authorization remain outstanding.
