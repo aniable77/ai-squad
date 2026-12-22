@@ -38,7 +38,7 @@ The items below describe the checked-in source. They are not, by themselves, pro
 - **Conversation deletion:** The frontend has per-conversation deletion, including a cloud-delete attempt for signed-in users. A failed cloud deletion is surfaced to the user. This is not account deletion and does not establish removal from backups, logs or provider systems.
 - **Local clearing:** The settings/data-controls UI offers local conversation clearing. Clearing browser storage is not proof that server-side or provider-held copies are erased.
 - **Memory controls:** Users can manage saved squad memories, including clearing them. Verify local and cloud deletion behavior against the deployed version.
-- **Account deletion:** No complete account-deletion workflow was identified in the reviewed public frontend source. Do not imply users can delete their whole account or all associated data through the current UI.
+- **Account deletion:** No complete account-deletion workflow was identified in the reviewed public production frontend source. A separate staging-only acceptance Worker exists, is guarded to the staging Supabase project, and is not linked as a production user control; its scope and residual operation metadata are documented in Section 22. Do not imply users can delete their whole account or all associated data through the current production UI.
 - **Recovery:** Account recovery is tracked separately as a future/parked project. Do not describe a recovery workflow as available unless it has been independently released and tested.
 
 ## 4. Privacy Policy content required before publication
@@ -561,3 +561,44 @@ Supabase's [Logs documentation](https://supabase.com/docs/guides/observability/l
 - [ ] Do not promise a numeric Auth-log retention period until a provider dashboard setting or written provider confirmation establishes it.
 
 **Scope:** Schema metadata and aggregate counts only. No individual event rows, identities, IP addresses, user agents, event payloads, or user content were read. No Auth settings, database settings, records, or provider configurations were changed.
+
+
+## 22. Staging-only account-deletion acceptance Worker and residual metadata
+
+**Checked:** 2026-12-21 local date. Read-only deployed Worker source, Worker schedule metadata, D1 table/schema inventory, and Supabase foreign-key metadata were inspected. No deletion request was sent and no rows were changed.
+
+### Staging-only guard
+
+The separate Worker combinze-account-deletion-staging exposes a staging acceptance page, /health and /account/delete. The page labels itself STAGING ONLY, instructs the operator to use a disposable non-admin staging account, and warns not to enter a production or personal account. The Worker checks that the configured Supabase URL exactly matches its hard-coded staging Supabase URL before the deletion endpoint will proceed. It also requires a server-side SUPABASE_SERVICE_ROLE_KEY Worker secret, a verified signed-in user, and the exact confirmation phrase DELETE MY ACCOUNT.
+
+This Worker is separate from the production combinze-agent-router and ai-squad-backend components. It is not linked from the public production frontend and does not call the production Supabase project. Its existence is evidence of a staging acceptance mechanism, not a production account-deletion control.
+
+### Data removal performed by the staging Worker
+
+The inspected staging route performs these actions:
+
+- Deletes the matching user-key row from staging account_daily_messages.
+- Deletes staging feedback_submissions rows for the Supabase Auth user ID.
+- Records a staged operation state in staging account_deletion_operations.
+- Calls the Supabase Auth Admin DELETE endpoint against the staging Supabase URL.
+- Treats only documented completed-deletion responses (HTTP 200 or already absent HTTP 404) as a confirmed Auth deletion; uncertain/other outcomes are marked for reconciliation rather than reported as complete.
+
+Read-only Postgres catalog queries on both production and staging confirmed ON DELETE CASCADE foreign keys from auth.users to public.conversations, public.projects, and public.squad_memories. Thus, an Auth-user deletion in either schema is configured to cascade to those three application tables, as well as related Auth identity/session tables. This is schema metadata, not proof that the staging endpoint was executed or tested against production.
+
+### Residual and retained records
+
+- The staging Worker hashes the Supabase user ID with a purpose-specific prefix to form user_key for the deletion operation record.
+- Successful operation records are updated to status complete and retained in account_deletion_operations; the inspected Worker has no DELETE statement for completed operations.
+- A failed pre-Auth operation can remove only its own started operation lock. Uncertain Auth outcomes and reconciliation failures retain an operation record for operator follow-up.
+- Expired account_deletion_rate_limits rows older than 24 hours are removed only when another deletion request invokes the Worker. There is no Cron schedule configured for this Worker.
+- The Worker does not delete aggregate usage_daily rows or analytics_errors from the separate production usage ledger. The staging Worker is bound to its own account-deletion staging D1 database, not the production usage ledger.
+- The Worker has no scheduled deletion/retention job. The retention and access policy for completed operation records and reconciliation metadata therefore remains an operator decision requiring review; do not imply those records are immediately erased.
+
+### Privacy and release implications
+
+- The staging acceptance page and route must not be described as a production feature or as evidence that a production account-deletion request can currently be completed through the public UI.
+- The public production frontend still does not expose a complete account-deletion user control.
+- The staged design demonstrates a possible deletion workflow but does not establish deletion from provider backups, provider/external logs, browser caches, third-party model systems, support records or any other copies outside the inspected tables and FK cascades.
+- Before any production account-deletion release, the responsible adult/operator must approve the end-to-end scope, verification, failure/reconciliation procedure, residual operation-record retention, backup/log handling, support process and user-facing policy wording.
+
+**Scope:** Read-only source/configuration and database-catalog inspection. No account-deletion endpoint was called; no staging or production Auth user, D1 row, conversation, project, memory, log or setting was deleted or changed.
