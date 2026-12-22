@@ -2001,3 +2001,41 @@ The disposable PostgreSQL 17 job applied all five proposed migrations and passed
 This is stronger targeted regression evidence, not exhaustive transaction stress, full snapshot/webhook race coverage, or real Supabase staging parity. Stripe sandbox acceptance, full lifecycle/risk handling, customer self-service, entitlement enforcement, and operator business decisions remain open. Billing stays unmounted and default-off; all proposed migrations remain unapplied.
 
 **Gate 2 remains open for release. Gate 4 remains NO-GO / NOT AUTHORIZED.** No PR was merged, no payment object was created, and no production setting, database, or deployment was changed by this verification.
+
+
+## Task 4 current cross-gate status refresh — 2026-12-22 21:50 UTC
+
+This addendum supersedes earlier Gate 1–4 snapshots and PR/test references above where they conflict. It is a documentation/status update only. **Overall release remains NO-GO / NOT AUTHORIZED.**
+
+### Gate 1 — PostHog privacy
+- Live project 772685 currently reports raw-IP discard enabled for stored events, console-log capture disabled, performance capture disabled, autocapture opted out, Session Replay disabled, and US ingestion host `https://us.i.posthog.com`.
+- The authorized app URL list remains empty. Internal/Test cohort 766034 matches zero identities; Revenue Analytics and Marketing Analytics test-account filters remain off.
+- GeoIP transformation v2 remains enabled and still derives approximate location from the incoming event IP. Active source contains no `print(...)` calls; platform-generated pipeline log/metric retention, access, export, and deletion remain unverified. Raw-IP discard does not stop GeoIP processing.
+- Event retention inherits 12 months for events only. Profiles, logs, exports, and backups require separate review.
+- PR #186 contains the consent-first client, but production `main` still uses the older analytics initializer. Gate 1 remains open pending exact owned-origin confirmation, internal/test identity process, GeoIP decision, project-member/build-config review, and qualified privacy review.
+
+### Gate 2 — Billing
+- PR #193 remains open, Draft, unmerged, and default-off/unmounted. Latest PR head: `0b42a90acaed33c6e974abfe2d92a8a078313ef4`.
+- Latest-head validation [run 51176798094](https://github.com/aniable77/ai-squad/actions/runs/51176798094), billing tests [run 51176798058](https://github.com/aniable77/ai-squad/actions/runs/51176798058), and disposable PostgreSQL migration/concurrency tests [run 51176798058](https://github.com/aniable77/ai-squad/actions/runs/51176798058) passed. The PostgreSQL workflow ran against a disposable database, not production.
+- No live Stripe objects, payment credentials, webhook endpoints, production Worker route, Supabase migration, or payment state were created or changed. Customer self-service, full lifecycle/risk coverage, server-side entitlement enforcement, broader race coverage, and business decisions remain open. Billing is not required for the free-first beta and remains disabled.
+
+### Gate 3 — Privacy & Terms
+- PR #195 remains open, Draft, unmerged, internal-only. Latest head: `b226fca4c0af52c18642d7a44ece7e0e17b72dfa`. Its exact-head frontend/legal-draft validation [run 51178369027](https://github.com/aniable77/ai-squad/actions/runs/51178369027) passed.
+- The project owner reports that the responsible operator reviewed and approved all materials sent to them, including the operator handoff. This is a user-reported approval and has been recorded as such in the handoff and PR description. The formal sign-off table still does not contain the reviewer name/role, review date, or conditions; those details have not been independently verified in this repository.
+- Qualified privacy/legal review remains separately outstanding. Operator identity/contact, jurisdiction, audience/age/guardian approach, consent basis and disclosures, provider/subprocessor details, complete retention/deletion and account-rights handling, user-content terms, support/enforcement, and consumer terms still need factual completion and review.
+- No Privacy Notice or Terms has been published, and no acceptance flow is enabled.
+
+### Staging identity and account-sync acceptance
+- The isolated staging Pages/Worker path has passed guest-mode/browser and provider smoke checks. This does not constitute account acceptance.
+- Hosted staging Supabase Auth definitively returned HTTP 400 `Unsupported provider: provider is not enabled` for Google OAuth. The staging Google provider is disabled.
+- The next step requires an operator-owned staging-only Google OAuth Web client, staging Supabase provider and redirect configuration, and two controlled disposable staging identities. Real Google OAuth, two-account ownership isolation, cross-browser/cross-device sync, and adversarial two-user RLS acceptance have not passed. Do not use production accounts or credentials.
+
+### Production database security — separate critical gate
+- Production readbacks still show excessive client grants on `conversations`, `projects`, and `squad_memories`, direct client privileges on `username_signup_attempts_id_seq`, and broad `postgres` defaults for future public tables/sequences/functions.
+- The prepared least-privilege migrations have been applied and verified in staging only; none has been applied to production. Production execution requires responsible operator/database-owner review, a recoverable backup, a planned change window, explicit execution authorization, and post-change effective-privilege plus application smoke verification.
+- The latest inventory found zero current public relations owned by managed role `supabase_admin` in production or staging. Do not attempt to alter or impersonate that role; its defaults are a future-object ownership/grant guardrail, not a currently observed application-table exposure.
+
+### Gate 4 — Release authorization
+- PR #186 remains open, Draft, unmerged. Latest head: `c29897a57fa7d7c238a10660a01a004deda62165`; GitHub reports a clean merge state. Exact-head frontend validation [run 51178473302](https://github.com/aniable77/ai-squad/actions/runs/51178473302), isolated staging Pages artifact build [run 51178473616](https://github.com/aniable77/ai-squad/actions/runs/51178473616), and Chromium browser smoke [run 51178473448](https://github.com/aniable77/ai-squad/actions/runs/51178473448) all passed. The staging artifact was uploaded for review only and was **not deployed**.
+- Green CI and GitHub mergeability do not clear production security, live staging identity acceptance, unresolved operator data decisions, qualified privacy/legal review, or release authorization.
+- **NO-GO / NOT AUTHORIZED.** No PR was merged, no production migration/deployment was performed, no Google OAuth provider was enabled, no billing was activated, and no public policy was published during this checkpoint.
