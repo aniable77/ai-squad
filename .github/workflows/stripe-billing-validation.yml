@@ -12,19 +12,6 @@ on:
       - "supabase/migrations/*.sql"
       - "scripts/billing-migrations.integration.sql"
       - ".github/workflows/stripe-billing-validation.yml"
-  push:
-    branches:
-      - feature/monthly-billing-current-main
-    paths:
-      - "cloudflare/stripe-billing.js"
-      - "billing/**"
-      - "scripts/stripe-billing.test.mjs"
-      - "scripts/reconcile-stripe-subscriptions.mjs"
-      - "scripts/reconcile-stripe-subscriptions.test.mjs"
-      - "supabase/migrations/*.sql"
-      - "scripts/billing-migrations.integration.sql"
-      - ".github/workflows/stripe-billing-validation.yml"
-
 permissions:
   contents: read
 
@@ -95,3 +82,68 @@ jobs:
           done
       - name: Verify grants, RLS, deduplication, ordering, and reconciliation
         run: psql "$BILLING_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/billing-migrations.integration.sql
+      - name: Verify concurrent events serialize on the subscription lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          owner_output="$(mktemp)"
+          older_output="$(mktemp)"
+
+          psql "$BILLING_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -c "BEGIN;
+            SET LOCAL application_name = 'billing-ci-lock-owner';
+            SELECT pg_advisory_xact_lock(hashtext('sub_ci_concurrent'));
+            SELECT pg_sleep(2);
+            SELECT public.apply_stripe_subscription_event(
+              'evt_ci_concurrent_newer', 'customer.subscription.updated', 201,
+              '00000000-0000-0000-0000-000000000001', 'cus_ci_123',
+              'sub_ci_concurrent', 'price_ci_123', 'active', to_timestamp(300), false
+            );
+            COMMIT;" > "$owner_output" &
+          owner_pid=$!
+
+          lock_ready=false
+          for attempt in $(seq 1 100); do
+            lock_state="$(psql "$BILLING_TEST_DATABASE_URL" -At -v ON_ERROR_STOP=1 -c "SELECT EXISTS (
+              SELECT 1
+              FROM pg_locks AS locks
+              JOIN pg_stat_activity AS activity USING (pid)
+              WHERE activity.application_name = 'billing-ci-lock-owner'
+                AND locks.locktype = 'advisory'
+                AND locks.granted
+            );")"
+            if [[ "$lock_state" == "t" ]]; then
+              lock_ready=true
+              break
+            fi
+            sleep 0.1
+          done
+
+          if [[ "$lock_ready" != "true" ]]; then
+            kill "$owner_pid" 2>/dev/null || true
+            wait "$owner_pid" 2>/dev/null || true
+            echo "The first transaction did not acquire its advisory lock."
+            exit 1
+          fi
+
+          psql "$BILLING_TEST_DATABASE_URL" -At -v ON_ERROR_STOP=1 -c "SELECT public.apply_stripe_subscription_event(
+            'evt_ci_concurrent_older', 'customer.subscription.updated', 200,
+            '00000000-0000-0000-0000-000000000001', 'cus_ci_123',
+            'sub_ci_concurrent', 'price_ci_123', 'past_due', to_timestamp(250), false
+          );" > "$older_output"
+
+          wait "$owner_pid"
+          if ! grep -Fxq "stale" "$older_output"; then
+            echo "The older concurrent event was not rejected as stale:"
+            cat "$older_output"
+            cat "$owner_output"
+            exit 1
+          fi
+
+          final_state="$(psql "$BILLING_TEST_DATABASE_URL" -At -v ON_ERROR_STOP=1 -c "SELECT status || ':' || stripe_event_created::text
+            FROM public.subscriptions
+            WHERE stripe_subscription_id = 'sub_ci_concurrent';")"
+          if [[ "$final_state" != "active:201" ]]; then
+            echo "Concurrent event ordering produced unexpected final state: $final_state"
+            exit 1
+          fi
+          echo "Concurrent delivery check passed: newer event persisted; older waiting event was marked stale."
