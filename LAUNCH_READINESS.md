@@ -1924,3 +1924,11 @@ A read-only source inspection of the enabled GeoIP transform (function ID `01a21
 Aggregate execution metrics for 2026-12-15 through 2026-12-22 returned 100 successes and 0 failures. No individual log entries were read because they may contain location/IP data. The log API's query window is not proof of log retention. Access control, retention, export, and deletion behavior remain unverified.
 
 Raw-IP anonymization on stored events does not prevent the transform from using the IP before the event is stored, nor does it remove data already written by the transform to its own logs. The operator should decide whether GeoIP enrichment is necessary; if retained, a privacy-minimizing follow-up should remove location-object and IP-value logging, then verify the deployed function and logs. No PostHog pipeline/project setting was changed. This remains an operator/privacy-review item.
+
+### GeoIP function v2 verification — 2026-12-22
+
+The active PostHog GeoIP transformation (function ID `01a21e56-0b5a-0000-c459-688c2c463835`) was updated to remove its four source-level diagnostic `print` calls. This is a live function configuration update, not a staged draft. A fresh readback confirms it remains enabled at version 2, with the GeoIP lookup and location-field assignment logic preserved and zero source `print` statements.
+
+Three synthetic test-invocations succeeded. The enabled-path test used a synthetic test IP and confirmed that country/continent, approximate coordinates, accuracy radius and timezone still flow through; no source-level IP/location diagnostic messages appeared. No real visitor events or individual live log entries were inspected.
+
+This resolves the specific source-code logging path identified in the preceding section: the function no longer intentionally prints the incoming IP on lookup failure or the derived location object on success. It does **not** disable GeoIP or remove location properties from events. Platform execution logs/metrics still exist; their retention, access, export and deletion controls remain unverified. Continue to treat approximate location as processed data. No event-retention setting, cohort, app URL allowlist, or production Pages deployment changed.
