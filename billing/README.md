@@ -238,16 +238,17 @@ The ordering boundary is deliberately conservative because Stripe `event.created
 - Before applying a snapshot, the RPC checks for already-applied webhook state or pending ambiguous events at/after the snapshot second. When the snapshot may be older than that webhook state, it returns a deferred result instead of writing.
 - The script reports how many snapshots were applied versus deferred. A deferred subscription can be retried by a later read-only/apply reconciliation run.
 
-This prevents a snapshot read from being overwritten by an older event delivered late, and prevents an older snapshot fetched before a newer webhook from overwriting that webhook's state. The remaining ambiguity is resolved conservatively by deferring until a later readback. The new ephemeral PostgreSQL CI integration test executes the migration chain and sequential event/reconciliation cases, but a true concurrent-transaction race test is still required. The script has not been run against staging or production; no credentials or live calls were used during implementation. The new SQL migrations remain draft-only and must be applied in the approved environment before the script can work.
+This prevents a snapshot read from being overwritten by an older event delivered late, and prevents an older snapshot fetched before a newer webhook from overwriting that webhook's state. The remaining ambiguity is resolved conservatively by deferring until a later readback. The ephemeral PostgreSQL CI integration test executes the migration chain and sequential event/reconciliation cases, plus a focused two-connection advisory-lock ordering check: a newer event commits while an older event waits on the same subscription lock, then the older event is verified as stale. This is a targeted ordering regression test, not broad concurrency stress or exhaustive snapshot/webhook race coverage. The script has not been run against staging or production; no credentials or live calls were used during implementation. The new SQL migrations remain draft-only and must be applied in the approved environment before the script can work.
 
 
 ## Current engineering verification — 2026-12-22
 
-PR #193 current head: `6d6e5a0c6aa46cfc1b9d853a09f39326a6afe15f` (42 commits ahead, 0 behind `main`).
+PR #193 current head at this checkpoint: `3c6ecb2a42e43e863ce3ef5041640207562df55b` (44 commits; draft PR remains unmerged).
 
-- Dedicated billing workflow [run 50999460991](https://github.com/aniable77/ai-squad/actions/runs/50999460991) — success.
-- Mocked billing and reconciliation suite — success.
-- Ephemeral PostgreSQL 17 migration/integration job — success. It applied migrations `202611280001` and `202612220001` through `202612220004`, then verified the permission/RLS checks and synthetic event ordering/reconciliation assertions.
-- The reconciliation migration's malformed dollar-quote delimiter was corrected, and a regression test now checks balanced function-body delimiters.
+- Dedicated billing workflow [run 50999901909](https://github.com/aniable77/ai-squad/actions/runs/50999901909) — success.
+- Frontend validation [run 50999901916](https://github.com/aniable77/ai-squad/actions/runs/50999901916) — success.
+- The billing workflow applied all five proposed migrations to a disposable PostgreSQL 17 service and passed the migration/integration assertions for grants, RLS, RPC execution permissions, duplicate event IDs, stale and same-second event handling, and reconciliation snapshots.
+- The focused two-session concurrency check passed: a newer event acquired the subscription lock and committed first; the older waiting event was then marked stale. The job log explicitly reported: `Concurrent delivery check passed: newer event persisted; older waiting event was marked stale.`
+- Mocked billing route and reconciliation tests passed on the same PR head.
 
-This CI evidence is limited to a clean disposable PostgreSQL instance and mocked network calls. It does not establish parity with the real Supabase staging project, prove concurrent transaction behavior, call Stripe, or authorize applying migrations, creating payment objects, enabling billing, or deploying production changes.
+This is useful CI evidence for the proposed SQL and one targeted lock-ordering scenario. It is not broad transaction stress testing, real Supabase staging parity, or Stripe sandbox acceptance. It does not authorize applying migrations, creating payment objects, enabling billing, or deploying production changes.
