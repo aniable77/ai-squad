@@ -143,13 +143,13 @@ However, the same readback returned `retention_months: null`, `retained_from: nu
 
 ### Cloudflare logs and D1 recovery history
 
-Cloudflare's Workers Logs documentation describes a maximum log retention period of seven days. Confirm the applicable plan, log product and actual configuration before turning this into a public guarantee. A log-redaction change does not erase previously stored log entries.
+Cloudflare's [Workers Logs documentation](https://developers.cloudflare.com/workers/observability/logs/workers-logs/) describes a maximum log retention period of seven days. Confirm the applicable plan, log product and actual configuration before turning this into a public guarantee. A log-redaction change does not erase previously stored log entries.
 
 Cloudflare D1 Time Travel is a separate recovery mechanism, not ordinary application-record retention. The inspected production usage database had a historical bookmark more than 20 days old, but the Cloudflare account plan and a complete recovery window were not verified. D1 recovery points may retain historical database states after a live row is deleted; do not promise immediate erasure from those points.
 
 ### Supabase and application data
 
-The connected Supabase organization was observed on the Free plan. Supabase Free does not include automatic daily database backups under the provider documentation reviewed for this project. No maintained off-platform backup/export arrangement has been verified. A backup/restore process and its retention remain unresolved.
+The connected Supabase organization was observed on the Free plan. [Supabase backup documentation](https://supabase.com/docs/guides/platform/backups) states that Free does not include automatic daily database backups. No maintained off-platform backup/export arrangement has been verified. A backup/restore process and its retention remain unresolved.
 
 The production app does not have an automated age-based cleanup schedule for its D1 usage records, feedback, analytics error records or global usage aggregates. The production app also does not currently provide a complete account-wide deletion workflow. Do not state a fixed expiry for these records until an approved retention schedule and functioning cleanup process exist.
 
