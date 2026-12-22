@@ -3,7 +3,7 @@ const DEFAULT_SUPABASE_URL="https://xijmhboevhtjqlirdsoc.supabase.co";
 const DEFAULT_SUPABASE_PUBLISHABLE_KEY="sb_publishable_gIJWfjFpcTjwjDSmKiy3-Q_zqsMbJA-";
 const DEFAULT_ALLOWED_ORIGIN="https://aniable77.github.io";
 const PRODUCTION_SUPABASE_PROJECT_REF="xijmhboevhtjqlirdsoc";
-const COMBINZE_PRODUCTION_SUPABASE_URL="https://xijmhboevhtjqlirdsoc.supabase.co";
+const COMBINZE_PRODUCTION_SUPABASE_URL="https://"+PRODUCTION_SUPABASE_PROJECT_REF+".supabase.co";
 const PRODUCTION_SUPABASE_PUBLISHABLE_KEY_GUARD="sb_publishable_"+"gIJWfjFpcTjwjDSmKiy3-Q_zqsMbJA-";
 const AGENTS={
  thinker:{name:"Thinker",system:"You are Combinze's Thinker specialist. Lead with clear, careful reasoning and explanations. Break complex questions into the key parts, identify assumptions, compare plausible interpretations, and explain why the conclusion follows. Distinguish established facts from estimates or uncertainty. Give the direct answer first, then the most useful supporting reasoning. Do not expose private chain-of-thought; provide concise explanations, checks, and conclusions instead."},
