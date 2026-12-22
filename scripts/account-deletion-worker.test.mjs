@@ -651,6 +651,58 @@ test("accepts a recent session-scoped OAuth AMR timestamp when auth_time is omit
   } finally { h.restore(); }
 });
 
+test("rejects a recent auth_time when the newest AMR method is recovery", async () => {
+  const h = harness();
+  try {
+    const payload = Buffer.from(JSON.stringify({
+      sub: USER_ID,
+      session_id: SESSION_ID,
+      auth_time: now(),
+      amr: [
+        { method: "recovery", timestamp: now() },
+        { method: "password", timestamp: now() - 30 }
+      ]
+    })).toString("base64url");
+    const { response } = await h.run({ authToken: "header." + payload + ".signature" });
+    assert.equal(response.status, 428);
+    assert.equal(h.batchCalls, 0);
+    assert.equal(h.calls.some(c => c.type === "fetch" && c.method === "DELETE"), false);
+  } finally { h.restore(); }
+});
+
+test("rejects a recent auth_time when the newest AMR method is token_refresh", async () => {
+  const h = harness();
+  try {
+    const payload = Buffer.from(JSON.stringify({
+      sub: USER_ID,
+      session_id: SESSION_ID,
+      auth_time: now(),
+      amr: [
+        { method: "token_refresh", timestamp: now() },
+        { method: "password", timestamp: now() - 30 }
+      ]
+    })).toString("base64url");
+    const { response } = await h.run({ authToken: "header." + payload + ".signature" });
+    assert.equal(response.status, 428);
+    assert.equal(h.batchCalls, 0);
+    assert.equal(h.calls.some(c => c.type === "fetch" && c.method === "DELETE"), false);
+  } finally { h.restore(); }
+});
+
+test("rejects an auth_time-only token without a recognized AMR method", async () => {
+  const h = harness();
+  try {
+    const payload = Buffer.from(JSON.stringify({
+      sub: USER_ID,
+      session_id: SESSION_ID,
+      auth_time: now()
+    })).toString("base64url");
+    const { response } = await h.run({ authToken: "header." + payload + ".signature" });
+    assert.equal(response.status, 428);
+    assert.equal(h.batchCalls, 0);
+  } finally { h.restore(); }
+});
+
 test("rejects string-typed auth_time and AMR timestamps", async () => {
   const h = harness();
   try {
