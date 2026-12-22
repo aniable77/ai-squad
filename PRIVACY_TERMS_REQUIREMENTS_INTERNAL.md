@@ -1044,18 +1044,17 @@ The full review and safe sequence are in [PR185_SOURCE_BRANCH_INTEGRATION_REVIEW
 
 ### Refreshed integration result — PR #192
 
-A fresh beta-based branch was created from the latest `polish/first-public-beta-ui` tip. It ports only the account-deletion Settings block and synthetic browser test block into the latest beta frontend/browser files, preserving the existing consent-first analytics behavior.
+A final refreshed beta-based branch was created from the current `polish/first-public-beta-ui` tip. It ports only the account-deletion Settings block and synthetic browser-test block into the latest beta frontend/browser files, preserving the existing consent-first analytics behavior.
 
-- [PR #192](https://github.com/aniable77/ai-squad/pull/192) is the current preferred review path. At creation it compared 14 commits ahead and zero behind its beta base, and GitHub reported it mergeable.
-- [PR #191](https://github.com/aniable77/ai-squad/pull/191) is an earlier integration attempt. Its own Frontend validation #1342 and Chromium browser smoke #810 passed, but the beta base subsequently advanced; it is not the current integration branch.
-- [PR #190](https://github.com/aniable77/ai-squad/pull/190) is closed, unmerged and superseded by PR #191.
+- [PR #192](https://github.com/aniable77/ai-squad/pull/192) is the current preferred review path. Its branch compares **15 commits ahead and 0 behind** the beta base; GitHub reports it mergeable.
+- Its current head is `47845de2fa6829cf8414dd7bffd3560a85349017`. Frontend validation #1358 (run `50959994894`) passed on this exact head. Chromium browser smoke #816 (run `50959994870`) is still running; its outcome must be checked before marking PR #192 fully green.
+- [PR #191](https://github.com/aniable77/ai-squad/pull/191) is an earlier integration attempt. Its Frontend validation #1342 and Chromium browser smoke #810 passed, but the beta base advanced afterward; it is not the current integration branch.
+- [PR #190](https://github.com/aniable77/ai-squad/pull/190) is closed, unmerged and superseded by the later refreshes.
 - [PR #185](https://github.com/aniable77/ai-squad/pull/185) remains open/draft and untouched as the historical source proposal. It is not the integration/release PR.
 
 PR #192 includes the production route, newest-AMR-only auth freshness, 46 production-router and 15 staging deletion Worker static-only logs, account-deletion production/staging tests, and a staging-only D1 schema separated from the one proposed production operation-ledger migration. The browser smoke uses a synthetic account and intercepted Supabase/Worker requests only.
 
-**At the time of this checklist update, PR #192's own Frontend validation and Chromium smoke are still running.** Do not reuse PR #191's passing CI results as evidence for PR #192. Check the exact latest PR #192 head before changing this status.
-
-No migration, secret, binding, Worker, Supabase setting, user account, or Pages deployment was changed by preparing the refreshed branch. Its open review, successful CI and mergeability would still not amount to production release authorization.
+No migration, secret, binding, Worker, Supabase setting, user account, or Pages deployment was changed by preparing the refreshed branch. Its open review, successful Frontend CI and current mergeability do not amount to production release authorization.
 
 ## 36. Draft PR and CI status snapshot — 2026-12-22
 
@@ -1063,17 +1062,20 @@ No migration, secret, binding, Worker, Supabase setting, user account, or Pages 
 
 | PR | Scope | Base | Current state | Mergeability | Latest reported CI for current head |
 |---|---|---|---|---|---|
-| [#1](https://github.com/aniable77/ai-squad/pull/1) | Stripe billing scaffold | main | Open / draft | Mergeable | Billing tests #32 and Frontend validation #1230 — passed. |
-| [#185](https://github.com/aniable77/ai-squad/pull/185) | Guarded account deletion | polish/first-public-beta-ui | Open / draft | **Not mergeable** | No workflow run returned for current head `3548ffa565bd9e050a715bb7c527b872cc806bd5`. The shared logger validator exists in source/workflow but is not independently CI-verified on this head. |
-| [#186](https://github.com/aniable77/ai-squad/pull/186) | Consent-first beta UI | main | Open / draft | Mergeable | Frontend #1229, browser smoke #786 and staging artifact #161 — passed. |
-| [#187](https://github.com/aniable77/ai-squad/pull/187) | Gate 3 review documents | main | Open / draft | Mergeable | Frontend validation #1305 (run `50956321223`) — passed on current head `251cf89a1e8cb508df0bdfe8a8db60a80e78ddfe`. |
-| [#188](https://github.com/aniable77/ai-squad/pull/188) | Production-router log redaction | main | Open / draft | Mergeable | Frontend validation #1254 — passed. |
-| [#189](https://github.com/aniable77/ai-squad/pull/189) | Remaining Worker redacted snapshots | main | Open / draft | Mergeable | Worker snapshot validation #1 and Frontend validation #1273 — passed. |
+| [#1](https://github.com/aniable77/ai-squad/pull/1) | Stripe billing scaffold | main | Open / draft | Mergeable | Billing tests #32 and Frontend validation #1230 — passed on the previously checked head. |
+| [#185](https://github.com/aniable77/ai-squad/pull/185) | Original guarded account-deletion proposal | polish/first-public-beta-ui | Open / draft | **Not mergeable** | No workflow run returned for its current head `3548ffa565bd9e050a715bb7c527b872cc806bd5`. Its newest-AMR-only tests/validator are not CI-verified on that head. Keep as historical reference; do not merge or retarget. |
+| [#186](https://github.com/aniable77/ai-squad/pull/186) | Consent-first beta UI | main | Open / draft | Mergeable | Recorded Frontend #1229, browser smoke #786 and staging artifact #161 passed on its earlier head. Still unmerged/undeployed. |
+| [#187](https://github.com/aniable77/ai-squad/pull/187) | Gate 3 review documents | main | Open / draft | Mergeable | Earlier Frontend run #1308 passed on an earlier docs head. This checklist/brief update is newer; a validation run for the current docs head has not yet been returned. |
+| [#188](https://github.com/aniable77/ai-squad/pull/188) | Production-router log redaction | main | Open / draft | Mergeable | Frontend validation #1254 passed on its checked head. |
+| [#189](https://github.com/aniable77/ai-squad/pull/189) | Remaining Worker redacted snapshots | main | Open / draft | Mergeable | Worker snapshot validation #1 and Frontend validation #1273 passed on its checked head. |
+| [#190](https://github.com/aniable77/ai-squad/pull/190) | Earlier account-deletion integration attempt | polish/first-public-beta-ui | Closed / draft | N/A | Closed unmerged as superseded. |
+| [#191](https://github.com/aniable77/ai-squad/pull/191) | Earlier refreshed account-deletion integration | polish/first-public-beta-ui | Open / draft | Mergeable at last read | Frontend #1342 and Chromium #810 passed, but the beta base advanced after its head; PR #192 is the current refresh. |
+| [#192](https://github.com/aniable77/ai-squad/pull/192) | Final refreshed account-deletion integration | polish/first-public-beta-ui | Open / draft | Mergeable | Current head `47845de2fa6829cf8414dd7bffd3560a85349017`: Frontend #1358 passed; Chromium #816 still running. |
 
 ### Integration and deployment boundary
 
-- All six PRs remain open and draft. Passing CI on a draft PR does not mean it is merged, deployed, or approved for production.
-- PR #185 remains blocked by branch divergence. Current compare results: beta target is 429 commits ahead of main; deletion feature branch is 229 ahead / 367 behind its beta target and 293 ahead / 2 behind main. See `PR185_SOURCE_BRANCH_INTEGRATION_REVIEW.md`.
-- PR #185 and PR #188 both edit `worker.js` from different bases. Preserve the deletion route and the 46-call static-only logging guard when integrating.
-- No PR was merged or retargeted during this status refresh. No production database, Worker, PostHog setting, Stripe setting or Pages deployment was changed.
-- Release authorization and the separate production database privilege remediation gate remain open.
+- PR #192 is the current preferred account-deletion integration. It compares 15 commits ahead and 0 behind the current beta base. Check the pending Chromium run before marking it fully validated.
+- PR #185 remains blocked by branch divergence and is not the integration path. PR #190 is closed without merge; PR #191 is an earlier passing but superseded integration attempt.
+- All active work remains draft and unmerged. A green CI run does not deploy the feature, apply migrations, configure secrets, or authorize production use.
+- The production operation-ledger migration remains unapplied; the staging-only D1 schema must not be applied to production. The newest AMR/logging changes are in source only; the deployed staging deletion Worker has not been updated.
+- No production database, Worker, Supabase, PostHog, Stripe or Pages deployment settings were changed during this status refresh. The separate production database privilege remediation and release authorization gates remain open.
