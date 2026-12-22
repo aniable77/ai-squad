@@ -60,7 +60,7 @@ returns text
 language plpgsql
 security definer
 set search_path = pg_catalog, public
-as $
+as $$
 declare
   inserted_count integer;
   latest_event_created bigint;
@@ -175,7 +175,7 @@ begin
 
   return 'applied';
 end;
-$;
+$$;
 
 revoke all on function public.apply_stripe_subscription_event(
   text, text, bigint, uuid, text, text, text, text, timestamptz, boolean
