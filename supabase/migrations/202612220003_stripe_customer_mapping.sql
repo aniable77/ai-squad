@@ -102,24 +102,6 @@ begin
 
   perform pg_advisory_xact_lock(hashtext(p_subscription_id));
 
-  select stripe_customer_id
-    into mapped_customer_id
-    from public.stripe_customer_accounts
-    where user_id = p_user_id;
-  if not found or mapped_customer_id is distinct from p_customer_id then
-    raise exception 'Stripe Customer ownership mapping does not match this event';
-  end if;
-
-  select user_id, stripe_customer_id
-    into existing_user_id, existing_customer_id
-    from public.subscriptions
-    where stripe_subscription_id = p_subscription_id
-    for update;
-  if found and (existing_user_id is distinct from p_user_id or
-                existing_customer_id is distinct from p_customer_id) then
-    raise exception 'Subscription ownership cannot be reassigned';
-  end if;
-
   insert into public.stripe_webhook_events (
     stripe_event_id,
     event_type,
@@ -139,6 +121,24 @@ begin
   get diagnostics inserted_count = row_count;
   if inserted_count = 0 then
     return 'duplicate';
+  end if;
+
+  select stripe_customer_id
+    into mapped_customer_id
+    from public.stripe_customer_accounts
+    where user_id = p_user_id;
+  if not found or mapped_customer_id is distinct from p_customer_id then
+    raise exception 'Stripe Customer ownership mapping does not match this event';
+  end if;
+
+  select user_id, stripe_customer_id
+    into existing_user_id, existing_customer_id
+    from public.subscriptions
+    where stripe_subscription_id = p_subscription_id
+    for update;
+  if found and (existing_user_id is distinct from p_user_id or
+                existing_customer_id is distinct from p_customer_id) then
+    raise exception 'Subscription ownership cannot be reassigned';
   end if;
 
   select stripe_event_created
