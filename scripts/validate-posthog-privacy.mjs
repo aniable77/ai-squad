@@ -35,15 +35,15 @@ const lazyInitEnd = html.indexOf('\n  };', lazyInitStart);
 const lazyInit = lazyInitStart >= 0 && lazyInitEnd > lazyInitStart
   ? html.slice(lazyInitStart, lazyInitEnd)
   : "";
-const consentLoadedGuard = lazyInit.indexOf('window.combinzeGetAnalyticsConsent() !== "granted"');
+const consentLoadGuard = lazyInit.indexOf('window.combinzeGetAnalyticsConsent() !== "granted"');
+const scriptCreateOffset = lazyInit.indexOf('t.createElement("script")');
 const posthogInitOffset = lazyInit.indexOf("posthog.init(token");
 if (lazyInitStart < 0 || lazyInitEnd < 0 ||
     initIndex < lazyInitStart || initIndex > lazyInitEnd ||
-    consentLoadedGuard < 0 || posthogInitOffset < 0 ||
-    consentLoadedGuard < posthogInitOffset ||
-    !lazyInit.includes('t.createElement("script")') ||
+    consentLoadGuard < 0 || scriptCreateOffset < 0 || posthogInitOffset < 0 ||
+    consentLoadGuard > scriptCreateOffset ||
     !lazyInit.includes("window.__COMBINZE_POSTHOG_INITIALIZING")) {
-  fail("the SDK must initialize at startup first, with the consent check applied only after loading and before opt-in");
+  fail("the third-party SDK asset must not be requested until an explicit or previously saved analytics grant exists");
 }
 const consentInitStart = html.indexOf("async function setAnalyticsConsent");
 const consentInitEnd = html.indexOf("function showAnalyticsConsentIfNeeded", consentInitStart);
@@ -52,8 +52,8 @@ const consentInit = consentInitStart >= 0 && consentInitEnd > consentInitStart
   : "";
 if (!consentInit.includes('if (choice === "granted")') ||
     !consentInit.includes("window.combinzeInitPostHog?.()") ||
-    !html.includes('if (window.COMBINZE_ANALYTICS_AVAILABLE) {\n  window.combinzeInitPostHog?.();')) {
-  fail("the SDK must initialize whenever configured; event capture remains opted out until an explicit or stored grant");
+    !html.includes('if (window.COMBINZE_ANALYTICS_AVAILABLE && getAnalyticsConsent() === "granted") {\n  window.combinzeInitPostHog?.();')) {
+  fail("the SDK asset must load only after a current explicit or previously saved analytics grant");
 }
 if (html.includes("https://us.i.posthog.com") || html.includes("https://eu.i.posthog.com")) {
   fail("regional PostHog hosts must not be hard-coded in the public HTML source");
