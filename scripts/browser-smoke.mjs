@@ -379,7 +379,8 @@ try {
     assert.equal(enabledAnalyticsConfig.advanced_disable_flags, true, "Feature-flag requests must stay disabled.");
     assert.equal(enabledAnalyticsConfig.capture_pageview, false, "Automatic pageviews must remain disabled.");
     assert.equal(enabledAnalyticsConfig.capture_performance, false, "Automatic network timing and Web Vitals must remain disabled.");
-    assert.equal(window.__posthogMockState.initCalls, 1, "Granting consent must not initialize a second SDK instance.");
+    const postGrantInitCalls = await page.evaluate(() => window.__posthogMockState.initCalls);
+    assert.equal(postGrantInitCalls, 1, "Granting consent must not initialize a second SDK instance.");
     const sanitizedUrlProperties = await page.evaluate(() => {
       const beforeSend = window.__posthogMockState.config.before_send;
       const event = {
