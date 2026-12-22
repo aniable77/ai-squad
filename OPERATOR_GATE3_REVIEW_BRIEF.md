@@ -17,7 +17,7 @@ This brief is internal only. It is not a Privacy Policy, Terms of Service, legal
 | D5 | Legacy Maker / specialists | Choose whether the publicly addressable legacy Maker entry point and specialist Workers should be secured with real caller authentication, disabled, or retired. Origin checks alone are not authentication. |
 | D6 | Exception-log redaction | Review PR #188 (main-based router), PR #189 (eight review-only Worker snapshots), and PR #185's beta-branch router file, which now redacts 42 caught-exception arguments across the deletion route and existing router. Reconcile overlapping `worker.js` edits and confirm the new PR #185 validator's CI result. |
 | D7 | PostHog warnings and domain | Confirm the exact owned domain before configuring PostHog Authorized URLs; separately triage the reverse-proxy warning. Authorized URLs are not analytics consent. |
-| D8 | Independent backups | Select an off-platform backup and restore-test plan. The inspected Supabase Free projects do not receive automatic daily database backups; D1 Time Travel is not an independent backup. |
+| D8 | Independent backups | Review BACKUP_AND_RESTORE_REVIEW_DESIGN.md. The connected Supabase org is Free; no off-site export was verified, Cloudflare R2 is not enabled, no Workflow is configured, and D1 export can temporarily interrupt queries. Approve a destination, encryption/access, retention, cadence, RPO/RTO and isolated restore drill. |
 | D9 | Public policy approval | Review completed Privacy Policy and Terms against actual service behavior and applicable jurisdictions with a qualified legal reviewer; approve publication only after that review. |
 
 ## Separate critical security gate — production database permissions
@@ -90,3 +90,10 @@ The update is source-only and has not changed any deployed Worker. A new Actions
 ## Latest retention verification
 
 The latest PostHog event-retention readback confirms a 12-month configured default and a 12-month plan maximum, with no project- or organization-level override. The API also returns a null `next_deletion_on`, so the exact next event-deletion date is not established; do not promise a precise expiry. The Privacy Notice draft now discloses this known analytics setting separately from the still-unknown retention of app data, backups, D1, logs and AI provider processing. See Section 31 of the detailed checklist.
+
+
+## Latest technical evidence — D8 backups
+
+The latest read-only inventory confirms the Supabase Combinze organization is on the Free plan, with healthy production/staging projects; the provider documentation says Free does not receive automatic daily database backups and recommends manual CLI exports with off-site storage. The Cloudflare account contains three production-storage D1 databases, but R2 is not enabled and no Cloudflare Workflow is configured. The Cloudflare Workers plan is unverified, so the D1 Time Travel window (7 days Free / 30 days Paid) is not yet confirmed for Combinze.
+
+Current D1 export APIs can temporarily take the selected database out of query service while the export runs, so a backup window and one-at-a-time process must be planned. No export, off-site upload, schedule or restore was performed. Full details and a restore acceptance checklist are in `BACKUP_AND_RESTORE_REVIEW_DESIGN.md`. D8 remains pending until an independent copy and isolated restore drill are evidenced.
