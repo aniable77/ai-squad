@@ -503,3 +503,21 @@ No old-timestamp bookmark probe was made, and no destructive restore was attempt
 - [ ] Include the applicable backup/recovery window in the internal data inventory only after these checks; distinguish recoverability from ordinary application-data retention and deletion.
 
 **Scope:** Read-only database metadata/current bookmark checks and current Cloudflare documentation. No database rows, secrets, backup exports, restores, account subscriptions, or Worker settings were changed.
+
+
+## 17. Cloudflare R2 and Workflows backup-destination inventory
+
+**Checked:** 2026-12-21 local date. Read-only Cloudflare account resource inventory.
+
+- The Cloudflare R2 bucket-list API returned HTTP 403 with the explicit provider message that R2 must be enabled through the Cloudflare Dashboard. This indicates R2 is not enabled for the inspected account; it is not evidence of an empty enabled bucket namespace.
+- The Cloudflare Workflows list API returned zero configured Workflows.
+- No Cloudflare-native R2 bucket or scheduled Workflow export destination was identified for the D1 databases in this account.
+- This does not rule out a manual export stored outside Cloudflare or a backup maintained by another provider. Neither was inspected or verified.
+
+### Operator follow-up
+
+- [ ] Confirm whether manual D1 exports are stored outside Cloudflare and who is responsible for maintaining them.
+- [ ] Do not describe D1 Time Travel as an independent off-platform backup; it is Cloudflare-managed recovery within the applicable plan window.
+- [ ] If longer retention or off-platform copies are required, the adult operator should decide on a backup design and retention policy before any resource is enabled or configured.
+
+**Scope:** Read-only account resource inventory. R2 was not enabled, no Workflow was created or modified, no data was exported, and no databases or production settings were changed.
