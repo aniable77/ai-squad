@@ -62,3 +62,41 @@ The route now fails closed when required configuration is absent or the configur
 - Consider Stripe Tax for US/EU sales. Tax collection does not work merely by setting an automatic-tax flag; the account also needs applicable active registrations.
 
 **No live Stripe account, product, price, customer, subscription, payment, production Worker, production Supabase database, or production secret was modified during this review.**
+
+
+## Billing gate audit — 2026-12-22
+
+This is a read-only implementation review of draft PR [#1](https://github.com/aniable77/ai-squad/pull/1), branch `feature/monthly-billing`. It does not authorize or enable payment collection.
+
+### Verified state
+
+- PR #1 remains open, draft, and unmerged.
+- The production Worker source on `main` does not import `cloudflare/stripe-billing.js`, call `handleBillingRequest`, or route `/billing/checkout` or `/billing/webhook`.
+- The production frontend has no live billing/checkout handler connected to this module.
+- The billing migration is only a file on the draft feature branch. It has not been applied to production.
+- `STRIPE_BILLING_ENABLED` defaults to the fail-closed state: both billing endpoints return 404 unless the Worker variable is exactly `true`.
+- The dedicated Stripe billing GitHub Actions run [50922517035](https://github.com/aniable77/ai-squad/actions/runs/50922517035) passed. It syntax-checks the Worker module and runs mocked tests; the mocks do not contact Stripe or Supabase or create a real checkout session, customer, subscription, or payment.
+
+### Additional implementation findings
+
+1. **Checkout request idempotency is not implemented.** The Checkout Session POST does not send Stripe's `Idempotency-Key` header. The random `integration_identifier` body parameter is not a substitute for an API v1 idempotency key. A network retry or repeated submit can therefore create multiple Checkout Sessions. Before any checkout UI is built, define a stable per-attempt key in the client contract, bind it to the authenticated user on the server, and use it on every retry of that same attempt.
+2. **Webhook event deduplication and ordering are incomplete.** The handler verifies the Stripe signature and upserts by `stripe_subscription_id`, but it does not persist or check Stripe `event.id`. It also does not guard against a late/older event overwriting a newer subscription state. Add a durable processed-event ledger and an ordering/reconciliation strategy before relying on webhook state for entitlements.
+3. **The subscription lifecycle is incomplete.** The handler processes only `customer.subscription.created`, `customer.subscription.updated`, and `customer.subscription.deleted`. It does not process invoice payment success/failure or paused/resumed states, and the dispute/refund/fraud response paths already listed above remain unimplemented. Choose the exact events based on the business model, then test every state transition and the corresponding entitlement change.
+4. **Customer ownership is still based only on subscription metadata.** There is no separately persisted, unique mapping between the authenticated Combinze user and Stripe Customer ID. Do not treat webhook metadata alone as the complete ownership authority.
+5. **No paid entitlement is enforced.** Even a valid subscription row would not currently grant/revoke product access, because server-side entitlement checks are not mounted into the production request path.
+
+### Required safe next sequence
+
+- Keep the branch in draft and keep `STRIPE_BILLING_ENABLED` unset/false.
+- Have the responsible adult/operator select and approve the business model (one-time contribution vs monthly subscription), the offer, price, currency, refund/cancellation/support terms, and applicable tax obligations. No recurring price or checkout activation should be inferred from this monthly-only prototype.
+- After that decision, use a dedicated Stripe sandbox and isolated staging Supabase/Worker only. Implement idempotency, a durable customer mapping, event deduplication/order protection, lifecycle handling, and server-side entitlement enforcement before writing any payment-integration code that can be mounted.
+- Run the Stripe sandbox integration tests only after the adult/operator has configured the sandbox. Production migration, Worker secrets, webhook registration, and live payment activation remain separate operator-approved release actions.
+
+### Current Stripe documentation consulted
+
+- [API v1 idempotent requests](https://docs.stripe.com/api/idempotent_requests) and [advanced error handling](https://docs.stripe.com/error-low-level#idempotency): API v1 POST retries use the `Idempotency-Key` header; clients should persist and reuse a key for each operation.
+- [Using webhooks with subscriptions](https://docs.stripe.com/billing/subscriptions/webhooks): subscription integrations need to react to asynchronous subscription status and payment-failure changes.
+- [Webhook endpoint best practices](https://docs.stripe.com/events/manage-webhook-endpoints): record processed event IDs and skip duplicates; subscribe only to the events the integration actually handles.
+- [Existing customers and Checkout](https://docs.stripe.com/payments/existing-customers?platform=web&ui=stripe-hosted): Checkout can reuse an existing Stripe Customer when a verified mapping is available.
+
+**No Stripe account, Product, Price, Customer, Subscription, payment, webhook endpoint, production Worker setting, production Supabase migration, or secret was created or changed during this audit.**
