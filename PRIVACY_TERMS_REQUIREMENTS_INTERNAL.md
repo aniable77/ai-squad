@@ -911,3 +911,32 @@ The branch adds the static validator `scripts/validate-worker-error-logging.mjs`
 - No deployed Worker was changed by these edits. No production account, D1 row, secret, binding, route or environment setting was modified.
 
 **D6 remains pending.** Review PRs #188/#189 and the PR #185 overlapping source change together, confirm the new validator's CI result, and authorize any deployment separately.
+
+## 31. Retention API recheck for publication wording
+
+**Checked:** 2026-12-22 local date using the PostHog project's read-only retention APIs for project 772685. Both the project and organization retention readbacks returned:
+
+- `project_retention_months: null`
+- `organization_retention_months: null`
+- `default_retention_months: 12`
+- `default_is_grandfathered: false`
+- `plan_retention_months: 12`
+- `default_period_deletes: true`
+- `next_monthly_cleanup_on: 2027-01-03`
+- `first_pass_on: 2027-04-03`
+- `retention_months: null`
+- `retained_from: null`
+- `next_deletion_on: null`
+- `next_deletion_before: null`
+
+### Publication interpretation
+
+- The confirmed configuration is a 12-month default event-retention period and a 12-month plan maximum, with no project or organization override.
+- The API reports that the default period deletes events. But `retention_months`, `retained_from` and `next_deletion_on` are null. Do not claim all events older than 12 months have already been removed or promise a specific deletion date for this project from this readback alone.
+- `next_monthly_cleanup_on` and `first_pass_on` are provider-supplied schedule metadata. They are not the same field as `next_deletion_on`; do not present 2027-01-03 as a guaranteed deletion date.
+- The operator should preserve a dated provider readback and confirm the schedule with PostHog before final legal approval.
+- The Privacy Notice working draft now distinguishes this known analytics setting from retention periods that remain unknown for app data, backups, D1 records, logs, rate-limit systems and AI provider processing.
+
+Reference: [PostHog event retention](https://posthog.com/docs/data/events-retention).
+
+**No PostHog project settings, retention configuration, collected events or user records were changed by this check.** D2 remains pending for the full provider inventory; this recheck only narrows the PostHog event-retention unknown.
