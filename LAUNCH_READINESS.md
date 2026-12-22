@@ -1863,3 +1863,49 @@ A review of the PR #186 draft branch found two distinct browser backup/export co
 The combined action is now labeled “Export loaded chats & projects”, its JSON includes `exportScope: "loaded-browser-workspace"`, and its note explicitly says that it is not a comprehensive export of account/authentication data, saved memories, feedback, provider logs, or backups. Browser tests assert the limited scope and attachment-data exclusion.
 
 **Gate 3 implication:** do not describe the current controls as a complete access/export process. A responsible operator must define how verified user requests are fulfilled across the actual providers and separately held records. These updates are on the draft PR only; production has not changed.
+
+## PostHog Gate 1 exact configuration and production/beta comparison — 2026-12-22
+
+This is the newest read-only project and source checkpoint. It supersedes older PostHog setting values above where they conflict. No PostHog settings, cohort membership, GitHub secrets/variables, production Pages/Worker deployment, or user data were changed.
+
+### Live project readback — Combinze project 772685
+
+- Ingestion host: `https://us.i.posthog.com`.
+- Authorized app URL list: empty.
+- Raw client IP anonymization/discard: enabled.
+- Project console-log capture: disabled.
+- Project performance capture: disabled.
+- Project autocapture: opted out.
+- Session Replay: disabled. A `30d` recording-retention field is configured but does not imply recordings are being collected.
+- Project test-account filter points to cohort 766034 with operator `not_in`.
+- Revenue Analytics and Marketing Analytics have separate `filter_test_accounts=false` settings.
+- `is_ai_data_processing_approved=true` is one PostHog configuration flag only; it is not legal/privacy sign-off.
+- The project API does not expose the GeoIP transformation state. Raw IP discard must not be described as proof that no approximate location enrichment occurs.
+
+### Internal/test cohort
+
+A read-only cohort lookup confirms cohort 766034 is **Internal / Test users**, a dynamic person-property cohort matching `$internal_or_test_user=true`. Its last calculation was 2026-12-22 03:45:04 UTC and its matching count was **zero**. The project-level `not_in` filter therefore currently excludes no people. The separate Revenue Analytics and Marketing Analytics exclusion switches are also off. Do not add guessed people or broad email/domain filters. The operator must decide how real internal/test identities are reliably marked and verify exclusion in each relevant analytics product.
+
+### Event retention
+
+There is no project-level or organization-level override. The inherited default event retention is **12 months**, the plan maximum is 12 months, and `default_period_deletes=true`. The API returned `retention_months=null` and `retained_from=null`; do not claim event history has already been physically purged or that query history is already limited to a precise cutoff. The next cleanup date returned is **2027-01-03**. This is event retention only; people/profiles, recordings, logs, exports, and backups have separate retention and deletion behavior.
+
+### Production main versus draft PR #186
+
+The production `main` HTML currently initializes PostHog immediately when a valid build-time project token is present. Its client config explicitly enables automatic pageviews, page-leave events, and Web Vitals/performance capture; it has no consent banner/state gate and no default opt-out. The project-level performance-off setting does not override this explicit legacy client option. Secret/variable values are not exposed by the GitHub read interface, so current build-time injection was not independently verified here.
+
+The beta draft branch `polish/first-public-beta-ui` now checks the visitor's stored/current consent before it creates the PostHog script element. Pending, denied, or unreadable consent must cause no SDK asset request, event, or feature-flag request. A saved or explicit grant permits the SDK asset load; the draft emits its reviewed manual pageview and page-exit activity only after the grant. DOM autocapture, performance capture, console capture, Session Replay, and feature-flag requests remain disabled. The consent notice includes page visits, page-exit activity, reviewed feature-use metadata, IP handling, and possible approximate-location enrichment.
+
+The mocked Chromium tests block actual PostHog traffic and validate client behavior, not vendor delivery, vendor-side retention, or legal sufficiency. PR #186 remains open and draft. On current head `a23c454e5878e51c965eddbe5928224865184f83`, Frontend validation [run 50969418038](https://github.com/aniable77/ai-squad/actions/runs/50969418038), Staging Pages artifact build [run 50969418034](https://github.com/aniable77/ai-squad/actions/runs/50969418034), and Browser smoke [run 50969418057](https://github.com/aniable77/ai-squad/actions/runs/50969418057) all passed. These are draft-branch checks only; production has not received the consent-first client.
+
+### Gate 1 decision
+
+**PostHog Gate 1 is not closed for production release.** The project-level collection defaults are now data-minimized and the beta consent-first client is code/CI-verified, but:
+1. the production app still contains the older no-consent-gate client;
+2. the authorized app URL list is empty;
+3. the Internal / Test users cohort has zero members and product-specific filters remain off;
+4. GeoIP transformation state is unknown;
+5. production build token/host configuration was not re-verified from secret values; and
+6. adult-operator and qualified privacy review of the audience/age approach, consent basis, provider terms, and complete retention/deletion wording remains outstanding.
+
+No PostHog settings, app URL allowlist, cohort membership, secrets, or production deployment were changed during this checkpoint. Release remains **NO-GO**.
