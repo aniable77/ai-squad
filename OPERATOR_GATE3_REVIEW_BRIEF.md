@@ -44,8 +44,9 @@ Do not mark a topic approved merely because it was discussed. Preserve unresolve
 
 ## Latest technical evidence — account-wide Worker error logging
 
-A read-only scan of all **11 deployed Workers** found **117 `console.error` calls**, including **90 calls that pass caught exception objects** across nine Workers. The three router Workers each have one additional dynamic `ph.status` metadata argument. Two Workers had no console calls.
+A read-only scan of all **11 deployed Workers** found **117 `console.error` calls**, including **111 calls that pass caught exception objects** across nine Workers. Three separate router Workers each retain one `ph.status` HTTP-status metadata argument; three account-deletion staging calls use static messages only. Two Workers had no console calls.
 
-Important deployment caveat: the deployed production router and both staging router/chat Workers are not exact source matches for the repository's PR #188 `worker.js`, even after line-ending normalization. PR #188 therefore must not be uploaded unchanged. Its latest checked CI run passed, but source reconciliation is required before any deployment.
+- The production Agent Router matches repository `main/worker.js` exactly. Draft [PR #188](https://github.com/aniable77/ai-squad/pull/188) prepares the production-router redaction for 31 caught-exception arguments and keeps the allowlisted status field. Its CI run passed, but it is not deployed.
+- Draft [PR #189](https://github.com/aniable77/ai-squad/pull/189) adds eight review-only redacted snapshots for the other affected Workers. It removes 80 caught-exception arguments and includes syntax/log validation. The snapshots are not deployment artifacts.
 
-The detailed Worker-by-Worker results, source mismatch evidence and next steps are in Section 28 of the technical checklist. This scan was read-only; no Worker was modified. D6 remains pending. PR #188 is a repository-side improvement, not a completed account-wide logging fix.
+The detailed Worker-by-Worker results and limitations are in Section 28 of the technical checklist. The staging Worker versions differ from production and must be reviewed separately. D6 remains pending; no deployed Worker has been changed by this audit.
