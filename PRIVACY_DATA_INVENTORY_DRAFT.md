@@ -259,3 +259,35 @@ The browser test failure on the preceding revision was a test-harness error (a b
 The production PostHog project 772685 settings were independently read back after the update and remain: IP anonymization enabled; project console capture disabled; project performance capture disabled; project autocapture opted out; session recording disabled. Historical data is not retroactively removed. The production GitHub Pages `main` bundle is still the legacy initializer and has not received the consent-first client code. The final client behavior will be released only through the later authorized beta release step; do not describe production analytics as already consent-gated. The app URL allowlist remains empty pending operator verification of the exact canonical hostname.
 
 **Gate 1 engineering work is complete for the current PR and live project defaults.** Production deployment, allowlist approval, any additional age/legal/privacy signoff, and release authorization remain separate gates.
+
+## PostHog gate verification — 2026-12-22
+
+### Live project configuration re-read
+
+The Combinze PostHog project (ID 772685) was read back after the privacy-settings update. The returned values are:
+
+- `anonymize_ips=true`
+- `capture_console_log_opt_in=false`
+- `capture_performance_opt_in=false`
+- `autocapture_opt_out=true`
+- `session_recording_opt_in=false`
+- `app_urls=[]` (the authorized application origin is still not configured)
+
+These are live project-level settings. IP anonymization applies to new ingestion; it does not remove historical event data. The empty application URL allowlist and the project member access/retention controls still require operator review.
+
+### Draft consent-first code and CI
+
+Current draft PR #186 head `a8ba10f0d3b0b33711ad0699c9430c3eb7ca69e3` includes the revised PostHog initialization pattern: initialize the SDK opted out by default, disable feature-flag requests and unused capture paths, keep manual pageview/custom events behind explicit consent, and reset identity when consent is withdrawn or a user signs out.
+
+The corrected Playwright test no longer references browser `window` from the Node process; it reads the mock SDK state through the browser page context. The current head passed:
+- Frontend validation: [run 50931406628](https://github.com/aniable77/ai-squad/actions/runs/50931406628)
+- Staging Pages artifact build/validation: [run 50931406704](https://github.com/aniable77/ai-squad/actions/runs/50931406704)
+- Chromium browser smoke: [run 50931406636](https://github.com/aniable77/ai-squad/actions/runs/50931406636)
+
+The browser test uses a mocked PostHog SDK and blocks external analytics traffic. It verifies the consent state machine and capture configuration; it does not send a live event to PostHog or prove production delivery.
+
+### Production deployment boundary remains open
+
+The production `main` HTML still uses the older SDK config with `capture_pageview: true` and `capture_performance: { web_vitals: true }`, and it does not set `opt_out_capturing_by_default`. A client-side `capture_performance` object overrides the remote project setting, so the project-level performance-off setting alone does not prove that the currently deployed production bundle has stopped Web Vitals capture.
+
+PR #186 remains draft, unmerged, and undeployed. No production Pages deployment was triggered. The consent-first privacy implementation is code- and CI-verified on the draft branch, but the production consent gate remains open until the responsible operator authorizes the PR review/merge and a controlled post-deployment verification. This is a release-authorization step, not a reason to claim the new code is already live.
