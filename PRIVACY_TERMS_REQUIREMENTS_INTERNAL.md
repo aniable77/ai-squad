@@ -606,3 +606,30 @@ Read-only Postgres catalog queries on both production and staging confirmed ON D
 - Before any production account-deletion release, the responsible adult/operator must approve the end-to-end scope, verification, failure/reconciliation procedure, residual operation-record retention, backup/log handling, support process and user-facing policy wording.
 
 **Scope:** Read-only source/configuration and database-catalog inspection. No account-deletion endpoint was called; no staging or production Auth user, D1 row, conversation, project, memory, log or setting was deleted or changed.
+
+
+## 23. Live Supabase row-level security policies for user-owned content
+
+**Checked:** 2026-12-21 local date. Read-only queries against Postgres catalog metadata were run in both the production and staging Supabase projects. No table rows or user content were selected.
+
+The live production and staging databases both report the following authenticated-user row-level security policies:
+
+- **public.conversations:** authenticated users can insert, select, update and delete rows only where user_id equals auth.uid(); insert/update checks require the same ownership condition.
+- **public.projects:** authenticated users can insert, select, update and delete rows only where user_id equals auth.uid(); insert/update checks require the same ownership condition.
+- **public.squad_memories:** authenticated users can insert, select, update and delete rows only where user_id equals auth.uid(); insert/update checks require the same ownership condition.
+- **public.admin_members:** the inspected policy allows an authenticated user to select only their own membership row (user_id equals auth.uid()). No user-facing write policy was returned by this catalog query.
+
+### Privacy interpretation
+
+- The live policy metadata supports describing these three content tables as row-scoped to the authenticated owner at the Postgres RLS layer.
+- This is a database authorization control, not proof that all copies, exports, backups, analytics, logs or provider-held content are deleted when a user deletes a row.
+- The inspection did not audit every table, every database role, service-role bypass paths, views, functions or API endpoint. Do not generalize these specific policies into a blanket claim that all Combinze data is accessible only to its owner.
+- The staging-only account-deletion Worker can call Supabase Auth Admin after its staging checks; the Auth-user foreign-key cascades for conversations, projects and squad_memories were separately verified in Section 22. There is no equivalent production account-deletion route identified in the public production frontend.
+
+### Operator follow-up
+
+- [ ] Include this limited RLS statement in the internal security/privacy inventory; do not convert it into an absolute security guarantee.
+- [ ] Keep service-role and administrative access review separate from authenticated-client RLS behavior.
+- [ ] Confirm how any copies in backups, logs, exports and third-party services are handled when an individual row is deleted.
+
+**Scope:** Postgres catalog metadata only. No user rows, conversations, projects, memories, identities, feedback messages or other user content were read or changed.
