@@ -29,23 +29,17 @@ function accountDeletionAuthTime(token,verifiedUserId){
     // Supabase sessions are uniquely identified by session_id. Bind the
     // freshness claim to the exact user already verified by /auth/v1/user.
     if(!claims||claims.sub!==verifiedUserId||typeof claims.session_id!=="string"||!claims.session_id)return null;
-    const timestamps=[];
-    const authTime=claims.auth_time;
-    if(typeof authTime==="number"&&Number.isSafeInteger(authTime)&&authTime>0)timestamps.push(authTime);
-    // Standard Supabase access tokens may omit auth_time. The signed AMR
-    // timestamps are attached to this session, unlike users.last_sign_in_at,
-    // which is account-wide and could be refreshed by a different device.
-    if(Array.isArray(claims.amr)){
-      for(const entry of claims.amr){
-        if(!entry||typeof entry.method!=="string")continue;
-        // Only documented interactive authentication methods count as fresh.
-        // Exclude recovery, signup, invitation, and session-maintenance events.
-        if(!RECENT_AUTH_METHODS.has(entry.method))continue;
-        const timestamp=entry.timestamp;
-        if(typeof timestamp==="number"&&Number.isSafeInteger(timestamp)&&timestamp>0)timestamps.push(timestamp);
-      }
-    }
-    return timestamps.length?Math.max(...timestamps):null;
+    // Supabase documents AMR entries in most-recent-first order. Only the
+    // first entry can authorize this destructive action: an older password
+    // event must never override a newer recovery/refresh/signup event.
+    // auth_time is not used as a fallback because it does not identify the
+    // authentication method and must not override an excluded AMR method.
+    if(!Array.isArray(claims.amr)||claims.amr.length===0)return null;
+    const latestAmr=claims.amr[0];
+    if(!latestAmr||typeof latestAmr.method!=="string"||!RECENT_AUTH_METHODS.has(latestAmr.method))return null;
+    const timestamp=latestAmr.timestamp;
+    if(typeof timestamp!=="number"||!Number.isSafeInteger(timestamp)||timestamp<=0)return null;
+    return timestamp;
   }catch{return null;}
 }
 async function accountDeletionUserKey(userId){
