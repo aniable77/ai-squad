@@ -146,3 +146,13 @@ The current guarded implementation is in draft [PR #185](https://github.com/ania
 7. Obtain explicit authorization for the exact production migration, Worker deployment and frontend release.
 
 **Current status:** PR #185 is open and draft, not deployed to production. It is based on the beta branch, while production still has no live deletion route, production deletion migration, production deletion configuration or production service-role secret. PR #145 is a separate older draft runbook. No production account, Auth record, D1 schema/row, secret, binding, Worker deployment or Pages release was changed during this review.
+
+## 8. Worker logging and branch-integration guard
+
+The current PR #185 source branch was re-audited after adding the account-deletion route. Its `worker.js` now contains 46 `console.error` calls, with 42 raw caught-exception arguments removed, one allowlisted `ph.status` metadata argument retained, and three static-message-only calls. The 11 additional exception arguments introduced by the account-deletion route are included in this redaction.
+
+PR #185 now includes the same static Worker error-log validator used by PR #188 and invokes it from the Frontend validation workflow. This is draft-source hardening only; it did not update the deployed production Worker or the staging Worker.
+
+The PR #185 head at the time of the source audit was `d44adafcc9887f87ec04aa010e3353b56ab5692d`. The connected GitHub status query had not yet returned a new Actions run for that head, so the added validator must still be treated as **not independently CI-verified** until its run is confirmed.
+
+**Branch integration:** PR #188 changes the router source based on `main`; PR #185 changes the same router source from its beta branch and adds the deletion route. When the branches are integrated, compare the exact `worker.js` diff and preserve both the deletion implementation and the static-only logging guard. Do not replace the newer deletion-route source with the older PR #188 file or accidentally restore exception-object logs.
