@@ -188,3 +188,18 @@ The responsible operator should choose one of these paths with the qualified pri
 These replacements preserve the function's GeoIP lookup and event-property behavior while removing the IP/location payload from those log messages. They do not change what location properties are attached to events; the operator must separately approve whether those fields are necessary and adequately disclosed.
 
 After an approved change, verify the exact deployed function source, confirm the new log messages contain no IP/location fields without opening user-specific log entries, and verify log retention/access/deletion with PostHog. No pipeline change, project setting change, or log inspection was performed as part of preparing this proposal.
+
+## 4B. GeoIP source-log remediation — current verification (2026-12-22)
+
+The enabled GeoIP transformation was updated directly in the connected PostHog project. Current readback shows version 2, still enabled, with the lookup and location-field enrichment preserved and zero source-level `print` statements. The former prints that exposed the derived location object and the incoming IP on lookup failure have been removed. Synthetic test-invocations succeeded and showed that the enrichment fields can still flow without those diagnostic messages.
+
+**Important boundary:** GeoIP remains enabled and still processes the incoming event IP to derive approximate location. This is not an IP-free or location-free analytics configuration. Raw-IP discard remains enabled for stored events. Platform-generated pipeline execution logs/metrics still exist; their retention, access, export and deletion controls have not been confirmed. No individual live log records were opened.
+
+**Operator decisions / verification still required**
+- Decide whether GeoIP enrichment is necessary for the beta's approved purposes or should be disabled.
+- If retained, approve the categories of approximate location information included in the disclosure.
+- Verify the platform log retention/access/deletion handling separately from the removed source-level print statements.
+- Obtain qualified privacy review of consent/disclosure and any historical records.
+- Record the operator decision and qualified review outcome before publication.
+
+The function update was a real live PostHog configuration change to remove diagnostic logging. It did not publish the Privacy Notice, close Gate 1, change event retention, or authorize deployment/release.
