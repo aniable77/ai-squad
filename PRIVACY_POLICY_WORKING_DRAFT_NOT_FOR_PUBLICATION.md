@@ -88,7 +88,11 @@ The application also stores usage-day, request and accounting metadata. The fina
 
 The service stores some error records containing an endpoint path, HTTP status and timestamp. Cloudflare Worker invocation logs are also enabled for relevant Workers. A read-only source review found that deployed Workers currently pass caught exception objects to some error-log calls; redaction changes are in draft pull requests and review snapshots, not deployed. The exact information present in provider logs and its retention must be verified before publication.
 
-The checked-in frontend explicitly requests pageview/pageleave events and selected product-event metadata through PostHog. The reviewed project settings show DOM autocapture and session recording disabled, but source and project configuration still require a final parity check. Do not describe a production consent gate or a complete analytics opt-out as available until verified in the deployed app.
+The **current production** frontend source explicitly requests pageview/pageleave events and Web Vitals performance capture through PostHog. The latest read-only PostHog project readback (2026-12-22) reports IP anonymization enabled for newly ingested events, DOM autocapture opted out, project console-log capture disabled, project performance capture disabled, and session recording disabled. IP anonymization does not retroactively remove historical events and should not be described as proof that all separate provider/CDN request logs have no IP metadata.
+
+A consent-first implementation is available only in draft PR #186 and is not deployed to production. That draft initializes the PostHog SDK opted out by default, sends reviewed pageview/custom events only after a grant, keeps performance/console/DOM/session-recording capture disabled, disables feature-flag requests, and strips query strings/fragments from selected URL/referrer properties. It also loads the SDK script at startup before the user chooses; no analytics events are intended before consent, but the script download itself is a network request to PostHog's asset host. The privacy reviewer must assess and describe any relevant provider-side asset/CDN request processing separately from event capture.
+
+Do not describe a production consent gate or complete analytics opt-out as available until the draft implementation is authorized, released and verified on the deployed site. The Authorized URLs list remains empty; its domain approval is separate from consent.
 
 ## 4. Why information is used
 
