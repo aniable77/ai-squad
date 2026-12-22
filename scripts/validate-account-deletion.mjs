@@ -5,6 +5,7 @@ const worker = readFileSync("worker.js", "utf8");
 const stagingWorker = readFileSync("staging/account-deletion-worker.js", "utf8");
 const html = readFileSync("index.html", "utf8");
 const operationMigration = readFileSync("migrations/0005_account_deletion_operations.sql", "utf8");
+const stagingD1Schema = readFileSync("staging/account-deletion-d1-schema.sql", "utf8");
 
 const projectSyncStart = html.indexOf("async function syncCloudProjects()");
 const projectSyncEnd = html.indexOf("async function saveProject", projectSyncStart);
@@ -49,6 +50,8 @@ const checks = [
   ["return non-secret operation reference for support", worker.includes("reference:operationId") && html.includes('(result.reference?" Reference: "+result.reference:"")')],
   ["report successful deletion when operation bookkeeping needs reconciliation", worker.includes("reconciliationRequired:true") && html.includes("result.reconciliationRequired") && html.includes("operation record needs reconciliation")],
   ["D1 operation table migration defines unique account lock", /user_key TEXT PRIMARY KEY NOT NULL/.test(operationMigration) && /operation_id TEXT NOT NULL UNIQUE/.test(operationMigration)],
+  ["staging D1 schema includes operation ledger and rate-limit tables", /CREATE TABLE IF NOT EXISTS account_deletion_operations/.test(stagingD1Schema) && /CREATE TABLE IF NOT EXISTS account_deletion_rate_limits/.test(stagingD1Schema)],
+  ["staging D1 schema is explicitly isolated from production", stagingD1Schema.includes("STAGING ONLY") && stagingD1Schema.includes("Never apply this file to the production")],
   ["D1 operation state is constrained", /status IN \('started', 'auth_delete_pending', 'needs_reconciliation', 'complete'\)/.test(operationMigration)],
   ["D1 operation table stores only the hashed user key", /SHA-256 digest of a purpose-prefixed verified Supabase user ID/.test(operationMigration) && !/user_id TEXT/i.test(operationMigration)],
   ["clear account-scoped conversations", html.includes('localStorage.removeItem(STORAGE_KEY+"_"+userId)')],
