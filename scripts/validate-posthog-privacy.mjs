@@ -136,7 +136,7 @@ if (!html.includes("opt_out_capturing_by_default: true") ||
     !html.includes("advanced_disable_flags: true") ||
     !html.includes("window.combinzeCaptureAnalyticsPageviewOnce") ||
     !html.includes("window.__COMBINZE_POSTHOG_PAGEVIEW_SENT") ||
-    !html.includes("Client IP addresses are discarded") ||
+    !html.includes("IP anonymization is enabled in the PostHog project for new ingestion") ||
     !html.includes('const ANALYTICS_CONSENT_KEY = "combinze_analytics_consent_v1";') ||
     !html.includes("localStorage.getItem(ANALYTICS_CONSENT_KEY)") ||
     !html.includes('client.opt_in_capturing({ captureEventName: false })') ||
