@@ -157,3 +157,9 @@ Read-only checks against both Supabase projects confirmed:
 - Staging Combinze: `to_regclass('public.subscriptions')` returned `null`; migration history does not contain `202611280001_subscriptions`.
 
 The billing SQL migration remains only in the draft Git branch. No billing table, production or staging migration, or subscription record was created.
+
+## Current-main refresh — 2026-12-22
+
+This review-only scaffold was copied onto the current `main` baseline in draft PR [#193](https://github.com/aniable77/ai-squad/pull/193). The older PR #1 branch was 221 commits behind current `main`; this refreshed branch contains only the five billing scaffold files and is zero commits behind its base.
+
+The previous mocked test results belong to the older branch head and must not be treated as verification of this refreshed head. Re-run the dedicated billing workflow and frontend validation on PR #193 before relying on this copy. No production Worker, Supabase schema, Stripe configuration, or payment setting was changed by the refresh.
