@@ -90,7 +90,7 @@ After a responsible operator approves and applies the migrations, rerun the same
 - No client role has direct privileges on username_signup_attempts or its sequence.
 - Existing SECURITY DEFINER functions remain unavailable to client roles; any deliberately exposed RPC has explicit review and grants.
 - postgres defaults no longer auto-grant client privileges on future public tables/sequences/functions.
-- The supabase_admin default-ACL issue is either resolved by the platform/operator or remains an explicitly documented release blocker.
+- Confirm the current public-relation ownership inventory still contains no `supabase_admin`-owned application relations. Treat that role's defaults as a future-object ownership/grant guardrail, not a current app-table exposure; do not alter or impersonate the managed role. If a future managed-role-owned public object appears, document its actual privileges and obtain an operator/Supabase-supported resolution.
 - Authorized test-account smoke tests confirm conversation/project/Squad Memory CRUD, admin emergency-state read/update, and the protected signup rate-limit path.
 - Production advisor results are rechecked after the change.
 
