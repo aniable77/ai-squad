@@ -1712,11 +1712,11 @@ function id(){return "c_"+Date.now().toString(36)+"_"+Math.random().toString(36)
 function activateAccountScope(userId){const next=String(userId||"guest");if(next===accountStorageId)return;accountStorageId=next;chats=loadChats();projects=loadProjects();activeId=null;makerMode=false;setSelectedAgents(["thinker"]);renderAll();setCloudSyncLabel(next==="guest"?"Browser only":"Loading private account data…");if(next!=="guest")syncSquadMemory();}
 function loadChats(){try{const x=JSON.parse(localStorage.getItem(chatStorageKey())||"[]");if(Array.isArray(x))return x.filter(c=>c&&typeof c.id==="string"&&Array.isArray(c.messages)).slice(0,100)}catch(e){}return []}
 let cloudSyncTimer=null,cloudSyncBusy=false,cloudSyncAgain=false,cloudSyncLabel="Browser only";
-let projectSyncBusy=false,projectSyncAgain=false,projectSyncLabel="Browser only",projects=loadProjects();
+let projectSyncBusy=false,projectSyncAgain=false,projectDeleteBusy=false,projectSyncLabel="Browser only",projects=loadProjects();
 function loadProjects(){try{const x=JSON.parse(localStorage.getItem(projectsStorageKey())||"[]");return Array.isArray(x)?x.filter(p=>p&&typeof p.name==="string").slice(0,50):[]}catch(e){return []}}
 function persistProjects(){try{localStorage.setItem(projectsStorageKey(),JSON.stringify(projects.slice(0,50)))}catch(e){showStorageNotice()}updateChatActions()}
 async function syncCloudProjects(){
- if(projectSyncBusy){projectSyncAgain=true;return}
+ if(projectDeleteBusy||projectSyncBusy){projectSyncAgain=true;return}
  if(localStorage.getItem("combinze_guest_mode")==="1")return;
  projectSyncBusy=true;projectSyncLabel="Syncing…";
  const syncScope=accountStorageId;
@@ -1735,7 +1735,34 @@ async function syncCloudProjects(){
   for(const p of projects){if(accountStorageId!==syncScope)return;if(!p.id)continue;const body={id:p.id,user_id:user.id,name:p.name,description:p.description||"",created_at:new Date(p.createdAt||Date.now()).toISOString(),updated_at:new Date(p.updatedAt||Date.now()).toISOString()};const up=await fetch(SUPABASE_URL+"/rest/v1/projects?on_conflict=id",{method:"POST",headers:{...cloudHeaders(token),Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(body)});if(accountStorageId!==syncScope)return;if(!up.ok)throw new Error("Project save failed ("+up.status+")")}
   if(accountStorageId===syncScope)projectSyncLabel="Cloud synced";
  }catch(e){if(accountStorageId===syncScope)projectSyncLabel="Sync paused · "+(e.message||"try again")}
- finally{projectSyncBusy=false;if(projectSyncAgain){projectSyncAgain=false;syncCloudProjects()}}
+ finally{projectSyncBusy=false;if(projectSyncAgain&&!projectDeleteBusy){projectSyncAgain=false;syncCloudProjects()}}
+}
+async function deleteProjectFromWorkspace(projectId){
+ const scope=accountStorageId;
+ const storageKey=projectsStorageKey();
+ const isGuest=localStorage.getItem("combinze_guest_mode")==="1";
+ projectDeleteBusy=true;
+ try{
+  while(projectSyncBusy)await new Promise(resolve=>setTimeout(resolve,10));
+  if(accountStorageId!==scope)throw new Error("Your account changed before deletion. The project was kept.");
+  if(!isGuest){
+   const {data,error}=await authClient.auth.getSession();
+   if(error)throw error;
+   const token=data.session?.access_token;
+   if(!token)throw new Error("Your sign-in session is unavailable. Sign in again; the project was kept.");
+   const user=await signedInUser();
+   if(!user||user.id!==scope||accountStorageId!==scope)throw new Error("The account could not be verified. The project was kept.");
+   const response=await fetch(SUPABASE_URL+"/rest/v1/projects?id=eq."+encodeURIComponent(projectId),{method:"DELETE",headers:cloudHeaders(token)});
+   if(!response.ok)throw new Error("Cloud project deletion failed ("+response.status+"). The project was kept; please retry.");
+  }
+  let stored=[];
+  try{const parsed=JSON.parse(localStorage.getItem(storageKey)||"[]");if(Array.isArray(parsed))stored=parsed}catch{}
+  localStorage.setItem(storageKey,JSON.stringify(stored.filter(project=>project&&project.id!==projectId)));
+  if(accountStorageId===scope){projects=projects.filter(project=>project.id!==projectId);updateChatActions();projectSyncLabel=isGuest?"Browser only":"Cloud synced";}
+ }finally{
+  projectDeleteBusy=false;
+  if(projectSyncAgain){projectSyncAgain=false;syncCloudProjects()}
+ }
 }
 async function saveProject(name){
  const now=Date.now();const p={id:id(),name,description:"",createdAt:now,updatedAt:now};projects.unshift(p);projects=projects.slice(0,50);persistProjects();
@@ -2159,7 +2186,7 @@ function openFeature(view){
   const create=document.createElement("button");create.className="feature-primary";create.textContent="＋ Create project";create.addEventListener("click",async()=>{const name=input.value.trim();if(!name)return;if(projects.some(x=>x.name.toLowerCase()===name.toLowerCase())){note("A project with that name already exists.");return;}create.disabled=true;await saveProject(name);openFeature("projects")});featureContent.appendChild(create);
   const status=document.createElement("div");status.className="feature-note";status.textContent=projectSyncLabel;featureContent.appendChild(status);
   row("Cloud Projects","Sync your account's project list",{label:"Sync now",run:async()=>{await syncCloudProjects();openFeature("projects")}});
-  const list=document.createElement("div");list.className="feature-list";projects.forEach(x=>{const el=document.createElement("div");el.className="feature-row";const label=document.createElement("span");label.textContent="📁 "+x.name;const rename=document.createElement("button");rename.type="button";rename.textContent="Rename";rename.addEventListener("click",async()=>{const next=prompt("Rename project",x.name);if(!next||!next.trim())return;x.name=next.trim().slice(0,60);x.updatedAt=Date.now();persistProjects();if(localStorage.getItem("combinze_guest_mode")!=="1")await syncCloudProjects();openFeature("projects")});const remove=document.createElement("button");remove.type="button";remove.textContent="Delete";remove.addEventListener("click",async()=>{if(!confirm('Delete "'+x.name+'"?'))return;projects=projects.filter(p=>p.id!==x.id);persistProjects();if(localStorage.getItem("combinze_guest_mode")!=="1"){const {data}=await authClient.auth.getSession();const token=data.session?.access_token;if(token){const r=await fetch(SUPABASE_URL+"/rest/v1/projects?id=eq."+encodeURIComponent(x.id),{method:"DELETE",headers:cloudHeaders(token)});if(!r.ok)projectSyncLabel="Cloud delete needs retry"}}openFeature("projects")});el.append(label,rename,remove);list.appendChild(el)});featureContent.appendChild(list);
+  const list=document.createElement("div");list.className="feature-list";projects.forEach(x=>{const el=document.createElement("div");el.className="feature-row";const label=document.createElement("span");label.textContent="📁 "+x.name;const rename=document.createElement("button");rename.type="button";rename.textContent="Rename";rename.addEventListener("click",async()=>{const next=prompt("Rename project",x.name);if(!next||!next.trim())return;x.name=next.trim().slice(0,60);x.updatedAt=Date.now();persistProjects();if(localStorage.getItem("combinze_guest_mode")!=="1")await syncCloudProjects();openFeature("projects")});const remove=document.createElement("button");remove.type="button";remove.textContent="Delete";remove.addEventListener("click",async()=>{if(!confirm('Delete "'+x.name+'"?'))return;const scope=accountStorageId;remove.disabled=true;try{await deleteProjectFromWorkspace(x.id);if(accountStorageId===scope)openFeature("projects")}catch(e){if(accountStorageId===scope){projectSyncLabel="Delete failed · "+(e.message||"please retry");openFeature("projects")}}finally{remove.disabled=false}});el.append(label,rename,remove);list.appendChild(el)});featureContent.appendChild(list);
   if(!projects.length)note("Your projects will appear here.");
   note("Guest projects stay on this device. Sign in to sync projects privately through your account.");
   }else if(view==="account"){
