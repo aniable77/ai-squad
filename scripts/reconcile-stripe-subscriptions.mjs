@@ -129,6 +129,7 @@ export async function reconcilePendingStripeSubscriptions({
   }
 
   let appliedCount = 0;
+  let deferredCount = 0;
   if (apply) {
     for (const snapshot of snapshots) {
       const result = await postSupabaseRpc(
@@ -138,10 +139,17 @@ export async function reconcilePendingStripeSubscriptions({
         "reconcile_stripe_subscription_snapshot",
         snapshot
       );
-      if (result !== "reconciled" && result !== "older_snapshot_ignored") {
+      if (result === "reconciled") {
+        appliedCount++;
+      } else if ([
+        "older_snapshot_ignored",
+        "snapshot_older_or_ambiguous_than_webhook",
+        "snapshot_ambiguous_with_pending_event"
+      ].includes(result)) {
+        deferredCount++;
+      } else {
         throw new Error("Unexpected subscription reconciliation result");
       }
-      appliedCount++;
     }
   }
 
@@ -149,6 +157,7 @@ export async function reconcilePendingStripeSubscriptions({
     pendingSubscriptions: uniqueIds.length,
     snapshotsRetrieved: snapshots.length,
     snapshotsApplied: appliedCount,
+    snapshotsDeferred: deferredCount,
     mode: apply ? "apply" : "dry-run"
   };
 }
@@ -160,7 +169,8 @@ async function main() {
     "Stripe subscription reconciliation " + result.mode + ": " +
     result.pendingSubscriptions + " pending, " +
     result.snapshotsRetrieved + " snapshots retrieved, " +
-    result.snapshotsApplied + " snapshots applied."
+    result.snapshotsApplied + " snapshots applied, " +
+    result.snapshotsDeferred + " deferred for a newer/ambiguous webhook."
   );
   if (!apply) {
     console.log("Read-only dry run. No subscription or event-ledger rows were changed.");
