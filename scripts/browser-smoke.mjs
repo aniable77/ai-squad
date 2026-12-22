@@ -1894,6 +1894,10 @@ try {
   const unexpectedAuthRequests = [];
   const signedInProjectDeleteRequests = [];
   let failSignedInProjectDelete = false;
+  const signedInConversationDeleteRequests = [];
+  const mockedCloudConversations = [];
+  let failSignedInConversationDelete = false;
+  let delaySignedInConversationDelete = false;
   const existingLoginEmail = "u-" + createHash("sha256").update("existingbetauser").digest("hex") + "@users.combinze.invalid";
   const mockLoginUser = {
     id: "11111111-1111-4111-8111-111111111111",
@@ -1966,6 +1970,41 @@ try {
     }
     if (url.pathname === "/rest/v1/rpc/combinze_is_admin") {
       await route.fulfill({ status: 200, headers: corsHeaders, body: "false" });
+      return;
+    }
+    if (url.pathname === "/rest/v1/conversations" && request.method() === "GET") {
+      await route.fulfill({
+        status: 200,
+        headers: corsHeaders,
+        body: JSON.stringify(mockedCloudConversations.filter(row => row.user_id === activeMockUser.id))
+      });
+      return;
+    }
+    if (url.pathname === "/rest/v1/conversations" && request.method() === "POST") {
+      const row = request.postDataJSON();
+      const index = mockedCloudConversations.findIndex(existing => existing.id === row.id && existing.user_id === row.user_id);
+      if (index >= 0) mockedCloudConversations[index] = row;
+      else mockedCloudConversations.push(row);
+      await route.fulfill({ status: 204, headers: corsHeaders, body: "" });
+      return;
+    }
+    if (url.pathname === "/rest/v1/conversations" && request.method() === "DELETE") {
+      const chatId = url.searchParams.get("id")?.replace(/^eq\./, "") || "";
+      signedInConversationDeleteRequests.push({
+        chatId,
+        authorization: request.headers()["authorization"] || ""
+      });
+      if (delaySignedInConversationDelete) await new Promise(resolve => setTimeout(resolve, 500));
+      if (failSignedInConversationDelete) {
+        await route.fulfill({ status: 503, headers: corsHeaders, body: JSON.stringify({ message: "Synthetic conversation delete failure." }) });
+      } else {
+        for (let i = mockedCloudConversations.length - 1; i >= 0; i--) {
+          if (mockedCloudConversations[i].id === chatId && mockedCloudConversations[i].user_id === activeMockUser.id) {
+            mockedCloudConversations.splice(i, 1);
+          }
+        }
+        await route.fulfill({ status: 204, headers: corsHeaders, body: "" });
+      }
       return;
     }
     if (url.pathname === "/rest/v1/projects" && request.method() === "DELETE") {
@@ -2181,6 +2220,89 @@ try {
       "A successful retry should issue exactly one additional cloud DELETE");
     assert.equal(signedInProjectDeleteRequests[1].projectId, deleteProjectState.id,
       "The successful retry should target the same selected project");
+
+    // Signed-in chat deletes must serialize with the background Library sync.
+    await loginPage.locator("#menuBtn").click();
+    await loginPage.locator("#newChat").click();
+    await loginPage.waitForFunction(userId => {
+      const chats = JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2_" + userId) || "[]");
+      return chats.length === 1;
+    }, secondMockUser.id, { timeout: 10000 });
+    const deleteChatState = await loginPage.evaluate(userId =>
+      JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2_" + userId) || "[]")[0],
+      secondMockUser.id
+    );
+    assert.ok(deleteChatState?.id, "The signed-in chat delete fixture should have a local ID");
+    await loginPage.waitForFunction(
+      () => document.getElementById("cloudSyncStatus")?.textContent?.startsWith("Cloud synced"),
+      null,
+      { timeout: 15000 }
+    );
+    assert.ok(mockedCloudConversations.some(row => row.id === deleteChatState.id),
+      "A signed-in conversation should be present in the mocked cloud before deletion");
+    await loginPage.locator("#menuBtn").click();
+    await loginPage.locator('[data-view="library"]').click();
+    await loginPage.locator("#featureContent .library-chat-row").filter({ hasText: "New chat" })
+      .waitFor({ state: "visible", timeout: 10000 });
+
+    failSignedInConversationDelete = true;
+    delaySignedInConversationDelete = true;
+    const failedConversationDeleteAlert = loginPage.waitForEvent("dialog");
+    const failedConversationDeleteConfirm = loginPage.waitForEvent("dialog").then(async dialog => {
+      assert.equal(dialog.type(), "confirm", "Deleting a signed-in conversation should require confirmation");
+      await dialog.accept();
+    });
+    await loginPage.locator("#featureContent .library-chat-row").filter({ hasText: "New chat" })
+      .getByRole("button", { name: "Delete" }).click();
+    await failedConversationDeleteConfirm;
+    await loginPage.locator("#featureContent").getByRole("button", { name: "Sync now" }).click();
+    const failedConversationAlert = await failedConversationDeleteAlert;
+    assert.equal(failedConversationAlert.type(), "alert",
+      "A failed signed-in conversation delete should be announced");
+    await failedConversationAlert.accept();
+    delaySignedInConversationDelete = false;
+    assert.ok(signedInConversationDeleteRequests.length === 1,
+      "The failed conversation delete should issue one cloud DELETE");
+    assert.equal(signedInConversationDeleteRequests[0].chatId, deleteChatState.id,
+      "The failed delete should target only the selected conversation");
+    assert.match(signedInConversationDeleteRequests[0].authorization, /^Bearer /,
+      "The conversation delete must use the signed-in account session");
+    assert.ok(mockedCloudConversations.some(row => row.id === deleteChatState.id),
+      "A failed cloud delete must leave the server-side conversation present");
+    const localChatAfterFailure = await loginPage.evaluate(({ userId, id }) =>
+      JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2_" + userId) || "[]")
+        .some(chat => chat.id === id),
+      { userId: secondMockUser.id, id: deleteChatState.id }
+    );
+    assert.equal(localChatAfterFailure, true,
+      "A failed cloud delete must keep the signed-in conversation in local storage");
+
+    await loginPage.waitForFunction(
+      () => document.getElementById("cloudSyncStatus")?.textContent?.startsWith("Cloud synced"),
+      null,
+      { timeout: 15000 }
+    );
+    failSignedInConversationDelete = false;
+    const successfulConversationDeleteConfirm = loginPage.waitForEvent("dialog").then(async dialog => {
+      assert.equal(dialog.type(), "confirm", "Retrying a signed-in conversation delete should require confirmation");
+      await dialog.accept();
+    });
+    await loginPage.locator("#featureContent .library-chat-row").filter({ hasText: "New chat" })
+      .getByRole("button", { name: "Delete" }).click();
+    await successfulConversationDeleteConfirm;
+    await loginPage.waitForFunction(({ userId, id }) =>
+      !JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2_" + userId) || "[]")
+        .some(chat => chat.id === id),
+      { userId: secondMockUser.id, id: deleteChatState.id },
+      { timeout: 10000 }
+    );
+    assert.equal(signedInConversationDeleteRequests.length, 2,
+      "A successful conversation retry should issue exactly one additional cloud DELETE");
+    assert.equal(signedInConversationDeleteRequests[1].chatId, deleteChatState.id,
+      "The successful retry should target the same selected conversation");
+    assert.equal(mockedCloudConversations.some(row => row.id === deleteChatState.id), false,
+      "A successful cloud delete must remove the mocked server-side conversation");
+
 
   } finally {
     await loginPage.close();
