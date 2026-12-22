@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 const workerSource = readFileSync(new URL("../worker.js", import.meta.url), "utf8");
 
-const staticString = /^(?:"(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*')$/;
+const staticString = /^(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')$/;
 const allowedMetadataArguments = new Set(["ph.status"]);
 
 function readCallArguments(source, openParenIndex) {
@@ -20,7 +20,7 @@ function readCallArguments(source, openParenIndex) {
     if (quote !== null) {
       if (escaped) {
         escaped = false;
-      } else if (ch === "\\\\") {
+      } else if (ch === "\\") {
         escaped = true;
       } else if (ch === quote) {
         quote = null;
@@ -56,7 +56,7 @@ function readCallArguments(source, openParenIndex) {
 }
 
 const calls = [];
-const callPattern = /console\\.error\\s*\\(/g;
+const callPattern = /console\.error\s*\(/g;
 let match;
 
 while ((match = callPattern.exec(workerSource)) !== null) {
@@ -90,6 +90,8 @@ if (invalid.length > 0) {
   process.exitCode = 1;
 } else {
   console.log(
-    `Validated ${calls.length} Worker console.error calls: static messages only; the only additional field is allowlisted HTTP status metadata.`
+    "Validated " +
+      calls.length +
+      " Worker console.error calls: static messages only; the only additional field is allowlisted HTTP status metadata."
   );
 }
