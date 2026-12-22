@@ -16,7 +16,7 @@ function readCallArguments(source, openParenIndex, file) {
     const ch = source[i];
     if (quote !== null) {
       if (escaped) escaped = false;
-      else if (ch === "\\\\") escaped = true;
+      else if (ch === "\\") escaped = true;
       else if (ch === quote) quote = null;
       continue;
     }
@@ -43,7 +43,7 @@ function readCallArguments(source, openParenIndex, file) {
 function validate(file, { allowHttpStatus = false } = {}) {
   const source = readFileSync(new URL("../" + file, import.meta.url), "utf8");
   const calls = [];
-  const pattern = /console\\.error\\s*\\(/g;
+  const pattern = /console\.error\s*\(/g;
   let match;
   while ((match = pattern.exec(source)) !== null) {
     const openParenIndex = match.index + match[0].lastIndexOf("(");
