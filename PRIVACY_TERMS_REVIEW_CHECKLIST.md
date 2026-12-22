@@ -83,3 +83,16 @@ No PostHog transformation or project setting was changed by this readback.
 - [ ] Review the enabled GeoIP function's source: its success path prints the derived location object, and its lookup-failure path prints the incoming event IP. Raw-IP discard on stored events does not erase these possible log entries.
 - [ ] Decide whether GeoIP enrichment is necessary. If retained, remove the location-object and IP-value print statements, then verify the deployed function and the resulting logs. If not necessary, decide whether to disable the transformation.
 - [ ] Confirm that the final Privacy Notice accurately describes approximate location fields and the additional pipeline-log processing surface, if it remains enabled.
+
+### GeoIP function v2 — follow-up verification (2026-12-22)
+
+The enabled GeoIP transformation was updated directly in PostHog to remove all four source-level diagnostic `print` statements. Readback confirms version 2, enabled, zero source-level prints, and the GeoIP lookup/location-field assignments preserved. Synthetic test-invocations succeeded and confirmed the fields can still be produced without the former IP/location debug messages.
+
+- [x] Remove source-level prints of the incoming IP and derived location object.
+- [x] Read back the active function and confirm version 2 with zero source-level print statements.
+- [x] Run synthetic test-invocations to confirm success and preserved approximate location enrichment.
+- [ ] Decide whether GeoIP enrichment itself is needed for beta; if not, have the operator decide whether to disable it.
+- [ ] Verify platform-generated pipeline execution-log retention, access roles, export, and deletion separately from the removed source-level prints.
+- [ ] Obtain adult-operator and qualified privacy review of the location fields and final disclosure.
+
+The source-log remediation is complete, but GeoIP remains enabled and the event can still receive approximate location properties. No public policy approval or release authorization is implied.
