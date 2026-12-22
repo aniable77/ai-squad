@@ -1919,7 +1919,7 @@ A read-only PostHog pipeline inventory and function readback confirmed the proje
 A read-only source inspection of the enabled GeoIP transform (function ID `01a21e56-0b5a-0000-c459-688c2c463835`) found:
 - The success path prints the derived location object to pipeline logs.
 - The lookup-failure path prints the incoming event IP value to pipeline logs.
-- The function also logs a fixed replacement IP for its local/private-development spoofing path.
+- The function logged the incoming local/private address before replacing it with a fixed development-test IP; this diagnostic print was also removed in active function version 2.
 
 Aggregate execution metrics for 2026-12-15 through 2026-12-22 returned 100 successes and 0 failures. No individual log entries were read because they may contain location/IP data. The log API's query window is not proof of log retention. Access control, retention, export, and deletion behavior remain unverified.
 
