@@ -143,7 +143,7 @@ The API response does not state the applicable log expiration/retention period. 
 
 ### Deployment/configuration reconciliation item
 
-The live Worker architecture inspection reported a Workers AI resource binding but did not report a D1 resource binding for `ai-squad-backend`. At the same time, the Cloudflare account contains the D1 databases and the usage-ledger schema listed above. This is an unresolved discrepancy between the earlier source-based data-flow inventory and the currently inspected deployed Worker configuration. Before describing D1 as connected to the live Worker, verify the exact deployed Worker version, all environments/other Workers, and the actual path used to write these tables. Do not assume that a database's existence proves production connectivity.
+The live `ai-squad-backend` architecture inspection reported a Workers AI binding but no D1 binding on that Worker. A separate read-only inspection of `combinze-agent-router` confirms a live D1 resource binding named `USAGE_DB` to `combinze-usage-ledger`, plus chat/image rate-limit bindings. This resolves the broad question of whether any deployed backend Worker is connected to the usage-ledger D1: `combinze-agent-router` is. It does not, by itself, prove every individual application data flow or which Worker writes each table; source/route reconciliation is still required before making more specific claims. The D1 API reports `jurisdiction: null` for `combinze-usage-ledger` (no explicit jurisdiction value returned), while both staging D1 databases report `jurisdiction: us`. Do not infer precise data residency from a null jurisdiction field.
 
 ### Still outstanding
 
@@ -151,6 +151,56 @@ The live Worker architecture inspection reported a Workers AI resource binding b
 - [ ] Obtain Cloudflare D1 backup/time-travel and deletion behavior applicable to each database, plus any relevant account/Worker log retention terms.
 - [ ] Confirm whether query strings can contain user-provided or identifying data and whether redaction should be enabled; do not change the setting without operator review and a deployment/test plan.
 - [ ] Reconcile the D1 binding discrepancy before finalizing the public data-flow description.
-- [ ] Confirm PostHog retention and actual production project settings separately; no PostHog retention period was established in this pass.
+- [x] Read the live PostHog project's privacy settings and event-retention configuration (details in Section 9).
 
 **Scope:** Read-only provider inspection only. No production data rows, secrets, user content, provider settings, billing settings, or deployments were changed.
+
+
+## 9. Additional live provider configuration — PostHog and clarified D1 wiring
+
+**Checked:** 2026-12-21 local date; provider timestamps are UTC where noted. Read-only API calls only. This section adds configuration facts to Section 8 and supersedes the earlier statement that PostHog retention had not yet been established.
+
+### PostHog live project settings
+
+The live PostHog project API returned:
+
+- IP anonymization enabled (\`anonymize_ips: true\`).
+- DOM autocapture opt-out enabled (\`autocapture_opt_out: true\`).
+- Performance capture opt-in disabled (\`capture_performance_opt_in: false\`).
+- Console capture opt-in disabled (\`capture_console_log_opt_in: false\`).
+- Session recording opt-in disabled (\`session_recording_opt_in: false\`). A 30-day session-recording retention value is configured in the project settings, but recording capture is currently set to opt-in disabled; do not imply recordings are being collected from that setting alone.
+- No canonical app URL allowlist is configured (\`app_urls: []\`).
+- A test-account exclusion filter references cohort ID 766034. The cohort's membership was separately observed as 0 at the time of the earlier check, so do not state that it currently excludes any populated group.
+
+### PostHog event retention
+
+The live PostHog retention API returned:
+
+- No project-specific retention override (\`project_retention_months: null\`).
+- No organization-level override (\`organization_retention_months: null\`).
+- Effective configured default: 12 months (\`default_retention_months: 12\`), with a plan maximum of 12 months.
+- The API reports that the default period deletes events (\`default_period_deletes: true\`).
+- It also reports \`retention_months: null\`, \`retained_from: null\`, and \`next_deletion_on: null\`, while reporting the next monthly cleanup as 2027-01-03 and \`first_pass_on\` as 2027-04-03.
+
+Interpretation for policy drafting: record the 12-month configured default and plan limit, but do not claim that all older events have already been deleted or give a specific next deletion date. The provider response indicates older events may still be queryable at this point and does not give a \`next_deletion_on\` date. The responsible operator should retain a dated provider screenshot/export and confirm the schedule with PostHog before making an absolute deletion-timing promise.
+
+### Clarified Cloudflare Worker/D1 relationship
+
+The additional \`combinze-agent-router\` architecture inspection confirms the \`USAGE_DB\` D1 binding to \`combinze-usage-ledger\`. This is distinct from \`ai-squad-backend\`, whose architecture inspection showed only the Workers AI resource binding. Use the exact Worker names when describing the live architecture; do not call both components one Worker or imply both share identical bindings.
+
+Cloudflare's Workers Logs documentation states that the maximum log retention period is 7 days: https://developers.cloudflare.com/workers/observability/logs/workers-logs/. This platform limit is relevant to the inspected Worker configuration, but the exact account plan and any export destinations must still be checked by the operator. For \`ai-squad-backend\`, the API specifically reported persisted invocation logs, 100% head sampling and query-string redaction disabled. The router architecture card confirmed logs enabled but did not return those detailed values for the router; do not extend the detailed settings to it.
+
+### Supabase plan metadata
+
+The connected Supabase organization metadata reports the Free plan. The project metadata/tools still do not expose the actual configured production backup retention or a complete Auth-log retention schedule. The plan label is not a substitute for verifying those settings and the applicable current provider terms.
+
+### Remaining operator actions
+
+- [ ] Confirm the PostHog event deletion schedule and effective behavior with the provider before describing deletion timing.
+- [ ] Decide/approve whether to configure a canonical PostHog app URL allowlist; do not change it without operator review and production test plan.
+- [ ] Confirm deployed data-flow ownership between \`combinze-agent-router\`, \`ai-squad-backend\` and the usage ledger at route/source level.
+- [ ] Verify Supabase production backup and Auth-log retention in the dashboard or provider confirmation.
+- [ ] Confirm Cloudflare account plan, log export destinations and applicable retention/metadata-location settings.
+- [ ] Have the responsible adult/operator and qualified legal reviewer approve any public wording derived from these findings.
+
+**Scope:** Read-only inspection. No provider settings, user records, retention settings, production data, deployments, or billing configuration were changed.
