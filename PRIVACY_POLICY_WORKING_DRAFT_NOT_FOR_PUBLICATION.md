@@ -149,7 +149,7 @@ Cloudflare D1 Time Travel is a separate recovery mechanism, not ordinary applica
 
 ### Supabase and application data
 
-The connected Supabase organization was observed on the Free plan. [Supabase backup documentation](https://supabase.com/docs/guides/platform/backups) states that Free does not include automatic daily database backups. No maintained off-platform backup/export arrangement has been verified. A backup/restore process and its retention remain unresolved.
+The connected Supabase organization was observed on the Free plan. [Supabase backup documentation](https://supabase.com/docs/guides/platform/backups) states that Free does not include automatic daily database backups and recommends regular CLI exports with off-site storage. No maintained off-platform backup/export arrangement has been verified. A separate internal check found no enabled R2 bucket or configured Cloudflare Workflow for D1 exports. D1 Time Travel is provider-managed point-in-time recovery, not an independent off-site copy; the effective Free-versus-Paid retention window for the Cloudflare account remains unverified. The new internal backup design is in `BACKUP_AND_RESTORE_REVIEW_DESIGN.md`; no exports, destination, retention schedule or restore test have been established yet.
 
 The production app does not have an automated age-based cleanup schedule for its D1 usage records, feedback, analytics error records or global usage aggregates. The production app also does not currently provide a complete account-wide deletion workflow. Do not state a fixed expiry for these records until an approved retention schedule and functioning cleanup process exist.
 
@@ -203,7 +203,7 @@ The approved notice should include an effective date and version. The operator m
 1. Reconcile this draft to the exact production frontend and Worker versions before legal review.
 2. Resolve the production analytics consent/opt-out design. The consent-first implementation remains in draft PR #186 and is not a live production consent gate.
 3. Review PR #188 for production-router exception-log redaction and PR #189 for other Worker snapshots. Neither changes deployed Worker logs yet.
-4. Confirm the provider plan/terms, AI data handling, backups, logs and retention schedules.
+4. Review `BACKUP_AND_RESTORE_REVIEW_DESIGN.md`; approve and implement an independent backup destination, export cadence, retention and restore test before making public backup/recovery claims.
 5. Decide and implement a production account-deletion workflow and document its actual limits.
 6. Confirm intended audience and age rules with qualified review.
 7. Complete the operator decision register in Section 27 of `PRIVACY_TERMS_REQUIREMENTS_INTERNAL.md`.
