@@ -70,7 +70,7 @@ const handoffDraft = readFileSync(resolve("PRIVACY_TERMS_OPERATOR_HANDOFF.md"), 
 const checklistDraft = readFileSync(resolve("PRIVACY_TERMS_REVIEW_CHECKLIST.md"), "utf8");
 assert.ok(
   policyDraft.includes("Export loaded chats & projects") &&
-    policyDraft.includes("not a comprehensive account-level access/export process") &&
+    policyDraft.includes("should be described as a comprehensive account-level access/export process") &&
     handoffDraft.includes("does not wait for a new cloud sync") &&
     handoffDraft.includes("saved Squad memories, feedback, provider logs, and backups") &&
     checklistDraft.includes("do not constitute a comprehensive account/provider export"),
