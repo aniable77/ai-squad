@@ -254,3 +254,35 @@ Supabase's [Platform Audit Logs documentation](https://supabase.com/docs/guides/
 - [ ] Keep all staging data stores and endpoints distinct in the user-facing data-flow description.
 
 **Scope:** Architecture/configuration metadata only. No staging or production data rows were read, and no Workers, D1 databases, logs, settings or deployments were changed.
+
+
+## 12. Production Pages host and canonical URL verification
+
+**Checked:** 2026-12-21 local date. Repository configuration, branch metadata, workflow run metadata, and Cloudflare Pages project inventory were read without changing deployment configuration.
+
+### Production deployment path
+
+The repository main-branch workflow is named **Deploy Combinze to GitHub Pages**. It runs on pushes to main and manual dispatch, builds the public Pages artifact using scripts/stage-pages.mjs, uploads the dist artifact, and deploys it with the GitHub Pages deployment action.
+
+The current main branch points to commit 2a26e4f0e3b2f80a3589a30d12a65d621609b134. Its GitHub Pages deployment workflow run (run number 185) completed successfully. The deployment job reports success for artifact build, upload, and deploy; the retry step was skipped.
+
+### Cloudflare Pages is staging
+
+The connected Cloudflare account Pages project inventory returned **combinze-staging** with hostname **combinze-staging.pages.dev**, production branch **staging**. No production Pages project was listed in that Cloudflare account. Therefore, do not describe Cloudflare Pages as the production hosting service based on the current account inventory.
+
+### Expected GitHub Pages URL versus verified canonical URL
+
+GitHub's [official Pages deployment documentation](https://docs.github.com/en/get-started/start-your-journey/deploying-your-website-automatically) states that a GitHub.com project site uses the format YOUR-USERNAME.github.io/REPOSITORY. Based on the repository owner and name, the expected default address if no custom domain is configured is:
+
+**https://aniable77.github.io/ai-squad/**
+
+This is a derived default-format address, not a verified current canonical hostname. The connected read-only GitHub interface did not expose the repository Pages settings/custom-domain configuration, so a custom domain and the final HTTPS/canonical redirect behavior remain unverified. Do not add the derived default URL to the live PostHog allowlist or describe it as the confirmed public domain until the adult operator checks the repository Settings → Pages screen and opens the live site.
+
+### Operator follow-up
+
+- [ ] Adult operator confirms the actual published GitHub Pages URL, any custom domain, and HTTPS status from repository Pages settings.
+- [ ] Confirm the deployed production site matches the latest intended public artifact.
+- [ ] Only after confirmation, decide whether to add the canonical host to PostHog's currently empty app URL allowlist and test the resulting analytics behavior.
+- [ ] Keep combinze-staging.pages.dev and the staging Worker endpoints out of the public production-host disclosure unless the audience needs them.
+
+**Scope:** Read-only hosting/deployment inventory. No DNS records, GitHub Pages settings, Cloudflare Pages settings, PostHog allowlist values, repository deployment workflows, or live deployments were changed.
