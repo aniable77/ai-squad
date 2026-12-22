@@ -169,7 +169,7 @@ assert.ok(
   cloudflareLogAndRecoveryTerms.every(term =>
     inventoryDraft.includes(term) || privacyNotice.includes(term) || operatorHandoff.includes(term) || reviewChecklist.includes(term)
   ) &&
-    privacyNotice.includes("recovery history is separate from live-table cleanup") &&
+    operatorHandoff.includes("recovery/log copies are separate from application-level row deletion") &&
     operatorHandoff.includes("the effective account plan and retention window must be checked directly"),
   "Privacy review documents must distinguish live D1 data from Time Travel recovery and record verified persistent Worker log settings"
 );
