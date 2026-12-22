@@ -2391,20 +2391,24 @@ try {
     delaySignedInMemoryDelete = true;
     const memoryDeleteConfirm = loginPage.waitForEvent("dialog", { predicate: dialog => dialog.type() === "confirm" })
       .then(dialog => dialog.accept());
+    const memoryDeleteRequest = loginPage.waitForRequest(request =>
+      request.url().includes("/rest/v1/squad_memories") && request.method() === "DELETE"
+    );
     const memoryDeleteResponse = loginPage.waitForResponse(response =>
       response.url().includes("/rest/v1/squad_memories") && response.request().method() === "DELETE"
     );
     await loginPage.locator("#featureContent .feature-row:has(textarea.feature-input)").first()
       .getByRole("button", { name: "Delete" }).click();
     await memoryDeleteConfirm;
-    const failedMemoryDeleteResponse = await memoryDeleteResponse;
-    assert.equal(failedMemoryDeleteResponse.status(), 503,
-      "A failed single-memory delete should receive the mocked 503 response");
+    await memoryDeleteRequest;
     const memoryUpsertsBeforeQueuedSync = signedInMemoryUpserts;
     await loginPage.evaluate(() => syncSquadMemoryToCloud());
     await loginPage.waitForTimeout(120);
     assert.equal(signedInMemoryUpserts, memoryUpsertsBeforeQueuedSync,
       "Background memory upload must wait while a single-memory deletion is in flight");
+    const failedMemoryDeleteResponse = await memoryDeleteResponse;
+    assert.equal(failedMemoryDeleteResponse.status(), 503,
+      "A failed single-memory delete should receive the mocked 503 response");
     await loginPage.waitForFunction(() =>
       document.querySelector("#featureContent [role='status']")?.textContent?.includes("Memory delete failed (503)"),
       null,
