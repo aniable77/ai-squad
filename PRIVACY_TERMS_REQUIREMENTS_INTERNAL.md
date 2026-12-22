@@ -212,7 +212,7 @@ The connected Supabase organization metadata reports the Free plan. The project 
 
 ### Database backups on the observed Free plan
 
-The connected Supabase organization metadata reports the Free plan. The current Supabase [Database Backups documentation](https://supabase.com/docs/guides/platform/backups) states that automatic daily backups are provided for Pro, Team and Enterprise projects. It recommends that Free-tier projects regularly export their data with the Supabase CLI \`db dump\` command and maintain off-site backups.
+The connected Supabase organization metadata reports the Free plan. The current Supabase [Database Backups documentation](https://supabase.com/docs/guides/platform/backups) states that automatic daily backups are provided for Pro, Team and Enterprise projects. It recommends that Free-tier projects regularly export their data with the Supabase CLI `db dump` command and maintain off-site backups.
 
 Therefore, do not describe Combinze's Free-plan Supabase projects as having automatic daily database backups or a daily-backup retention window. The connected project tools did not expose a backup inventory or a manual export schedule. Whether the operator has created and maintained independent backups remains unverified.
 
@@ -220,7 +220,7 @@ The same Supabase documentation states that database backups do not include obje
 
 ### Auth audit logs and log drains
 
-Supabase's [Auth Audit Logs documentation](https://supabase.com/docs/guides/auth/audit-logs) states that Auth audit events are automatically captured and, by default, stored in two places: the project's Postgres \`auth.audit_log_entries\` table and external log storage accessible through the dashboard. The project can disable Postgres storage while retaining the external log storage.
+Supabase's [Auth Audit Logs documentation](https://supabase.com/docs/guides/auth/audit-logs) states that Auth audit events are automatically captured and, by default, stored in two places: the project's Postgres `auth.audit_log_entries` table and external log storage accessible through the dashboard. The project can disable Postgres storage while retaining the external log storage.
 
 The documentation retrieved here does not specify a universal retention period for those two Auth audit-log destinations. The live project tools did not expose the project-level toggle or external-store retention schedule. Treat both the live toggle and exact expiry period as unverified until the adult operator checks the dashboard or obtains written provider confirmation.
 
