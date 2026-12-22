@@ -2379,10 +2379,10 @@ try {
     );
     await loginPage.locator("#featureContent button").filter({ hasText: "Add memory" }).click();
     await firstMemoryUpsert;
-    const signedInMemoryId = await loginPage.evaluate(text => {
-      const items = JSON.parse(localStorage.getItem("combinze_squad_memory_" + secondMockUser.id) || "[]");
+    const signedInMemoryId = await loginPage.evaluate(({ userId, text }) => {
+      const items = JSON.parse(localStorage.getItem("combinze_squad_memory_" + userId) || "[]");
       return items.find(item => item.text === text)?.id || "";
-    }, signedInMemoryText);
+    }, { userId: secondMockUser.id, text: signedInMemoryText });
     assert.match(signedInMemoryId, /^[0-9a-f-]{36}$/i, "The signed-in memory fixture should have a UUID");
     assert.ok(mockedCloudMemories.some(row => row.id === signedInMemoryId && row.user_id === secondMockUser.id),
       "A signed-in memory should be present in the mocked cloud before deletion");
@@ -2394,10 +2394,12 @@ try {
     const memoryDeleteResponse = loginPage.waitForResponse(response =>
       response.url().includes("/rest/v1/squad_memories") && response.request().method() === "DELETE"
     );
-    await loginPage.locator("#featureContent .feature-row").filter({ hasText: signedInMemoryText })
+    await loginPage.locator("#featureContent .feature-row:has(textarea.feature-input)").first()
       .getByRole("button", { name: "Delete" }).click();
     await memoryDeleteConfirm;
-    await memoryDeleteResponse;
+    const failedMemoryDeleteResponse = await memoryDeleteResponse;
+    assert.equal(failedMemoryDeleteResponse.status(), 503,
+      "A failed single-memory delete should receive the mocked 503 response");
     const memoryUpsertsBeforeQueuedSync = signedInMemoryUpserts;
     await loginPage.evaluate(() => syncSquadMemoryToCloud());
     await loginPage.waitForTimeout(120);
@@ -2435,7 +2437,7 @@ try {
     const successfulMemoryDeleteResponse = loginPage.waitForResponse(response =>
       response.url().includes("/rest/v1/squad_memories") && response.request().method() === "DELETE" && response.status() === 204
     );
-    await loginPage.locator("#featureContent .feature-row").filter({ hasText: signedInMemoryText })
+    await loginPage.locator("#featureContent .feature-row:has(textarea.feature-input)").first()
       .getByRole("button", { name: "Delete" }).click();
     await successfulMemoryDeleteConfirm;
     await successfulMemoryDeleteResponse;
