@@ -461,3 +461,42 @@ The live PostHog project returned 26 total $pageview events for a query with dat
 - Do not dismiss or snooze the warning based solely on the current low event count.
 
 **Scope:** Aggregate event-count query only. No person-level, session-level, URL-level or user-content records were queried.
+
+
+## 16. Cloudflare D1 Time Travel and recovery-window verification
+
+**Checked:** 2026-12-21 local date. Read-only D1 database metadata and current-bookmark API calls were made for the production usage ledger and both staging databases.
+
+### Live database metadata
+
+All three D1 databases report storage version **production**, which Cloudflare documents as supporting the current Time Travel API. The current-bookmark endpoint returned a bookmark successfully for each:
+
+- Production usage ledger: current bookmark returned.
+- Chat staging database: current bookmark returned.
+- Account-deletion staging database: current bookmark returned.
+
+These calls retrieve backup/recovery metadata only. No restore, query, write, or database-row read was performed.
+
+### Cloudflare documented recovery windows
+
+Cloudflare's [D1 Time Travel documentation](https://developers.cloudflare.com/d1/reference/time-travel/) states:
+
+- Workers Free plan: restore to any minute within the last 7 days.
+- Workers Paid plan: restore to any minute within the last 30 days.
+- Time Travel is always on for databases using the production storage subsystem; it does not need separate activation.
+- Restoring is destructive and overwrites the database in place.
+
+### What remains unverified for Combinze
+
+The Cloudflare account plan was not established in the connected read-only checks. Therefore, the effective 7-day versus 30-day recovery window for Combinze's three databases remains **unverified**. A successful current-bookmark response proves that the API can return the current bookmark; it does not prove the oldest available recovery point.
+
+No old-timestamp bookmark probe was made, and no destructive restore was attempted. Do not promise a 7-day or 30-day Combinze recovery window until the adult operator confirms the Workers plan and the actual oldest available Time Travel point in the dashboard.
+
+### Operator follow-up
+
+- [ ] Adult operator confirms whether the Cloudflare account is on Workers Free or Workers Paid.
+- [ ] Record the actual oldest available Time Travel point for each database from the Cloudflare dashboard.
+- [ ] Confirm whether any separate export workflow stores D1 snapshots in R2 or another destination for retention beyond the Time Travel window.
+- [ ] Include the applicable backup/recovery window in the internal data inventory only after these checks; distinguish recoverability from ordinary application-data retention and deletion.
+
+**Scope:** Read-only database metadata/current bookmark checks and current Cloudflare documentation. No database rows, secrets, backup exports, restores, account subscriptions, or Worker settings were changed.
