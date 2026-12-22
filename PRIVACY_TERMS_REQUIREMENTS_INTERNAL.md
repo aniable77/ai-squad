@@ -236,3 +236,21 @@ Supabase's [Platform Audit Logs documentation](https://supabase.com/docs/guides/
 - [ ] Do not write a numerical Supabase backup or Auth audit-log retention commitment into the public policy unless the operator has documented evidence for it.
 
 **Source boundary:** plan entitlement is supported by connected account metadata; backup and audit-log behavior above is supported by the linked Supabase documentation; current per-project toggles, manual backup operations, and retention periods remain unverified.
+
+
+## 11. Staging Worker architecture observations
+
+**Checked:** 2026-12-21 local date. Read-only Cloudflare architecture inspections; these are staging resources and must not be described as production traffic paths.
+
+- **combinze-chat-staging:** Cloudflare architecture reports a D1 binding named **USAGE_DB** to **combinze-chat-staging**, plus Workers AI and chat/image rate-limit bindings. Worker logs are disabled and traces are disabled.
+- **combinze-account-deletion-staging:** Cloudflare architecture reports a D1 binding named **USAGE_DB** to **combinze-account-deletion-staging**. Worker logs are enabled and traces are disabled. The architecture response did not provide detailed log persistence or sampling values, so those remain unverified.
+- Both staging Workers expose workers.dev hostnames. Their presence does not establish that they receive production user traffic.
+- The production usage-ledger binding remains the separate **combinze-agent-router → USAGE_DB → combinze-usage-ledger** relationship recorded in Section 9.
+
+### Follow-up
+
+- [ ] Confirm whether staging environments ever contain real user content or only synthetic/test data.
+- [ ] Confirm the account-deletion staging Worker log persistence, sampling and retention settings before using it with any real account data.
+- [ ] Keep all staging data stores and endpoints distinct in the user-facing data-flow description.
+
+**Scope:** Architecture/configuration metadata only. No staging or production data rows were read, and no Workers, D1 databases, logs, settings or deployments were changed.
