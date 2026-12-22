@@ -32,7 +32,7 @@ Confirm the actual deployed configuration and complete a data-flow inventory for
 | Browser storage | Guest chat and preferences can be stored on the visitor's device. Analytics choice is origin-local browser storage, not account-wide or cross-device. | Exact fields, retention, clearing behavior, and user instructions. |
 | Supabase | Authentication and signed-in application records; exact tables, regions, backups, support access, and retention need a current inventory. | Data categories, region, access roles, retention, deletion and export behavior. |
 | Cloudflare Workers / Workers AI | Routes chat and image requests; prompts, relevant context, and submitted attachment content may be processed. | Current models, provider terms, regions, logs, retention, training/use terms, and subprocessors. |
-| PostHog | Project 772685 currently reports IP anonymization enabled, console capture disabled, performance capture disabled, autocapture opted out, and Session Replay disabled. The authorized app URL list remains empty. PR #186 defers the SDK asset load until a saved or explicit analytics grant; production main still has the older analytics client until release. | Confirm current settings, authorized origin, project members/access, retention, historical data, data rights, vendor terms, and acceptable post-grant asset/event flows. |
+| PostHog | Project 772685 currently reports raw client IP discard enabled, console capture disabled, performance capture disabled, autocapture opted out, and Session Replay disabled. The authorized app URL list remains empty. PostHog documents that GeoIP enrichment may use the incoming IP before it is discarded and may add approximate location properties; the current project API response did not expose the transformation state. PR #186 defers the SDK asset load until a saved or explicit analytics grant; production main still has the older analytics client until release. | Confirm current settings, GeoIP transformation state and whether it is needed, authorized origin, project members/access, retention, historical data, data rights, vendor terms, and acceptable post-grant asset/event flows. |
 | Feedback/support | Signed-in feedback may contain category, rating, and free text. | Who can access submissions, how they are handled, escalation, and retention. |
 | Logs/backups | Source alone does not establish complete provider-side log and backup retention. | Exact retention periods, access, deletion limits, and operational owners. |
 
@@ -49,6 +49,7 @@ Decisions to record:
 - What retention and access rules apply to new and historical analytics data? **[OPERATOR + PROVIDER REVIEW]**
 - Which exact app origin is owned and authorized for the PostHog project? **[OPERATOR TO VERIFY BEFORE CONFIGURING]**
 - Which internal/test accounts may be marked as test users, and who maintains the list? **[OPERATOR TO DECIDE; DO NOT GUESS IDENTITIES]**
+- Is approximate location enrichment needed for this beta? If not, should the GeoIP transformation be disabled as well as raw-IP storage? **[OPERATOR + QUALIFIED REVIEW; VERIFY THE CURRENT TRANSFORMATION FIRST]**
 
 The local browser test uses a mock PostHog client and blocks external analytics calls. It proves the app's request gating, not PostHog's vendor-side retention or legal sufficiency.
 
@@ -107,3 +108,6 @@ Complete only after reviewing the final text and exact production behavior.
 | Release authorization | [TO COMPLETE] | [TO COMPLETE] | [AUTHORIZED / NOT AUTHORIZED] |
 
 **Publication rule:** keep the Privacy Notice, Terms, this handoff, and the review checklist internal and marked as drafts until the responsible adult/operator and qualified reviewer approve the completed content and actual product behavior. Publication and deployment require a separate explicit release authorization.
+
+
+PostHog reference for raw-IP discard and GeoIP processing order: https://posthog.com/docs/privacy/data-storage#discarding-ip-addresses-at-project-level
