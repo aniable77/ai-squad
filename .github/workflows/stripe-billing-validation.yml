@@ -11,6 +11,7 @@ on:
       - "scripts/reconcile-stripe-subscriptions.test.mjs"
       - "supabase/migrations/*.sql"
       - "scripts/billing-migrations.integration.sql"
+      - "scripts/billing-concurrency-stress.sh"
       - ".github/workflows/stripe-billing-validation.yml"
 permissions:
   contents: read
@@ -147,3 +148,6 @@ jobs:
             exit 1
           fi
           echo "Concurrent delivery check passed: newer event persisted; older waiting event was marked stale."
+      - name: Stress-test parallel webhook ordering with independent PostgreSQL sessions
+        shell: bash
+        run: bash scripts/billing-concurrency-stress.sh
