@@ -50,7 +50,7 @@ for (const file of requiredDrafts) {
   );
 }
 
-const publicHtmlFiles = [...allowlist[1].matchAll(/"([^"]+\\.html)"/g)].map((match) => match[1]);
+const publicHtmlFiles = [...allowlist[1].matchAll(/"([^"]+\.html)"/g)].map((match) => match[1]);
 assert.ok(publicHtmlFiles.length > 0, "The Pages allowlist must contain at least one public HTML entry point");
 
 for (const file of publicHtmlFiles) {
