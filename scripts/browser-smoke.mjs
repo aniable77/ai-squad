@@ -1394,6 +1394,8 @@ try {
   await page.waitForFunction(() => document.querySelector(".sidebar").getBoundingClientRect().left >= -1,
     null, { timeout: 5000 });
   const exportDownloadPromise = page.waitForEvent("download");
+  assert.equal((await page.locator("#mobileExportAllData").textContent()).trim(), "Export loaded chats & projects",
+    "The mobile action must not imply that it exports all account data.");
   await page.locator("#mobileExportAllData").scrollIntoViewIfNeeded();
   await page.locator("#mobileExportAllData").click();
   const exportDownload = await exportDownloadPromise;
@@ -1409,6 +1411,7 @@ try {
   const exportedData = JSON.parse(exportedText);
   assert.equal(exportedData.app, "Combinze", "The export should identify the Combinze app");
   assert.equal(exportedData.schemaVersion, 1, "The export should declare its schema version");
+  assert.equal(exportedData.exportScope, "loaded-browser-workspace", "The export should identify its limited browser-workspace scope.");
   assert.ok(Array.isArray(exportedData.conversations), "The export should include a conversations array");
   assert.ok(exportedData.projects.some(project => project.name === exportProjectName),
     "The export should include the guest project record");
@@ -1429,8 +1432,12 @@ try {
     "The export must not contain raw text attachment contents");
   assert.equal(exportedText.includes("attachmentData"), false,
     "The export must not contain raw attachmentData fields");
-  assert.ok(exportedData.note.includes("Image and file attachment data are excluded"),
-    "The export should explain which binary data is omitted");
+  assert.ok(exportedData.note.includes("currently loaded in this browser workspace"),
+    "The export should disclose that it contains currently loaded browser-workspace records.");
+  assert.ok(exportedData.note.includes("not a comprehensive export of account"),
+    "The export should not imply that it includes all account/provider data.");
+  assert.ok(exportedData.note.includes("image and file attachment contents are excluded"),
+    "The export should explain that attachment contents are omitted.");
   await page.locator("#menuBtn").click();
   await page.waitForFunction(() => !document.getElementById("app").classList.contains("menu-open"),
     null, { timeout: 5000 });
