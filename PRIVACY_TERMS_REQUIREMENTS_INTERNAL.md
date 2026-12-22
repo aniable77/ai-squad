@@ -726,3 +726,28 @@ Read-only GET calls to the Cloudflare Worker Schedules API returned an empty sch
 - [ ] Do not claim no data ever flowed through the legacy Maker/specialist endpoints based solely on the seven-day no-rows result.
 
 **Scope:** Aggregate invocation metrics, Worker deployment settings, schedule metadata and static source inspection only. No individual requests, user data, prompt content, or logs were retrieved. No Worker was disabled, modified or deployed.
+
+
+## 26. Operator decision register — Gate 3 handoff
+
+**Status:** All decisions below remain pending unless the responsible adult/operator records an explicit decision and evidence. This register is an internal handoff aid, not approval to publish, merge, deploy, or change a provider setting.
+
+| Priority | Decision or review | Required owner/evidence | Release effect |
+|---|---|---|---|
+| Blocking | Confirm the legal operator, monitored privacy/support contact, intended audience and age eligibility. | Responsible adult/operator; qualified legal review for the audience and any guardian process. | Required before Privacy Policy or Terms publication. |
+| Blocking | Confirm provider roles, applicable plans/terms, and retention/deletion behavior across Supabase, Cloudflare Workers/D1/logs/Time Travel, PostHog and Workers AI. | Responsible adult/operator; current provider-console evidence and applicable provider terms. Record uncertainty rather than inventing exact expiry dates. | Required before accurate privacy disclosures can be approved. |
+| Blocking | Decide how users can exercise account-wide deletion and how production D1 records, provider logs, backups and third-party copies are handled. | Responsible adult/operator; engineering implementation and verification plan. Production currently has no user-facing account-wide deletion flow or D1 per-user deletion path for the identified usage/feedback records. | Do not claim complete account deletion until a real workflow and its limits are verified. |
+| Blocking | Reconcile production analytics behavior with the intended consent/opt-out design. | Responsible adult/operator; verify the deployed frontend and review the consent-first implementation in draft PR #186 before any release. Main-branch source still explicitly captures pageviews/pageleave and Web Vitals; PR #186 is not deployed. | Do not describe a production consent gate or analytics opt-out behavior that is not live. |
+| Blocking security review | Decide whether to disable, authenticate or retire the legacy Maker and specialist Workers. | Responsible adult/operator; inspect the separate Worker entry point and its caller/authentication, budget and log controls. The Maker workers.dev endpoint remains enabled and its /chat route does not require a signed-in user token; no invocation metric rows appeared in the checked seven-day window, which does not prove historical non-use. | Keep the legacy route decision open; do not change or represent it as retired without authorized verification. |
+| Blocking review | Review production-router exception-log redaction before merge/deploy. | Responsible adult/operator; review draft PR #188 and its passing CI. That PR covers worker.js only, not the staging account-deletion Worker or legacy Maker/specialists. | No production logging change is made by this checklist. |
+| Blocking review | Confirm the PostHog Authorized URLs domain and triage the reverse-proxy warning. | Responsible adult/operator; confirm the exact owned production domain before configuring Authorized URLs; investigate proxy topology separately. app_urls is a toolbar authorization boundary, not an analytics consent control. | Do not add a guessed domain or claim the warning is resolved. |
+| Operational decision | Establish an off-platform backup and restore-test plan for production data. | Responsible adult/operator; Supabase Free plan has no automatic daily database backups in the reviewed documentation; no maintained off-platform export was verified. D1 Time Travel is not a substitute for an independent backup. | Record the chosen backup plan and test evidence before relying on restoration claims. |
+| Publication approval | Review the completed Privacy Policy and Terms against actual service behavior and applicable jurisdictions. | Responsible adult/operator and qualified legal reviewer; dated approval of the final public text. | Public publication remains blocked until approval and a verified production release. |
+
+### Separate critical security gate — production database permissions
+
+Production database privilege remediation remains a separate critical security gate. It requires responsible operator review of the proposed privilege changes, risk and rollback plan before any production database mutation. It is not completed by this Privacy & Terms checklist, and this work made no production database changes.
+
+### Gate 3 disposition
+
+Gate 3 remains **NOT READY FOR PUBLICATION**. The checklist and decision register are internal engineering/operator materials only. They do not substitute for the public policy text, legal review, operator decisions, implementation, or release verification.
