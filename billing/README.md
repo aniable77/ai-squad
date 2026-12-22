@@ -1,0 +1,159 @@
+# Combinze billing scaffold — internal draft
+
+**Status: incomplete, not live, and not approved for deployment.** This branch is a monthly-subscription prototype only. It does not configure a Stripe account, create a Price, collect payments, deploy a Worker, or apply a database migration. Both billing routes return 404 unless the explicit Worker variable `STRIPE_BILLING_ENABLED` is exactly `true`; missing/false values keep Checkout and the webhook disabled even if other secrets are present.
+
+## What's included
+
+- `cloudflare/stripe-billing.js`: signed-in Checkout Session creation and a Stripe-signature-verified webhook endpoint.
+- `supabase/migrations/202611280001_subscriptions.sql`: a subscription record table with RLS; authenticated users may read only their own row, while browser clients have no write policy.
+- Environment-specific configuration for the Stripe restricted API key, webhook signing secret, Supabase project, Price ID, and return URL.
+
+## Configuration expected by the draft route
+
+**Cloudflare Worker secrets**
+- `STRIPE_RESTRICTED_KEY`: a restricted Stripe API key with only the permissions required to create Checkout Sessions. Do not use a broad secret key unless a reviewed permission requirement makes it unavoidable.
+- `STRIPE_WEBHOOK_SECRET`: the endpoint signing secret.
+- `SUPABASE_SERVICE_ROLE_KEY`: server-only key used to persist subscription updates. Never expose it to the browser.
+
+**Cloudflare Worker variables**
+- `STRIPE_BILLING_ENABLED`: must remain unset or `false` in all current environments; only set to the exact string `true` after adult/operator approval, a selected business model, and completed acceptance tests.
+- `STRIPE_PRICE_ID`: the approved recurring Price ID.
+- `APP_BASE_URL`: the exact HTTPS app base URL, including any path prefix, with no query or fragment. For example, the repository currently declares `https://aniable77.github.io/ai-squad` as its Pages canonical URL; the responsible operator must confirm the active production URL before configuring it. The isolated staging site uses a different host and needs separate staging values.
+- `SUPABASE_URL`: the HTTPS URL for the environment's Supabase project.
+- `SUPABASE_PUBLISHABLE_KEY`: the publishable key for that same Supabase project.
+
+The route now fails closed when required configuration is absent or the configured app/Supabase URL is not HTTPS. The return URL retains the app's path prefix instead of redirecting to the domain root.
+
+## Open implementation gaps — do not treat this scaffold as launch-ready
+
+1. **Business model is undecided.** The current beta support page describes optional contributions as planned, while this branch implements recurring monthly subscriptions. Do not create a recurring Price or wire a checkout button until the responsible adult/operator chooses between a one-time contribution flow and a subscription product and approves the actual offer.
+2. **No pricing or product catalog exists.** Plan names, benefits, price, currency, billing interval, trial policy, cancellation terms, and refund/support process have not been approved.
+3. **No frontend pricing or management UI exists.** There is no plan selection screen, customer portal route, cancellation/update-payment-method flow, or clear customer self-service path.
+4. **No server-side entitlement enforcement exists.** The current Worker does not gate paid features against an active subscription. A Checkout success redirect or client-visible status must never grant access.
+5. **Webhook lifecycle handling is incomplete.** The current code processes only `customer.subscription.created`, `customer.subscription.updated`, and `customer.subscription.deleted`. Before production, implement and test the appropriate `invoice.paid` and `invoice.payment_failed` handling, plus risk events the service will act on: `charge.dispute.created`, `charge.refunded`, and `radar.early_fraud_warning.created`. Do not subscribe to unrelated events.
+6. **Customer-to-user mapping needs a stronger ownership record.** The current webhook writes the Supabase user UUID from subscription metadata. Before production, create and verify an explicit Stripe Customer ID ↔ Supabase user mapping from the authenticated Checkout flow, then resolve subscription and risk events through the Stripe Customer/resource graph. Metadata should not be the sole authority for ownership.
+7. **Checkout retry/deduplication needs review.** Test rapid repeated clicks, network timeouts, Stripe retries, duplicate and out-of-order webhook delivery, and reconciliation after a failed database write.
+8. **Tax is not configured.** Have the adult operator review tax obligations and registrations. Do not enable Stripe Tax automatic collection until the applicable Stripe Tax setup and active registrations are verified; configure Product tax codes and Price tax behavior as required.
+9. **Mocked route tests now exist, but end-to-end billing acceptance is still open.** The dedicated GitHub Actions workflow syntax-checks the Worker module and runs mocked tests for configuration fail-closed behavior, HTTPS URL validation, authenticated checkout, path-preserving redirects, non-restricted-key rejection, webhook signature/timestamp verification, and migration grant/RLS assertions. These tests passed on the current draft head. They do not call Stripe or Supabase and do not validate real sandbox checkout, database grants, webhook delivery/retry ordering, payment failure, cancellation, refunds, disputes, or access removal; those still require isolated integration testing.
+
+## Required review sequence before any launch
+
+1. A responsible adult/operator must own and manage the Stripe merchant account and approve the business details, offer, pricing, refunds, customer support, tax registrations, and payout configuration. The minor developer must not independently activate payment collection or accept legal/financial commitments.
+2. Use a dedicated Stripe **sandbox** for development and CI, with separate keys and webhook signing secrets from any production environment. Do not use live mode for acceptance tests.
+3. Configure the isolated staging Worker with the staging Supabase project and a staging app URL. Apply and verify the migration only in staging first.
+4. Implement the missing Customer mapping, webhook lifecycle/risk handlers, customer portal, and server-side entitlement checks.
+5. Test paid, unpaid/incomplete, active, past-due, canceled, refunded, disputed, duplicate-event, and recovery/reconciliation paths.
+6. Review the public pricing, subscription terms, privacy disclosures, cancellation/refund policy, and age/audience requirements with the responsible adult/operator and qualified reviewers.
+7. Only after staging acceptance and written operator authorization should any production migration, Worker configuration, webhook registration, or payment activation be considered.
+
+## Automated verification currently in the draft
+
+- GitHub Actions workflow: `.github/workflows/stripe-billing-validation.yml`.
+- Route tests: `scripts/stripe-billing.test.mjs`.
+- The tests use mocked Supabase Auth, Stripe Checkout, and Supabase REST fetch calls. They do not contain real credentials and do not create a real customer, Checkout Session, subscription, or payment.
+- The migration test is a static SQL-content assertion. It is not a live PostgreSQL privilege/RLS test. Apply and verify the migration only in a dedicated staging database after adult/operator approval.
+
+## Stripe integration references used for this review
+
+- Use Billing APIs with Checkout Sessions for recurring subscriptions.
+- Use Stripe Customer Portal for self-service subscription management.
+- Always verify webhook signatures; webhooks are required for subscription lifecycle and asynchronous events.
+- Prefer restricted API keys with least-privilege permissions, stored only as Worker secrets.
+- Consider Stripe Tax for US/EU sales. Tax collection does not work merely by setting an automatic-tax flag; the account also needs applicable active registrations.
+
+**No live Stripe account, product, price, customer, subscription, payment, production Worker, production Supabase database, or production secret was modified during this review.**
+
+
+## Billing gate audit — 2026-12-22
+
+This is a read-only implementation review of draft PR [#1](https://github.com/aniable77/ai-squad/pull/1), branch `feature/monthly-billing`. It does not authorize or enable payment collection.
+
+### Verified state
+
+- PR #1 remains open, draft, and unmerged.
+- The production Worker source on `main` does not import `cloudflare/stripe-billing.js`, call `handleBillingRequest`, or route `/billing/checkout` or `/billing/webhook`.
+- The production frontend has no live billing/checkout handler connected to this module.
+- The billing migration is only a file on the draft feature branch. It has not been applied to production.
+- `STRIPE_BILLING_ENABLED` defaults to the fail-closed state: both billing endpoints return 404 unless the Worker variable is exactly `true`.
+- The dedicated Stripe billing GitHub Actions run [50922517035](https://github.com/aniable77/ai-squad/actions/runs/50922517035) passed. It syntax-checks the Worker module and runs mocked tests; the mocks do not contact Stripe or Supabase or create a real checkout session, customer, subscription, or payment.
+
+### Additional implementation findings
+
+1. **Checkout request idempotency is not implemented.** The Checkout Session POST does not send Stripe's `Idempotency-Key` header. The random `integration_identifier` body parameter is not a substitute for an API v1 idempotency key. A network retry or repeated submit can therefore create multiple Checkout Sessions. Before any checkout UI is built, define a stable per-attempt key in the client contract, bind it to the authenticated user on the server, and use it on every retry of that same attempt.
+2. **Webhook event deduplication and ordering are incomplete.** The handler verifies the Stripe signature and upserts by `stripe_subscription_id`, but it does not persist or check Stripe `event.id`. It also does not guard against a late/older event overwriting a newer subscription state. Add a durable processed-event ledger and an ordering/reconciliation strategy before relying on webhook state for entitlements.
+3. **The subscription lifecycle is incomplete.** The handler processes only `customer.subscription.created`, `customer.subscription.updated`, and `customer.subscription.deleted`. It does not process invoice payment success/failure or paused/resumed states, and the dispute/refund/fraud response paths already listed above remain unimplemented. Choose the exact events based on the business model, then test every state transition and the corresponding entitlement change.
+4. **Customer ownership is still based only on subscription metadata.** There is no separately persisted, unique mapping between the authenticated Combinze user and Stripe Customer ID. Do not treat webhook metadata alone as the complete ownership authority.
+5. **No paid entitlement is enforced.** Even a valid subscription row would not currently grant/revoke product access, because server-side entitlement checks are not mounted into the production request path.
+
+### Required safe next sequence
+
+- Keep the branch in draft and keep `STRIPE_BILLING_ENABLED` unset/false.
+- Have the responsible adult/operator select and approve the business model (one-time contribution vs monthly subscription), the offer, price, currency, refund/cancellation/support terms, and applicable tax obligations. No recurring price or checkout activation should be inferred from this monthly-only prototype.
+- After that decision, use a dedicated Stripe sandbox and isolated staging Supabase/Worker only. Implement idempotency, a durable customer mapping, event deduplication/order protection, lifecycle handling, and server-side entitlement enforcement before writing any payment-integration code that can be mounted.
+- Run the Stripe sandbox integration tests only after the adult/operator has configured the sandbox. Production migration, Worker secrets, webhook registration, and live payment activation remain separate operator-approved release actions.
+
+### Current Stripe documentation consulted
+
+- [API v1 idempotent requests](https://docs.stripe.com/api/idempotent_requests) and [advanced error handling](https://docs.stripe.com/error-low-level#idempotency): API v1 POST retries use the `Idempotency-Key` header; clients should persist and reuse a key for each operation.
+- [Using webhooks with subscriptions](https://docs.stripe.com/billing/subscriptions/webhooks): subscription integrations need to react to asynchronous subscription status and payment-failure changes.
+- [Webhook endpoint best practices](https://docs.stripe.com/events/manage-webhook-endpoints): record processed event IDs and skip duplicates; subscribe only to the events the integration actually handles.
+- [Existing customers and Checkout](https://docs.stripe.com/payments/existing-customers?platform=web&ui=stripe-hosted): Checkout can reuse an existing Stripe Customer when a verified mapping is available.
+
+**No Stripe account, Product, Price, Customer, Subscription, payment, webhook endpoint, production Worker setting, production Supabase migration, or secret was created or changed during this audit.**
+
+## Live deployment and database verification — 2026-12-22
+
+This section records read-only checks performed against the current GitHub main branch, deployed Cloudflare Worker, and both Supabase projects. It does not authorize activation.
+
+### Production Worker wiring
+
+- The current GitHub `main` Worker entrypoint (`worker.js`) does not mount `handleBillingRequest` and contains no Stripe Checkout endpoint, Stripe API call, or Stripe webhook handler.
+- The deployed Cloudflare `combinze-agent-router` script was read directly. Its deployed content likewise has no Stripe Checkout route, Stripe API integration, or billing webhook handler.
+- The deployed production Worker settings expose existing AI, rate-limit, and D1 bindings only. No binding name containing Stripe or billing was present. This settings check does not reveal secret values and is not a substitute for an operator-owned secrets inventory.
+- The isolated `combinze-agent-router-staging` Worker has the same result: no Stripe/billing binding names.
+- The billing helper remains a separate source file on this draft branch; it is not imported or mounted by the deployed router.
+
+### Supabase schema state
+
+Read-only checks of `to_regclass('public.subscriptions')` returned `null` for both the production project and the staging project. The migration `supabase/migrations/202611280001_subscriptions.sql` has therefore not created a subscriptions table in either environment. No production or staging database schema was changed by this review.
+
+### Repository and test state
+
+- Billing PR [#1](https://github.com/aniable77/ai-squad/pull/1) is still open, draft, unmerged, and based on `main`.
+- The current head's Stripe billing validation workflow passed: [run 50922517182](https://github.com/aniable77/ai-squad/actions/runs/50922517182). The frontend validation run associated with the PR also passed: [run 50922517035](https://github.com/aniable77/ai-squad/actions/runs/50922517035).
+- The billing test suite mocks Supabase Auth, Stripe Checkout, and Supabase REST requests. It validates fail-closed behavior, authentication, URL validation, Checkout request shape, restricted-key format, webhook signature verification, and static migration assertions. It does not connect to Stripe, create a real Checkout Session, deliver a real webhook, apply the migration, or prove production entitlement enforcement.
+- This review did not access or modify a Stripe merchant catalog, Price, Customer, subscription, payment, or webhook endpoint. No secret values were read, created, or changed.
+
+### Additional code-review gaps to resolve before a sandbox acceptance test
+
+1. **Webhook ordering and deduplication:** repeated delivery is mostly row-upsert idempotent, but there is no persisted Stripe event ID or monotonic event-order guard. An older signed event delivered after a newer one could overwrite the current subscription row with stale status. Add event deduplication and an ordering/reconciliation strategy before relying on this row as an entitlement source.
+2. **Customer ownership:** the webhook currently trusts `subscription.metadata.supabase_user_id` as the user-to-subscription mapping. The authenticated Checkout route sets this metadata, but a durable Customer ID ↔ Supabase user mapping and Stripe object-graph resolution should be established and verified before processing lifecycle or risk events.
+3. **Lifecycle/risk handling:** the current webhook only writes `customer.subscription.created`, `customer.subscription.updated`, and `customer.subscription.deleted`. It does not yet process the needed invoice-paid/payment-failed events or the selected refund, dispute, and early-fraud-warning events. Entitlements cannot be considered correct until these state transitions are handled and tested.
+4. **Entitlement enforcement:** no production feature currently reads this subscription table to gate paid capabilities. Never grant access based only on a Checkout return URL or browser state.
+5. **SDK/client pattern:** the current helper uses direct HTTP `fetch` against Stripe's REST API. The current Stripe integration guidance prefers an instantiated `StripeClient`; review the Workers compatibility and dependency choice before productionizing this direct-HTTP helper.
+
+These findings are code-review items only. They are not reasons to turn billing on or to create a Stripe product before the business model and actual offer have been approved.
+
+### Billing gate decision
+
+**Gate 2 is not ready for release.** The open decision remains whether Combinze will offer a one-time voluntary contribution or recurring monthly subscriptions. The current code is only a monthly subscription prototype. Keep the routes disabled, keep the migration unapplied, and do not create a recurring Price or wire a checkout button until the responsible adult/operator selects the model and approves the customer offer, pricing, currency, cancellation/refund/support terms, tax approach, and age/audience requirements.
+
+For any US or EU customer charging, the operator must consider Stripe Tax. Do not turn on automatic tax until registrations and the Product tax code / Price tax behavior are correctly configured. See [Collect taxes for recurring payments](https://docs.stripe.com/billing/taxes/collect-taxes.md).
+
+## Billing scaffold latest CI closeout — 2026-12-22
+
+The current billing branch head was validated by:
+- Stripe billing scaffold tests on latest PR head `7f8434e5b4024050864a79414e93e0d193f7d84e`: [run 50931746508](https://github.com/aniable77/ai-squad/actions/runs/50931746508) — success (**10 tests passed, 0 failed**).
+- Frontend validation on the same head: [run 50931746516](https://github.com/aniable77/ai-squad/actions/runs/50931746516) — success.
+
+These are syntax/mocked tests, not a Stripe sandbox acceptance. The test suite verifies the default-off routes, configuration failures, HTTPS URL restrictions, auth bearer verification, restricted-key guard, signed-webhook handling, and the static migration/RLS clauses. It does not verify a real Checkout Session, webhook delivery, replay/idempotency, customer mapping, lifecycle transitions, or paid feature entitlement.
+
+The audit remains unchanged: current feature PR is monthly subscription-only, while the supported offer/business model is not yet approved. Do not create a recurring Price, mount the module, configure a payment page, apply the migration, add live secrets, register a production webhook, or enable payment collection as a guess. The production Worker and frontend remain unmodified by this scaffold.
+
+### Database deployment check — 2026-12-22
+
+Read-only checks against both Supabase projects confirmed:
+- Production Combinze: `to_regclass('public.subscriptions')` returned `null`; migration history does not contain `202611280001_subscriptions`.
+- Staging Combinze: `to_regclass('public.subscriptions')` returned `null`; migration history does not contain `202611280001_subscriptions`.
+
+The billing SQL migration remains only in the draft Git branch. No billing table, production or staging migration, or subscription record was created.
