@@ -2506,6 +2506,243 @@ try {
     await loginPage.close();
   }
 
+  // Exercise the signed-in account-deletion UI with a synthetic Supabase user.
+    // Every Supabase and Worker request is intercepted; this test never uses a real account.
+    const deletionPage = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+      deviceScaleFactor: 3,
+      isMobile: true,
+      hasTouch: true
+    });
+    const deletionPageErrors = [];
+    const syntheticUserId = "550e8400-e29b-41d4-a716-446655440000";
+    const syntheticUser = {
+      id: syntheticUserId,
+      aud: "authenticated",
+      role: "authenticated",
+      email: "smoke-delete@example.invalid",
+      email_confirmed_at: new Date().toISOString(),
+      app_metadata: { provider: "email", providers: ["email"] },
+      user_metadata: { username: "smoke-delete-user" },
+      identities: [],
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      is_anonymous: false
+    };
+    const tokenPayload = Buffer.from(JSON.stringify({
+      sub: syntheticUserId,
+      role: "authenticated",
+      aud: "authenticated",
+      exp: Math.floor(Date.now() / 1000) + 3600,
+      iat: Math.floor(Date.now() / 1000)
+    })).toString("base64url");
+    const syntheticAccessToken = "eyJhbGciOiJub25lIn0." + tokenPayload + ".synthetic-signature";
+    const deletionOrigin = new URL(baseURL).origin;
+    const supabaseMockHeaders = {
+      "access-control-allow-origin": deletionOrigin,
+      "access-control-allow-credentials": "true",
+      "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+      "access-control-allow-headers": "apikey, authorization, content-type, x-client-info, x-supabase-api-version, prefer",
+      "access-control-max-age": "86400",
+      "content-type": "application/json",
+      "vary": "Origin"
+    };
+    const mockedDeletionCalls = [];
+    const unexpectedDeletionSupabaseRequests = [];
+    let unexpectedDeletionWorkerRequests = 0;
+  
+    deletionPage.on("pageerror", error => deletionPageErrors.push(error.message));
+    deletionPage.on("dialog", async dialog => {
+      if (dialog.type() === "prompt") await dialog.accept("DELETE MY ACCOUNT");
+      else await dialog.accept();
+    });
+  
+    await deletionPage.addInitScript(({ userId }) => {
+      localStorage.setItem("combinze_ai_squad_chats_v2_" + userId, "[]");
+      localStorage.setItem("combinze_projects_" + userId, "[]");
+      localStorage.setItem("combinze_squad_memory_" + userId, "synthetic-memory");
+      localStorage.setItem("combinze_squad_memory_enabled_" + userId, "true");
+      localStorage.setItem("combinze_squad_memory_migrated_" + userId, "1");
+      localStorage.setItem("combinze_saved_prompts_" + userId, "[]");
+      localStorage.setItem("combinze_recent_accounts_v2", JSON.stringify([
+        "smoke-delete-user",
+        "smoke-delete@example.invalid",
+        "other_user"
+      ]));
+      localStorage.removeItem("combinze_guest_mode");
+      localStorage.setItem("sb-xijmhboevhtjqlirdsoc-auth-token", JSON.stringify({
+        access_token: "eyJhbGciOiJub25lIn0." + btoa(JSON.stringify({
+          sub: userId, role: "authenticated", aud: "authenticated",
+          exp: Math.floor(Date.now() / 1000) + 3600,
+          iat: Math.floor(Date.now() / 1000)
+        })).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_") + ".synthetic-signature",
+        token_type: "bearer",
+        expires_in: 3600,
+        expires_at: Math.floor(Date.now() / 1000) + 3600,
+        refresh_token: "synthetic-refresh-token",
+        user: {
+          id: userId, aud: "authenticated", role: "authenticated",
+          email: "smoke-delete@example.invalid",
+          email_confirmed_at: new Date().toISOString(),
+          app_metadata: { provider: "email", providers: ["email"] },
+          user_metadata: { username: "smoke-delete-user" },
+          identities: [], created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(), is_anonymous: false
+        }
+      }));
+    }, { userId: syntheticUserId });
+  
+    await deletionPage.route("https://xijmhboevhtjqlirdsoc.supabase.co/**", async route => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (request.method() === "OPTIONS") {
+        await route.fulfill({ status: 204, headers: supabaseMockHeaders, body: "" });
+        return;
+      }
+      if (url.pathname === "/auth/v1/token" && request.method() === "POST") {
+        await route.fulfill({
+          status: 200,
+          headers: supabaseMockHeaders,
+          body: JSON.stringify({
+            access_token: syntheticAccessToken,
+            token_type: "bearer",
+            expires_in: 3600,
+            expires_at: Math.floor(Date.now() / 1000) + 3600,
+            refresh_token: "synthetic-refresh-token",
+            user: syntheticUser
+          })
+        });
+        return;
+      }
+      if (url.pathname === "/auth/v1/user" && request.method() === "GET") {
+        await route.fulfill({ status: 200, headers: supabaseMockHeaders, body: JSON.stringify(syntheticUser) });
+        return;
+      }
+      if (url.pathname === "/auth/v1/logout" && request.method() === "POST") {
+        await route.fulfill({ status: 204, headers: supabaseMockHeaders, body: "" });
+        return;
+      }
+      if (url.pathname === "/rest/v1/rpc/combinze_is_admin" && request.method() === "POST") {
+        await route.fulfill({ status: 200, headers: supabaseMockHeaders, body: "false" });
+        return;
+      }
+      if (["/rest/v1/conversations", "/rest/v1/projects", "/rest/v1/squad_memories", "/rest/v1/admin_members"].includes(url.pathname)) {
+        await route.fulfill({ status: 200, headers: supabaseMockHeaders, body: "[]" });
+        return;
+      }
+      unexpectedDeletionSupabaseRequests.push(request.method() + " " + url.pathname);
+      await route.fulfill({
+        status: 503,
+        headers: supabaseMockHeaders,
+        body: JSON.stringify({ error: "Unexpected Supabase request blocked by signed-in deletion smoke test." })
+      });
+    });
+  
+    await deletionPage.route("https://combinze-agent-router.reedyjhaddon.workers.dev/**", async route => {
+      const request = route.request();
+      const url = new URL(request.url());
+      const workerCors = {
+        "access-control-allow-origin": deletionOrigin,
+        "access-control-allow-methods": "GET, POST, OPTIONS",
+        "access-control-allow-headers": "Content-Type, Authorization",
+        "access-control-max-age": "86400",
+        "content-type": "application/json",
+        "vary": "Origin"
+      };
+      if (request.method() === "OPTIONS") {
+        await route.fulfill({ status: 204, headers: workerCors, body: "" });
+        return;
+      }
+      if (url.pathname === "/usage" && request.method() === "GET") {
+        await route.fulfill({
+          status: 200,
+          headers: workerCors,
+          body: JSON.stringify({ used: 0, limit: 20, resetAt: new Date(Date.now() + 3600000).toISOString() })
+        });
+        return;
+      }
+      if (url.pathname === "/account/delete" && request.method() === "POST") {
+        mockedDeletionCalls.push({
+          authorization: request.headers().authorization || "",
+          payload: request.postDataJSON()
+        });
+        await route.fulfill({
+          status: 200,
+          headers: workerCors,
+          body: JSON.stringify({
+            success: true,
+            deleted: true,
+            reconciliationRequired: true,
+            reference: "smoke-delete-operation-001"
+          })
+        });
+        return;
+      }
+      unexpectedDeletionWorkerRequests++;
+      await route.fulfill({
+        status: 404,
+        headers: workerCors,
+        body: JSON.stringify({ error: "Unexpected Worker request blocked by signed-in deletion smoke test." })
+      });
+    });
+  
+    try {
+      const deletionResponse = await deletionPage.goto(baseURL + "/", {
+        waitUntil: "domcontentloaded",
+        timeout: 60000
+      });
+      assert.ok(deletionResponse && deletionResponse.ok(), "Signed-in deletion smoke workspace returned HTTP " + deletionResponse?.status());
+      await deletionPage.locator("#app").waitFor({ state: "visible", timeout: 20000 });
+      assert.equal(await deletionPage.locator("#authScreen").isVisible(), false,
+        "The preloaded synthetic Supabase session should enter the signed-in app without guest mode or real login");
+      const deletionOnboardingSkip = deletionPage.locator("#onboardingSkip");
+      if (await deletionOnboardingSkip.isVisible()) await deletionOnboardingSkip.click();
+  
+      await deletionPage.locator("#menuBtn").click();
+      await deletionPage.locator('[data-view="settings"]').click();
+      const deleteAccountRow = deletionPage.locator("#featureContent .feature-row").filter({ hasText: "Delete account" });
+      await deleteAccountRow.waitFor({ state: "visible", timeout: 15000 });
+      assert.equal(await deleteAccountRow.count(), 1, "A matching signed-in account should expose exactly one delete action");
+      await deleteAccountRow.getByRole("button", { name: "Delete" }).click();
+      await deletionPage.locator("#authScreen").waitFor({ state: "visible", timeout: 15000 });
+      assert.equal(mockedDeletionCalls.length, 1, "The signed-in confirmation should issue one intercepted deletion request");
+      assert.equal(mockedDeletionCalls[0].authorization, "Bearer " + syntheticAccessToken,
+        "The deletion request should use the current synthetic Supabase access token");
+      assert.equal(mockedDeletionCalls[0].payload.confirmation, "DELETE MY ACCOUNT",
+        "The deletion request should send the exact confirmation phrase");
+      assert.match(await deletionPage.locator("#authError").innerText(), /operation record needs reconciliation/i,
+        "A confirmed deletion with pending bookkeeping should show the reconciliation warning");
+      assert.match(await deletionPage.locator("#authError").innerText(), /smoke-delete-operation-001/,
+        "The reconciliation warning should display its support reference");
+  
+      const deletionLocalState = await deletionPage.evaluate(userId => ({
+        chats: localStorage.getItem("combinze_ai_squad_chats_v2_" + userId),
+        projects: localStorage.getItem("combinze_projects_" + userId),
+        memory: localStorage.getItem("combinze_squad_memory_" + userId),
+        memoryEnabled: localStorage.getItem("combinze_squad_memory_enabled_" + userId),
+        memoryMigrated: localStorage.getItem("combinze_squad_memory_migrated_" + userId),
+        savedPrompts: localStorage.getItem("combinze_saved_prompts_" + userId),
+        authSession: localStorage.getItem("sb-xijmhboevhtjqlirdsoc-auth-token"),
+        guestMode: localStorage.getItem("combinze_guest_mode"),
+        recentAccounts: JSON.parse(localStorage.getItem("combinze_recent_accounts_v2") || "[]")
+      }), syntheticUserId);
+      assert.equal(deletionLocalState.chats, null, "Confirmed deletion should clear account-scoped local chats");
+      assert.equal(deletionLocalState.projects, null, "Confirmed deletion should clear account-scoped local projects");
+      assert.equal(deletionLocalState.memory, null, "Confirmed deletion should clear account-scoped local memory");
+      assert.equal(deletionLocalState.memoryEnabled, null, "Confirmed deletion should clear the account memory preference");
+      assert.equal(deletionLocalState.memoryMigrated, null, "Confirmed deletion should clear the memory migration marker");
+      assert.equal(deletionLocalState.savedPrompts, null, "Confirmed deletion should clear account-scoped saved prompts");
+      assert.equal(deletionLocalState.guestMode, null, "Confirmed deletion should clear the guest-mode flag");
+      assert.equal(deletionLocalState.authSession, null, "Confirmed deletion should clear the browser-local Supabase session");
+      assert.deepEqual(deletionLocalState.recentAccounts, ["other_user"],
+        "Confirmed deletion should remove only the deleted user's remembered identifiers");
+      assert.deepEqual(unexpectedDeletionSupabaseRequests, [], "Signed-in deletion smoke test must not contact unmocked Supabase endpoints");
+      assert.equal(unexpectedDeletionWorkerRequests, 0, "Signed-in deletion smoke test must not contact unmocked Worker endpoints");
+      assert.deepEqual(deletionPageErrors, [], "Signed-in deletion smoke test should not report browser runtime errors");
+    } finally {
+      await deletionPage.close();
+    }
+
   // Independently exercise each single-specialist route with isolated mock traffic.
   // This supplements the default Thinker and All Four collaboration scenarios above.
   const specialistPage = await browser.newPage({
@@ -2770,7 +3007,7 @@ try {
     await adminPage.close();
   }
 
-  console.log("Browser smoke checks passed: intro/auth/guest entry; mocked specialist and All Four collaboration; chat rename/search/switch/clear/delete; Enter/Shift+Enter and multiline persistence; mocked image validation/generation/retry; guest memory and Saved Prompts; feedback and Projects CRUD; attachment preview/validation/send/persistence; guest backup export/import/cancel/unsupported/size-limit handling; phone/tablet/desktop layouts; mocked responsive status checks and responsive support page; no uncaught page errors.");
+  console.log("Browser smoke checks passed: intro/auth/guest entry; mocked specialist and All Four collaboration; chat rename/search/switch/clear/delete; Enter/Shift+Enter and multiline persistence; mocked image validation/generation/retry; guest memory and Saved Prompts; feedback and Projects CRUD; attachment preview/validation/send/persistence; guest backup export/import/cancel/unsupported/size-limit handling; phone/tablet/desktop layouts; mocked responsive status checks and responsive support page; signed-in synthetic account deletion and account-scoped local cleanup; no uncaught page errors.");
 } finally {
   await browser.close();
 }

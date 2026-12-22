@@ -2270,6 +2270,56 @@ function openFeature(view){
    const leaveAccount=async()=>{const {error}=await authClient.auth.signOut();if(error){alert("Could not sign out: "+error.message);return;}localStorage.removeItem("combinze_guest_mode");document.getElementById("app").style.display="none";introScreen.hidden=true;authScreen.hidden=false;setAuthMode("login");featureModal.hidden=true;};
    row("Switch account","Sign out, then choose another existing account or create one",{label:"Switch",run:leaveAccount});
    row("Log out","End your current Combinze session",{label:"Log out",run:leaveAccount});
+   (async()=>{
+    try{
+     const {data,error}=await authClient.auth.getSession();
+     const userId=data.session?.user?.id;
+     if(error||!userId||userId!==accountStorageId||featureModal.hidden||featureTitle.textContent!=="Settings"||[...featureContent.querySelectorAll(".feature-row")].some(item=>item.firstElementChild?.textContent==="Delete account"))return;
+     row("Delete account","Permanently delete this account and its linked cloud records",{label:"Delete",run:async()=>{
+      if(!confirm("This permanently deletes your Combinze account and linked synced data. This cannot be undone. Continue?"))return;
+      const phrase=prompt('Type DELETE MY ACCOUNT to confirm permanent deletion:');
+      if(phrase!=="DELETE MY ACCOUNT"){note("Account deletion was cancelled. Nothing was changed.");return;}
+      try{
+       const {data:current,error:sessionError}=await authClient.auth.getSession();
+       const session=current?.session;
+       if(sessionError||!session?.access_token||session.user?.id!==userId)throw new Error("Your sign-in session changed. Sign in again and retry.");
+       const response=await fetch(AGENT_API_URL.replace(/\/chat$/,"/account/delete"),{method:"POST",headers:cloudHeaders(session.access_token),body:JSON.stringify({confirmation:phrase})});
+       const result=await response.json().catch(()=>({}));
+       if(response.status===428){note("For security, log out and sign in again, then return here and retry account deletion within five minutes.");return;}
+       if(!response.ok)throw new Error((result.error||"Account deletion could not be completed.")+(result.reference?" Reference: "+result.reference:""));
+       if(result.success!==true||result.deleted!==true)throw new Error("Account deletion response could not be verified. Contact Combinze support before retrying.");
+       accountStorageId="deleted:"+userId;
+       localStorage.removeItem(STORAGE_KEY+"_"+userId);
+       localStorage.removeItem("combinze_projects_"+userId);
+       localStorage.removeItem("combinze_squad_memory_"+userId);
+       localStorage.removeItem("combinze_squad_memory_enabled_"+userId);
+       localStorage.removeItem("combinze_squad_memory_migrated_"+userId);
+       localStorage.removeItem("combinze_saved_prompts_"+userId);
+       localStorage.removeItem("combinze_guest_mode");
+       try{
+        const rememberedAccountKey="combinze_recent_accounts_v2";
+        const remembered=JSON.parse(localStorage.getItem(rememberedAccountKey)||"[]");
+        const deletedIdentifiers=[session.user?.email,session.user?.user_metadata?.username]
+         .filter(value=>typeof value==="string"&&value.trim())
+         .map(value=>value.trim().toLowerCase());
+        if(Array.isArray(remembered)){
+         const remaining=remembered.filter(value=>typeof value==="string"&&!deletedIdentifiers.includes(value.trim().toLowerCase()));
+         if(remaining.length)localStorage.setItem(rememberedAccountKey,JSON.stringify(remaining));
+         else localStorage.removeItem(rememberedAccountKey);
+        }
+       }catch(e){console.warn("Could not update remembered account list after deletion");}
+       try{await authClient.auth.signOut({scope:"local"});}catch(e){}
+       document.getElementById("app").style.display="none";
+       introScreen.hidden=true;
+       authScreen.hidden=false;
+       setAuthMode("login");
+       featureModal.hidden=true;
+       authError.textContent=result.reconciliationRequired?"Your Combinze account and linked account data have been deleted, but the operation record needs reconciliation. Contact support with reference: "+result.reference+". Browser-local data for this account was cleared.":"Your Combinze account and linked account data have been deleted. Browser-local data for this account was cleared.";
+      }catch(error){note(error?.message||"Account deletion could not be completed. Please try again.");}
+     }});
+     note("Account deletion removes your Supabase sign-in account and linked synced records, plus account-linked usage and feedback. Guest records, provider backups, and operational logs follow separate retention rules.");
+    }catch(e){console.warn("Account deletion option unavailable");}
+   })();
    note("Switching accounts signs out of the current account and returns to the Combinze sign-in screen. Choose another account there. Only one account is active at a time on this browser.");
    row("Customize Combinze","Choose your specialists",{label:"Open",run:()=>openFeature("customize")});
    row("Saved prompts","Keep reusable instructions ready for chat",{label:"Open",run:()=>openFeature("prompts")});
