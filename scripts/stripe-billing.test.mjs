@@ -164,6 +164,70 @@ test("checkout creates and persists one authenticated Stripe Customer before hos
   assert.equal(stripeRequest.body.has("payment_method_types"), false);
 });
 
+test("checkout retry recovers the same Customer after mapping persistence fails once", async () => {
+  let customerCreateCalls = 0;
+  let registerCalls = 0;
+  let customerIdempotencyKey = null;
+  let checkoutCalls = 0;
+  await withFetch(async (input, init = {}) => {
+    const url = String(input);
+    if (url.endsWith("/auth/v1/user")) {
+      return new Response(JSON.stringify({ id: "user-123" }), {
+        status: 200, headers: { "Content-Type": "application/json" }
+      });
+    }
+    if (url.endsWith("/rpc/get_stripe_customer_for_user")) {
+      return new Response("null", { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    if (url === "https://api.stripe.com/v1/customers") {
+      customerCreateCalls++;
+      if (customerIdempotencyKey === null) {
+        customerIdempotencyKey = init.headers["Idempotency-Key"];
+      } else {
+        assert.equal(init.headers["Idempotency-Key"], customerIdempotencyKey);
+      }
+      return new Response(JSON.stringify({
+        id: "cus_retry123",
+        metadata: { supabase_user_id: "user-123" }
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    if (url.endsWith("/rpc/register_stripe_customer")) {
+      registerCalls++;
+      if (registerCalls === 1) return new Response("temporary failure", { status: 503 });
+      return new Response(JSON.stringify("cus_retry123"), {
+        status: 200, headers: { "Content-Type": "application/json" }
+      });
+    }
+    if (url === "https://api.stripe.com/v1/checkout/sessions") {
+      checkoutCalls++;
+      return new Response(JSON.stringify({ url: "https://checkout.stripe.test/session/recovered" }), {
+        status: 200, headers: { "Content-Type": "application/json" }
+      });
+    }
+    throw new Error("Unexpected mocked fetch URL: " + url);
+  }, async () => {
+    const makeRequest = () => new Request("https://worker.example/billing/checkout", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer user-access-token",
+        "Idempotency-Key": "checkout-attempt-recover-123"
+      }
+    });
+    const first = await handleBillingRequest(
+      makeRequest(), baseEnv, new URL("https://worker.example/billing/checkout")
+    );
+    assert.equal(first.status, 502);
+    const retry = await handleBillingRequest(
+      makeRequest(), baseEnv, new URL("https://worker.example/billing/checkout")
+    );
+    assert.equal(retry.status, 200);
+  });
+  assert.equal(customerCreateCalls, 2);
+  assert.equal(registerCalls, 2);
+  assert.equal(checkoutCalls, 1);
+  assert.match(customerIdempotencyKey, /^combinze-customer-[a-f0-9]{64}$/);
+});
+
 test("checkout reuses an existing durable Stripe Customer mapping", async () => {
   let customerCreateCalled = false;
   let stripeRequest = null;
