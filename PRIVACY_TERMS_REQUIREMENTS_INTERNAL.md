@@ -973,3 +973,47 @@ No Supabase database dump, D1 export, off-site upload, scheduled backup, restore
 A dedicated internal decision memo is now available at [LEGACY_WORKER_DISPOSITION_REVIEW.md](LEGACY_WORKER_DISPOSITION_REVIEW.md). A read-only 2026-12-21/22 source check of the five deployed Workers confirmed that all call Workers AI and use the internal Maker-to-specialist token; none verifies a Supabase user session. The Maker has a source-level Origin gate and isolate-local rate limiter, while the four specialists rely on the internal token check. The current main frontend does not reference the five Worker names, and the prior seven-day metrics query returned no rows for this group. That is not proof that no older client, external integration or direct caller still uses them.
 
 The memo records three operator choices: keep and secure; retire after dependency verification; or temporarily restrict under a specific approved plan. It lists authentication, durable rate limiting, budget enforcement, worker source-of-truth, logging remediation and staging verification considerations. No Worker, route, binding, secret, rate limiter, workers.dev setting or deployment was changed. D5 remains Pending.
+
+## 32. Account-deletion authentication freshness review
+
+**Checked:** 2026-12-22 local date, by reviewing the current PR #185 production-source and staging Worker code, tests and Supabase JWT documentation.
+
+### Finding in the prior draft parser
+
+The prior PR #185 parser:
+- accepted a recent `auth_time` independently of the AMR method; and
+- scanned all AMR entries for any recent allowlisted method, rather than checking only the latest entry.
+
+This could allow an older password/OAuth entry or a recent `auth_time` to override a newer disallowed `recovery` or `token_refresh` event. The prior automated tests checked disallowed methods without combining them with a fresh `auth_time` and an older allowlisted AMR entry, so they did not cover this combination.
+
+### Evidence and correction prepared on PR #185
+
+Supabase documents its JWT `amr` claim as method/timestamp records and its MFA guidance says the most recent AMR entry is the one to inspect. The JWT Claims Reference lists `amr` as optional and documents `session_id` as required; it does not list `auth_time` among the documented standard claims.
+
+The current PR #185 draft source has been changed in both `worker.js` and `staging/account-deletion-worker.js` to:
+- require a non-empty AMR array;
+- evaluate only `amr[0]`, the provider-documented most recent method;
+- require that method to be in the explicit interactive allowlist (`password`, `oauth`, `otp`, `totp`, `sso/saml`, `magiclink`);
+- require its timestamp to be a positive safe-integer JSON number; and
+- ignore `auth_time`, older AMR entries, account-wide `last_sign_in_at`, and JWT `iat` for deletion freshness.
+
+New regression tests in both the production-source and staging Worker suites reject:
+1. a fresh `auth_time` plus latest `recovery` AMR, even when an older password AMR is recent;
+2. a fresh `auth_time` plus latest `token_refresh` AMR, even when an older password AMR is recent; and
+3. an `auth_time`-only token with no recognized AMR.
+
+The account-deletion static validator now checks the latest-entry-only parser, absence of any `auth_time` fallback, and the new test names. The account-deletion dossier and PR description were updated to describe this stricter policy.
+
+### Verification and remaining blocker
+
+- The code changes are on draft PR #185 branch `feature/account-deletion-v1`.
+- The PR remains open, draft, and currently reports `mergeable=false` against `polish/first-public-beta-ui`. Its overlapping `worker.js` changes must be reconciled with the latest base branch before integration.
+- The connected GitHub workflow query returned no current workflow run for the updated PR head at the time of this check. Do not mark the new tests/validator CI-passed. The previous PR #185 CI results predate this change.
+- The previously deployed staging account-deletion Worker was not updated by this source correction. Its hosted acceptance result validates the prior deployed session-bound version, not the new most-recent-AMR-only parser.
+- No production or staging Worker was deployed or modified; no account, D1 row, Supabase Auth user, secret, binding or setting was changed.
+
+References:
+- [Supabase JWT Claims Reference](https://supabase.com/docs/guides/auth/jwt-fields)
+- [Supabase Auth MFA guide](https://supabase.com/docs/guides/auth/auth-mfa)
+
+**Gate 3 implication:** D3 and D6 remain pending. This correction strengthens the draft but does not complete Google OAuth hosted acceptance, operator reconciliation, retention, branch integration, CI verification, production review or release authorization.
