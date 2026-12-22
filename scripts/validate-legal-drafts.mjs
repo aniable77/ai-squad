@@ -147,10 +147,11 @@ assert.ok(
 
 assert.ok(
   privacyNotice.includes("generic function-completion record") &&
-    handoffDraft.includes("Historical GeoIP pipeline-log minimization proposal — implemented in active v2") &&
-    handoffDraft.includes("only the decision about whether GeoIP itself is needed") &&
+    handoffDraft.includes("Historical GeoIP v1 source-log finding — resolved in active v2") &&
+    handoffDraft.includes("The prior source-level IP/location logging risk is resolved") &&
+    handoffDraft.includes("operator must decide whether the GeoIP transformation is required") &&
     checklistDraft.includes("active function version 2") &&
-    checklistDraft.includes("Platform-generated pipeline execution logs/metrics still exist"),
+    checklistDraft.includes("Confirm platform-generated pipeline execution-log retention"),
   "Privacy review must describe source-log remediation as complete while retaining GeoIP and platform-log decisions"
 );
 
