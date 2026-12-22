@@ -366,3 +366,8 @@ Reference: https://posthog.com/docs/privacy/data-storage#discarding-ip-addresses
 A read-only `events-retention-get` call for Combinze project 772685 returned no project override and no organization override; the inherited default event retention is 12 months and `default_period_deletes=true`. The plan maximum is 12 months. The response also returned `retention_months=null` and `retained_from=null`, which indicates the current query-visible range has not been narrowed to a cutoff; do not claim historical events have already been purged. The next monthly cleanup date returned was 2027-01-03. PostHog's documentation says expiry and physical deletion are not always simultaneous because expired events are removed in batches. This setting applies to event data only; person profiles/properties, recordings, logs, and backups have their own retention/deletion processes.
 
 PostHog reference: https://posthog.com/docs/data/events-retention
+
+
+## Consent-only analytics measurement caveat — 2026-12-22
+
+The beta's consent-only analytics approach excludes visitors who decline or never choose, so resulting analytics describes only the consented subset and may be selection-biased. This is a deliberate privacy/measurement trade-off for the operator to approve; do not label those counts as all visitors or the full user base.
