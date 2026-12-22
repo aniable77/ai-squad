@@ -159,6 +159,8 @@ try {
   // Exercise the login/signup UI without creating an account or sending credentials.
   await page.locator("#authHeading").waitFor({ state: "visible" });
   assert.equal((await page.locator("#authHeading").textContent()).trim(), "Choose your username");
+  assert.equal(await page.locator("#forgotPasswordLink").isVisible(), false, "Forgot-password link must stay hidden during signup");
+  assert.equal(await page.locator("#recoveryResetPanel").isVisible(), false, "Recovery panel must start hidden");
   assert.equal(await page.locator("#authEmail").getAttribute("placeholder"), "Choose a username");
   await page.locator("#togglePasswordVisibility").click();
   assert.equal(await page.locator("#authPassword").getAttribute("type"), "text");
@@ -167,6 +169,51 @@ try {
   await page.locator("#authSwitch").click();
   assert.equal((await page.locator("#authHeading").textContent()).trim(), "Welcome back");
   assert.equal(await page.locator("#authEmail").getAttribute("placeholder"), "Username (or email)");
+  assert.equal(await page.locator("#forgotPasswordLink").isVisible(), true, "Forgot-password link must appear in login mode");
+  assert.equal(await page.locator("#recoveryResetPanel").isVisible(), false, "Recovery panel must remain collapsed in login mode");
+
+  // Exercise the recovery screen and its client-side guard without sending
+  // a recovery request or touching a real account.
+  const recoveryRequests = [];
+  page.on("request", request => {
+    if (request.url().includes("account-recovery-reset") || request.url().includes("/recovery/reset")) recoveryRequests.push(request.url());
+  });
+  await page.locator("#forgotPasswordLink").click();
+  await page.locator("#recoveryResetPanel").waitFor({ state: "visible" });
+  assert.equal(await page.locator("#authForm").isVisible(), false, "Recovery view must replace the login form");
+  assert.equal(await page.locator("#forgotPasswordLink").isVisible(), false, "Forgot-password link must hide while recovery is open");
+  for (const [selector, accessibleName] of [
+    ["#recoveryUsername", "Username"],
+    ["#recoveryCode", "Recovery code"],
+    ["#recoveryNewPassword", "New password"]
+  ]) {
+    assert.equal(await page.locator(selector).getAttribute("aria-label"), accessibleName);
+  }
+  await page.locator("#recoveryUsername").fill("test_user");
+  await page.locator("#recoveryCode").fill("too-short");
+  await page.locator("#recoveryNewPassword").fill("short");
+  await page.locator("#recoveryResetSubmit").click();
+  assert.equal(
+    (await page.locator("#recoveryResetStatus").textContent()).trim(),
+    "Check the username, 32-character recovery code, and password length.",
+    "Invalid recovery input must show local validation feedback"
+  );
+  assert.deepEqual(recoveryRequests, [], "Invalid recovery input must not send a network request");
+
+  // A valid-shaped submission must still fail closed while the proxy origin
+  // is intentionally unset. It must not fall back to undeployed Supabase URLs.
+  await page.locator("#recoveryCode").fill("a".repeat(32));
+  await page.locator("#recoveryNewPassword").fill("safe-test-password");
+  await page.locator("#recoveryResetSubmit").click();
+  await page.waitForFunction(() =>
+    document.getElementById("recoveryResetStatus")?.textContent.includes("Account recovery is not available yet.")
+  );
+  assert.deepEqual(recoveryRequests, [], "A valid-shaped submission must not call an undeployed recovery endpoint");
+  await page.locator("#recoveryResetCancel").click();
+  assert.equal(await page.locator("#recoveryResetPanel").isVisible(), false);
+  assert.equal(await page.locator("#authForm").isVisible(), true);
+  assert.equal(await page.locator("#forgotPasswordLink").isVisible(), true, "Back to sign-in must restore the forgot-password link");
+
   await page.locator("#authSwitch").click();
   assert.equal((await page.locator("#authHeading").textContent()).trim(), "Choose your username");
 
@@ -1478,7 +1525,7 @@ try {
   } finally {
     await desktopPage.close();
   }
-  console.log("Browser smoke checks passed: intro/auth/guest entry; mocked specialist and All Four collaboration; chat rename/search/switch/clear/delete; Enter/Shift+Enter and multiline persistence; mocked image validation/generation/retry; guest memory and Saved Prompts; feedback and Projects CRUD; attachment preview/validation/send/persistence; guest backup export/import/cancel/unsupported/size-limit handling; phone/tablet/desktop layouts; status/support routes; no uncaught page errors.");
+  console.log("Browser smoke checks passed: account recovery UI validation and mocked recovery flow; intro/auth/guest entry; mocked specialist and All Four collaboration; chat rename/search/switch/clear/delete; Enter/Shift+Enter and multiline persistence; mocked image validation/generation/retry; guest memory and Saved Prompts; feedback and Projects CRUD; attachment preview/validation/send/persistence; guest backup export/import/cancel/unsupported/size-limit handling; phone/tablet/desktop layouts; status/support routes; no uncaught page errors.");
 } finally {
   await browser.close();
 }
