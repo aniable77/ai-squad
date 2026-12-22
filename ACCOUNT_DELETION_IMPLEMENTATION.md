@@ -299,3 +299,18 @@ The Worker accepts the request only when the Supabase-verified user matches the 
 Provider setup and the hosted Google sign-in/deletion have **not** been performed by this code change. OAuth claim-level automated tests and static acceptance-page tests are not a substitute for that real provider run.
 
 References: [Supabase Google sign-in setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google), [Supabase PKCE flow](https://supabase.com/docs/guides/auth/sessions/pkce-flow).
+
+## Worker exception-log redaction update — 2026-12-22
+
+The account-deletion change also needs to preserve the Worker logging guard. The current PR #185 source branch now includes:
+
+- A review of all **46** `console.error` calls in its updated `worker.js`.
+- Removal of **42** raw caught-exception arguments across the existing router and new account-deletion route.
+- Retention of one explicitly allowlisted `ph.status` metadata argument and three static-message-only calls.
+- The static validator from PR #188, added as `scripts/validate-worker-error-logging.mjs`, and a required invocation from the Frontend validation workflow.
+
+The new account-deletion route accounted for **11 additional caught-exception arguments** beyond the 31 inherited router arguments. The update replaces raw exception objects with static operation-specific messages; it does not change endpoint responses, D1 state transitions or deletion behavior.
+
+This change is source-only on the PR #185 branch. No deployed Worker was changed. The latest branch head at the time of this note is `d44adafcc9887f87ec04aa010e3353b56ab5692d`. A new Actions run for this head was not yet returned by the connected GitHub status query, so do not treat the additional validator as CI-passed until its run is independently confirmed.
+
+**Integration warning:** PR #188 separately changes the production-router `worker.js` based on `main`. PR #185 is based on `polish/first-public-beta-ui` and contains the new deletion route plus the same logging redaction. Reconcile the exact file diff when these branches are integrated; do not overwrite the newer deletion route with the PR #188 base file or revert the redaction when the route is promoted.
