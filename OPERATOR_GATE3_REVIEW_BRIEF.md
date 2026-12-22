@@ -100,30 +100,33 @@ Current D1 export APIs can temporarily take the selected database out of query s
 
 ## Latest account-deletion integration review — PR #192
 
-The current integration path is [PR #192](https://github.com/aniable77/ai-squad/pull/192), based on the latest consent-first beta branch. Its branch compares 15 commits ahead and zero behind the beta base, and GitHub currently reports it mergeable.
+The current integration path is [PR #192](https://github.com/aniable77/ai-squad/pull/192), based on the latest consent-first beta source. Its branch compares **15 commits ahead and zero behind** the beta base, and GitHub reports it mergeable.
 
-Current head `47845de2fa6829cf8414dd7bffd3560a85349017`:
+Current head `47845de2fa6824c21f...`:
 - Frontend validation #1358 ([run 50959994894](https://github.com/aniable77/ai-squad/actions/runs/50959994894)) — **passed**.
-- Chromium browser smoke #816 ([run 50959994870](https://github.com/aniable77/ai-squad/actions/runs/50959994870)) — **still running at this update**.
+- Chromium browser smoke #816 ([run 50959994870](https://github.com/aniable77/ai-squad/actions/runs/50959994870)) — **passed**.
 
 The browser test uses a synthetic account and intercepts all Supabase/Worker requests. It does not delete a real account.
 
-PR #192 includes the Settings action, guarded production route, newest-AMR-only five-minute freshness policy, production/staging regression tests, static-only Worker logging across both sources, one proposed production D1 operation-ledger migration and a separate staging-only D1 schema.
+PR #192 includes the Settings action, guarded production route, newest-AMR-only five-minute freshness policy, production/staging regression suites, static-only Worker logging across both sources, one proposed production D1 operation-ledger migration and a separate staging-only D1 schema.
 
-Earlier PR #191 passed its own Frontend #1342 and Chromium #810 checks but became stale as the beta base advanced. PR #190 is closed and unmerged as superseded. PR #185 remains open/draft and untouched as the original, diverged source proposal.
+Earlier integration attempts:
+- [PR #191](https://github.com/aniable77/ai-squad/pull/191) is closed and unmerged as superseded; its own Frontend #1342 and Chromium #810 passed.
+- [PR #190](https://github.com/aniable77/ai-squad/pull/190) is closed and unmerged.
+- [PR #185](https://github.com/aniable77/ai-squad/pull/185) remains open/draft, not mergeable, and untouched as the original historical proposal.
 
 **Release boundaries remain:** PR #192 is draft and undeployed. No production migration, secret/binding, Worker route or Pages deployment has changed. The staging Worker itself has not been deployed with the newest AMR/logging changes; hosted Google OAuth acceptance remains outstanding. Review the shared CHAT_LIMITER policy, all-admin deletion block, reconciliation identifier/retention, backup/restore and rollback design before any release authorization.
 
 ## Latest verified PR and CI status — 2026-12-22
 
-- [PR #192](https://github.com/aniable77/ai-squad/pull/192) is the current refreshed account-deletion integration review, open/draft and currently mergeable. Its branch is 15 commits ahead and zero behind the beta base. On current head `47845de2fa6829cf8414dd7bffd3560a85349017`, Frontend validation #1358 passed; Chromium browser smoke #816 is still running.
-- [PR #191](https://github.com/aniable77/ai-squad/pull/191) is an earlier integration attempt. Its Frontend #1342 and Chromium #810 passed, but the beta base later advanced; use PR #192 as the preferred current diff.
-- [PR #190](https://github.com/aniable77/ai-squad/pull/190) is closed, unmerged and superseded.
+- [PR #192](https://github.com/aniable77/ai-squad/pull/192) is the current refreshed account-deletion integration review, open/draft and mergeable. Its branch is 15 commits ahead and zero behind the beta base. On current head `47845de2fa6824c21f...`, Frontend validation #1358 and Chromium browser smoke #816 both passed.
+- [PR #191](https://github.com/aniable77/ai-squad/pull/191) is closed and unmerged as superseded by #192. Its own Frontend #1342 and Chromium #810 had passed.
+- [PR #190](https://github.com/aniable77/ai-squad/pull/190) is closed and unmerged as superseded.
 - [PR #185](https://github.com/aniable77/ai-squad/pull/185) remains open/draft, not mergeable, and untouched as the historical source proposal. No current-head CI result was returned.
-- [PR #187](https://github.com/aniable77/ai-squad/pull/187) remains open/draft and mergeable. Its earlier Frontend #1308 passed, but these latest documentation changes need their own validation on the current head.
+- [PR #187](https://github.com/aniable77/ai-squad/pull/187) remains open/draft and mergeable; its refreshed document package passed Frontend validation #1361.
 - [PR #186](https://github.com/aniable77/ai-squad/pull/186) remains open/draft and undeployed; its recorded Frontend, Chromium and staging artifact workflows passed on an earlier head.
 - [PR #188](https://github.com/aniable77/ai-squad/pull/188) remains open/draft; its recorded production-router log validation passed.
 - [PR #189](https://github.com/aniable77/ai-squad/pull/189) remains open/draft; its recorded Worker snapshot and Frontend validation workflows passed.
 - [PR #1](https://github.com/aniable77/ai-squad/pull/1) remains open/draft; its scaffold CI is green, but billing model, lifecycle and production activation remain undecided/incomplete.
 
-All active work remains draft/unmerged except PR #190, which is closed without merge. No production migration, Worker deployment, Supabase/Cloudflare/PostHog setting change, Stripe activation, or Pages deployment occurred. Passing CI is not a substitute for operator review or exact release authorization.
+All active work remains draft/unmerged except PRs #190 and #191, which are closed without merge. No production migration, Worker deployment, Supabase/Cloudflare/PostHog setting change, Stripe activation, or Pages deployment occurred. Passing CI is not a substitute for operator review or exact release authorization.
