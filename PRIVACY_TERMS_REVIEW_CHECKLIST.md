@@ -76,3 +76,10 @@ The GeoIP transformation for project 772685 is **enabled**. Its function may att
 - [ ] Have the responsible adult/operator and qualified privacy reviewer approve the final disclosure and record the decision in the operator handoff.
 
 No PostHog transformation or project setting was changed by this readback.
+
+### Additional PostHog pipeline log verification — 2026-12-22
+
+- [ ] Confirm pipeline-function log retention, access roles, export, and deletion behavior separately from event retention.
+- [ ] Review the enabled GeoIP function's source: its success path prints the derived location object, and its lookup-failure path prints the incoming event IP. Raw-IP discard on stored events does not erase these possible log entries.
+- [ ] Decide whether GeoIP enrichment is necessary. If retained, remove the location-object and IP-value print statements, then verify the deployed function and the resulting logs. If not necessary, decide whether to disable the transformation.
+- [ ] Confirm that the final Privacy Notice accurately describes approximate location fields and the additional pipeline-log processing surface, if it remains enabled.
