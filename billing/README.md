@@ -149,3 +149,11 @@ The current billing branch head was validated by:
 These are syntax/mocked tests, not a Stripe sandbox acceptance. The test suite verifies the default-off routes, configuration failures, HTTPS URL restrictions, auth bearer verification, restricted-key guard, signed-webhook handling, and the static migration/RLS clauses. It does not verify a real Checkout Session, webhook delivery, replay/idempotency, customer mapping, lifecycle transitions, or paid feature entitlement.
 
 The audit remains unchanged: current feature PR is monthly subscription-only, while the supported offer/business model is not yet approved. Do not create a recurring Price, mount the module, configure a payment page, apply the migration, add live secrets, register a production webhook, or enable payment collection as a guess. The production Worker and frontend remain unmodified by this scaffold.
+
+### Database deployment check — 2026-12-22
+
+Read-only checks against both Supabase projects confirmed:
+- Production Combinze: `to_regclass('public.subscriptions')` returned `null`; migration history does not contain `202611280001_subscriptions`.
+- Staging Combinze: `to_regclass('public.subscriptions')` returned `null`; migration history does not contain `202611280001_subscriptions`.
+
+The billing SQL migration remains only in the draft Git branch. No billing table, production or staging migration, or subscription record was created.
