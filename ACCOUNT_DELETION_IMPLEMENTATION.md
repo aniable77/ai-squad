@@ -10,7 +10,7 @@ A signed-in user can request permanent deletion from Combinze Settings. The brow
 
 1. Accepts requests only from the Combinze web origin.
 2. Requires an explicit, exact Supabase project URL and publishable key in Worker configuration, and verifies the bearer session with that project's `/auth/v1/user` endpoint.
-3. Requires a recent authentication event (within five minutes). It uses a signed `auth_time` claim when present; otherwise it uses the session-bound timestamps in the token's `amr` claim. It requires a matching non-empty `session_id` and the verified caller's `sub`. It never uses account-wide `last_sign_in_at` or JWT `iat` as a fallback.
+3. Requires a recent authentication event (within five minutes) from only the first (most recent) entry in the signed token's `amr` array. That entry must use the explicit interactive-method allowlist and contain a positive safe-integer timestamp. It requires a matching non-empty `session_id` and the verified caller's `sub`. It does not use `auth_time`, account-wide `last_sign_in_at`, JWT `iat`, or older AMR entries as fallbacks.
 4. Applies per-user request limiting and checks the verified user's own `admin_members` row. Admin accounts are blocked.
 5. Claims a durable D1 operation lock keyed by a purpose-prefixed SHA-256 digest of the verified user ID.
 6. In one D1 batch, removes only that account's `account_daily_messages` rows and `feedback_submissions` rows, and advances the operation to `auth_delete_pending`.
@@ -23,13 +23,13 @@ The target user ID is obtained from the server-verified Supabase session, never 
 
 Both the dedicated staging Worker (`staging/account-deletion-worker.js`) and the production Worker source (`worker.js`) now use the same freshness policy:
 
-- Use a valid numeric `auth_time` claim when present, and/or the most recent accepted `amr[].timestamp` in the signed access token. Both claim values must be actual positive safe-integer JSON numbers; numeric strings and fractional values are rejected.
+- Use only `amr[0]`, which Supabase documents as the most recent authentication-method entry. Its method must be in the explicit allowlist and its timestamp must be a positive safe-integer JSON number. Ignore `auth_time`; a fresh-looking `auth_time` must not override an excluded latest AMR method.
 - Require the token's `session_id` and ensure its `sub` matches the user verified by Supabase `/auth/v1/user`.
 - Accept only the explicit interactive-method allowlist: `password`, `oauth`, `otp`, `totp`, `sso/saml`, `magiclink`. Exclude `recovery`, `invite`, `email/signup`, `email_change`, `token_refresh`, `anonymous`, and unknown method strings as proof of fresh authentication.
 - Reject missing, invalid, future-dated, or older-than-five-minute timestamps with HTTP 428.
 - Never use account-wide `last_sign_in_at` or JWT `iat` as a fallback.
 
-The staging hosted test exposed the missing-`auth_time` case. A follow-up review found that `last_sign_in_at` is account-wide, not bound to the caller's session, so it is not an adequate freshness fallback. The current implementation instead uses signed session-bound `amr` timestamps and rejects token-refresh-only claims. This stronger policy is covered by tests for stale sessions despite a recent account-wide sign-in, token-refresh-only claims, and missing session IDs. The production source remains undeployed.
+The staging hosted test exposed that some access tokens omit `auth_time`. The current implementation now requires the first signed AMR entry and does not use `auth_time` as an alternative signal. This avoids older allowed AMR entries or an auth_time value overriding a newer recovery, signup, invitation, or token-refresh event. Tests cover those mixed-claim cases in both production-source and staging Worker suites. The production source remains undeployed.
 
 ## Environments
 
@@ -170,7 +170,7 @@ Supabase's published JWT reference documents the optional `amr` array with metho
 
 ## Session-bound freshness upgrade deployed to staging (2026-12-21)
 
-A follow-up security review replaced the account-wide `last_sign_in_at` fallback with signed, session-bound claims in both Worker implementations. The Worker first verifies the bearer token through the project's Supabase `/auth/v1/user` endpoint, then requires the JWT `sub` to match that verified user and requires a non-empty `session_id`. Freshness is determined from a valid `auth_time` claim and/or the newest `amr[].timestamp` whose method is in an explicit allowlist (`password`, `oauth`, `otp`, `totp`, `sso/saml`, `magiclink`). `recovery`, `invite`, `email/signup`, `email_change`, `token_refresh`, `anonymous`, and unknown method strings do not qualify. Neither `last_sign_in_at` nor `iat` is used as a freshness fallback.
+A follow-up security review replaced the account-wide `last_sign_in_at` fallback with signed, session-bound claims in both Worker implementations. The Worker first verifies the bearer token through the project's Supabase `/auth/v1/user` endpoint, then requires the JWT `sub` to match that verified user and requires a non-empty `session_id`. Freshness is determined solely from `amr[0]`, the newest AMR entry, whose method must be in an explicit allowlist (`password`, `oauth`, `otp`, `totp`, `sso/saml`, `magiclink`) and whose timestamp must be a positive safe-integer number. `recovery`, `invite`, `email/signup`, `email_change`, `token_refresh`, `anonymous`, and unknown method strings do not qualify. `auth_time`, `last_sign_in_at`, `iat`, and older AMR entries are not used as freshness fallbacks.
 
 This is supported by Supabase's JWT Claims Reference (which identifies `session_id` as a required claim and `amr` as authentication-method/timestamp metadata) and User Sessions guide (which describes `session_id` as the unique session identifier). The implementation's unit tests explicitly cover a stale AMR timestamp despite a recent sign-in on another device, refresh-only AMR, a recent JWT `iat` without a recent authentication method, and missing session ID.
 
@@ -253,7 +253,7 @@ Automated tests now cover accepted OAuth methods and rejection of recovery/signu
 Supabase documentation distinguishes AMR `method` values from the Custom Access Token Hook's `authentication_method` input values. The latter may include `oauth_provider/authorization_code`, but that is not listed as an AMR method in the JWT Claims Reference and is intentionally not included in this Worker's AMR allowlist. Social provider sign-in is represented by the documented AMR method `oauth`.
 
 
-The freshness parser deliberately does not coerce timestamp claim values. `auth_time` and accepted `amr[].timestamp` entries must be positive safe-integer JSON numbers; a string containing digits is not treated as a valid timestamp. Production and staging regression suites cover string-typed timestamps.
+The freshness parser deliberately does not coerce timestamp claim values. The newest `amr[0].timestamp` must be a positive safe-integer JSON number; a string containing digits is not treated as a valid timestamp. `auth_time` is ignored. Production and staging regression suites cover string-typed timestamps and mixed claims where a fresh `auth_time` or older password AMR must not override a newer excluded method.
 
 
 ## Latest-source staging deployment status
@@ -299,6 +299,20 @@ The Worker accepts the request only when the Supabase-verified user matches the 
 Provider setup and the hosted Google sign-in/deletion have **not** been performed by this code change. OAuth claim-level automated tests and static acceptance-page tests are not a substitute for that real provider run.
 
 References: [Supabase Google sign-in setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google), [Supabase PKCE flow](https://supabase.com/docs/guides/auth/sessions/pkce-flow).
+
+## Latest AMR freshness review — 2026-12-22
+
+A defensive code review found that the earlier parser collected every allowed AMR timestamp and also accepted auth_time independently. That could allow a recent auth_time or an older allowed password entry to override a newer recovery or token_refresh AMR event.
+
+Both the production-source and staging Worker drafts have now been tightened:
+- Require a non-empty signed AMR array and evaluate only amr[0], the most recent entry.
+- Require that entry's method to be in the approved interactive allowlist and its timestamp to be a positive safe-integer JSON number.
+- Ignore auth_time, iat, account-wide last_sign_in_at, and all older AMR entries for deletion freshness.
+- Fail closed when AMR is missing, empty, malformed, stale, future-dated, or uses a disallowed method.
+
+Regression tests were added in both production-source and staging test suites for a fresh auth_time combined with a newer recovery or token_refresh event, and for an auth_time-only token. The static validator now checks the first-entry-only policy and requires those tests. CI must pass on the updated branch before treating this code review as complete. This is source-only work on PR #185; no deployed Worker was changed.
+
+The implementation follows Supabase's documented AMR model: its JWT AMR contains method/timestamp records, and Supabase documents the most recent AMR entry as the one to inspect. References: https://supabase.com/docs/guides/auth/jwt-fields and https://supabase.com/docs/guides/auth/auth-mfa.
 
 ## Worker exception-log redaction update — 2026-12-22
 
