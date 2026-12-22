@@ -107,13 +107,13 @@ test("checkout creates and persists one authenticated Stripe Customer before hos
     if (url === "https://api.stripe.com/v1/customers") {
       customerRequest = { headers: init.headers, body: new URLSearchParams(init.body) };
       return new Response(JSON.stringify({
-        id: "cus-mock-123",
+        id: "cus_mock123",
         metadata: { supabase_user_id: "user-123" }
       }), { status: 200, headers: { "Content-Type": "application/json" } });
     }
     if (url.endsWith("/rpc/register_stripe_customer")) {
       registeredMapping = JSON.parse(init.body);
-      return new Response(JSON.stringify("cus-mock-123"), {
+      return new Response(JSON.stringify("cus_mock123"), {
         status: 200, headers: { "Content-Type": "application/json" }
       });
     }
@@ -142,7 +142,7 @@ test("checkout creates and persists one authenticated Stripe Customer before hos
   assert.equal(customerRequest.headers.Authorization, "Bearer rk_test_mock");
   assert.match(customerRequest.headers["Idempotency-Key"], /^combinze-customer-[a-f0-9]{64}$/);
   assert.equal(customerRequest.body.get("metadata[supabase_user_id]"), "user-123");
-  assert.deepEqual(registeredMapping, { p_user_id: "user-123", p_customer_id: "cus-mock-123" });
+  assert.deepEqual(registeredMapping, { p_user_id: "user-123", p_customer_id: "cus_mock123" });
   assert.ok(stripeRequest, "Stripe Checkout request should follow the persisted customer mapping");
   assert.equal(stripeRequest.headers.Authorization, "Bearer rk_test_mock");
   assert.equal(stripeRequest.headers["Stripe-Version"], "2026-11-18.endive");
@@ -153,7 +153,7 @@ test("checkout creates and persists one authenticated Stripe Customer before hos
   const expectedKey = "combinze-checkout-" +
     Array.from(expectedDigest, value => value.toString(16).padStart(2, "0")).join("");
   assert.equal(stripeRequest.headers["Idempotency-Key"], expectedKey);
-  assert.equal(stripeRequest.body.get("customer"), "cus-mock-123");
+  assert.equal(stripeRequest.body.get("customer"), "cus_mock123");
   assert.equal(stripeRequest.body.get("mode"), "subscription");
   assert.equal(
     stripeRequest.body.get("success_url"),
@@ -175,7 +175,7 @@ test("checkout reuses an existing durable Stripe Customer mapping", async () => 
       });
     }
     if (url.endsWith("/rpc/get_stripe_customer_for_user")) {
-      return new Response(JSON.stringify("cus-existing-123"), {
+      return new Response(JSON.stringify("cus_existing123"), {
         status: 200, headers: { "Content-Type": "application/json" }
       });
     }
@@ -202,7 +202,7 @@ test("checkout reuses an existing durable Stripe Customer mapping", async () => 
     assert.equal(response.status, 200);
   });
   assert.equal(customerCreateCalled, false);
-  assert.equal(stripeRequest.get("customer"), "cus-existing-123");
+  assert.equal(stripeRequest.get("customer"), "cus_existing123");
 });
 
 test("checkout rejects missing or malformed idempotency keys before creating a Stripe session", async () => {
@@ -271,7 +271,7 @@ test("webhook verifies the signature before storing a subscription update", asyn
     data: {
       object: {
         id: "sub-mock-123",
-        customer: "cus-mock-123",
+        customer: "cus_mock123",
         metadata: { supabase_user_id: "user-123" },
         status: "active",
         current_period_end: 1800000000,
@@ -315,7 +315,7 @@ test("webhook verifies the signature before storing a subscription update", asyn
   assert.equal(savedPayload.p_event_id, "evt-mock-123");
   assert.equal(savedPayload.p_event_type, "customer.subscription.updated");
   assert.equal(savedPayload.p_user_id, "user-123");
-  assert.equal(savedPayload.p_customer_id, "cus-mock-123");
+  assert.equal(savedPayload.p_customer_id, "cus_mock123");
   assert.equal(savedPayload.p_subscription_id, "sub-mock-123");
   assert.equal(savedPayload.p_status, "active");
 });
