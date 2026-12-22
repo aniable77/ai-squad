@@ -43,10 +43,12 @@ if (!sql.includes("grant select, insert, update, delete on table public.%i to au
 const userDataGrantSection = sql
   .split("-- cloud-synced user data remains owner-scoped by the existing rls policies")[1]
   ?.split("if to_regclass('public.admin_members')")[0] ?? "";
-const userDataGrantArray = userDataGrantSection.match(/foreach table_name in array array\\[(.*?)\\]\\s*loop/s);
-const userDataGrantTables = userDataGrantArray
-  ? [...userDataGrantArray[1].matchAll(/'([^']+)'/g)].map((match) => match[1])
-  : [];
+const grantArrayStart = userDataGrantSection.indexOf("foreach table_name in array array[");
+const grantArrayEnd = userDataGrantSection.indexOf("] loop", grantArrayStart);
+const grantArrayLiteral = grantArrayStart >= 0 && grantArrayEnd > grantArrayStart
+  ? userDataGrantSection.slice(grantArrayStart, grantArrayEnd)
+  : "";
+const userDataGrantTables = [...grantArrayLiteral.matchAll(/'([^']+)'/g)].map((match) => match[1]);
 if (JSON.stringify(userDataGrantTables) !== JSON.stringify([
   "conversations",
   "projects",
