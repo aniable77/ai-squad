@@ -102,3 +102,12 @@ The enabled GeoIP transformation was updated directly in PostHog to remove all f
 - [ ] Obtain adult-operator and qualified privacy review of the location fields and final disclosure.
 
 The source-log remediation is complete, but GeoIP remains enabled and the event can still receive approximate location properties. No public policy approval or release authorization is implied.
+
+### GeoIP function v1 source-log risk — remediation and residual review
+
+- [x] Remove the four source-level diagnostic `print` calls from the active GeoIP transformation.
+- [x] Confirm the active function is version 2 and its current `hog` source has zero `print(...)` calls.
+- [x] Confirm a synthetic-only test invocation succeeds and GeoIP enrichment fields remain available.
+- [ ] Decide whether the GeoIP transformation itself is necessary for the approved beta purposes.
+- [ ] Confirm platform-generated pipeline execution-log retention, access roles, export and deletion behavior separately from source-level logging.
+- [ ] Obtain adult-operator and qualified privacy review of approximate-location processing and the final disclosure.
