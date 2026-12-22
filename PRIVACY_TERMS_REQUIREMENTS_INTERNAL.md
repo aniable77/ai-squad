@@ -445,3 +445,19 @@ The router source does not explicitly write the chat message, conversation conte
 - [ ] Keep the Workers AI no-training/standard-inference commitment distinct from Combinze's own D1, Supabase, PostHog and Worker-log retention practices.
 
 **Scope:** Provider documentation search and static deployed-source review only. No prompt, attachment or response content was queried; no logs, user records, provider settings or deployments were changed.
+
+## 18. PostHog reverse-proxy warning traffic context
+
+**Checked:** PostHog aggregate trends query, last seven-day relative window as of 2026-12-21 local time / 2026-12-22 UTC.
+
+The live PostHog project returned 26 total $pageview events for a query with date_from=-7d. The returned calendar labels span 2026-12-15 through 2026-12-22, including partial boundary days. This is an event count, not a unique-person count and not proof of 26 real visitors. The project token is public to the browser, so event submissions can be spoofed.
+
+### Triage
+
+- The reverse_proxy health issue remains an active warning, not a critical incident.
+- At the currently observed low pageview volume, missing reverse-proxy protection is a low-priority analytics-reliability hygiene item rather than a launch-critical outage.
+- Do not create a proxy or change SDK api_host as an automatic fix. It would require an owned hostname, DNS/Worker routing, code changes, testing and operator approval.
+- Keep the warning visible and revisit if production traffic grows or analytics completeness becomes important to an operational decision.
+- Do not dismiss or snooze the warning based solely on the current low event count.
+
+**Scope:** Aggregate event-count query only. No person-level, session-level, URL-level or user-content records were queried.
