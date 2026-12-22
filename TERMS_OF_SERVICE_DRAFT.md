@@ -83,3 +83,9 @@ The final agreement must state how changes are communicated and provide a monito
 - [ ] Complete consumer-rights, liability, dispute, and other legal review.
 - [ ] Have the responsible adult/operator and qualified legal reviewer approve the final text.
 - [ ] Only then publish and require acceptance where appropriate.
+
+
+
+### Payment capability verification — 2026-12-22 (internal reviewer note)
+
+A read-only review confirmed the recurring-subscription prototype remains separate from production: the deployed production Worker has no Stripe Checkout or webhook handler mounted and no Stripe/billing binding was present in the Worker settings; the current production and staging Supabase projects both return `null` for `to_regclass('public.subscriptions')`, so the draft subscription migration is unapplied in both. Billing PR #1 remains open/draft/unmerged. Its mocked route-validation workflow passed ([run 50931622827](https://github.com/aniable77/ai-squad/actions/runs/50931622827)); this test does not call Stripe or accept payment. No live Stripe product, Price, Customer, subscription, payment, or webhook was created or modified during this review. The adult/operator decision between an optional one-time contribution and a recurring subscription remains unresolved. Keep the existing public statement that checkout is not connected until a separately approved release changes it.
