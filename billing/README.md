@@ -229,4 +229,12 @@ To apply the verified snapshots, the responsible operator must deliberately set 
 BILLING_RECONCILIATION_APPROVED=true node scripts/reconcile-stripe-subscriptions.mjs --apply
 ```
 
-The script fetches and validates every pending Stripe snapshot before making any database writes. The database RPC verifies the Customer ↔ user mapping, rejects ownership changes, ignores snapshots older than the last applied snapshot, updates the subscription state, and marks pending event rows reconciled. The script has not been run against staging or production; no credentials or live calls were used during implementation. The new SQL migration is still draft-only and must be applied in the approved environment before the script can work.
+The script fetches and validates every pending Stripe snapshot before making any database writes. The database RPC verifies the Customer ↔ user mapping, rejects ownership changes, ignores snapshots older than the last applied snapshot, updates the subscription state, and marks only pending events strictly older than the snapshot's retrieval second as reconciled.
+
+The ordering boundary is deliberately conservative because Stripe `event.created` has second-level precision:
+- A late webhook with `event.created` before the last canonical snapshot's second is recorded as stale and cannot overwrite the snapshot.
+- A webhook in the same second is recorded as `needs_reconciliation`; the handler does not guess whether it came before or after the snapshot.
+- Before applying a snapshot, the RPC checks for already-applied webhook state or pending ambiguous events at/after the snapshot second. When the snapshot may be older than that webhook state, it returns a deferred result instead of writing.
+- The script reports how many snapshots were applied versus deferred. A deferred subscription can be retried by a later read-only/apply reconciliation run.
+
+This prevents a snapshot read from being overwritten by an older event delivered late, and prevents an older snapshot fetched before a newer webhook from overwriting that webhook's state. The remaining ambiguity is resolved conservatively by deferring until a later readback; a live PostgreSQL concurrency test is still required. The script has not been run against staging or production; no credentials or live calls were used during implementation. The new SQL migrations are still draft-only and must be applied in the approved environment before the script can work.
