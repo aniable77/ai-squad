@@ -62,6 +62,16 @@ for (const file of ["index.html", "admin.html", "status.html", "support.html"]) 
 
 console.log("Legal draft guard passed: review files remain marked internal and excluded from the staged Pages artifact.");
 
+const termsDraft = readFileSync(resolve("TERMS_OF_SERVICE_DRAFT.md"), "utf8");
+
+assert.ok(
+  termsDraft.includes("Internal beta account-enrollment note — not a public promise") &&
+    termsDraft.includes("new username/password account creation is paused in both the browser UI") &&
+    termsDraft.includes("Existing username/password sign-in remains implemented") &&
+    termsDraft.includes("provider activation and successful OAuth acceptance must be tested"),
+  "Terms review draft must preserve the proposed-only beta enrollment facts and provider-verification caveat"
+);
+
 const privacyNotice = readFileSync(resolve("PRIVACY_POLICY_DRAFT.md"), "utf8");
 const reviewChecklist = readFileSync(resolve("PRIVACY_TERMS_REVIEW_CHECKLIST.md"), "utf8");
 const operatorHandoff = readFileSync(resolve("PRIVACY_TERMS_OPERATOR_HANDOFF.md"), "utf8");
