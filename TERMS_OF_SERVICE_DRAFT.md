@@ -21,6 +21,10 @@ Combinze is an AI workspace that provides chat and related features through a we
 
 Users must provide accurate account information, keep sign-in credentials private, and promptly report suspected account compromise through the verified support contact once the operator supplies it.
 
+### Internal beta account-enrollment note — not a public promise
+
+On the open draft PR #186 branch only, new username/password account creation is paused in both the browser UI and the proposed `username-signup` Supabase Edge Function. Existing username/password sign-in remains implemented. The draft interface offers Google sign-in and guest mode, but provider activation and successful OAuth acceptance must be tested against the intended deployed Auth project. This is a proposed beta behavior, not the current production behavior. Reconfirm the actual enrollment methods at the release head before describing them in the final Terms.
+
 ## 4. Acceptable use
 
 Users must not:
