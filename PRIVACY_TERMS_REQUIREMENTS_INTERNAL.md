@@ -591,6 +591,10 @@ Read-only Postgres catalog queries on both production and staging confirmed ON D
 - Successful operation records are updated to status complete and retained in account_deletion_operations; the inspected Worker has no DELETE statement for completed operations.
 - A failed pre-Auth operation can remove only its own started operation lock. Uncertain Auth outcomes and reconciliation failures retain an operation record for operator follow-up.
 - Expired account_deletion_rate_limits rows older than 24 hours are removed only when another deletion request invokes the Worker. There is no Cron schedule configured for this Worker.
+
+- The staging Worker has invocation logging enabled, persistence enabled, 100% head sampling, traces disabled and Logpush disabled. Query-string redaction is disabled.
+- Static source inspection found 15 console.error calls; several pass raw exception objects (including auth verification, D1 cleanup, Auth deletion and operation-reconciliation errors). The source does not establish whether those exception objects can contain user identifiers, provider response data or other account-related content.
+- The production router's proposed PR #188 redaction change does not cover this separately deployed staging Worker. It remains unchanged and needs its own reviewed logging/privacy decision before real personal accounts are ever used there.
 - The Worker does not delete aggregate usage_daily rows or analytics_errors from the separate production usage ledger. The staging Worker is bound to its own account-deletion staging D1 database, not the production usage ledger.
 - The Worker has no scheduled deletion/retention job. The retention and access policy for completed operation records and reconciliation metadata therefore remains an operator decision requiring review; do not imply those records are immediately erased.
 
