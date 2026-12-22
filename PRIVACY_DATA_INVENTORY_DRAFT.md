@@ -246,3 +246,16 @@ Current PostHog documentation references:
 - [Controlling data collection](https://posthog.com/docs/privacy/data-collection)
 - [JavaScript Web SDK configuration](https://posthog.com/docs/libraries/js/1.x.x)
 - [Autocapture and navigation capture](https://posthog.com/docs/product-analytics/autocapture)
+
+## PostHog gate 1 CI closeout — 2026-12-22
+
+The latest corrected consent-first beta branch revision passed:
+- Frontend validation: [run 50931406628](https://github.com/aniable77/ai-squad/actions/runs/50931406628) — success.
+- Staging Pages artifact validation (build-only, not deployed): [run 50931406704](https://github.com/aniable77/ai-squad/actions/runs/50931406704) — success.
+- Chromium browser smoke, including first-visit pending consent, no pre-consent capture, explicit allow/deny/withdraw, single SDK initialization, one post-consent pageview, URL query/fragment redaction, and storage-failure behavior: [run 50931406636](https://github.com/aniable77/ai-squad/actions/runs/50931406636) — success.
+
+The browser test failure on the preceding revision was a test-harness error (a browser `window` variable was read directly in the Node process). The assertion was corrected to use Playwright's `page.evaluate`; the latest run above passed. The test uses a mocked PostHog client and blocks actual PostHog network calls, so it verifies code behavior without generating a production analytics event.
+
+The production PostHog project 772685 settings were independently read back after the update and remain: IP anonymization enabled; project console capture disabled; project performance capture disabled; project autocapture opted out; session recording disabled. Historical data is not retroactively removed. The production GitHub Pages `main` bundle is still the legacy initializer and has not received the consent-first client code. The final client behavior will be released only through the later authorized beta release step; do not describe production analytics as already consent-gated. The app URL allowlist remains empty pending operator verification of the exact canonical hostname.
+
+**Gate 1 engineering work is complete for the current PR and live project defaults.** Production deployment, allowlist approval, any additional age/legal/privacy signoff, and release authorization remain separate gates.
