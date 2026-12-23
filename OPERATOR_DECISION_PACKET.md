@@ -362,3 +362,17 @@ After the responsible operator has provisioned the stable staging origin and ena
 PR #186 now has a Frontend validator assertion that the Google handler uses provider "google", returns to location.origin + location.pathname, and requests prompt=select_account. This is a source assertion only; it does not prove provider configuration, hosted OAuth, or RLS isolation.
 
 **Current blocker:** the stable hosted staging frontend origin and operator-owned Google OAuth client/configuration are not available in the connected project evidence. Until those exist, real staging OAuth and two-account acceptance cannot be completed. Do not substitute the Pages CI artifact or call a mocked browser test a hosted OAuth test. No OAuth client, provider setting, secret, account, database row, or production/staging deployment was changed by this review.
+
+## Supabase RLS policy comparison for staging identity acceptance — 2026-12-22
+
+A fresh read-only pg_policies/catalog comparison was run against production project `xijmhboevhtjqlirdsoc` and staging project `dkpxnlfzmpbszodjfljl`. No user rows were read and no database changes were made.
+
+- Both environments have RLS enabled (but not FORCE RLS) on `conversations`, `projects`, `squad_memories`, `admin_members`, and `app_control`.
+- Both environments expose the same owner-scoped authenticated CRUD policy pattern on `conversations`, `projects`, and `squad_memories`: SELECT/DELETE `USING auth.uid() = user_id`; INSERT `WITH CHECK auth.uid() = user_id`; UPDATE has both `USING` and `WITH CHECK auth.uid() = user_id`.
+- `admin_members` has authenticated SELECT only where `auth.uid() = user_id`.
+- `app_control` allows public SELECT for emergency status and authenticated UPDATE only when a matching admin-membership row exists; the UPDATE policy has both USING and WITH CHECK.
+- Production `username_signup_attempts` has RLS enabled and no client policy; its direct table grants remain absent. Staging does not contain this production-only table.
+
+This is policy-catalog evidence only, not a real two-user acceptance test. It does not prove Auth session separation, actual cross-user reads/writes, cloud sync, or device switching. Production also retains the separately documented excessive object grants (including TRUNCATE/MAINTAIN) despite RLS; RLS does not constrain those privileges.
+
+The controlled staging acceptance still requires two operator-controlled disposable identities after the staging Google provider is enabled and the stable staging frontend origin/redirects are configured. Test that A's conversations/projects/memories are invisible and unmodifiable as B, and vice versa, on the same browser and across a separate clean browser/device. Do not use production identities or expose user content in test output.
