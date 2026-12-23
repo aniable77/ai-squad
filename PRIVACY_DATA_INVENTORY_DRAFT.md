@@ -533,6 +533,17 @@ The same live Worker settings readback reports Workers Observability enabled, lo
 
 No Worker code, binding, model configuration, log setting, or production data was changed during this read-only inspection.
 
+## Worker exception-log minimization proposal — cross-reference (2026-12-22)
+
+The live deployed `combinze-agent-router` content still matches the repository base `worker.js` blob `e3d3e214091546bab082dcf06dc5b54a394677ba`; the deployed version therefore still contains raw exception-object logging such as `console.error(e)` in inference error paths. Persisted invocation logs remain enabled with 100% head sampling.
+
+A separate candidate remediation already exists in [PR #188](https://github.com/aniable77/ai-squad/pull/188), branch `privacy/redact-worker-exception-logs`, exact head `d4ebb65f35720800af2a2186366b454ef77f10ad`. That draft replaces raw exception-object arguments in the production-router source with static, operation-specific log messages and retains only the allowlisted numeric `ph.status` metadata argument. Its validator parses every `console.error` call and rejects non-static message arguments or non-allowlisted additional values. Exact-head Frontend validation run [50942297029](https://github.com/aniable77/ai-squad/actions/runs/50942297029) passed.
+
+**Status boundary:** PR #188 remains open, draft, unmerged, and undeployed. The live Worker has not received the proposed redaction. This is a tested remediation candidate, not a production control currently in force. After any separately authorized release, re-read the deployed Worker source and verify the exact deployed blob/check that no raw exception objects remain. Do not open, copy, or commit raw visitor log entries as part of this review.
+
+The same PR explicitly excludes the separate `combinze-account-deletion-staging` Worker; its logging and query-string settings require their own independent review and must not be assumed fixed by PR #188.
+
+
 ## Cloudflare Workers AI data-usage commitments and model terms — 2026-12-22
 
 The current Cloudflare Workers AI [Data usage documentation](https://developers.cloudflare.com/workers-ai/platform/data-usage/) (last updated 2026-10-16) states that Inputs and Outputs are Customer Content; for standard inference requests that do not invoke a stateful feature, Cloudflare does not retain them after they are no longer needed to process the request and deliver the response, subject to stated exceptions; and Cloudflare does not use Workers AI Customer Content to train AI models. The current [Gemma 4](https://developers.cloudflare.com/workers-ai/models/gemma-4-26b-a4b-it/), [Qwen 3.8 27B](https://developers.cloudflare.com/workers-ai/models/qwen3.8-27b/), and [FLUX.1 schnell](https://developers.cloudflare.com/workers-ai/models/flux-1-schnell/) model pages each list the model as Cloudflare-hosted and mark zero data retention as supported.
