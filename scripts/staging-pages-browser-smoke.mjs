@@ -53,9 +53,6 @@ page.on("response", response => {
 
 let googleOAuthRedirectVerified = false;
 let googleOAuthFailure = null;
-function googleOAuthVerifiedMessage(failures, outcome) {
-  return failures.length ? failures.join(" ") : null;
-}
 try {
   const response = await page.goto(baseUrl + "/", { waitUntil: "domcontentloaded", timeout: 45000 });
   assert.ok(response && response.ok(), "Hosted staging page should return HTTP 200.");
@@ -193,7 +190,7 @@ try {
         oauthProductionRequests.join(", "));
     }
     googleOAuthRedirectVerified = oauthFailures.length === 0;
-    googleOAuthFailure = googleOAuthVerifiedMessage(oauthFailures, oauthOutcome);
+    googleOAuthFailure = oauthFailures.length ? oauthFailures.join(" ") : null;
   } finally {
     await oauthPage.close();
   }
