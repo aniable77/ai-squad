@@ -104,3 +104,27 @@ The enabled GeoIP transformation was updated directly in PostHog to remove all f
 - [ ] Obtain adult-operator and qualified privacy review of the location fields and final disclosure.
 
 The source-log remediation is complete, but GeoIP remains enabled and the event can still receive approximate location properties. No public policy approval or release authorization is implied.
+
+
+### Cloudflare Worker logging and redaction — exact settings recheck (2026-12-22)
+
+The direct Worker Script Settings readback covers all 11 deployed Workers:
+- Production router: Observability on, 100% sampled persistent invocation logs, query-string redaction on, Logpush off; 31 caught-error-object arguments remain in live source.
+- Account-deletion staging: Observability on, 100% sampled persistent invocation logs, query-string redaction off, Logpush off; 12 caught-error/reconciliation-object arguments remain in live source.
+- Staging router, staging chat, and Stick Clash Arena: `observability:null`; no explicit Observability object returned.
+- Builder, Creator, Maker, Researcher, and Thinker: top-level `observability.enabled=false` but nested `logs.enabled=true`; effective configuration is ambiguous from these conflicting values.
+- AI Squad backend: Observability on, 100% sampled persistent invocation logs, query-string redaction off, Logpush off, with no `console.error` calls found in the reviewed source.
+- All 11 return `logpush=false`. This does not mean Workers Logs is disabled.
+
+A content-free aggregate usage query for Dec 15–22 UTC returned 200 events, all attributed to the account-deletion staging Worker. No raw event/log contents were retrieved. The query did not establish permanent ingestion behavior for the other Workers.
+
+- [ ] Choose intended Workers Logs collection for each service, including the purpose and minimum required sampling.
+- [ ] Resolve the five top-level/nested configuration conflicts without broad enabling/disabling by assumption.
+- [ ] Decide the intended settings for the three absent Observability objects.
+- [ ] Confirm query-string redaction for each Worker, especially staging deletion and the AI Squad backend.
+- [ ] Verify actual retention, access roles, audit trail, and deletion behavior for persisted invocation/custom logs.
+- [ ] Decide whether any external Logpush/OpenTelemetry destination is required; do not assume one exists.
+- [ ] Deploy and verify source-level static-message remediation for the production router and staging deletion Worker through separately reviewed changes before using hosted deletion acceptance with personal data.
+- [ ] Re-read deployed source and exact settings after any approved change; use synthetic test requests and aggregate evidence, not raw visitor logs.
+
+Cloudflare references: [Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/) and [Observability configuration](https://developers.cloudflare.com/workers/wrangler/configuration/#observability). No live Worker settings, source, logs, routes, bindings, secrets, deployments, or user data were changed by this inspection.
