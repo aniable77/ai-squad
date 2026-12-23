@@ -155,15 +155,18 @@ function findConsoleErrorCalls(source) {
     if (tokens[index].type !== "identifier" || tokens[index].value !== "console") continue;
 
     let memberIndex = index + 1;
-    if (tokens[memberIndex]?.value === "?.") memberIndex += 1;
+    const optionalAccess = tokens[memberIndex]?.value === "?.";
+    if (optionalAccess) memberIndex += 1;
 
-    if (tokens[memberIndex]?.value === "." || tokens[memberIndex]?.value === "?.") {
+    if (optionalAccess && tokens[memberIndex]?.type === "identifier" && tokens[memberIndex].value === "error") {
+      memberIndex += 1;
+    } else if (tokens[memberIndex]?.value === "." || tokens[memberIndex]?.value === "?.") {
       memberIndex += 1;
       if (tokens[memberIndex]?.type !== "identifier" || tokens[memberIndex].value !== "error") continue;
       memberIndex += 1;
     } else if (tokens[memberIndex]?.value === "[") {
       const property = tokens[memberIndex + 1];
-      if (property?.type !== "string" || !/^(['"])error\1$/.test(property.value)) continue;
+      if (property?.type !== "string" || !/^(['"])error\\1$/.test(property.value)) continue;
       if (tokens[memberIndex + 2]?.value !== "]") continue;
       memberIndex += 3;
     } else {
@@ -171,7 +174,10 @@ function findConsoleErrorCalls(source) {
     }
 
     if (tokens[memberIndex]?.value === "?.") memberIndex += 1;
-    if (tokens[memberIndex]?.value !== "(") continue;
+    if (tokens[memberIndex]?.value !== "(") {
+      calls.push([]);
+      continue;
+    }
 
     calls.push(readCallArguments(tokens, memberIndex));
   }
@@ -236,6 +242,12 @@ const fixtures = [
   {
     name: "recognizes computed property calls",
     source: 'console["error"](errorObject)',
+    calls: 1,
+    invalid: 1
+  },
+  {
+    name: "rejects aliased or indirect logger references",
+    source: "const logError = console.error; logError(errorObject)",
     calls: 1,
     invalid: 1
   },
