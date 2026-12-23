@@ -562,7 +562,7 @@ The Cloudflare model catalog identifies the chat models as Google Gemma 4 and Al
 
 ## Staging account-deletion Worker logging readback — 2026-12-22
 
-A separate read-only Cloudflare API inspection of the deployed `combinze-account-deletion-staging` Worker found:
+A separate read-only Cloudflare API inspection of the deployed `combinze-account-deletion-staging` Worker found. The latest deployment is `c26eefd7-f123-4b0f-8573-1ec0bfb775aa`, created 2026-12-21 08:22:36.694 UTC, routing 100% of traffic to Worker version **12** (`c9731435-19d2-4aa4-a692-d3681ba788dc`):
 
 - Observability enabled with 100% head sampling; persisted invocation logs enabled; query-string redaction **disabled**; tracing disabled.
 - The deployed script contains 15 `console.error` calls; 12 pass a caught error/reconciliation exception object as an additional argument (including `e`, `reconcileError`, and `releaseError`). The other three calls use static messages only.
