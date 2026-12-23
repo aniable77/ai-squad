@@ -56,7 +56,7 @@ function tokenizeSource(source) {
       continue;
     }
 
-    if (ch === "\`") {
+    if (ch.charCodeAt(0) === 96) {
       const start = index;
       index += 1;
       let escaped = false;
@@ -68,7 +68,7 @@ function tokenizeSource(source) {
           escaped = false;
         } else if (current === "\\") {
           escaped = true;
-        } else if (current === "\`") {
+        } else if (current.charCodeAt(0) === 96) {
           index += 1;
           closed = true;
           break;
@@ -207,22 +207,23 @@ function validateCalls(calls) {
   return invalid;
 }
 
+const templateDelimiter = String.fromCharCode(96);
 const fixtures = [
   {
     name: "ignores strings and comments",
-    source: "const text = \\"console.error(errorObject)\\"; // console.error(errorObject)\\n/* console.error(errorObject) */",
+    source: 'const text = "console.error(errorObject)"; // console.error(errorObject)\n/* console.error(errorObject) */',
     calls: 0,
     invalid: 0
   },
   {
     name: "ignores template-literal text",
-    source: "const text = \`\\"console.error(errorObject)\\"\`;",
+    source: "const text = " + templateDelimiter + "console.error(errorObject)" + templateDelimiter + ";",
     calls: 0,
     invalid: 0
   },
   {
     name: "recognizes comments between call tokens",
-    source: "console /*a*/ . /*b*/ error /*c*/ (\\"safe message\\")",
+    source: 'console /*a*/ . /*b*/ error /*c*/ ("safe message")',
     calls: 1,
     invalid: 0
   },
@@ -234,19 +235,19 @@ const fixtures = [
   },
   {
     name: "recognizes computed property calls",
-    source: "console[\\"error\\"](errorObject)",
+    source: 'console["error"](errorObject)',
     calls: 1,
     invalid: 1
   },
   {
     name: "allows the explicit status metadata",
-    source: "console.error(\\"request failed\\", ph.status)",
+    source: 'console.error("request failed", ph.status)',
     calls: 1,
     invalid: 0
   },
   {
     name: "rejects arbitrary metadata",
-    source: "console.error(\\"request failed\\", errorObject)",
+    source: 'console.error("request failed", errorObject)',
     calls: 1,
     invalid: 1
   }
