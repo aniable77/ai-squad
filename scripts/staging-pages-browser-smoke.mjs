@@ -242,7 +242,7 @@ try {
   assert.deepEqual(pageErrors, [], "The hosted staging guest flow must not throw page errors.");
 
   console.log(JSON.stringify({
-    status: "passed",
+    status: googleOAuthRedirectVerified ? "passed" : "guest-acceptance-passed; OAuth blocked",
     pagesOrigin: new URL(baseUrl).origin,
     viewport,
     guestMode: "entered successfully; device-local mode enabled",
