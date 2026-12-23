@@ -258,10 +258,21 @@ The draft's `advanced_disable_flags: true` also means PostHog feature flags, sur
 
 ### Validation
 
-- PR #186 current source head after the queued-event consent guard: `b9e8f81f4211cfefe911892bd9d163ac2a093d85`.
+- PR #186 current source head after the PostHog capture-time consent guard and wording correction: `722fa0533f0ea474c5533d99b738bf4d1531ca35`.
 - Exact-head Frontend validation run `51226581987` (#1563) completed successfully. Its validation job included the PostHog privacy validator and passed.
-- Exact-head Browser smoke run `51226582002` (#875) was still in progress at this packet update; staging Pages artifact run `51226581997` (#252) was still queued. Record their final outcomes only after rechecking.
+- Prior-head checks for `b9e8f81f4211cfefe911892bd9d163ac2a093d85`: Frontend #1563 (`51226581987`) passed, staging Pages artifact #252 (`51226581997`) passed, and Chromium browser smoke #875 (`51226582002`) passed. After the follow-up wording-only source/test correction, current head `722fa0533f0ea474c5533d99b738bf4d1531ca35` passed Frontend #1566 (`51226826065`) and staging Pages artifact #255 (`51226826060`); current Chromium browser smoke #877 (`51226826047`) was still in progress at this packet update. The Pages artifact is a CI artifact only and was not deployed.
 - PR #186 remains open and Draft; no change is in production. The consent-first code, privacy guard, and regression assertion are proposed source changes only.
 - PostHog settings were not changed. No event data was queried or altered, no visitor recordings were opened, and no production or staging deployment was performed.
 
 Relevant current PostHog references: [data collection and consent](https://posthog.com/docs/privacy/data-collection), [JavaScript Web SDK reference](https://posthog.com/docs/libraries/js/1.x.x), and [JavaScript SDK configuration](https://posthog.com/docs/libraries/js/config).
+
+### Follow-up precision and exact-head CI — latest source head
+
+The latest PR #186 source head is `722fa0533f0ea474c5533d99b738bf4d1531ca35`. Its only change after `b9e8f81f4211cfefe911892bd9d163ac2a093d85` clarified in a source comment and validator message that `before_send` is a capture-time filter before queue insertion, not a way to purge previously queued events.
+
+Exact-head CI:
+- Frontend validation #1566 (`51226826065`) — success; the updated privacy validator passed.
+- Staging Pages artifact #255 (`51226826060`) — success; the artifact was built and validated but not deployed.
+- Chromium browser smoke #877 (`51226826047`) — in progress at the time of this update, during Playwright installation. Its result must be checked before claiming the browser suite passed on this exact head.
+
+PR #186 remains open and Draft. The code is not deployed to production.
