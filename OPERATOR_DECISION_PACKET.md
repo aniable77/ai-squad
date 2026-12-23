@@ -425,3 +425,38 @@ A further read-only production/staging `pg_class` inventory checked ordinary and
 - Reference: [PostgreSQL ALTER DEFAULT PRIVILEGES](https://www.postgresql.org/docs/current/sql-alterdefaultprivileges.html).
 
 No production or staging grant, schema, object, function, data, or configuration was changed by this query.
+
+## Existing PostgreSQL function EXECUTE grants and extension-upgrade scope — latest read-only recheck
+
+A read-only `pg_proc`/ACL and `pg_extension` comparison was run against production and staging. It did not modify a function, extension, default ACL or grant.
+
+### Current Combinze-owned public functions
+
+Production has four `public` functions owned by `postgres`:
+- `combinze_is_admin()`: SECURITY INVOKER; EXECUTE explicitly available to `authenticated` and `service_role`, not `anon`.
+- `combinze_admin_overview()`: SECURITY DEFINER with empty pinned search_path; EXECUTE available only to `service_role`, not `anon` or `authenticated`.
+- `reserve_username_signup_attempt(text)`: SECURITY DEFINER with empty pinned search_path; EXECUTE available only to `service_role`.
+- `rls_auto_enable()`: SECURITY DEFINER with `search_path=pg_catalog`; EXECUTE available only to `service_role`.
+
+All four have explicit EXECUTE ACL entries. The public default-privilege migration does not revoke or alter existing functions; it changes defaults only for functions created after it. The staging public-function test already recorded in the engineering evidence created a disposable function inside a transaction and rolled it back; its new grant state reflected the hardened future defaults (no browser-role EXECUTE, explicit service-role EXECUTE).
+
+### Installed extension functions
+
+The same three extensions are installed in both projects and all are owned by `postgres` in schema `extensions`:
+- `pgcrypto` 1.3 — 36 functions, all with explicit ACLs.
+- `uuid-ossp` 1.1 — 10 functions, all with explicit ACLs.
+- `pg_stat_statements` 1.11 — 3 functions, all with explicit ACLs.
+
+Their effective EXECUTE permissions are the same in production and staging: 48 of the 49 functions are executable by `anon`, `authenticated`, and `service_role`; the remaining `pg_stat_statements_reset` signature is not executable by those client roles. These are explicit ACL entries on the installed functions, not reliance on the current default. The existing grants therefore remain unaffected by changing future defaults.
+
+### Default-ACL difference and remaining extension review
+
+- Production has explicit `public` per-schema defaults granting EXECUTE to `anon`, `authenticated`, and `service_role`, plus PostgreSQL's built-in global `PUBLIC EXECUTE` default.
+- Staging has the public-schema defaults reduced to `postgres` and `service_role`, and its global function default contains only `postgres` EXECUTE. The explicit `storage` schema defaults for `anon`, `authenticated`, and `service_role` remain; there is no separate `extensions` function default ACL in either database.
+- Migration 3 removes browser-role and PUBLIC defaults for future `postgres`-created functions in `public`. Migration 4 removes the implicit global PUBLIC default for future `postgres`-created functions in every schema, including `extensions`.
+- This does **not** change current extension function ACLs. It does mean a future extension install/upgrade that creates a *new* function as `postgres` in `extensions` will not receive the old implicit PUBLIC EXECUTE. The extension installation/upgrade script or the operator may need an explicit grant for the roles that are meant to call it.
+- Both projects currently have the same installed extension versions and explicit function ACL shape. No extension upgrade was attempted, and no future extension script was inspected or executed. Before the production global-default migration, the database owner should review planned extension upgrades and verify their function grants in staging after the defaults are applied. Do not restore a broad global EXECUTE default merely to make an extension upgrade succeed.
+
+Reference: [PostgreSQL ALTER DEFAULT PRIVILEGES](https://www.postgresql.org/docs/current/sql-alterdefaultprivileges.html).
+
+No production or staging function, extension, schema, grant, default ACL, user row, secret, provider setting or deployment was changed by this audit.
