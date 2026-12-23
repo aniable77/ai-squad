@@ -589,7 +589,7 @@ A read-only Cloudflare account-list and deployed-source inspection covered all 1
 | `combinze-researcher` | 1 | 1 | Master `observability.enabled=false`; nested log flags are present, but do not establish active log ingestion. |
 | `combinze-thinker` | 1 | 1 | Master `observability.enabled=false`; nested log flags are present, but do not establish active log ingestion. |
 | `ai-squad-backend` | 0 | 0 | Master Observability enabled; persistent invocation logs; query-string redaction off; no console logging calls in source. |
-| `stick-clash-arena` | 0 | 0 | Observability fields not returned; effective state unknown. |
+| `stick-clash-arena` | 0 | 0 | API `observability` is `null`; no explicit Observability object returned. Actual ingestion is not established by settings alone. |
 
 Totals: **117** `console.error` calls; **111** caught-error/reconciliation-object arguments; three separate allowlisted numeric `ph.status` arguments; and three static-message-only calls. This matches the 31 source-level exception arguments in the live production router plus 80 in the eight review-only Worker snapshots. Source-level error arguments are not proof that a particular event was ingested; the master Observability setting determines whether Workers Logs is enabled. See Cloudflare's [Workers Logs enablement documentation](https://developers.cloudflare.com/workers/observability/logs/workers-logs/#enable-workers-logs).
 
@@ -625,3 +625,30 @@ A read-only Workers Observability **aggregate usage** query covered 2026-12-15 0
 **Interpretation limits:** the settings API confirms the two staging Workers have no explicit Observability object, but that alone is not enough to state whether Cloudflare's current default behavior is active for these older Workers. The seven-day aggregate query found no Workers log events attributed to them in the queried interval; this is a bounded observation, not proof that logging is permanently disabled. The production router's explicit enabled setting likewise does not establish that it emitted an event during this exact interval. Keep actual ingestion/retention status as an operational verification item until confirmed using safe, non-content evidence.
 
 No Worker setting, source, route, binding, secret, schedule, deployment, or log record was changed or opened during this check.
+
+
+## Fleet-wide Worker Script Settings verification — 2026-12-22
+
+A second read-only settings pass queried the dedicated Worker Script Settings endpoint for all 11 deployed Workers. This is a field-by-field configuration readback, separate from the earlier worker-list summary.
+
+| Worker | Top-level `observability.enabled` | Nested `logs.enabled` | Query-string redaction | `logpush` | Interpretation |
+|---|---:|---:|---:|---:|---|
+| `combinze-agent-router` (production) | true | true | true | false | Explicit Workers Logs configuration; persistent invocation logs and 100% sampling. |
+| `combinze-agent-router-staging` | null / absent object | — | — | false | No explicit Observability object returned. |
+| `combinze-chat-staging` | null / absent object | — | — | false | No explicit Observability object returned. |
+| `combinze-account-deletion-staging` | true | true | false | false | Explicit Workers Logs configuration; persistent invocation logs and 100% sampling. |
+| `combinze-builder` | false | true | false | false | Conflicting top-level and nested flags; do not infer effective ingestion from the nested flag alone. |
+| `combinze-creator` | false | true | false | false | Conflicting top-level and nested flags; do not infer effective ingestion from the nested flag alone. |
+| `combinze-maker` | false | true | false | false | Conflicting top-level and nested flags; do not infer effective ingestion from the nested flag alone. |
+| `combinze-researcher` | false | true | false | false | Conflicting top-level and nested flags; do not infer effective ingestion from the nested flag alone. |
+| `combinze-thinker` | false | true | false | false | Conflicting top-level and nested flags; do not infer effective ingestion from the nested flag alone. |
+| `ai-squad-backend` | true | true | false | false | Explicit Workers Logs configuration; persistent invocation logs and 100% sampling. No `console.error` call was found in the reviewed source. |
+| `stick-clash-arena` | null / absent object | — | — | false | No explicit Observability object returned. |
+
+Across all 11 Workers, `logpush=false`. This setting controls Workers Logpush export and is **not** equivalent to turning Workers Logs on or off. Cloudflare's current documentation describes top-level `observability.enabled` as a shorthand for `logs.enabled`; the five specialist Workers return contradictory top-level and nested values. Treat those five as an unresolved configuration ambiguity rather than assuming the nested value proves collection is active. Likewise, a null/absent Observability object is not by itself a reliable proof that a pre-existing Worker has no logs.
+
+The bounded aggregate usage result recorded above is unchanged: for the Dec 15–22 UTC query window, 200 aggregate `cloudflare-workers` events were returned, all for `combinze-account-deletion-staging`; no other service appeared in the breakdown. This is the only content-free ingestion evidence collected for that interval. No raw runtime log entries were read.
+
+**Operator follow-up:** resolve the five conflicting flag pairs and the three absent-object configurations in a separately reviewed Cloudflare settings change only after deciding the intended logging, sampling, query-string redaction, and retention posture for each Worker. Do not enable or disable logging broadly by assumption. Keep the production router's raw exception-argument remediation as a separate code change; query-string redaction does not redact exception objects.
+
+No Worker settings, sources, routes, bindings, secrets, schedules, deployments, log records, database data, or user data were changed during this fleet-wide readback.
