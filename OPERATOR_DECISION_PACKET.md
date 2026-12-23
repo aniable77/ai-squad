@@ -411,3 +411,17 @@ A source-only review of `worker.js`, `index.html`, the production D1 migration, 
 - **Production deployment:** the proposed production D1 operation migration is unapplied, and no production Worker configuration/deployment, independent backup/restore, rollback runbook, or supervised execution has been completed.
 
 Account deletion remains a draft capability and is not reintroduced as a first-beta blocker by this review. Do not merge or deploy PR #192 until it is reconciled with the current beta, the newer frontend/browser checks are preserved, and the unresolved operator/privacy/hosted-acceptance items are decided. No production/staging schema, D1, Auth account, Worker, binding, secret, route, provider setting, visitor record or user data was changed by this review.
+
+### Complete public-schema relation inventory — latest privilege scope check
+
+A further read-only production/staging `pg_class` inventory checked ordinary and partitioned tables, views, materialized views, foreign tables, and sequences, with effective `anon` and `authenticated` privileges for every supported table operation (including PostgreSQL 17 `MAINTAIN`).
+
+- Production `public` currently contains exactly six ordinary tables—`admin_members`, `app_control`, `conversations`, `projects`, `squad_memories`, and `username_signup_attempts`—plus one sequence `username_signup_attempts_id_seq`. No public views, materialized views, foreign tables, or partitioned tables were returned by this query.
+- The four proposed migrations' current scope therefore covers every relation and sequence returned in the production `public` inventory at this check.
+- Production effective grants re-confirmed the previous findings: `app_control` has MAINTAIN for both browser roles; `conversations` and `projects` have authenticated TRUNCATE, REFERENCES, TRIGGER, and MAINTAIN; `squad_memories` has broad grants to both `anon` and `authenticated`; and the signup-attempt sequence has client USAGE/SELECT/UPDATE.
+- Staging `public` contains the five shared app tables, no signup-attempt table/sequence, and no other relation types returned by the query. The staged table privileges show no client TRUNCATE/REFERENCES/TRIGGER/MAINTAIN and only the intended row-level CRUD/read/update grants.
+- This is a bounded catalog inventory at the time of the query, not a guarantee future migrations won't add public objects. Add any future app table, view or sequence to the least-privilege review before exposure.
+- The fourth migration's scope is intentionally wider: the implicit global default for future `postgres`-created functions across schemas. PostgreSQL documents that per-schema defaults are additive to global defaults and per-schema REVOKE cannot remove a privilege granted globally; the global revoke is therefore required. Existing functions are unchanged. Staging catalog evidence shows explicit `storage`-schema defaults remain, but Storage runtime behavior was not probed successfully because schema permissions denied the test.
+- Reference: [PostgreSQL ALTER DEFAULT PRIVILEGES](https://www.postgresql.org/docs/current/sql-alterdefaultprivileges.html).
+
+No production or staging grant, schema, object, function, data, or configuration was changed by this query.
