@@ -2,7 +2,9 @@
 
 This file preserves older engineering checkpoints as a historical log. The **2026-12-22 current checkpoint at the end of this file supersedes all earlier status statements**. It is an internal engineering handoff, not a legal certification or a claim that the service is ready for unrestricted public launch.
 
-Current operator source of truth: [PR #196 — consolidated readiness and operator decision packet](https://github.com/aniable77/ai-squad/pull/196). The current refreshed Privacy & Terms drafts are in [PR #195](https://github.com/aniable77/ai-squad/pull/195); supporting Gate 3 technical evidence is in [PR #187](https://github.com/aniable77/ai-squad/pull/187).
+**Repository visibility:** The GitHub repository is currently public. This file is excluded from the deployed GitHub Pages artifact, but it remains viewable in the public repository and its branches. Do not store credentials, secrets, private personal information, or confidential provider material here. The responsible adult repository owner should decide whether the repository should remain public before adding more detailed operational material.
+
+Current operator source of truth: [PR #196 — consolidated readiness and operator decision packet](https://github.com/aniable77/ai-squad/pull/196). The conversation-reported operator response is tracked in [OPERATOR_RESPONSE_RECORD_2026-12-22.md](https://github.com/aniable77/ai-squad/blob/docs/launch-readiness-dec22-current-gates/OPERATOR_RESPONSE_RECORD_2026-12-22.md); it does not independently clear the open gates. The current refreshed Privacy & Terms drafts are in [PR #195](https://github.com/aniable77/ai-squad/pull/195); supporting Gate 3 technical evidence is in [PR #187](https://github.com/aniable77/ai-squad/pull/187).
 
 Do not rely on any earlier section's PR numbers, workflow IDs, release-gate state, or account-recovery/deletion description without checking the final 2026-12-22 checkpoint.
 
@@ -422,17 +424,21 @@ This documentation change is internal-only. `LAUNCH_READINESS.md` remains outsid
 
 ## Superseding public-beta readiness checkpoint — 2026-12-22
 
+### Conversation-reported operator response
+
+The project owner shared an affirmative response attributed to the responsible adult/operator, including a reported GO intention. The response is summarized in [OPERATOR_RESPONSE_RECORD_2026-12-22.md](https://github.com/aniable77/ai-squad/blob/docs/launch-readiness-dec22-current-gates/OPERATOR_RESPONSE_RECORD_2026-12-22.md). It is reported intent only; identity/authority, exact production change details, backup/restore evidence, hosted staging acceptance, factual policy inputs, and qualified privacy/legal review remain open. The release disposition stays **NO-GO / NOT CLEARED** until those gates are evidenced.
+
 **This section is the current status source of truth.** It supersedes older launch-gate notes above wherever they differ. The current release disposition remains **NO-GO / NOT AUTHORIZED**.
 
 ### Current reviewed pull requests and exact-head CI
 
 | PR | Workstream | Current exact-head checks | State / boundary |
 |---|---|---|---|
-| [#186](https://github.com/aniable77/ai-squad/pull/186) | Free-first beta app, consent-first analytics, staging gates, privilege-remediation SQL and username-signup pause proposal | Head `32bba53689980b0508ec494e6baf2e9fd8c71a59`: Frontend run 51191967351, isolated Pages artifact run 51191967229, Chromium run 51191967230 — all passed. Validator locks the authenticated CRUD allowlist/server-only signup-attempts and exact-project fail-closed signup origins. | Open/draft/mergeable; not merged or deployed. |
+| [#186](https://github.com/aniable77/ai-squad/pull/186) | Free-first beta app, consent-first analytics, staging gates, privilege-remediation SQL and username-signup pause proposal | Head `3f15a095f00392a96b5b76cdece7133a8f7a6106`: Frontend run 51192719604, isolated Pages artifact run 51192719524, Chromium run 51192719492 — all passed. Validator locks the authenticated CRUD allowlist/server-only signup-attempts and exact-project fail-closed signup origins. | Open/draft/mergeable; not merged or deployed. |
 | [#192](https://github.com/aniable77/ai-squad/pull/192) | Guarded account-deletion integration stacked on #186 | Head `47845de2fa6829cf8414dd7bffd3560a85349017`: Frontend run 50959994894 and Chromium run 50959994870 — both passed. | Open/draft/mergeable. Tests use synthetic accounts and intercepted Supabase/Worker requests. Not hosted real OAuth acceptance or production deployment. |
 | [#193](https://github.com/aniable77/ai-squad/pull/193) | Optional, default-off Stripe billing scaffold | Head `a071d605cd1605a0d8050bbcfd27e6af52f12f32`: billing tests 51180930792 and Frontend run 51180930810 — passed; targeted disposable-PostgreSQL tests passed. | Open/draft/mergeable. No live Stripe sandbox acceptance, payment object, production migration, secret or entitlement lifecycle. Billing is not required for the free-first beta. |
 | [#195](https://github.com/aniable77/ai-squad/pull/195) | Canonical refreshed internal Privacy & Terms package | Head `80cb963d6f38d85aa09d56443122fec38eacec35`: Frontend/legal-artifact validation 51187362103 — passed. | Open/draft/mergeable. Internal drafts only; no public policy or acceptance flow. |
-| [#196](https://github.com/aniable77/ai-squad/pull/196) | Launch-readiness record and operator decision packet | Documentation-only. Use the live PR Checks timeline and confirm the Frontend validation run is attached to the current PR head; older documentation commits are not current-head evidence. | Open/draft/mergeable. Changes only internal readiness/operator documentation; no production action. |
+| [#196](https://github.com/aniable77/ai-squad/pull/196) | Launch-readiness record and operator decision packet | Documentation-only; this PR has received subsequent doc commits, so any earlier validation run is stale. Verify the live PR Checks timeline against the current head. | Open/draft/mergeable. Changes only readiness/operator documentation; no production action. |
 | [#187](https://github.com/aniable77/ai-squad/pull/187) | Supporting Gate 3 technical review documents | Head `3939c0e7c2e24bc78c608b20106689ae4021e194`: Frontend validation 51189224103 — passed. | Open/draft/mergeable. Supporting internal evidence; #195 is the canonical refreshed policy-draft package. |
 | [#188](https://github.com/aniable77/ai-squad/pull/188) | Production Agent Router exception-log source patch | Head `d4ebb65f35720800af2a2186366b454ef77f10ad`: Frontend/source validation 50942297029 — passed. | Open/draft. Source-only proposal; deployed Worker unchanged. |
 | [#189](https://github.com/aniable77/ai-squad/pull/189) | Eight other Worker redaction review snapshots | Head `8bec3f805a82e80b553547b7c16cae101dd3124c`: Worker snapshot validation 50947877793 and Frontend run 50947877723 — passed. | Open/draft. Review snapshots only; not deployment artifacts. |
