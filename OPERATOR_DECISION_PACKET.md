@@ -207,3 +207,14 @@ A fresh read-only comparison was performed against production project `xijmhboev
 This readback reconfirms that production retains the exact privilege exposure the four migrations are designed to address, while staging reflects the expected reduced table grants. It does not authorize or perform production execution. Before any production change, the database owner must still review the exact files and target, confirm an independently recoverable backup and rollback plan, approve a change window, supervise the migration, then verify effective table/sequence/function privileges and application smoke tests. Migration 4's cross-schema effect on future `postgres`-created functions remains subject to extension/helper-function dependency review; the Storage-schema runtime probe was not completed in staging and must not be described as passed.
 
 No production or staging schema, grant, user record, application data, secret, Auth setting, Worker, Edge Function, PostHog setting, or deployment was changed by this recheck.
+
+### Default-ACL catalog comparison — same read-only recheck
+
+A direct `pg_default_acl` / `aclexplode` comparison for objects created by `postgres` further confirmed:
+
+- **Production, `public`:** default table privileges include the broad client-role grants for `anon` and `authenticated`; default sequences include USAGE/SELECT/UPDATE for both; schema-scoped function defaults include EXECUTE for both. The implicit PostgreSQL global `PUBLIC EXECUTE` default is not represented as a row in this schema-scoped ACL output and must be considered separately.
+- **Staging, `public`:** the catalog contains no `anon`, `authenticated`, or `PUBLIC` default entries for tables or sequences. Function defaults are limited to `postgres` and `service_role`; the global function default ACL contains only `postgres` EXECUTE. This is consistent with the staged table, sequence, per-schema function, and global function migrations.
+- **Staging, `storage`:** explicit schema defaults for `anon`, `authenticated`, and `service_role` remain present, including function EXECUTE. The global function revoke did not erase those per-schema entries in the catalog. However, the separate Storage runtime probe was blocked by schema permissions; this is catalog-level evidence only, not an extension-upgrade or runtime acceptance test.
+- The catalog query was read-only. It did not change defaults, extensions, schemas, or grants.
+
+The cross-schema global function change therefore has a clear remaining review requirement: before any production use, the database owner must inventory extensions and helper/RPC functions that may be created by `postgres` in any schema, and explicitly grant only the callers they require. Do not widen Storage permissions to make a test pass.
