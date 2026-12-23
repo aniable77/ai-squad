@@ -560,4 +560,15 @@ The Cloudflare model catalog identifies the chat models as Google Gemma 4 and Al
 
 **Do not convert these provider statements into an unqualified Combinze promise.** App-side persistence in Supabase, Cloudflare D1, Worker logs, and PostHog is separate from model-inference retention. The inference-processing region, account-specific agreement, effective DPA, log payload contents, and platform log retention/access/export/deletion remain to be verified. Recheck provider documentation at publication time.
 
+## Staging account-deletion Worker logging readback — 2026-12-22
 
+A separate read-only Cloudflare API inspection of the deployed `combinze-account-deletion-staging` Worker found:
+
+- Observability enabled with 100% head sampling; persisted invocation logs enabled; query-string redaction **disabled**; tracing disabled.
+- The deployed script contains 15 `console.error` calls; eight pass the caught exception object as an additional argument. The eight occurrences cover account-deletion Auth verification, D1 rate limiting, administrator check, operation lock, D1 cleanup, uncertain Auth request outcome, completion-record failure, and request-body reading.
+- The Worker has staging-specific Supabase URL/publishable-key bindings, a protected `SUPABASE_SERVICE_ROLE_KEY` secret binding, and a staging D1 database binding. This inspection did not retrieve or expose any secret value.
+- The Worker is a staging-only acceptance component. Its configuration and credentials must never be repointed to production or reused there.
+
+This confirms a separate staging log-redaction issue beyond production-router PR #188. The production-router fix does not cover this Worker. PR #187 documents the account-deletion staging parity and review design; PR #189 contains review-only snapshots for other Worker sources. Neither is a deployed remediation for this staging Worker. Before any further hosted deletion acceptance with real personal data, remove raw exception-object logging and enable query-string redaction through a separately reviewed exact-version change, then verify the deployed source and settings. Do not inspect or copy raw visitor logs.
+
+No Worker code, setting, binding, secret value, D1 row, or Supabase data was changed during this read-only inspection.
