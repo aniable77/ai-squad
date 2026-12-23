@@ -460,3 +460,27 @@ Their effective EXECUTE permissions are the same in production and staging: 48 o
 Reference: [PostgreSQL ALTER DEFAULT PRIVILEGES](https://www.postgresql.org/docs/current/sql-alterdefaultprivileges.html).
 
 No production or staging function, extension, schema, grant, default ACL, user row, secret, provider setting or deployment was changed by this audit.
+
+
+## Worker exception-log validator hardening and exact-head CI — 2026-12-22
+
+### Production Agent Router candidate — PR #188
+
+- Current PR head: `29f6eaeaa85a0e7664629ba8388716eb5c2085e8`.
+- Exact-head Frontend validation run [51235008180](https://github.com/aniable77/ai-squad/actions/runs/51235008180) (#1584) completed successfully. Both the existing frontend validator and the Worker error-logging privacy step passed.
+- The candidate removes raw caught-exception arguments from the 31 affected production-router `console.error` calls. The allowlisted numeric `ph.status` field remains; all 32 calls validate.
+- The scanner now ignores comments/string/template text while checking template expressions, direct calls, comments-separated calls, optional chaining, computed `console["error"]` calls, and indirect logger references. Its nine regression fixtures passed.
+- The reviewed `worker.js` diff changes only logging arguments; it does not alter route behavior, authorization, responses, bindings, or configuration.
+- PR #188 remains open and Draft. The live production router remains on the unredacted deployed version; this PR has not been deployed.
+
+### Other Worker review snapshots — PR #189
+
+- Current PR head: `66193061203fa89e148ddb6a7841435ada995099`.
+- Exact-head Frontend validation run [51235203552](https://github.com/aniable77/ai-squad/actions/runs/51235203552) (#1585) completed successfully.
+- Dedicated Worker snapshot validation run [51235203547](https://github.com/aniable77/ai-squad/actions/runs/51235203547) (#2) completed successfully. JavaScript syntax checks passed; the strengthened scanner validated all 85 `console.error` calls across eight review-only snapshots, and all nine scanner regression fixtures passed.
+- The staging account-deletion snapshot is review-only. The live staging Worker remains version 12; its previous read-only audit found 12 raw error/reconciliation arguments across 15 calls, persistent invocation logging at 100% sampling, and `redact_query_string=false`. Source redaction does not change those live settings.
+- PR #189 remains open and Draft. The other seven snapshots are not a deployment package and must be reconciled individually against their deployed Worker versions before any separately authorized change.
+
+### Release boundary
+
+Both PRs remain review candidates. No Worker source, deployment, route, binding, secret, observability setting, log, database, visitor data, or user configuration was changed during this work. Production-router and staging-worker live logging remediation remain outstanding until a responsible operator reviews the exact candidates and separately authorizes the relevant deployments/settings changes.
