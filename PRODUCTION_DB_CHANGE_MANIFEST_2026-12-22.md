@@ -6,9 +6,9 @@
 
 - Repository: `aniable77/ai-squad` (public repository; this file is publicly viewable).
 - Source PR: [PR #186](https://github.com/aniable77/ai-squad/pull/186), open and draft at the time of review.
-- Exact source commit: `3f15a095f00392a96b5b76cdece7133a8f7a6106`.
-- The PR branch head was re-read and matched this commit before these file hashes were recorded.
-- Exact-head validation: Frontend run [51192719604](https://github.com/aniable77/ai-squad/actions/runs/51192719604), isolated Pages artifact build [51192719524](https://github.com/aniable77/ai-squad/actions/runs/51192719524), and Chromium browser smoke [51192719492](https://github.com/aniable77/ai-squad/actions/runs/51192719492) all completed successfully. Those checks validate source/tests and isolated preview behavior; they do not authorize or perform production changes.
+- Exact source commit: `f9d71098ce3e6baa52241f8c33a584c6ab6b557a`.
+- The current PR #186 branch head was re-read and matched this commit. All four migration file blob SHAs below were independently re-read from this exact head.
+- Exact-current-head validation: Frontend run [51211210097](https://github.com/aniable77/ai-squad/actions/runs/51211210097), isolated Pages artifact build [51211210120](https://github.com/aniable77/ai-squad/actions/runs/51211210120), and Chromium browser smoke [51211210000](https://github.com/aniable77/ai-squad/actions/runs/51211210000) all completed successfully on this exact PR head. The Pages output was an artifact only, not deployed. These checks validate source/tests and isolated preview behavior; they do not authorize or perform production changes.
 
 The blob SHA values below identify the exact file contents retrieved from that commit. Re-read the current PR head and file hashes immediately before any eventual production change; do not use this manifest if the PR head or file contents have moved.
 
