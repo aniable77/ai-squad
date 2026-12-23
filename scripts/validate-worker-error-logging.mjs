@@ -1,97 +1,281 @@
 import { readFileSync } from "node:fs";
 
 const workerSource = readFileSync(new URL("../worker.js", import.meta.url), "utf8");
+const allowedMetadataArguments = [["ph", ".", "status"]];
 
-const staticString = /^(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')$/;
-const allowedMetadataArguments = new Set(["ph.status"]);
+function tokenizeSource(source) {
+  const tokens = [];
+  let index = 0;
 
-function readCallArguments(source, openParenIndex) {
-  const args = [];
-  let argStart = openParenIndex + 1;
-  let parenDepth = 1;
-  let bracketDepth = 0;
-  let braceDepth = 0;
-  let quote = null;
-  let escaped = false;
+  while (index < source.length) {
+    const ch = source[index];
 
-  for (let i = argStart; i < source.length; i += 1) {
-    const ch = source[i];
-
-    if (quote !== null) {
-      if (escaped) {
-        escaped = false;
-      } else if (ch === "\\") {
-        escaped = true;
-      } else if (ch === quote) {
-        quote = null;
-      }
+    if (/\s/.test(ch)) {
+      index += 1;
       continue;
     }
 
-    if (ch === '"' || ch === "'") {
-      quote = ch;
-    } else if (ch === "(") {
+    if (source.startsWith("//", index)) {
+      const newline = source.indexOf("\n", index + 2);
+      index = newline === -1 ? source.length : newline + 1;
+      continue;
+    }
+
+    if (source.startsWith("/*", index)) {
+      const end = source.indexOf("*/", index + 2);
+      if (end === -1) throw new Error("Unclosed block comment in Worker source.");
+      index = end + 2;
+      continue;
+    }
+
+    if (ch === "'" || ch === '"') {
+      const start = index;
+      const quote = ch;
+      index += 1;
+      let escaped = false;
+      let closed = false;
+
+      while (index < source.length) {
+        const current = source[index];
+        if (escaped) {
+          escaped = false;
+        } else if (current === "\\") {
+          escaped = true;
+        } else if (current === quote) {
+          index += 1;
+          closed = true;
+          break;
+        } else if (current === "\n" || current === "\r") {
+          throw new Error("Unterminated string literal in Worker source.");
+        }
+        index += 1;
+      }
+
+      if (!closed) throw new Error("Unterminated string literal in Worker source.");
+      tokens.push({ type: "string", value: source.slice(start, index) });
+      continue;
+    }
+
+    if (ch === "\`") {
+      const start = index;
+      index += 1;
+      let escaped = false;
+      let closed = false;
+
+      while (index < source.length) {
+        const current = source[index];
+        if (escaped) {
+          escaped = false;
+        } else if (current === "\\") {
+          escaped = true;
+        } else if (current === "\`") {
+          index += 1;
+          closed = true;
+          break;
+        }
+        index += 1;
+      }
+
+      if (!closed) throw new Error("Unterminated template literal in Worker source.");
+      tokens.push({ type: "template", value: source.slice(start, index) });
+      continue;
+    }
+
+    if (/[A-Za-z_$]/.test(ch)) {
+      const start = index;
+      index += 1;
+      while (index < source.length && /[A-Za-z0-9_$]/.test(source[index])) index += 1;
+      tokens.push({ type: "identifier", value: source.slice(start, index) });
+      continue;
+    }
+
+    const pair = source.slice(index, index + 2);
+    if (pair === "?." || pair === "&&" || pair === "||" || pair === "??" || pair === "=>") {
+      tokens.push({ type: "punctuator", value: pair });
+      index += 2;
+      continue;
+    }
+
+    tokens.push({ type: "punctuator", value: ch });
+    index += 1;
+  }
+
+  return tokens;
+}
+
+function readCallArguments(tokens, openParenIndex) {
+  const args = [];
+  let current = [];
+  let parenDepth = 1;
+  let bracketDepth = 0;
+  let braceDepth = 0;
+
+  for (let index = openParenIndex + 1; index < tokens.length; index += 1) {
+    const token = tokens[index];
+    const value = token.value;
+
+    if (value === "(") {
       parenDepth += 1;
-    } else if (ch === ")") {
-      parenDepth -= 1;
-      if (parenDepth === 0) {
-        args.push(source.slice(argStart, i).trim());
+      current.push(token);
+    } else if (value === ")") {
+      if (parenDepth === 1 && bracketDepth === 0 && braceDepth === 0) {
+        if (current.length > 0 || args.length > 0) args.push(current);
         return args;
       }
-    } else if (ch === "[") {
+      parenDepth -= 1;
+      current.push(token);
+    } else if (value === "[") {
       bracketDepth += 1;
-    } else if (ch === "]") {
+      current.push(token);
+    } else if (value === "]") {
       bracketDepth -= 1;
-    } else if (ch === "{") {
+      current.push(token);
+    } else if (value === "{") {
       braceDepth += 1;
-    } else if (ch === "}") {
+      current.push(token);
+    } else if (value === "}") {
       braceDepth -= 1;
-    } else if (ch === "," && parenDepth === 1 && bracketDepth === 0 && braceDepth === 0) {
-      args.push(source.slice(argStart, i).trim());
-      argStart = i + 1;
+      current.push(token);
+    } else if (value === "," && parenDepth === 1 && bracketDepth === 0 && braceDepth === 0) {
+      args.push(current);
+      current = [];
+    } else {
+      current.push(token);
     }
   }
 
-  throw new Error("Unclosed console.error call in worker.js");
+  throw new Error("Unclosed console.error call in Worker source.");
 }
 
-const calls = [];
-const callPattern = /console\.error\s*\(/g;
-let match;
+function findConsoleErrorCalls(source) {
+  const tokens = tokenizeSource(source);
+  const calls = [];
 
-while ((match = callPattern.exec(workerSource)) !== null) {
-  const openParenIndex = match.index + match[0].lastIndexOf("(");
-  calls.push(readCallArguments(workerSource, openParenIndex));
+  for (let index = 0; index < tokens.length; index += 1) {
+    if (tokens[index].type !== "identifier" || tokens[index].value !== "console") continue;
+
+    let memberIndex = index + 1;
+    if (tokens[memberIndex]?.value === "?.") memberIndex += 1;
+
+    if (tokens[memberIndex]?.value === "." || tokens[memberIndex]?.value === "?.") {
+      memberIndex += 1;
+      if (tokens[memberIndex]?.type !== "identifier" || tokens[memberIndex].value !== "error") continue;
+      memberIndex += 1;
+    } else if (tokens[memberIndex]?.value === "[") {
+      const property = tokens[memberIndex + 1];
+      if (property?.type !== "string" || !/^(['"])error\1$/.test(property.value)) continue;
+      if (tokens[memberIndex + 2]?.value !== "]") continue;
+      memberIndex += 3;
+    } else {
+      continue;
+    }
+
+    if (tokens[memberIndex]?.value === "?.") memberIndex += 1;
+    if (tokens[memberIndex]?.value !== "(") continue;
+
+    calls.push(readCallArguments(tokens, memberIndex));
+  }
+
+  return calls;
 }
 
+function validateCalls(calls) {
+  const invalid = [];
+
+  for (const [index, args] of calls.entries()) {
+    const first = args[0] || [];
+    if (first.length !== 1 || first[0].type !== "string") {
+      invalid.push({ index, reason: "First argument must be one static string literal." });
+      continue;
+    }
+
+    if (args.length > 2) {
+      invalid.push({ index, reason: "Only a static message and one allowlisted metadata value are permitted." });
+      continue;
+    }
+
+    if (args.length === 2) {
+      const metadata = args[1].map(token => token.value);
+      if (!allowedMetadataArguments.some(allowed =>
+        allowed.length === metadata.length && allowed.every((value, i) => value === metadata[i])
+      )) {
+        invalid.push({ index, reason: "Additional log arguments must be explicitly allowlisted, non-content metadata." });
+      }
+    }
+  }
+
+  return invalid;
+}
+
+const fixtures = [
+  {
+    name: "ignores strings and comments",
+    source: "const text = \\"console.error(errorObject)\\"; // console.error(errorObject)\\n/* console.error(errorObject) */",
+    calls: 0,
+    invalid: 0
+  },
+  {
+    name: "ignores template-literal text",
+    source: "const text = \`\\"console.error(errorObject)\\"\`;",
+    calls: 0,
+    invalid: 0
+  },
+  {
+    name: "recognizes comments between call tokens",
+    source: "console /*a*/ . /*b*/ error /*c*/ (\\"safe message\\")",
+    calls: 1,
+    invalid: 0
+  },
+  {
+    name: "recognizes optional chaining",
+    source: "console?.error?.(errorObject)",
+    calls: 1,
+    invalid: 1
+  },
+  {
+    name: "recognizes computed property calls",
+    source: "console[\\"error\\"](errorObject)",
+    calls: 1,
+    invalid: 1
+  },
+  {
+    name: "allows the explicit status metadata",
+    source: "console.error(\\"request failed\\", ph.status)",
+    calls: 1,
+    invalid: 0
+  },
+  {
+    name: "rejects arbitrary metadata",
+    source: "console.error(\\"request failed\\", errorObject)",
+    calls: 1,
+    invalid: 1
+  }
+];
+
+for (const fixture of fixtures) {
+  const calls = findConsoleErrorCalls(fixture.source);
+  const invalid = validateCalls(calls);
+  if (calls.length !== fixture.calls || invalid.length !== fixture.invalid) {
+    throw new Error(
+      "Worker logging scanner regression failed (" + fixture.name + "): found " +
+      calls.length + " call(s), " + invalid.length + " invalid call(s)."
+    );
+  }
+}
+
+const calls = findConsoleErrorCalls(workerSource);
 if (calls.length === 0) {
   throw new Error("Expected Worker console.error calls, but none were found.");
 }
 
-const invalid = [];
-for (const [index, args] of calls.entries()) {
-  if (args.length === 0 || !staticString.test(args[0])) {
-    invalid.push({ index, reason: "First argument must be a static string literal.", args });
-    continue;
-  }
-
-  if (args.length > 2) {
-    invalid.push({ index, reason: "Only a static message and one allowlisted metadata value are permitted.", args });
-    continue;
-  }
-
-  if (args.length === 2 && !allowedMetadataArguments.has(args[1])) {
-    invalid.push({ index, reason: "Additional log arguments must be explicitly allowlisted, non-content metadata.", args });
-  }
-}
-
+const invalid = validateCalls(calls);
 if (invalid.length > 0) {
   console.error(JSON.stringify({ invalid }, null, 2));
   process.exitCode = 1;
 } else {
   console.log(
-    "Validated " +
-      calls.length +
-      " Worker console.error calls: static messages only; the only additional field is allowlisted HTTP status metadata."
+    "Validated " + calls.length +
+    " Worker console.error calls: static messages only; the only additional field is allowlisted HTTP status metadata. " +
+    fixtures.length + " scanner regression fixtures passed."
   );
 }
