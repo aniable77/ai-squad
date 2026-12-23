@@ -513,3 +513,18 @@ At this recheck, `main` remains at `2a26e4f0e3b2f80a3589a30d12a65d621609b134`; P
 - The preceding PR #196 head `3c02773ec443f4becf3d19cc98c8c8a2a1490a70` passed exact-head Frontend validation run [51388034964](https://github.com/aniable77/ai-squad/actions/runs/51388034964).
 - Read-only inspection of `scripts/stage-pages.mjs` confirms the explicit public Pages allowlist contains only `index.html`, `admin.html`, `status.html`, `support.html`, `sw.js`, `manifest.webmanifest`, `icon.svg`, `robots.txt`, and `sitemap.xml`. The operator packet, launch-readiness record, response record and production DB manifest are not in the allowlist. This only excludes them from the Pages artifact; the repository itself remains public.
 - The check validates the preceding documentation head, not any later packet edit. No production deployment, migration, provider setting, secret, billing configuration, policy publication or user-data operation occurred.
+
+
+## Hosted staging OAuth probe — exact failure evidence (2026-12-23 UTC)
+
+The separate **Hosted staging browser acceptance** workflow ran against the hosted staging site and the dedicated staging Supabase Auth project at commit `f608b0c14038643739ced42f0ff4dbec5c1c7dcd`:
+
+- Workflow run [51226804897](https://github.com/aniable77/ai-squad/actions/runs/51226804897) — **failed** at the Google OAuth redirect assertion.
+- The browser reached the staging Auth `/auth/v1/authorize` endpoint. It returned HTTP `400` with: `Unsupported provider: provider is not enabled`, instead of the expected HTTP `302` redirect to `accounts.google.com`.
+- The test did not enter credentials, complete sign-in, create an account, or contact production hosts. It stopped at the provider-availability probe before the hosted guest-flow assertions, so this run is not a passing full hosted-browser acceptance.
+- Current beta head `27e98dcacb05b44fbfa20082ff3e2e7545e733fe` is two commits ahead of the tested commit. The intervening changes are limited to `scripts/validate-frontend.mjs` and `scripts/validate-posthog-privacy.mjs`; the hosted page and OAuth smoke-test script are unchanged. The failed provider result therefore remains relevant to the current staging setup.
+- This corroborates the outstanding operator prerequisite: enable Google only in the dedicated staging Supabase Auth project, configure an operator-owned staging OAuth client and exact redirect allowlists, then rerun the hosted probe. Keep production OAuth credentials and provider settings untouched.
+
+Do not convert this failed run into a green/skipped result. The strict failure is useful because it prevents a false claim that Google sign-in is configured. It is not a source-code defect that engineering can safely fix without the account owner/operator's provider configuration.
+
+**Current conclusion:** staging Google OAuth is **not enabled**. Hosted real sign-in and two-identity account-isolation acceptance remain blocked. No provider setting, OAuth credential, user account, production/staging database, secret, Worker, deployment or customer data was changed by this check.
