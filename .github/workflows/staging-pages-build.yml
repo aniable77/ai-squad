@@ -1,0 +1,61 @@
+name: Staging Pages artifact build
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "admin.html"
+      - "status.html"
+      - "support.html"
+      - "sw.js"
+      - "manifest.webmanifest"
+      - "icon.svg"
+      - "scripts/stage-staging-pages.mjs"
+      - "scripts/validate-staging-pages.mjs"
+      - ".github/workflows/staging-pages-build.yml"
+  push:
+    branches:
+      - polish/first-public-beta-ui
+    paths:
+      - "index.html"
+      - "admin.html"
+      - "status.html"
+      - "support.html"
+      - "sw.js"
+      - "manifest.webmanifest"
+      - "icon.svg"
+      - "scripts/stage-staging-pages.mjs"
+      - "scripts/validate-staging-pages.mjs"
+      - ".github/workflows/staging-pages-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-staging-pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out staging source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build isolated staging Pages artifact
+        env:
+          COMBINZE_STAGING_SUPABASE_URL: https://dkpxnlfzmpbszodjfljl.supabase.co
+          COMBINZE_STAGING_SUPABASE_PUBLISHABLE_KEY: sb_publishable_FmMhv0H6a_qlLj2EuQwaCQ_t7_5U56l
+          COMBINZE_STAGING_WORKER_URL: https://combinze-chat-staging.reedyjhaddon.workers.dev
+        run: node scripts/stage-staging-pages.mjs
+      - name: Validate staging artifact
+        run: node scripts/validate-staging-pages.mjs
+      - name: Upload CI artifact (not deployed)
+        uses: actions/upload-artifact@v4
+        with:
+          name: combinze-staging-preview-${{ github.sha }}
+          path: dist-staging/
+          if-no-files-found: error
+          retention-days: 7

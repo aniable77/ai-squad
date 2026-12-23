@@ -1,11 +1,77 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { chromium } from "playwright";
 
 const baseURL = (process.env.COMBINZE_BASE_URL || "https://aniable77.github.io/ai-squad/").replace(/\/$/, "");
+const isLocalPreview = ["127.0.0.1", "localhost"].includes(new URL(baseURL).hostname);
 const browser = await chromium.launch({ headless: true });
 const failures = [];
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
 page.on("pageerror", error => failures.push(error.message));
+
+if (isLocalPreview) {
+  await page.addInitScript(() => {
+    const state = {
+      config: null,
+      optedIn: false,
+      optInCalls: 0,
+      optOutCalls: 0,
+      events: [],
+      suppressedCaptures: 0,
+      identities: [],
+      resetCalls: 0,
+      initCalls: 0
+    };
+    const mock = [];
+    mock.__SV = 1;
+    mock.__loaded = false;
+    mock._i = [];
+    mock.init = (token, config) => {
+      state.initCalls += 1;
+      mock.__loaded = true;
+      state.config = { token, ...config };
+      state.optedIn = config.opt_out_capturing_by_default !== true;
+      mock._i.push([token, config]);
+      const asset = document.createElement("script");
+      asset.async = true;
+      asset.src = "https://us-assets.i.posthog.com/static/array.js";
+      document.head.appendChild(asset);
+      if (typeof config.loaded === "function") config.loaded(mock);
+    };
+    mock.opt_in_capturing = () => {
+      state.optedIn = true;
+      state.optInCalls += 1;
+      mock.push(["opt_in_capturing"]);
+    };
+    mock.opt_out_capturing = () => {
+      state.optedIn = false;
+      state.optOutCalls += 1;
+      mock.push(["opt_out_capturing"]);
+    };
+    mock.capture = (name, properties) => {
+      if (state.optedIn) {
+        state.events.push({ name, properties: properties || {} });
+        mock.push(["capture", name, properties || {}]);
+      } else {
+        state.suppressedCaptures += 1;
+      }
+    };
+    mock.identify = id => {
+      if (state.optedIn) {
+        state.identities.push(id);
+        mock.push(["identify", id]);
+      }
+    };
+    mock.reset = () => {
+      state.optedIn = false;
+      state.identities = [];
+      state.resetCalls += 1;
+      mock.push(["reset"]);
+    };
+    window.__posthogMockState = state;
+    window.posthog = mock;
+  });
+}
 
 const MOCK_CHAT_REPLY = "Mocked Thinker reply: the guest conversation flow completed.";
 const MOCK_IMAGE_PROMPT = "A blue test flower";
@@ -19,6 +85,24 @@ let mockedCloudConversationDeleteRequests = 0;
 let mockedUnexpectedWorkerRequests = 0;
 let mockedCloudMemoryRequests = 0;
 let mockedCloudProjectRequests = 0;
+const mockedPostHogRequests = [];
+
+// Load a test-only configured analytics build and block all PostHog network traffic.
+await page.route(baseURL + "/", async route => {
+  const response = await route.fetch();
+  const html = await response.text();
+  const configured = html
+    .replaceAll("__COMBINZE_POSTHOG_TOKEN__", "phc_test_consent_token")
+    .replaceAll("__COMBINZE_POSTHOG_API_HOST__", "https://us.i.posthog.com");
+  await route.fulfill({ response, body: configured });
+});
+for (const host of ["https://us-assets.i.posthog.com/**", "https://us.i.posthog.com/**"]) {
+  await page.route(host, async route => {
+    const url = new URL(route.request().url());
+    mockedPostHogRequests.push({ method: route.request().method(), pathname: url.pathname });
+    await route.abort();
+  });
+}
 
 // Keep every Combinze Worker call inside this test isolated. In particular,
 // never send a real AI request or touch production usage/account data.
@@ -158,17 +242,19 @@ try {
 
   // Exercise the login/signup UI without creating an account or sending credentials.
   await page.locator("#authHeading").waitFor({ state: "visible" });
-  assert.equal((await page.locator("#authHeading").textContent()).trim(), "Choose your username");
-  assert.equal(await page.locator("#authEmail").getAttribute("placeholder"), "Choose a username");
+  assert.equal(await page.locator("#betaAccessNotice").isVisible(), true, "The beta must disclose that new username/password signup is paused");
+  const betaAccessText = await page.locator("#betaAccessNotice").innerText();
+  assert.ok(betaAccessText.includes("New username/password account creation is paused during this beta"), "The login notice must explain the beta signup pause");
+  assert.doesNotMatch(betaAccessText, /password recovery/i, "The beta access notice must not imply account recovery is in scope");
+  assert.equal((await page.locator("#authHeading").textContent()).trim(), "Welcome back");
+  assert.equal(await page.locator("#authEmail").getAttribute("placeholder"), "Username (or email)");
+  assert.equal(await page.locator("#authSubmit").textContent(), "Log in");
+  assert.equal(await page.locator("#authSwitch").count(), 0, "New username/password signup must not be offered during the beta");
+  assert.equal(await page.locator("#googleAuth").isVisible(), true, "Google sign-in must remain available");
   await page.locator("#togglePasswordVisibility").click();
   assert.equal(await page.locator("#authPassword").getAttribute("type"), "text");
   await page.locator("#togglePasswordVisibility").click();
   assert.equal(await page.locator("#authPassword").getAttribute("type"), "password");
-  await page.locator("#authSwitch").click();
-  assert.equal((await page.locator("#authHeading").textContent()).trim(), "Welcome back");
-  assert.equal(await page.locator("#authEmail").getAttribute("placeholder"), "Username (or email)");
-  await page.locator("#authSwitch").click();
-  assert.equal((await page.locator("#authHeading").textContent()).trim(), "Choose your username");
 
   await page.locator("#guestMode").click();
   await page.locator("#app").waitFor({ state: "visible", timeout: 15000 });
@@ -176,6 +262,70 @@ try {
   const onboardingSkip = page.locator("#onboardingSkip");
   if (await onboardingSkip.isVisible()) await onboardingSkip.click();
   await page.locator("#userInput").waitFor({ state: "visible" });
+
+  if (isLocalPreview) {
+    await page.locator("#analyticsConsentBanner").waitFor({ state: "visible" });
+    const analyticsInitial = await page.evaluate(() => ({
+      available: window.COMBINZE_ANALYTICS_AVAILABLE === true,
+      choice: localStorage.getItem("combinze_analytics_consent_v1"),
+      bannerVisible: !document.getElementById("analyticsConsentBanner")?.hidden,
+      bannerText: document.getElementById("analyticsConsentDescription")?.textContent || "",
+      config: window.__posthogMockState.config,
+      optedIn: window.__posthogMockState.optedIn,
+      initCalls: window.__posthogMockState.initCalls,
+      sdkLoaded: window.posthog.__loaded,
+      events: window.__posthogMockState.events.length,
+      captureCalls: Array.from(window.posthog || []).filter(call => Array.isArray(call) && call[0] === "capture").length
+    }));
+    assert.equal(analyticsInitial.available, true, "The browser test must use the synthetic PostHog configuration.");
+    assert.equal(analyticsInitial.choice, null, "A first visit must have no saved analytics choice.");
+    assert.equal(analyticsInitial.bannerVisible, true, "The analytics choice must appear after the intro and onboarding overlays.");
+    assert.match(analyticsInitial.bannerText, /When you allow optional analytics, your browser loads the PostHog SDK from PostHog's asset host/i,
+      "The optional analytics notice must disclose that the SDK asset is fetched only after consent.");
+    assert.match(analyticsInitial.bannerText, /page visits, page-exit activity, and a small set of feature-use counts/i,
+      "The optional analytics notice must disclose consented page-exit tracking.");
+    assert.match(analyticsInitial.bannerText, /PostHog receives your IP address with these requests/i,
+      "The optional analytics notice must disclose IP processing after consent.");
+    assert.match(analyticsInitial.bannerText, /discard the raw client IP before storing events/i,
+      "The optional analytics notice must explain that raw IP is discarded before event storage.");
+    assert.match(analyticsInitial.bannerText, /enabled GeoIP transformation may use it first to infer approximate location/i,
+      "The optional analytics notice must disclose that the enabled GeoIP transformation may use IP before raw-IP discard.");
+    assert.match(analyticsInitial.bannerText, /postal code.*coordinates with an accuracy radius.*timezone/i,
+      "The optional analytics notice must disclose the location fields that the current GeoIP transformation may attach.");
+    assert.match(analyticsInitial.bannerText, /approximate location/i,
+      "The optional analytics notice must disclose possible GeoIP location enrichment.");
+    assert.equal(analyticsInitial.initCalls, 0, "PostHog must not initialize before a visitor grants consent.");
+    assert.equal(analyticsInitial.sdkLoaded, false, "The PostHog SDK must remain unloaded before a consent choice.");
+    assert.equal(analyticsInitial.config, null, "No SDK configuration should exist before a consent choice.");
+    assert.equal(analyticsInitial.optedIn, false, "A first-time visitor must remain opted out.");
+    assert.equal(analyticsInitial.events, 0, "No analytics event may be sent before a choice.");
+    assert.equal(analyticsInitial.captureCalls, 0, "No capture call may be queued before consent.");
+    assert.deepEqual(mockedPostHogRequests.map(request => request.pathname), [],
+      "No third-party PostHog SDK asset, event, or feature-flag request may occur before consent.");
+
+
+
+    await page.locator("#analyticsDenyButton").click();
+    await page.locator("#analyticsConsentBanner").waitFor({ state: "hidden" });
+    const analyticsDeclined = await page.evaluate(() => ({
+      choice: localStorage.getItem("combinze_analytics_consent_v1"),
+      optedIn: window.__posthogMockState.optedIn,
+      events: window.__posthogMockState.events.length,
+      optOutCalls: window.__posthogMockState.optOutCalls,
+      initCalls: window.__posthogMockState.initCalls
+    }));
+    assert.equal(analyticsDeclined.choice, "denied", "No thanks must persist the declined choice.");
+    assert.equal(analyticsDeclined.optedIn, false, "Declining must leave analytics off.");
+    assert.equal(analyticsDeclined.events, 0, "Declining must not capture events.");
+    assert.equal(analyticsDeclined.optOutCalls, 0, "A first-visit denial must not need SDK opt-out calls because the SDK was never loaded.");
+    assert.equal(analyticsDeclined.initCalls, 0, "Declining must not initialize the PostHog SDK.");
+    assert.equal(mockedPostHogRequests.filter(request => request.pathname === "/static/array.js").length, 0,
+      "Declining must not request the third-party PostHog SDK asset.");
+    assert.equal(mockedPostHogRequests.some(request => request.pathname === "/flags" || request.pathname === "/e/"), false,
+      "An opted-out visitor must not make feature-flag or event requests.");
+
+
+  }
   assert.equal(await page.locator("#userInput").getAttribute("aria-label"), "Message your squad");
 
   // On phones, chat metadata/actions live in the sidebar rather than a full-width top row.
@@ -189,6 +339,140 @@ try {
   assert.equal(await page.locator("#app").evaluate(el => el.classList.contains("menu-open")), true, "Menu button should open the sidebar");
   await page.locator("#menuBtn").click();
   assert.equal(await page.locator("#app").evaluate(el => el.classList.contains("menu-open")), false, "Menu button should close the sidebar");
+
+  // The first public beta navigation contains only implemented, usable surfaces.
+  for (const view of ["scheduled", "plugins", "remote", "health", "finances", "billing"]) {
+    assert.equal(await page.locator('[data-view="' + view + '"]').count(), 0, "Unavailable feature must not appear in beta navigation: " + view);
+  }
+  assert.equal(await page.locator("#submissionBoostOpen").count(), 0, "Unconnected paid submission boost must not be advertised");
+  await page.locator("#menuBtn").click();
+  await page.locator('[data-view="settings"]').click();
+  await page.locator("#featureTitle").waitFor({ state: "visible" });
+  assert.equal(await page.locator("#app").evaluate(el => el.classList.contains("menu-open")), false, "Selecting a workspace feature should close the sidebar");
+  assert.equal((await page.locator("#featureTitle").textContent()).trim(), "Settings");
+  const settingsText = await page.locator("#featureContent").innerText();
+  assert.equal(/Notifications|Voice|still planned/i.test(settingsText), false, "Unconnected notification and voice previews must stay out of Settings");
+
+  if (!isLocalPreview) {
+    let analyticsRow = page.locator("#featureContent .feature-row").filter({ hasText: "Optional analytics" });
+    assert.equal((await analyticsRow.locator("button").textContent()).trim(), "Turn on",
+      "Settings must let a visitor who declined enable analytics later.");
+    await analyticsRow.locator("button").click();
+    await page.waitForFunction(() =>
+      Array.from(window.posthog || []).some(call => Array.isArray(call) && call[0] === "opt_in_capturing")
+    );
+    await page.waitForFunction(() =>
+      Array.from(window.posthog || []).some(call => Array.isArray(call) && call[0] === "capture" && call[1] === "$pageview")
+    );
+    analyticsRow = page.locator("#featureContent .feature-row").filter({ hasText: "Optional analytics" });
+    assert.equal((await analyticsRow.locator("button").textContent()).trim(), "Turn off",
+      "Settings must show enabled analytics and allow withdrawal.");
+    await analyticsRow.locator("button").click();
+    await page.waitForFunction(() => localStorage.getItem("combinze_analytics_consent_v1") === "denied");
+    const analyticsCommands = await page.evaluate(() =>
+      Array.from(window.posthog || []).filter(Array.isArray).map(call => call[0])
+    );
+    assert.ok(analyticsCommands.filter(name => name === "opt_out_capturing").length >= 1,
+      "Withdrawing consent must explicitly opt out.");
+  }
+  if (isLocalPreview) {
+    let analyticsRow = page.locator("#featureContent .feature-row").filter({ hasText: "Optional analytics" });
+    assert.equal(await analyticsRow.getByRole("button", { name: "Turn on" }).count(), 1,
+      "Settings must let a visitor who declined enable analytics later");
+    await analyticsRow.getByRole("button", { name: "Turn on" }).click();
+    await page.waitForFunction(() =>
+      window.__posthogMockState.optedIn === true &&
+      window.__posthogMockState.initCalls === 1 &&
+      window.__posthogMockState.events.some(event => event.name === "$pageview")
+    );
+    assert.equal(mockedPostHogRequests.filter(request => request.pathname === "/static/array.js").length, 1,
+      "The third-party PostHog SDK asset must be requested once, only after explicit opt-in.");
+    const enabledAnalyticsConfig = await page.evaluate(() => window.__posthogMockState.config);
+    assert.equal(enabledAnalyticsConfig.opt_out_capturing_by_default, true, "The SDK should retain its safe default.");
+    assert.equal(enabledAnalyticsConfig.opt_out_persistence_by_default, true, "SDK persistence should start disabled.");
+    assert.equal(enabledAnalyticsConfig.enable_recording_console_log, false, "Session Replay console capture must stay disabled.");
+    assert.equal(enabledAnalyticsConfig.logs.captureConsoleLogs, false, "Logs console autocapture must stay disabled.");
+    assert.equal(enabledAnalyticsConfig.advanced_disable_flags, true, "Feature-flag requests must stay disabled.");
+    assert.equal(enabledAnalyticsConfig.capture_pageview, false, "Automatic pageviews must remain disabled.");
+    assert.equal(enabledAnalyticsConfig.capture_pageleave, true, "Consent-granted page-exit tracking must remain enabled as disclosed.");
+    assert.equal(enabledAnalyticsConfig.capture_performance, false, "Automatic network timing and Web Vitals must remain disabled.");
+    const postGrantInitCalls = await page.evaluate(() => window.__posthogMockState.initCalls);
+    assert.equal(postGrantInitCalls, 1, "An explicit grant must initialize exactly one SDK instance.");
+    const sanitizedUrlProperties = await page.evaluate(() => {
+      const beforeSend = window.__posthogMockState.config.before_send;
+      const event = {
+        event: "$pageview",
+        properties: {
+          "$current_url": "https://combinze.example/ai-squad/?code=oauth-secret&state=state-secret#access_token=fragment-secret",
+          "$initial_current_url": "https://combinze.example/ai-squad/?refresh_token=refresh-secret",
+          "$session_entry_url": "https://combinze.example/ai-squad/?access_token=access-secret",
+          "$referrer": "https://auth.example.test/callback?code=provider-secret",
+          "$initial_referrer": "https://auth.example.test/start?state=initial-secret",
+          custom_test_property: "preserved"
+        }
+      };
+      return beforeSend(event).properties;
+    });
+    for (const key of ["$current_url", "$initial_current_url", "$session_entry_url", "$referrer", "$initial_referrer"]) {
+      assert.equal(new URL(sanitizedUrlProperties[key]).search, "", key + " must not retain query parameters.");
+      assert.equal(new URL(sanitizedUrlProperties[key]).hash, "", key + " must not retain URL fragments.");
+    }
+    assert.equal(new URL(sanitizedUrlProperties["$current_url"]).pathname, "/ai-squad/",
+      "URL redaction must preserve the useful page path.");
+    assert.equal(sanitizedUrlProperties.custom_test_property, "preserved",
+      "URL redaction must preserve unrelated reviewed event properties.");
+    analyticsRow = page.locator("#featureContent .feature-row").filter({ hasText: "Optional analytics" });
+    assert.equal(await analyticsRow.getByRole("button", { name: "Turn off" }).count(), 1,
+      "Settings must show the enabled state and allow withdrawal");
+    await analyticsRow.getByRole("button", { name: "Turn off" }).click();
+    await page.waitForFunction(() =>
+      localStorage.getItem("combinze_analytics_consent_v1") === "denied" &&
+      window.__posthogMockState.optedIn === false
+    );
+    const finalConsentCommands = await page.evaluate(() =>
+      Array.from(window.posthog || []).filter(Array.isArray).slice(-2).map(call => call[0])
+    );
+    assert.deepEqual(finalConsentCommands, ["reset", "opt_out_capturing"],
+      "Withdrawal must reset the prior identity before persisting the opt-out choice.");
+    // Simulate storage becoming read-only after a previous grant. The stale
+    // grant must not re-enable analytics during the same session.
+    await analyticsRow.getByRole("button", { name: "Turn on" }).click();
+    await page.waitForFunction(() => window.__posthogMockState.optedIn === true);
+    await page.evaluate(() => {
+      const key = "combinze_analytics_consent_v1";
+      window.__originalConsentSetItem = Storage.prototype.setItem;
+      window.__originalConsentRemoveItem = Storage.prototype.removeItem;
+      Storage.prototype.setItem = function (name, value) {
+        if (name === key) throw new DOMException("Storage quota exceeded", "QuotaExceededError");
+        return window.__originalConsentSetItem.call(this, name, value);
+      };
+      Storage.prototype.removeItem = function (name) {
+        if (name === key) throw new DOMException("Storage is read-only", "SecurityError");
+        return window.__originalConsentRemoveItem.call(this, name);
+      };
+    });
+    analyticsRow = page.locator("#featureContent .feature-row").filter({ hasText: "Optional analytics" });
+    await analyticsRow.getByRole("button", { name: "Turn off" }).click();
+    await page.waitForFunction(() => window.__posthogMockState.optedIn === false);
+    analyticsRow = page.locator("#featureContent .feature-row").filter({ hasText: "Optional analytics" });
+    await analyticsRow.getByRole("button", { name: "Turn on" }).waitFor({ state: "visible" });
+    const storageFailure = await page.evaluate(() => {
+      Storage.prototype.setItem = window.__originalConsentSetItem;
+      Storage.prototype.removeItem = window.__originalConsentRemoveItem;
+      return {
+        storedChoice: localStorage.getItem("combinze_analytics_consent_v1"),
+        optedIn: window.__posthogMockState.optedIn
+      };
+    });
+    assert.equal(storageFailure.storedChoice, "granted",
+      "The test must retain the stale grant when both storage write and removal fail.");
+    assert.equal(storageFailure.optedIn, false,
+      "An in-memory denial must keep the SDK opted out despite a stale stored grant.");
+    await page.evaluate(() => localStorage.removeItem("combinze_analytics_consent_v1"));
+    assert.equal(await analyticsRow.getByRole("button", { name: "Turn on" }).count(), 1,
+      "Settings must continue to respect the in-memory denial after storage recovery.");
+  }
+  await page.locator("#featureClose").click();
 
   // Specialist selection stays collapsed until the user asks for it.
   const specialistButton = page.locator("#specialistTrigger");
@@ -451,6 +735,10 @@ try {
   // Open Image Creator and verify an empty prompt is rejected locally.
   // The existing Worker interception fails closed; a blank prompt must not reach /image.
   await page.locator("#toolsTrigger").click();
+  assert.equal(await page.locator("#toolsMenu .tools-coming").count(), 0,
+    "Tools must not show stale coming-soon integration teasers");
+  assert.equal(await page.locator("#toolsMenu").getByText(/Plugins|Camera|Photos|Files are next/i).count(), 0,
+    "Tools should not advertise integrations that are not enabled");
   await page.locator("#createImageTool").waitFor({ state: "visible" });
   await page.locator("#createImageTool").click();
   await page.locator("#imageModal").waitFor({ state: "visible" });
@@ -694,11 +982,31 @@ try {
     "Deleting a guest memory should show a confirmation status");
   assert.equal(mockedCloudMemoryRequests, 0,
     "Guest memory add, edit, and delete must not call the Supabase squad_memories endpoint");
+
+  const bulkMemoryText = "Temporary guest memory for bulk-clear test.";
+  await memoryInput.fill(bulkMemoryText);
+  await page.locator("#featureContent button").filter({ hasText: "Add memory" }).click();
+  await page.waitForFunction(text => {
+    const items = JSON.parse(localStorage.getItem("combinze_squad_memory_guest") || "[]");
+    return items.some(item => item.text === text);
+  }, bulkMemoryText);
+  const clearAllMemoriesDialog = page.waitForEvent("dialog").then(async dialog => {
+    assert.equal(dialog.type(), "confirm", "Clearing all memories should require confirmation");
+    await dialog.accept();
+  });
+  await page.locator("#featureContent button").filter({ hasText: "Clear all memories" }).click();
+  await clearAllMemoriesDialog;
+  await page.waitForFunction(() =>
+    JSON.parse(localStorage.getItem("combinze_squad_memory_guest") || "[]").length === 0
+  );
+  assert.equal(await page.locator('#featureContent [role="status"]').textContent(),
+    "All saved memories were cleared.", "Bulk-clearing guest memories should report completion");
+  assert.equal(mockedCloudMemoryRequests, 0,
+    "Guest bulk memory clearing must remain local and never call Supabase");
   await page.locator("#featureClose").click();
   assert.equal(await page.locator("#featureModal").isVisible(), false, "The memory settings modal should close normally");
-  await page.locator("#menuBtn").click();
-  await page.waitForFunction(() => !document.getElementById("app").classList.contains("menu-open"),
-    null, { timeout: 5000 });
+  assert.equal(await page.locator("#app").evaluate(el => el.classList.contains("menu-open")), false,
+    "The sidebar should remain closed after selecting Settings");
 
   // Validate unsupported and oversized local files are rejected with a useful alert.
   const unexpectedRequestsBeforeValidation = mockedUnexpectedWorkerRequests;
@@ -830,6 +1138,9 @@ try {
   assert.equal(mockedChatRequests.length, chatRequestsBeforeSavedPromptUse,
     "Using a saved prompt must not submit a chat request automatically");
 
+  await page.locator("#menuBtn").click();
+  await page.waitForFunction(() => document.querySelector(".sidebar").getBoundingClientRect().left >= -1,
+    null, { timeout: 5000 });
   await page.locator('[data-view="settings"]').click();
   await page.locator("#featureModal").waitFor({ state: "visible" });
   await page.locator("#featureContent .feature-row").filter({ hasText: "Saved prompts" })
@@ -843,9 +1154,8 @@ try {
     "Deleting a guest saved prompt should show a confirmation status");
   await page.locator("#featureClose").click();
   assert.equal(await page.locator("#featureModal").isVisible(), false, "The Saved Prompts modal should close normally");
-  await page.locator("#menuBtn").click();
-  await page.waitForFunction(() => !document.getElementById("app").classList.contains("menu-open"),
-    null, { timeout: 5000 });
+  assert.equal(await page.locator("#app").evaluate(el => el.classList.contains("menu-open")), false,
+    "Closing the Saved Prompts modal should leave the sidebar closed");
   await page.locator("#userInput").fill("");
   assert.equal(mockedChatRequests.length, chatRequestsBeforeSavedPromptUse,
     "Clearing the composer after using a prompt must not make a chat request");
@@ -907,9 +1217,8 @@ try {
     "Deleting the only guest project should return the empty project state");
 
   await page.locator("#featureClose").click();
-  await page.locator("#menuBtn").click();
-  await page.waitForFunction(() => !document.getElementById("app").classList.contains("menu-open"),
-    null, { timeout: 5000 });
+  assert.equal(await page.locator("#app").evaluate(el => el.classList.contains("menu-open")), false,
+    "Closing the Projects modal should leave the sidebar closed");
 
   // Send a guest message with text + image attachments through the mocked Worker.
   const attachmentPrompt = "Summarize these attached test files.";
@@ -1082,14 +1391,17 @@ try {
     JSON.parse(localStorage.getItem("combinze_projects") || "[]").some(project => project.name === name),
     exportProjectName);
   await page.locator("#featureClose").click();
-  await page.locator("#menuBtn").click();
-  await page.waitForFunction(() => !document.getElementById("app").classList.contains("menu-open"),
-    null, { timeout: 5000 });
+  assert.equal(await page.locator("#app").evaluate(el => el.classList.contains("menu-open")), false,
+    "Closing the export project modal should leave the sidebar closed");
 
   await page.locator("#menuBtn").click();
   await page.waitForFunction(() => document.querySelector(".sidebar").getBoundingClientRect().left >= -1,
     null, { timeout: 5000 });
   const exportDownloadPromise = page.waitForEvent("download");
+  assert.equal((await page.locator("#mobileExportAllData").textContent()).trim(), "Export loaded chats & projects",
+    "The mobile action must not imply that it exports all account data.");
+  assert.match(await page.locator("#mobileExportAllData").getAttribute("title"), /not a complete account export/i,
+    "The export action must disclose that its browser-workspace scope is limited.");
   await page.locator("#mobileExportAllData").scrollIntoViewIfNeeded();
   await page.locator("#mobileExportAllData").click();
   const exportDownload = await exportDownloadPromise;
@@ -1105,6 +1417,7 @@ try {
   const exportedData = JSON.parse(exportedText);
   assert.equal(exportedData.app, "Combinze", "The export should identify the Combinze app");
   assert.equal(exportedData.schemaVersion, 1, "The export should declare its schema version");
+  assert.equal(exportedData.exportScope, "loaded-browser-workspace", "The export should identify its limited browser-workspace scope.");
   assert.ok(Array.isArray(exportedData.conversations), "The export should include a conversations array");
   assert.ok(exportedData.projects.some(project => project.name === exportProjectName),
     "The export should include the guest project record");
@@ -1125,8 +1438,12 @@ try {
     "The export must not contain raw text attachment contents");
   assert.equal(exportedText.includes("attachmentData"), false,
     "The export must not contain raw attachmentData fields");
-  assert.ok(exportedData.note.includes("Image and file attachment data are excluded"),
-    "The export should explain which binary data is omitted");
+  assert.ok(exportedData.note.includes("currently loaded in this browser workspace"),
+    "The export should disclose that it contains currently loaded browser-workspace records.");
+  assert.ok(exportedData.note.includes("not a comprehensive export of account"),
+    "The export should not imply that it includes all account/provider data.");
+  assert.ok(exportedData.note.includes("image and file attachment contents are excluded"),
+    "The export should explain that attachment contents are omitted.");
   await page.locator("#menuBtn").click();
   await page.waitForFunction(() => !document.getElementById("app").classList.contains("menu-open"),
     null, { timeout: 5000 });
@@ -1448,6 +1765,98 @@ try {
     assert.ok(result.ok(), `${path} returned HTTP ${result.status()}`);
     const body = await result.text();
     assert.ok(body.includes("<title>"), `${path} is missing a document title`);
+    if (path === "/support.html") {
+      assert.ok(body.includes("Optional support contributions are planned") && body.includes("payments are not available yet"), "Support page must distinguish planned contributions from unavailable checkout");
+      assert.ok(body.includes("Report a bug or suggest an idea"), "Support page must direct testers to feedback");
+      assert.equal(/id="supportForm"|id="customAmount"|data-amount=|Preview contribution/i.test(body), false, "Support page must not show nonfunctional payment controls");
+    }
+  }
+
+  // Render the public beta support page at phone and desktop widths, not just fetch its HTML.
+  const supportResponse = await page.goto(baseURL + "/support.html", {
+    waitUntil: "domcontentloaded",
+    timeout: 60000
+  });
+  assert.ok(supportResponse && supportResponse.ok(), `Support page returned HTTP ${supportResponse?.status()}`);
+  const supportPhone = await page.evaluate(() => ({
+    title: document.title,
+    columns: getComputedStyle(document.querySelector(".grid")).gridTemplateColumns.trim().split(/\s+/).length,
+    width: document.documentElement.scrollWidth,
+    viewport: window.innerWidth,
+    disclaimer: document.querySelector(".note")?.textContent || "",
+    reportHref: document.querySelector('a[href*="github.com/aniable77/ai-squad/issues"]')?.getAttribute("href"),
+    workspaceHref: document.querySelector('a[href="./index.html"]')?.getAttribute("href")
+  }));
+  assert.match(supportPhone.title, /Support Combinze/);
+  assert.equal(supportPhone.columns, 1, "Support cards should stack on phone screens");
+  assert.ok(supportPhone.width <= supportPhone.viewport + 1, `Support page has phone overflow: ${JSON.stringify(supportPhone)}`);
+  assert.match(supportPhone.disclaimer, /Optional support contributions are planned/);
+  assert.equal(supportPhone.reportHref, "https://github.com/aniable77/ai-squad/issues");
+  assert.equal(supportPhone.workspaceHref, "./index.html");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const supportDesktopColumns = await page.locator(".grid").evaluate(el => getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length);
+  assert.ok(supportDesktopColumns >= 2, "Support cards should use two columns on desktop");
+
+  // Exercise the public status page using mocked health responses only.
+  const statusPage = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  const statusFailures = [];
+  let failRouterHealth = false;
+  statusPage.on("pageerror", error => statusFailures.push(error.message));
+  const statusOrigin = new URL(baseURL).origin;
+  const statusCors = {
+    "access-control-allow-origin": statusOrigin,
+    "access-control-allow-methods": "GET, HEAD, OPTIONS",
+    "access-control-allow-headers": "apikey, authorization, x-client-info",
+    "access-control-max-age": "86400",
+    "content-type": "application/json",
+    "vary": "Origin"
+  };
+  await statusPage.route("https://combinze-agent-router.reedyjhaddon.workers.dev/**", async route => {
+    await route.fulfill({
+      status: failRouterHealth ? 503 : 200,
+      headers: statusCors,
+      body: JSON.stringify({ ok: !failRouterHealth })
+    });
+  });
+  await statusPage.route("https://xijmhboevhtjqlirdsoc.supabase.co/auth/v1/health**", async route => {
+    if (route.request().method() === "OPTIONS") {
+      await route.fulfill({ status: 204, headers: statusCors, body: "" });
+      return;
+    }
+    await route.fulfill({ status: 200, headers: statusCors, body: JSON.stringify({ status: "ok" }) });
+  });
+  try {
+    const statusResponse = await statusPage.goto(baseURL + "/status.html", {
+      waitUntil: "domcontentloaded",
+      timeout: 60000
+    });
+    assert.ok(statusResponse && statusResponse.ok(), `Status page returned HTTP ${statusResponse?.status()}`);
+    await statusPage.locator("#headline").filter({ hasText: "All checked systems operational" }).waitFor({ timeout: 10000 });
+    const statusPhone = await statusPage.evaluate(() => ({
+      width: document.documentElement.scrollWidth,
+      viewport: window.innerWidth,
+      router: document.querySelector("#router").className,
+      auth: document.querySelector("#auth").className,
+      lastChecked: document.querySelector("#updated").textContent,
+      serviceLayout: getComputedStyle(document.querySelector("#router")).flexDirection
+    }));
+    assert.ok(statusPhone.width <= statusPhone.viewport + 1, `Status page has phone overflow: ${JSON.stringify(statusPhone)}`);
+    assert.match(statusPhone.router, /ok/);
+    assert.match(statusPhone.auth, /ok/);
+    assert.match(statusPhone.lastChecked, /Last checked:/);
+    assert.equal(statusPhone.serviceLayout, "column", "Phone status cards should stack their service state");
+
+    failRouterHealth = true;
+    await statusPage.locator("#refresh").click();
+    await statusPage.locator("#headline").filter({ hasText: "A service needs attention" }).waitFor({ timeout: 10000 });
+    assert.match(await statusPage.locator("#router").getAttribute("class"), /bad/);
+    assert.match(await statusPage.locator("#auth").getAttribute("class"), /ok/);
+    await statusPage.setViewportSize({ width: 1440, height: 900 });
+    const statusDesktopLayout = await statusPage.locator("#router").evaluate(el => getComputedStyle(el).flexDirection);
+    assert.equal(statusDesktopLayout, "row", "Desktop status cards should keep their horizontal service layout");
+    assert.deepEqual(statusFailures, [], "Status page browser runtime errors were reported");
+  } finally {
+    await statusPage.close();
   }
 
   assert.deepEqual(failures, [], "Browser runtime errors were reported");
@@ -1478,7 +1887,892 @@ try {
   } finally {
     await desktopPage.close();
   }
-  console.log("Browser smoke checks passed: intro/auth/guest entry; mocked specialist and All Four collaboration; chat rename/search/switch/clear/delete; Enter/Shift+Enter and multiline persistence; mocked image validation/generation/retry; guest memory and Saved Prompts; feedback and Projects CRUD; attachment preview/validation/send/persistence; guest backup export/import/cancel/unsupported/size-limit handling; phone/tablet/desktop layouts; status/support routes; no uncaught page errors.");
+
+  // Verify an existing username/password account can still sign in. All Auth,
+  // REST, and Worker traffic is intercepted; the synthetic credentials never
+  // leave this browser test and no account is created.
+  const loginPage = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  const loginFailures = [];
+  const passwordLoginRequests = [];
+  const forbiddenSignupRequests = [];
+  const unexpectedAuthRequests = [];
+  const signedInProjectDeleteRequests = [];
+  let failSignedInProjectDelete = false;
+  const signedInConversationDeleteRequests = [];
+  let signedInConversationSyncReads = 0;
+  let signedInConversationUpserts = 0;
+  const mockedCloudConversations = [];
+  let failSignedInConversationDelete = false;
+  let delaySignedInConversationDelete = false;
+  const signedInMemoryDeleteRequests = [];
+  const mockedCloudMemories = [];
+  let signedInMemoryUpserts = 0;
+  let signedInMemoryReads = 0;
+  let failSignedInMemoryDelete = false;
+  let delaySignedInMemoryDelete = false;
+  const existingLoginEmail = "u-" + createHash("sha256").update("existingbetauser").digest("hex") + "@users.combinze.invalid";
+  const mockLoginUser = {
+    id: "11111111-1111-4111-8111-111111111111",
+    aud: "authenticated",
+    role: "authenticated",
+    email: existingLoginEmail,
+    email_confirmed_at: new Date().toISOString(),
+    app_metadata: { provider: "email", providers: ["email"] },
+    user_metadata: { username: "existingbetauser", auth_method: "username" },
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString()
+  };
+  const secondLoginEmail = "u-" + createHash("sha256").update("secondbetauser").digest("hex") + "@users.combinze.invalid";
+  const secondMockUser = {
+    ...mockLoginUser,
+    id: "22222222-2222-4222-8222-222222222222",
+    email: secondLoginEmail,
+    user_metadata: { username: "secondbetauser", auth_method: "username" }
+  };
+  let activeMockUser = mockLoginUser;
+  loginPage.on("pageerror", error => loginFailures.push(error.message));
+  await loginPage.route("https://xijmhboevhtjqlirdsoc.supabase.co/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const corsHeaders = {
+      "access-control-allow-origin": new URL(baseURL).origin,
+      "access-control-allow-methods": "GET, POST, PATCH, DELETE, OPTIONS",
+      "access-control-allow-headers": "apikey, authorization, content-type, x-client-info, prefer",
+      "access-control-allow-credentials": "true",
+      "content-type": "application/json",
+      "vary": "Origin"
+    };
+    if (request.method() === "OPTIONS") {
+      await route.fulfill({ status: 204, headers: corsHeaders, body: "" });
+      return;
+    }
+    if (url.pathname === "/auth/v1/token" && url.searchParams.get("grant_type") === "password" && request.method() === "POST") {
+      passwordLoginRequests.push(request.postDataJSON());
+      const now = Math.floor(Date.now() / 1000);
+      const base64url = value => Buffer.from(JSON.stringify(value)).toString("base64url");
+      const accessToken = base64url({ alg: "HS256", typ: "JWT" }) + "." +
+        base64url({ sub: activeMockUser.id, aud: "authenticated", role: "authenticated", exp: now + 3600, iat: now }) +
+        ".mock-signature";
+      await route.fulfill({
+        status: 200,
+        headers: corsHeaders,
+        body: JSON.stringify({
+          access_token: accessToken,
+          token_type: "bearer",
+          expires_in: 3600,
+          expires_at: now + 3600,
+          refresh_token: "mock-only-refresh-token",
+          user: activeMockUser
+        })
+      });
+      return;
+    }
+    if (url.pathname === "/auth/v1/signup" || url.pathname === "/functions/v1/username-signup") {
+      forbiddenSignupRequests.push({ path: url.pathname, method: request.method() });
+      await route.fulfill({ status: 403, headers: corsHeaders, body: JSON.stringify({ error: "New account creation is disabled in this smoke test." }) });
+      return;
+    }
+    if (url.pathname === "/auth/v1/user") {
+      await route.fulfill({ status: 200, headers: corsHeaders, body: JSON.stringify(activeMockUser) });
+      return;
+    }
+    if (url.pathname === "/auth/v1/logout") {
+      await route.fulfill({ status: 204, headers: corsHeaders, body: "" });
+      return;
+    }
+    if (url.pathname === "/rest/v1/rpc/combinze_is_admin") {
+      await route.fulfill({ status: 200, headers: corsHeaders, body: "false" });
+      return;
+    }
+    if (url.pathname === "/rest/v1/conversations" && request.method() === "GET") {
+      signedInConversationSyncReads++;
+      await route.fulfill({
+        status: 200,
+        headers: corsHeaders,
+        body: JSON.stringify(mockedCloudConversations.filter(row => row.user_id === activeMockUser.id))
+      });
+      return;
+    }
+    if (url.pathname === "/rest/v1/conversations" && request.method() === "POST") {
+      signedInConversationUpserts++;
+      const row = request.postDataJSON();
+      const index = mockedCloudConversations.findIndex(existing => existing.id === row.id && existing.user_id === row.user_id);
+      if (index >= 0) mockedCloudConversations[index] = row;
+      else mockedCloudConversations.push(row);
+      await route.fulfill({ status: 204, headers: corsHeaders, body: "" });
+      return;
+    }
+    if (url.pathname === "/rest/v1/conversations" && request.method() === "DELETE") {
+      const chatId = url.searchParams.get("id")?.replace(/^eq\./, "") || "";
+      signedInConversationDeleteRequests.push({
+        chatId,
+        authorization: request.headers()["authorization"] || ""
+      });
+      if (delaySignedInConversationDelete) await new Promise(resolve => setTimeout(resolve, 500));
+      if (failSignedInConversationDelete) {
+        await route.fulfill({ status: 503, headers: corsHeaders, body: JSON.stringify({ message: "Synthetic conversation delete failure." }) });
+      } else {
+        for (let i = mockedCloudConversations.length - 1; i >= 0; i--) {
+          if (mockedCloudConversations[i].id === chatId && mockedCloudConversations[i].user_id === activeMockUser.id) {
+            mockedCloudConversations.splice(i, 1);
+          }
+        }
+        await route.fulfill({ status: 204, headers: corsHeaders, body: "" });
+      }
+      return;
+    }
+    const normalizedPath = url.pathname.replace(/\/+$/, "");
+    if (normalizedPath === "/rest/v1/squad_memories" && request.method() === "GET") {
+      signedInMemoryReads++;
+      await route.fulfill({
+        status: 200,
+        headers: corsHeaders,
+        body: JSON.stringify(mockedCloudMemories.filter(row => row.user_id === activeMockUser.id))
+      });
+      return;
+    }
+    if (normalizedPath === "/rest/v1/squad_memories" && request.method() === "POST") {
+      signedInMemoryUpserts++;
+      const row = request.postDataJSON();
+      const index = mockedCloudMemories.findIndex(existing => existing.id === row.id && existing.user_id === row.user_id);
+      if (index >= 0) mockedCloudMemories[index] = row;
+      else mockedCloudMemories.push(row);
+      await route.fulfill({ status: 204, headers: corsHeaders, body: "" });
+      return;
+    }
+    if (normalizedPath === "/rest/v1/squad_memories" && request.method() === "PATCH") {
+      const idValue = url.searchParams.get("id") || "";
+      const userIdValue = url.searchParams.get("user_id") || "";
+      const id = idValue.startsWith("eq.") ? idValue.slice(3) : idValue;
+      const userId = userIdValue.startsWith("eq.") ? userIdValue.slice(3) : userIdValue;
+      const patch = request.postDataJSON();
+      const row = mockedCloudMemories.find(existing => existing.id === id && existing.user_id === userId);
+      if (row) Object.assign(row, patch);
+      await route.fulfill({ status: 204, headers: corsHeaders, body: "" });
+      return;
+    }
+    if (normalizedPath === "/rest/v1/squad_memories" && request.method() === "DELETE") {
+      const idValue = url.searchParams.get("id") || "";
+      const userIdValue = url.searchParams.get("user_id") || "";
+      const id = idValue.startsWith("eq.") ? idValue.slice(3) : idValue;
+      const userId = userIdValue.startsWith("eq.") ? userIdValue.slice(3) : userIdValue;
+      signedInMemoryDeleteRequests.push({ id, userId, authorization: request.headers()["authorization"] || "" });
+      if (delaySignedInMemoryDelete) await new Promise(resolve => setTimeout(resolve, 500));
+      if (failSignedInMemoryDelete) {
+        await route.fulfill({ status: 503, headers: corsHeaders, body: JSON.stringify({ message: "Synthetic memory delete failure." }) });
+      } else {
+        for (let i = mockedCloudMemories.length - 1; i >= 0; i--) {
+          if (mockedCloudMemories[i].id === id && mockedCloudMemories[i].user_id === userId) mockedCloudMemories.splice(i, 1);
+        }
+        await route.fulfill({ status: 204, headers: corsHeaders, body: "" });
+      }
+      return;
+    }
+    if (url.pathname === "/rest/v1/projects" && request.method() === "DELETE") {
+      signedInProjectDeleteRequests.push({
+        projectId: url.searchParams.get("id")?.replace(/^eq\./, "") || "",
+        authorization: request.headers()["authorization"] || ""
+      });
+      if (failSignedInProjectDelete) {
+        await route.fulfill({ status: 503, headers: corsHeaders, body: JSON.stringify({ message: "Synthetic project delete failure." }) });
+      } else {
+        await route.fulfill({ status: 204, headers: corsHeaders, body: "" });
+      }
+      return;
+    }
+    if (url.pathname.startsWith("/rest/v1/")) {
+      await route.fulfill({ status: 200, headers: corsHeaders, body: "[]" });
+      return;
+    }
+    if (url.pathname.startsWith("/auth/v1/")) {
+      await route.fulfill({ status: 200, headers: corsHeaders, body: "{}" });
+      return;
+    }
+    unexpectedAuthRequests.push({ path: url.pathname, method: request.method() });
+    await route.fulfill({ status: 404, headers: corsHeaders, body: JSON.stringify({ error: "Unexpected Supabase request in mocked login test." }) });
+  });
+  await loginPage.route("https://combinze-agent-router.reedyjhaddon.workers.dev/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const headers = {
+      "access-control-allow-origin": new URL(baseURL).origin,
+      "access-control-allow-methods": "GET, POST, OPTIONS",
+      "access-control-allow-headers": "Content-Type, Authorization",
+      "content-type": "application/json",
+      "vary": "Origin"
+    };
+    if (request.method() === "OPTIONS") {
+      await route.fulfill({ status: 200, headers, body: "" });
+      return;
+    }
+    if (url.pathname === "/usage" && request.method() === "GET") {
+      await route.fulfill({ status: 200, headers, body: JSON.stringify({ used: 0, limit: 20, resetAt: new Date(Date.now() + 3600000).toISOString() }) });
+      return;
+    }
+    await route.fulfill({ status: 404, headers, body: JSON.stringify({ error: "Unexpected Worker request in mocked login test." }) });
+  });
+  try {
+    const loginResponse = await loginPage.goto(baseURL + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
+    assert.ok(loginResponse && loginResponse.ok(), `Mocked-login workspace returned HTTP ${loginResponse?.status()}`);
+    await loginPage.locator("#introGetStarted").click();
+    await loginPage.locator("#authForm").waitFor({ state: "visible" });
+    await loginPage.locator("#authEmail").fill("existingbetauser");
+    await loginPage.locator("#authPassword").fill("mock-only-password");
+    await loginPage.locator("#authSubmit").click();
+    await loginPage.locator("#app").waitFor({ state: "visible", timeout: 15000 });
+    await loginPage.evaluate(() => document.getElementById("onboardingSkip")?.click());
+    await loginPage.locator("#onboardingOverlay").waitFor({ state: "hidden" });
+    assert.equal(passwordLoginRequests.length, 1, "An existing username/password login should call the password-login endpoint once");
+    assert.equal(passwordLoginRequests[0].email, existingLoginEmail,
+      "Existing usernames should still map to their established internal login address");
+    assert.equal(passwordLoginRequests[0].password, "mock-only-password", "The mocked existing-account password should be submitted only to the intercepted endpoint");
+    assert.equal(forbiddenSignupRequests.length, 0, "An existing-account login must not call either signup endpoint");
+    assert.deepEqual(unexpectedAuthRequests, [], "The mocked login test made an unexpected Supabase request");
+    assert.deepEqual(loginFailures, [], "The mocked existing-account login reported a browser runtime error");
+
+    // Simulate two existing accounts in the same browser and prove that their
+    // local caches remain partitioned when the user switches accounts.
+    const accountAChat = {
+      id: "account-a-private-chat",
+      title: "Account A private chat",
+      agent: "thinker",
+      agents: ["thinker"],
+      makerMode: false,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      messages: []
+    };
+    const accountAProject = {
+      id: "account-a-private-project",
+      name: "Account A private project",
+      description: "",
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    };
+    // Wait for both initial cloud reads to finish before seeding the fixture;
+    // otherwise a successful empty response could overwrite this local cache.
+    await loginPage.waitForFunction(
+      () => document.getElementById("cloudSyncStatus")?.textContent?.startsWith("Cloud synced"),
+      null,
+      { timeout: 15000 }
+    );
+    await loginPage.locator("#menuBtn").click();
+    await loginPage.locator('[data-view="projects"]').click();
+    await loginPage.locator("#featureContent .feature-note")
+      .filter({ hasText: "Cloud synced" })
+      .waitFor({ state: "visible", timeout: 15000 });
+    await loginPage.locator("#featureClose").click();
+    await loginPage.evaluate(({ userId, chat, project }) => {
+      localStorage.setItem("combinze_ai_squad_chats_v2_" + userId, JSON.stringify([chat]));
+      localStorage.setItem("combinze_projects_" + userId, JSON.stringify([project]));
+      localStorage.setItem("combinze_squad_memory_" + userId, JSON.stringify([
+        { id: "33333333-3333-4333-8333-333333333333", text: "Private note for account A", source: "user-approved" }
+      ]));
+    }, { userId: mockLoginUser.id, chat: accountAChat, project: accountAProject });
+
+    await loginPage.locator("#menuBtn").click();
+    await loginPage.locator('[data-view="settings"]').click();
+    await loginPage.locator("#featureModal").waitFor({ state: "visible" });
+    const switchRow = loginPage.locator("#featureContent .feature-row").filter({ hasText: "Switch account" });
+    await switchRow.getByRole("button", { name: "Switch" }).click();
+    await loginPage.locator("#authForm").waitFor({ state: "visible", timeout: 10000 });
+
+    activeMockUser = secondMockUser;
+    await loginPage.locator("#authEmail").fill("secondbetauser");
+    await loginPage.locator("#authPassword").fill("mock-only-password");
+    await loginPage.locator("#authSubmit").click();
+    await loginPage.locator("#app").waitFor({ state: "visible", timeout: 15000 });
+    await loginPage.evaluate(() => document.getElementById("onboardingSkip")?.click());
+    await loginPage.locator("#onboardingOverlay").waitFor({ state: "hidden" });
+
+    const accountBState = await loginPage.evaluate(({ userA, userB }) => ({
+      activeTitle: document.getElementById("currentTitle")?.textContent?.trim() || "",
+      accountAChats: JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2_" + userA) || "[]"),
+      accountBChats: JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2_" + userB) || "[]"),
+      accountAProjects: JSON.parse(localStorage.getItem("combinze_projects_" + userA) || "[]"),
+      accountBProjects: JSON.parse(localStorage.getItem("combinze_projects_" + userB) || "[]"),
+      accountAMemory: JSON.parse(localStorage.getItem("combinze_squad_memory_" + userA) || "[]"),
+      accountBMemory: JSON.parse(localStorage.getItem("combinze_squad_memory_" + userB) || "[]")
+    }), { userA: mockLoginUser.id, userB: secondMockUser.id });
+    assert.equal(accountBState.activeTitle, "New chat",
+      "A newly signed-in account must not display the previous account's active chat");
+    assert.equal(accountBState.accountAChats[0]?.id, accountAChat.id,
+      "Switching accounts must preserve account A's local conversation cache");
+    assert.equal(accountBState.accountBChats.some(chat => chat.id === accountAChat.id), false,
+      "Account B must never load account A's local conversations");
+    assert.equal(accountBState.accountAProjects[0]?.id, accountAProject.id,
+      "Switching accounts must preserve account A's local project cache");
+    assert.equal(accountBState.accountBProjects.some(project => project.id === accountAProject.id), false,
+      "Account B must never load account A's local projects");
+    assert.equal(accountBState.accountAMemory[0]?.text, "Private note for account A",
+      "Switching accounts must preserve account A's local memory content");
+    assert.match(accountBState.accountAMemory[0]?.id || "", /^[0-9a-f-]{36}$/i,
+      "Legacy memory IDs should be normalized to UUIDs before cloud sync");
+    assert.equal(accountBState.accountBMemory.some(memory => memory.text === "Private note for account A"), false,
+      "Account B must never load account A's saved memory content");
+    assert.equal(passwordLoginRequests.length, 2,
+      "The browser should complete both isolated synthetic existing-account logins");
+    assert.equal(passwordLoginRequests[1].email, secondLoginEmail,
+      "The second account should use its own established username alias");
+
+    // Signed-in project deletes must be server-confirmed before the local cache is removed.
+    await loginPage.waitForFunction(
+      () => document.getElementById("cloudSyncStatus")?.textContent?.startsWith("Cloud synced"),
+      null,
+      { timeout: 15000 }
+    );
+    await loginPage.locator("#menuBtn").click();
+    await loginPage.locator('[data-view="projects"]').click();
+    await loginPage.locator("#featureContent .feature-note").filter({ hasText: "Cloud synced" })
+      .waitFor({ state: "visible", timeout: 15000 });
+    const deleteProjectName = "Account B Delete Test Project";
+    await loginPage.locator("#projectNameInput").fill(deleteProjectName);
+    await loginPage.locator("#featureContent button").filter({ hasText: "Create project" }).click();
+    await loginPage.locator("#featureContent .feature-row").filter({ hasText: deleteProjectName })
+      .waitFor({ state: "visible", timeout: 15000 });
+    const deleteProjectState = await loginPage.evaluate(userId =>
+      JSON.parse(localStorage.getItem("combinze_projects_" + userId) || "[]")
+        .find(project => project.name === "Account B Delete Test Project"),
+      secondMockUser.id
+    );
+    assert.ok(deleteProjectState?.id, "The signed-in delete fixture should have a local project ID");
+
+    failSignedInProjectDelete = true;
+    const failedProjectDeleteDialog = loginPage.waitForEvent("dialog").then(async dialog => {
+      assert.equal(dialog.type(), "confirm", "Deleting a signed-in project should require confirmation");
+      await dialog.accept();
+    });
+    await loginPage.locator("#featureContent .feature-row").filter({ hasText: deleteProjectName })
+      .getByRole("button", { name: "Delete" }).click();
+    await failedProjectDeleteDialog;
+    await loginPage.locator("#featureContent .feature-note")
+      .filter({ hasText: "Delete failed" }).waitFor({ state: "visible", timeout: 10000 });
+    const afterFailedDelete = await loginPage.evaluate(userId => ({
+      projects: JSON.parse(localStorage.getItem("combinze_projects_" + userId) || "[]"),
+      rowCount: [...document.querySelectorAll("#featureContent .feature-row")]
+        .filter(row => row.textContent.includes("Account B Delete Test Project")).length
+    }), secondMockUser.id);
+    assert.ok(afterFailedDelete.projects.some(project => project.id === deleteProjectState.id),
+      "A failed cloud delete must keep the signed-in project in local storage");
+    assert.equal(afterFailedDelete.rowCount, 1,
+      "A failed cloud delete must keep the project visible for retry");
+    assert.equal(signedInProjectDeleteRequests.length, 1,
+      "The failed project delete should issue one cloud DELETE");
+    assert.equal(signedInProjectDeleteRequests[0].projectId, deleteProjectState.id,
+      "The failed delete should target only the selected project");
+    assert.match(signedInProjectDeleteRequests[0].authorization, /^Bearer /,
+      "The cloud delete must use the signed-in account session");
+
+    failSignedInProjectDelete = false;
+    const successfulProjectDeleteDialog = loginPage.waitForEvent("dialog").then(async dialog => {
+      assert.equal(dialog.type(), "confirm", "Retrying a signed-in project delete should require confirmation");
+      await dialog.accept();
+    });
+    await loginPage.locator("#featureContent .feature-row").filter({ hasText: deleteProjectName })
+      .getByRole("button", { name: "Delete" }).click();
+    await successfulProjectDeleteDialog;
+    await loginPage.waitForFunction(({ userId, id }) =>
+      !JSON.parse(localStorage.getItem("combinze_projects_" + userId) || "[]")
+        .some(project => project.id === id),
+      { userId: secondMockUser.id, id: deleteProjectState.id },
+      { timeout: 10000 }
+    );
+    assert.equal(signedInProjectDeleteRequests.length, 2,
+      "A successful retry should issue exactly one additional cloud DELETE");
+    assert.equal(signedInProjectDeleteRequests[1].projectId, deleteProjectState.id,
+      "The successful retry should target the same selected project");
+
+    // Signed-in chat deletes must serialize with the background Library sync.
+    await loginPage.locator("#featureClose").click();
+    await loginPage.locator("#menuBtn").click();
+    await loginPage.locator("#newChat").click();
+    await loginPage.waitForFunction(userId => {
+      const chats = JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2_" + userId) || "[]");
+      return chats.length === 1;
+    }, secondMockUser.id, { timeout: 10000 });
+    const deleteChatState = await loginPage.evaluate(userId =>
+      JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2_" + userId) || "[]")[0],
+      secondMockUser.id
+    );
+    assert.ok(deleteChatState?.id, "The signed-in chat delete fixture should have a local ID");
+    await loginPage.locator("#menuBtn").click();
+    await loginPage.locator('[data-view="library"]').click();
+    await loginPage.locator("#featureContent .library-chat-row").filter({ hasText: "New chat" })
+      .waitFor({ state: "visible", timeout: 10000 });
+    await loginPage.locator("#featureContent").getByRole("button", { name: "Sync now" }).click();
+    await loginPage.waitForFunction(
+      () => document.getElementById("libraryCloudSyncStatus")?.textContent?.startsWith("Cloud synced"),
+      null,
+      { timeout: 15000 }
+    );
+    assert.ok(mockedCloudConversations.some(row => row.id === deleteChatState.id),
+      "A signed-in conversation should be present in the mocked cloud before deletion");
+
+    failSignedInConversationDelete = true;
+    delaySignedInConversationDelete = true;
+    const failedConversationDeleteAlert = loginPage.waitForEvent("dialog", { predicate: dialog => dialog.type() === "alert" });
+    const failedConversationDeleteConfirm = loginPage.waitForEvent("dialog", { predicate: dialog => dialog.type() === "confirm" }).then(async dialog => {
+      assert.equal(dialog.type(), "confirm", "Deleting a signed-in conversation should require confirmation");
+      await dialog.accept();
+    });
+    await loginPage.locator("#featureContent .library-chat-row").filter({ hasText: "New chat" })
+      .getByRole("button", { name: "Delete" }).click();
+    await failedConversationDeleteConfirm;
+    const syncReadsBeforeDeleteLock = signedInConversationSyncReads;
+    const syncWritesBeforeDeleteLock = signedInConversationUpserts;
+    await loginPage.locator("#featureContent").getByRole("button", { name: "Sync now" }).click();
+    await loginPage.waitForTimeout(120);
+    assert.equal(signedInConversationSyncReads, syncReadsBeforeDeleteLock,
+      "A Cloud Library sync requested during deletion must wait rather than reading the record mid-delete");
+    assert.equal(signedInConversationUpserts, syncWritesBeforeDeleteLock,
+      "A Cloud Library sync requested during deletion must not upsert the record until deletion finishes");
+    const failedConversationAlert = await failedConversationDeleteAlert;
+    assert.equal(failedConversationAlert.type(), "alert",
+      "A failed signed-in conversation delete should be announced");
+    await failedConversationAlert.accept();
+    delaySignedInConversationDelete = false;
+    assert.ok(signedInConversationDeleteRequests.length === 1,
+      "The failed conversation delete should issue one cloud DELETE");
+    assert.equal(signedInConversationDeleteRequests[0].chatId, deleteChatState.id,
+      "The failed delete should target only the selected conversation");
+    assert.match(signedInConversationDeleteRequests[0].authorization, /^Bearer /,
+      "The conversation delete must use the signed-in account session");
+    assert.ok(mockedCloudConversations.some(row => row.id === deleteChatState.id),
+      "A failed cloud delete must leave the server-side conversation present");
+    const localChatAfterFailure = await loginPage.evaluate(({ userId, id }) =>
+      JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2_" + userId) || "[]")
+        .some(chat => chat.id === id),
+      { userId: secondMockUser.id, id: deleteChatState.id }
+    );
+    assert.equal(localChatAfterFailure, true,
+      "A failed cloud delete must keep the signed-in conversation in local storage");
+
+    await loginPage.waitForFunction(
+      () => document.getElementById("cloudSyncStatus")?.textContent?.startsWith("Cloud synced"),
+      null,
+      { timeout: 15000 }
+    );
+    failSignedInConversationDelete = false;
+    const successfulConversationDeleteConfirm = loginPage.waitForEvent("dialog").then(async dialog => {
+      assert.equal(dialog.type(), "confirm", "Retrying a signed-in conversation delete should require confirmation");
+      await dialog.accept();
+    });
+    await loginPage.locator("#featureContent .library-chat-row").filter({ hasText: "New chat" })
+      .getByRole("button", { name: "Delete" }).click();
+    await successfulConversationDeleteConfirm;
+    await loginPage.waitForFunction(({ userId, id }) =>
+      !JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2_" + userId) || "[]")
+        .some(chat => chat.id === id),
+      { userId: secondMockUser.id, id: deleteChatState.id },
+      { timeout: 10000 }
+    );
+    assert.equal(signedInConversationDeleteRequests.length, 2,
+      "A successful conversation retry should issue exactly one additional cloud DELETE");
+    assert.equal(signedInConversationDeleteRequests[1].chatId, deleteChatState.id,
+      "The successful retry should target the same selected conversation");
+    assert.equal(mockedCloudConversations.some(row => row.id === deleteChatState.id), false,
+      "A successful cloud delete must remove the mocked server-side conversation");
+
+    // Signed-in single-memory deletion must serialize with background memory uploads.
+    await loginPage.locator("#featureClose").click();
+    await loginPage.locator("#menuBtn").click();
+    await loginPage.locator('[data-view="settings"]').click();
+    await loginPage.locator("#featureContent .feature-row").filter({ hasText: "Squad memory" })
+      .getByRole("button", { name: "Manage" }).click();
+    await loginPage.locator("#featureContent [role='status']").filter({ hasText: "Private memories synced." })
+      .waitFor({ state: "visible", timeout: 15000 });
+    const signedInMemoryText = "Account B approved preference for concise coding answers.";
+    await loginPage.locator('#featureContent textarea[placeholder="Add a preference for the Squad to remember…"]').fill(signedInMemoryText);
+    const firstMemoryUpsert = loginPage.waitForResponse(response =>
+      response.url().includes("/rest/v1/squad_memories") && response.request().method() === "POST" && response.status() === 204
+    ).catch(() => null);
+    await loginPage.locator("#featureContent button").filter({ hasText: "Add memory" }).click();
+    const firstMemoryResponse = await firstMemoryUpsert;
+    assert.ok(firstMemoryResponse, "The signed-in memory should upload to the mocked cloud");
+    const signedInMemoryId = await loginPage.evaluate(({ userId, text }) => {
+      const items = JSON.parse(localStorage.getItem("combinze_squad_memory_" + userId) || "[]");
+      return items.find(item => item.text === text)?.id || "";
+    }, { userId: secondMockUser.id, text: signedInMemoryText });
+    assert.match(signedInMemoryId, /^[0-9a-f-]{36}$/i, "The signed-in memory fixture should have a UUID");
+    assert.ok(mockedCloudMemories.some(row => row.id === signedInMemoryId && row.user_id === secondMockUser.id),
+      "A signed-in memory should be present in the mocked cloud before deletion");
+    const memoryDeleteButton = loginPage.locator(`#featureContent .feature-row[data-memory-id="${signedInMemoryId}"] .squad-memory-delete`);
+    assert.equal(await memoryDeleteButton.count(), 1,
+      "The newly added signed-in memory should have one stable Delete control");
+
+    failSignedInMemoryDelete = true;
+    delaySignedInMemoryDelete = true;
+    const memoryDeleteConfirm = loginPage.waitForEvent("dialog", { predicate: dialog => dialog.type() === "confirm" })
+      .then(dialog => dialog.accept());
+    const memoryDeleteRequest = loginPage.waitForRequest(request =>
+      request.url().includes("/rest/v1/squad_memories") && request.method() === "DELETE"
+    ).catch(() => null);
+    const memoryDeleteResponse = loginPage.waitForResponse(response =>
+      response.url().includes("/rest/v1/squad_memories") && response.request().method() === "DELETE"
+    ).catch(() => null);
+    const queuedMemorySyncStatuses = [];
+    let resolveQueuedMemorySyncs;
+    const queuedMemorySyncsDone = new Promise(resolve => { resolveQueuedMemorySyncs = resolve; });
+    const queuedMemorySyncListener = response => {
+      if (response.url().includes("/rest/v1/squad_memories") &&
+          response.request().method() === "POST" &&
+          queuedMemorySyncStatuses.length < 2) {
+        queuedMemorySyncStatuses.push(response.status());
+        if (queuedMemorySyncStatuses.length === 2) {
+          loginPage.off("response", queuedMemorySyncListener);
+          resolveQueuedMemorySyncs();
+        }
+      }
+    };
+    loginPage.on("response", queuedMemorySyncListener);
+    await memoryDeleteButton.click();
+    await memoryDeleteConfirm;
+    const deleteRequest = await memoryDeleteRequest;
+    assert.ok(deleteRequest, "The signed-in memory DELETE request should reach the mocked cloud");
+    assert.ok(signedInMemoryDeleteRequests.length > 0,
+      "The memory DELETE should reach the expected mocked Supabase project; received request URL: " + deleteRequest.url());
+    assert.equal(signedInMemoryDeleteRequests.at(-1).id, signedInMemoryId,
+      "The memory delete should target only the selected note");
+    assert.equal(signedInMemoryDeleteRequests.at(-1).userId, secondMockUser.id,
+      "The memory delete must be scoped to the signed-in account");
+    assert.match(signedInMemoryDeleteRequests.at(-1).authorization, /^Bearer /,
+      "The memory delete must use the verified account session");
+
+    const memoryUpsertsBeforeQueuedSync = signedInMemoryUpserts;
+    const secondMemoryText = "A second preference saved while the first note is being deleted.";
+    await loginPage.locator('#featureContent textarea[placeholder="Add a preference for the Squad to remember…"]').fill(secondMemoryText);
+    await loginPage.locator("#featureContent button").filter({ hasText: "Add memory" }).click();
+    await loginPage.waitForTimeout(120);
+    assert.equal(signedInMemoryUpserts, memoryUpsertsBeforeQueuedSync,
+      "Adding a second memory must queue its cloud upload while the first deletion is in flight");
+
+    const failedMemoryDeleteResponse = await memoryDeleteResponse;
+    assert.ok(failedMemoryDeleteResponse, "The failed memory DELETE should return a response");
+    assert.equal(failedMemoryDeleteResponse.status(), 503,
+      "A failed single-memory delete should receive the mocked 503 response");
+    await loginPage.locator("#featureContent [role='status']").filter({ hasText: "Memory delete failed (503)" })
+      .waitFor({ state: "visible", timeout: 10000 });
+    const memoryAfterFailure = await loginPage.evaluate(({ userId, id, secondText }) => {
+      const items = JSON.parse(localStorage.getItem("combinze_squad_memory_" + userId) || "[]");
+      return { first: items.some(item => item.id === id), second: items.some(item => item.text === secondText) };
+    }, { userId: secondMockUser.id, id: signedInMemoryId, secondText: secondMemoryText });
+    assert.equal(memoryAfterFailure.first, true,
+      "A failed cloud memory delete must keep the local memory");
+    assert.equal(memoryAfterFailure.second, true,
+      "The second memory added during the delete must remain locally saved");
+    assert.ok(mockedCloudMemories.some(row => row.id === signedInMemoryId && row.user_id === secondMockUser.id),
+      "A failed cloud memory delete must keep the mocked server-side memory");
+
+    await queuedMemorySyncsDone;
+    assert.deepEqual(queuedMemorySyncStatuses, [204, 204],
+      "The deferred memory sync should upload both retained memories after the failed delete unlocks");
+    assert.equal(signedInMemoryUpserts, memoryUpsertsBeforeQueuedSync + 2,
+      "The deferred memory sync should upload the two retained notes after deletion settles");
+    assert.ok(mockedCloudMemories.some(row => row.id === signedInMemoryId && row.user_id === secondMockUser.id),
+      "The queued sync after a failed delete must preserve the still-saved memory");
+    const secondMemoryId = await loginPage.evaluate(({ userId, text }) => {
+      const items = JSON.parse(localStorage.getItem("combinze_squad_memory_" + userId) || "[]");
+      return items.find(item => item.text === text)?.id || "";
+    }, { userId: secondMockUser.id, text: secondMemoryText });
+    assert.ok(mockedCloudMemories.some(row => row.id === secondMemoryId && row.user_id === secondMockUser.id),
+      "The queued sync must upload the second memory that was added during deletion");
+
+    failSignedInMemoryDelete = false;
+    delaySignedInMemoryDelete = false;
+    const successfulMemoryDeleteConfirm = loginPage.waitForEvent("dialog", { predicate: dialog => dialog.type() === "confirm" })
+      .then(dialog => dialog.accept());
+    const successfulMemoryDeleteResponse = loginPage.waitForResponse(response =>
+      response.url().includes("/rest/v1/squad_memories") && response.request().method() === "DELETE" && response.status() === 204
+    ).catch(() => null);
+    await memoryDeleteButton.click();
+    await successfulMemoryDeleteConfirm;
+    const successResponse = await successfulMemoryDeleteResponse;
+    assert.ok(successResponse, "The successful memory DELETE should return a response");
+    assert.equal(successResponse.status(), 204);
+    await loginPage.waitForFunction(({ userId, id }) =>
+      !JSON.parse(localStorage.getItem("combinze_squad_memory_" + userId) || "[]").some(item => item.id === id),
+      { userId: secondMockUser.id, id: signedInMemoryId },
+      { timeout: 10000 }
+    );
+    assert.equal(mockedCloudMemories.some(row => row.id === signedInMemoryId && row.user_id === secondMockUser.id), false,
+      "A successful cloud memory delete must remove the server-side memory");
+    assert.ok(mockedCloudMemories.some(row => row.id === secondMemoryId && row.user_id === secondMockUser.id),
+      "Deleting one memory must retain the other account-owned memory");
+    await loginPage.waitForTimeout(150);
+    assert.equal(mockedCloudMemories.some(row => row.id === signedInMemoryId && row.user_id === secondMockUser.id), false,
+      "Queued memory sync must not recreate a successfully deleted memory");
+
+
+
+  } finally {
+    await loginPage.close();
+  }
+
+  // Independently exercise each single-specialist route with isolated mock traffic.
+  // This supplements the default Thinker and All Four collaboration scenarios above.
+  const specialistPage = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 3,
+    isMobile: true,
+    hasTouch: true
+  });
+  const specialistRequests = [];
+  const specialistPageErrors = [];
+  const specialistUnexpectedWorkerRequests = [];
+  specialistPage.on("pageerror", error => specialistPageErrors.push(error.message));
+  await specialistPage.route("https://combinze-agent-router.reedyjhaddon.workers.dev/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const corsHeaders = {
+      "access-control-allow-origin": new URL(baseURL).origin,
+      "access-control-allow-methods": "GET, POST, OPTIONS",
+      "access-control-allow-headers": "Content-Type, Authorization",
+      "content-type": "application/json",
+      "vary": "Origin"
+    };
+    if (request.method() === "OPTIONS") {
+      await route.fulfill({ status: 200, headers: corsHeaders, body: "" });
+      return;
+    }
+    if (url.pathname === "/usage" && request.method() === "GET") {
+      await route.fulfill({
+        status: 200,
+        headers: corsHeaders,
+        body: JSON.stringify({ used: 0, limit: 20, resetAt: new Date(Date.now() + 3600000).toISOString() })
+      });
+      return;
+    }
+    if (url.pathname === "/chat" && request.method() === "POST") {
+      const payload = request.postDataJSON();
+      specialistRequests.push(payload);
+      await route.fulfill({
+        status: 200,
+        headers: corsHeaders,
+        body: JSON.stringify({ reply: "Isolated mock reply from " + payload.agent + "." })
+      });
+      return;
+    }
+    specialistUnexpectedWorkerRequests.push(request.method() + " " + url.pathname);
+    await route.fulfill({
+      status: 404,
+      headers: corsHeaders,
+      body: JSON.stringify({ error: "Unexpected request in isolated specialist test." })
+    });
+  });
+  // Guest mode must not read or write account data during specialist routing tests.
+  await specialistPage.route("https://xijmhboevhtjqlirdsoc.supabase.co/**", async route => {
+    await route.fulfill({
+      status: 503,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ error: "Supabase is blocked in the isolated guest specialist test." })
+    });
+  });
+  try {
+    const specialistResponse = await specialistPage.goto(baseURL + "/", {
+      waitUntil: "domcontentloaded",
+      timeout: 60000
+    });
+    assert.ok(specialistResponse && specialistResponse.ok(),
+      `Specialist test workspace returned HTTP ${specialistResponse?.status()}`);
+    await specialistPage.locator("#introGetStarted").click();
+    await specialistPage.locator("#guestMode").waitFor({ state: "visible", timeout: 10000 });
+    await specialistPage.locator("#guestMode").click();
+    await specialistPage.locator("#app").waitFor({ state: "visible", timeout: 15000 });
+    const specialistOnboardingSkip = specialistPage.locator("#onboardingSkip");
+    if (await specialistOnboardingSkip.isVisible()) await specialistOnboardingSkip.click();
+    await specialistPage.locator("#userInput").waitFor({ state: "visible" });
+
+    for (const agent of ["creator", "researcher", "builder"]) {
+      await specialistPage.locator("#menuBtn").click();
+      await specialistPage.locator("#newChat").click();
+      await specialistPage.locator("#specialistTrigger").click();
+      const targetCheckbox = specialistPage.locator('#agentOptions input[value="' + agent + '"]');
+      await targetCheckbox.check();
+      for (const otherAgent of ["thinker", "creator", "researcher", "builder"]) {
+        if (otherAgent === agent) continue;
+        const otherCheckbox = specialistPage.locator('#agentOptions input[value="' + otherAgent + '"]');
+        if (await otherCheckbox.isChecked()) await otherCheckbox.uncheck();
+      }
+      const selected = await specialistPage.locator("#agentOptions input:checked").evaluateAll(nodes =>
+        nodes.map(node => node.value)
+      );
+      assert.deepEqual(selected, [agent], agent + " should be the only selected specialist");
+      await specialistPage.locator("#specialistTrigger").click();
+
+      const prompt = "Route this isolated test to " + agent + ".";
+      const requestCountBefore = specialistRequests.length;
+      await specialistPage.locator("#userInput").fill(prompt);
+      await specialistPage.locator("#sendBtn").click();
+      await specialistPage.locator("#messages .turn.assistant-turn .turn-text")
+        .filter({ hasText: "Isolated mock reply from " + agent + "." })
+        .waitFor({ state: "visible", timeout: 20000 });
+      await specialistPage.waitForFunction(() => document.getElementById("sendBtn")?.disabled === false);
+      assert.equal(specialistRequests.length, requestCountBefore + 1,
+        agent + " should make exactly one isolated specialist request");
+      assert.equal(specialistRequests.at(-1).agent, agent,
+        "The chat request should be routed to " + agent);
+      assert.equal(specialistRequests.at(-1).message, prompt,
+        agent + " should receive the exact submitted prompt");
+      const saved = await specialistPage.evaluate(title => {
+        const chats = JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2") || "[]");
+        return chats.find(chat => chat.title === title);
+      }, prompt);
+      assert.ok(saved, agent + " conversation should be saved locally");
+      assert.equal(saved.messages.at(-1).agent, agent,
+        agent + " reply should retain the correct specialist attribution");
+    }
+    assert.deepEqual(specialistUnexpectedWorkerRequests, [],
+      "The single-specialist tests must not call any unexpected Worker routes");
+    assert.deepEqual(specialistPageErrors, [],
+      "The single-specialist tests must not produce browser runtime errors");
+  } finally {
+    await specialistPage.close();
+  }
+
+  // Exercise the admin feedback inbox with an authorized synthetic session and mocked APIs.
+  // The test verifies the inbox uses the protected route and renders untrusted messages as text.
+  const adminPage = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 3,
+    isMobile: true,
+    hasTouch: true
+  });
+  const adminPageErrors = [];
+  const adminUnexpectedWorkerRequests = [];
+  let adminFeedbackCalls = 0;
+  let adminFeedbackAuthorization = "";
+  const adminOrigin = new URL(baseURL).origin;
+  const adminCors = {
+    "access-control-allow-origin": adminOrigin,
+    "access-control-allow-methods": "GET, POST, OPTIONS",
+    "access-control-allow-headers": "Content-Type, Authorization, apikey, x-client-info",
+    "access-control-max-age": "86400",
+    "content-type": "application/json",
+    "vary": "Origin"
+  };
+  const adminFeedbackMessage = '<img src=x onerror="window.__feedbackXss=1"> This must remain plain text.';
+  adminPage.on("pageerror", error => adminPageErrors.push(error.message));
+  await adminPage.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2", async route => {
+    await route.fulfill({
+      status: 200,
+      headers: { "content-type": "application/javascript" },
+      body: 'window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:{access_token:"test-admin-access-token"}},error:null})}})};'
+    });
+  });
+  await adminPage.route("https://xijmhboevhtjqlirdsoc.supabase.co/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (request.method() === "OPTIONS") {
+      await route.fulfill({ status: 204, headers: adminCors, body: "" });
+      return;
+    }
+    if (url.pathname === "/rest/v1/app_control" && request.method() === "GET") {
+      await route.fulfill({
+        status: 200,
+        headers: adminCors,
+        body: JSON.stringify([{ emergency_shutdown: false }])
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 404,
+      headers: adminCors,
+      body: JSON.stringify({ error: "Unexpected Supabase request in isolated admin test." })
+    });
+  });
+  await adminPage.route("https://combinze-agent-router.reedyjhaddon.workers.dev/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (request.method() === "OPTIONS") {
+      await route.fulfill({ status: 204, headers: adminCors, body: "" });
+      return;
+    }
+    if (url.pathname === "/admin/overview" && request.method() === "GET") {
+      await route.fulfill({
+        status: 200,
+        headers: adminCors,
+        body: JSON.stringify({
+          authorized: true,
+          email: "admin@example.test",
+          services: { ai: true, chatRateLimit: true, imageRateLimit: true },
+          usage: { dailyLimitUsd: 1, estimatedUsd: 0, chatRequests: 0, imageRequests: 0, blockedRequests: 0 },
+          notice: "Synthetic admin test."
+        })
+      });
+      return;
+    }
+    if (url.pathname === "/admin/analytics" && request.method() === "GET") {
+      await route.fulfill({
+        status: 200,
+        headers: adminCors,
+        body: JSON.stringify({ summary: {}, days: [] })
+      });
+      return;
+    }
+    if (url.pathname === "/admin/product-analytics" && request.method() === "GET") {
+      await route.fulfill({
+        status: 200,
+        headers: adminCors,
+        body: JSON.stringify({ summary: {}, days: [] })
+      });
+      return;
+    }
+    if (url.pathname === "/admin/feedback" && request.method() === "GET") {
+      adminFeedbackCalls += 1;
+      adminFeedbackAuthorization = request.headers().authorization || "";
+      await route.fulfill({
+        status: 200,
+        headers: adminCors,
+        body: JSON.stringify({
+          feedback: [{
+            id: "synthetic-feedback-1",
+            category: "bug",
+            rating: 4,
+            message: adminFeedbackMessage,
+            created_at: Math.floor(Date.now() / 1000)
+          }]
+        })
+      });
+      return;
+    }
+    adminUnexpectedWorkerRequests.push(request.method() + " " + url.pathname);
+    await route.fulfill({
+      status: 404,
+      headers: adminCors,
+      body: JSON.stringify({ error: "Unexpected Worker request in isolated admin test." })
+    });
+  });
+  try {
+    const adminResponse = await adminPage.goto(baseURL + "/admin.html", {
+      waitUntil: "domcontentloaded",
+      timeout: 60000
+    });
+    assert.ok(adminResponse && adminResponse.ok(), `Admin page returned HTTP ${adminResponse?.status()}`);
+    await adminPage.locator("#feedbackInboxStatus")
+      .filter({ hasText: "Showing 1 of the most recent 50 submissions." })
+      .waitFor({ state: "visible", timeout: 20000 });
+    assert.equal(await adminPage.locator(".feedback-message").first().textContent(), adminFeedbackMessage,
+      "Admin feedback messages should be rendered as literal text");
+    assert.equal(await adminPage.locator("#feedbackRows img").count(), 0,
+      "Untrusted feedback must not create executable HTML elements");
+    assert.equal(await adminPage.locator("#feedbackRows .feedback-item-category").first().textContent(), "BUG");
+    assert.equal(adminFeedbackCalls, 1, "The admin inbox should request feedback once after admin authorization");
+    assert.equal(adminFeedbackAuthorization, "Bearer test-admin-access-token",
+      "The admin inbox must send the signed-in session token");
+    assert.deepEqual(adminUnexpectedWorkerRequests, [],
+      "The admin inbox test should not call unexpected Worker routes");
+    const adminDimensions = await adminPage.evaluate(() => ({
+      viewport: window.innerWidth,
+      document: document.documentElement.scrollWidth
+    }));
+    assert.ok(adminDimensions.document <= adminDimensions.viewport + 1,
+      `Admin feedback inbox should not overflow a phone viewport: ${JSON.stringify(adminDimensions)}`);
+    assert.deepEqual(adminPageErrors, [], "Admin feedback inbox produced browser runtime errors");
+  } finally {
+    await adminPage.close();
+  }
+
+  console.log("Browser smoke checks passed: intro/auth/guest entry; mocked specialist and All Four collaboration; chat rename/search/switch/clear/delete; Enter/Shift+Enter and multiline persistence; mocked image validation/generation/retry; guest memory and Saved Prompts; feedback and Projects CRUD; attachment preview/validation/send/persistence; guest backup export/import/cancel/unsupported/size-limit handling; phone/tablet/desktop layouts; mocked responsive status checks and responsive support page; no uncaught page errors.");
 } finally {
   await browser.close();
 }

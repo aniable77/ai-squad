@@ -1,0 +1,36 @@
+name: Hosted staging browser acceptance
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - polish/first-public-beta-ui
+    paths:
+      - "scripts/staging-pages-browser-smoke.mjs"
+      - ".github/workflows/staging-pages-browser-smoke.yml"
+      - "index.html"
+      - "sw.js"
+
+permissions:
+  contents: read
+
+jobs:
+  staging-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Check out staging browser test
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright
+        run: |
+          npm install --no-save playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Test hosted staging guest mode in Chromium
+        run: node scripts/staging-pages-browser-smoke.mjs
+        env:
+          STAGING_PAGES_URL: https://combinze-staging.pages.dev
+          STAGING_WORKER_URL: https://combinze-chat-staging.reedyjhaddon.workers.dev

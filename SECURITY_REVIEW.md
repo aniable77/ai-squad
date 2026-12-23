@@ -272,3 +272,377 @@ PR #123 changed the GitHub Actions retry/failure conditions in `.github/workflow
 PR #123 was merged as `6494a690d68c9df26f52c761fa19ccbc34239ddd`. Frontend validation run `49947098100` and Pages deployment run `49947098130` both completed successfully for that commit. This verifies CI and deployment workflow behavior, not browser-level functionality.
 
 Recovery PR #116 remains a draft, 18 commits ahead and 9 behind main, and is reported as not mergeable. Its static checks do not establish end-to-end correctness. Production recovery migration/functions/pepper remain absent. Do not release until the disposable-account, session, failure-path, and staging gates in the recovery review are complete.
+
+
+## Current-state security refresh — 2026-12-21
+
+This addendum supersedes the earlier description of the deployed legacy `ai-squad-backend` endpoint. It records read-only checks only.
+
+### Legacy Worker retirement verification
+
+The deployed `ai-squad-backend` Worker was fetched from Cloudflare's Worker Script Content API. Its current source is a retirement responder:
+- CORS is restricted to `https://aniable77.github.io`.
+- It only handles `GET / ` (returns a retired status), `POST /chat` (returns HTTP 410), OPTIONS preflight, and 404 for other routes.
+- It does not call `env.AI.run`, does not accept AI chat requests, and does not contain the prior wildcard CORS behavior.
+- Its AI binding remains configured but is not used by this retirement source.
+
+Therefore the older finding that this deployed endpoint still provides unauthenticated wildcard-CORS AI chat is no longer accurate for the source read on 2026-12-21. Keep the retirement Worker in place until any remaining external callers are understood; do not delete it solely because the current app uses the newer router.
+
+### Current Supabase security issues
+
+A fresh production Supabase security-issues query on 2026-12-21 completed and returned:
+- **Warning:** Auth leaked-password protection remains disabled. This remains an operator decision; no plan upgrade or Auth setting change was made.
+- **Informational:** `public.username_signup_attempts` has RLS enabled and no policies. This is intentional because the signup Edge Function uses service-role access; do not grant client access merely to clear the informational finding.
+
+A fresh staging Supabase query returned no reported issues; security, performance, and health checks were complete. Staging has no Auth test users yet, so this is not an end-to-end acceptance result.
+
+### Live router prompt drift
+
+The currently deployed `combinze-agent-router` Worker source was read directly from Cloudflare on 2026-12-21. Its deployed guard is older than the proposed PR #186 version: it does not contain the new short-greeting rule, the no-unsolicited-introduction rule, or the “latest user message only” rule. The provider-level inference tests for the proposed branch prompts do not update the deployed Worker. PR #186 remains draft and undeployed; the public app may therefore continue to show the old greeting/introduction behavior until an authorized operator approves and deploys the reviewed Worker change.
+
+### Scope
+
+All checks in this addendum were read-only. No Worker source, deployment, secret, route, database row, Supabase Auth setting, account, or payment configuration was changed.
+
+
+## Production Supabase authorization recheck — 2026-12-21
+
+Read-only checks against the production Combinze Supabase project returned the following:
+
+- The `conversations`, `projects`, and `squad_memories` tables have owner-scoped SELECT/UPDATE/DELETE policies using `auth.uid() = user_id`; INSERT policies use the same ownership predicate in `WITH CHECK`. UPDATE policies have both `USING` and `WITH CHECK`.
+- `admin_members` allows an authenticated user to read only their own membership row.
+- `app_control` allows public read of the emergency-status control and restricts update to callers whose ID appears in `admin_members`, with both `USING` and `WITH CHECK`.
+- The only active production Edge Function listed is `username-signup`, version 3, with JWT verification disabled at the platform gateway. The function's own request validation and rate-limit controls must therefore remain in place; do not assume the platform gateway is authenticating callers.
+- `combinze_is_admin()` is SECURITY INVOKER, executable by authenticated users but not anon. `combinze_admin_overview()` is SECURITY DEFINER but executable only by postgres/service_role (not anon or authenticated). `reserve_username_signup_attempt()` is SECURITY DEFINER but likewise not executable by anon or authenticated, only postgres/service_role.
+- Current Supabase security/performance/health checks are complete. The only security warning remains disabled leaked-password protection. The no-policy finding on `username_signup_attempts` is informational and intentional because client roles do not have execution/access to its service-only rate-limit path.
+
+### Remaining security acceptance
+
+These static policy and grant checks are positive evidence, not a full adversarial authorization test. No two-user test verified that account A cannot read/update/delete account B's cloud records. No live penetration test, abuse/load test, staging OAuth test, or production data operation was performed. The responsible operator must review the leaked-password protection plan limitation and approve the remaining controls before the security checklist item can be closed.
+
+
+## Critical SQL privilege finding and staging mitigation — 2026-12-21
+
+### Production finding (read-only)
+
+A fresh production Supabase inspection found that RLS was enabled and the row-ownership policies were correctly scoped, but the underlying table ACLs were over-broad:
+
+- `anon` and `authenticated` both had direct table privileges on `public.squad_memories`, including non-row-level privileges. `has_table_privilege` confirmed that both roles had TRUNCATE on that table.
+- `authenticated` also had TRUNCATE on `public.conversations` and `public.projects`. TRUNCATE is not constrained by row-level security, so owner-filtered RLS policies do not neutralize this permission.
+- The `postgres` role's default privileges for the `public` schema also gave future tables broad grants to `anon` and `authenticated`, including TRUNCATE, TRIGGER, REFERENCES and MAINTAIN. All six current application tables are owned by `postgres`, so the default ACL applies to the migration owner used for app-schema changes.
+- Existing production data was not changed. Read-only inventory reported 31 conversation rows and 3 Squad Memory rows; no row content was read or modified.
+
+This is a **critical release blocker**. RLS alone is insufficient while these direct table-level privileges remain. Do not claim the production database is secure or ready for beta until an approved privilege-hardening migration is applied and re-read checks confirm the resulting grants.
+
+### Staging mitigation completed and verified
+
+The separate, empty `combinze-staging` Supabase project received migration `harden_public_table_privileges` (recorded as version `20261221203113`). Verification confirmed:
+
+- `anon` has no SELECT, INSERT, UPDATE, DELETE, or TRUNCATE privileges on staging `conversations`, `projects`, `squad_memories`, or `admin_members`.
+- `authenticated` retains SELECT/INSERT/UPDATE/DELETE on conversations, projects, and squad memories; it has no TRUNCATE on any of them.
+- `authenticated` retains SELECT only on `admin_members`.
+- The `postgres` default ACL for newly created `public` tables no longer grants privileges to `anon` or `authenticated`.
+- Existing owner-scoped RLS policies were preserved unchanged. Staging still has zero Auth users and zero application rows, so no account data was affected.
+
+### Draft PR implementation
+
+PR #186 now includes:
+- `supabase/migrations/20261221203113_harden_public_table_privileges.sql`, which revokes broad table and default privileges and restores only application-required CRUD, membership read, and public emergency-status read grants.
+- `scripts/validate-supabase-privileges.mjs`, a static guard against reintroducing broad table grants or disabling RLS.
+- Frontend-validation workflow integration so the new SQL privilege intent is checked in CI.
+
+The migration is **not applied to production**. Production grants and defaults remain unchanged until the responsible operator reviews and approves the production migration. This investigation made no production SQL, Auth, account, data, secret, or deployment changes.
+
+### Scope limits
+
+The staging acceptance verifies catalog privileges and policy preservation, not a full two-user adversarial RLS test. That test still requires controlled staging accounts. The Auth leaked-password protection warning remains a separate operator review item.
+
+
+## Username-signup deployment drift — 2026-12-21
+
+A fresh read-only inspection of production Supabase shows the `username-signup` Edge Function is ACTIVE version 3 with platform JWT verification disabled. Its deployed source still contains the privileged Auth Admin user-creation path and does not contain the draft branch's `USERNAME_SIGNUPS_ENABLED = false` early-return guard. The endpoint continues to enforce strict origin handling and a database-backed rate limit, but those controls do not implement the intended beta signup pause. A browser-only hidden signup UI is not a server-side disable.
+
+PR #186's source now has the server-side pause guard, and `scripts/validate-signup-rate-limit.mjs` asserts that the guard occurs before the privileged user-creation call. This change has not been deployed to the production Edge Function. Keep this as a release blocker until the responsible operator approves and deploys the exact reviewed function version, then reads back the deployed source and confirms the pause guard is active. No function deployment or Auth mutation occurred in this review.
+
+
+### Staging verification of the signup pause — 2026-12-21
+
+The branch's `username-signup` source was deployed to the empty `combinze-staging` Supabase project as Edge Function version 1. Read-back confirmed the function is ACTIVE, the `USERNAME_SIGNUPS_ENABLED = false` constant is present, and the 403 pause guard appears before the Auth Admin create-user call. This validates the deployed staging source and deployment artifact, but not an HTTP invocation: the runtime used for this session could not resolve the staging Supabase hostname for the final POST probe. No Auth users were created, and production version 3 was not changed.
+
+
+## CI status for reviewed beta draft — 2026-12-21 20:38 UTC
+
+PR #186 head `d815b10762a65cf42b7d642ad7958bda2ac258b0` is still a draft and both its Frontend validation run `50893679519` and Browser smoke run `50893679581` completed successfully. The validation workflow includes the new least-privilege Supabase SQL validator and server-side username-signup pause validator. The browser test still uses mocked Worker/Supabase responses and is not a real OAuth or cloud-sync acceptance test. These CI results do not remediate either production finding: production table grants still allow TRUNCATE, and production `username-signup` version 3 lacks the new early-return pause guard. No production changes were made.
+
+
+## Production table-privilege finding — 2026-12-21
+
+A fresh catalog-level inspection of the production Supabase project on 2026-12-21 found a high-priority privilege issue:
+
+- The production `public.squad_memories` table has direct table privileges for the `anon` role, including `TRUNCATE`, `INSERT`, `UPDATE`, `DELETE`, and `SELECT`. The `authenticated` role also has non-row-level privileges including `TRUNCATE`.
+- The existing `squad_memories` RLS policies are owner-scoped, but PostgreSQL row-level security does not constrain `TRUNCATE`. The direct grant therefore creates a table-wide data-loss risk that is not mitigated by the row ownership policies.
+- A catalog inspection found broad default table privileges for both `postgres` and internal `supabase_admin` in production. The later ownership check found zero `supabase_admin`-owned public objects in either environment, so only the `postgres` defaults are a current application-object exposure; see the 2026-12-21 correction at the end of this review.
+- The production catalog currently reports the expected app tables: `conversations`, `projects`, `squad_memories`, `admin_members`, `app_control`, and `username_signup_attempts`. RLS remains enabled on these tables.
+
+### Mitigation prepared in draft PR #186
+
+- The isolated staging project had previously applied migration `20261221203113_harden_public_table_privileges`, which removes the direct table-level grants from the six app tables and restores the minimum intended privileges. Read-only ACL inspection confirms the staging tables no longer grant direct privileges to `anon`; authenticated CRUD remains for the owner-scoped user-data tables.
+- The original staging migration removed broad defaults for `postgres` but did not affect the managed `supabase_admin` defaults. That is expected: the later ownership review found no public application objects owned by `supabase_admin`, and its defaults do not apply to `postgres`-owned project objects. The draft migration correctly hardens the `postgres` owner path only.
+- The migration preserves existing RLS policies and restores only: authenticated CRUD on conversations/projects/squad memories, authenticated SELECT on admin_members, anon/authenticated SELECT on app_control, and authenticated UPDATE on app_control. username_signup_attempts remains unavailable to browser roles.
+- The CI validator `scripts/validate-supabase-privileges.mjs` requires revocation of the `postgres` default grants and explicitly rejects an `ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin` statement. It also checks the conditional current-table grant reset and least-privilege grants. The frontend validation workflow runs this validator.
+
+### Release gate
+
+**This is a production security finding, not a completed fix.** The updated migration is only in draft PR #186; it has not been applied to production or staging after the latest default-privilege amendment. Do not merge or apply it automatically. The responsible project operator must review the exact grants and migration, approve the production change, apply it through the normal migration process, and then re-query effective privileges and RLS policies to verify the resulting access matrix. Until that happens, treat production Squad Memory table-wide privileges as an unresolved release blocker.
+
+No production query changed data or privileges. No `TRUNCATE`, `INSERT`, `UPDATE`, or `DELETE` was executed as part of this inspection.
+
+
+## Follow-up: managed supabase_admin default ACL boundary — 2026-12-21
+
+A later read-only inspection found broad default table ACLs for both `postgres` and the internal `supabase_admin` role on production, with matching `supabase_admin` defaults also present in staging. The earlier staging verification that referred to postgres defaults applied only to the postgres-owned migration path; it did not clear the supabase_admin ACL.
+
+An attempt to revoke the `supabase_admin` default table grants on the staging project using the project migration role failed with PostgreSQL `42501 permission denied to change default privileges`. Supabase identifies `supabase_admin` as an internal role used for platform administration/upgrades; it is not a role that this project migration role can administer. No role membership, elevated grants, or internal-role privileges were changed.
+
+Current staging application tables are all owned by `postgres`. A fresh effective-privilege check confirmed for the four account-data/admin tables that anon has no SELECT or TRUNCATE, authenticated has no TRUNCATE, authenticated SELECT remains where intended, and the first migration removed the postgres default grants. Staging remains empty. The `supabase_admin` default ACL remains visible in catalog metadata, but the later ownership check found no public objects owned by that role. It is not a current application-object exposure; treat it only as a future extension-placement guardrail.
+
+Production still has the current table-level privilege findings and broad `postgres` defaults. The draft migration addresses existing app tables and the `postgres`-owned future-object defaults. Do not attempt to change the internal `supabase_admin` defaults: the later ownership check found no public objects owned by that role, and Supabase documents that those defaults apply only to objects it creates. Production remains blocked pending the effective current-table grant fix and the `postgres` default-ACL migration.
+
+
+## Final effective-privilege and deployment status — 2026-12-21 21:08 UTC
+
+A fresh read-only comparison of production and staging confirms:
+
+| Effective check | Production | Staging |
+|---|---:|---:|
+| anon TRUNCATE on squad_memories | **true** | false |
+| authenticated TRUNCATE on squad_memories | **true** | false |
+| authenticated TRUNCATE on conversations | **true** | false |
+| authenticated TRUNCATE on projects | **true** | false |
+| broad postgres default table ACL | present | revoked |
+| broad supabase_admin default table ACL metadata | present | present (no public objects currently owned by this managed role; not a current app-object exposure) |
+
+The production signup function remains ACTIVE v3 with no server-side beta pause guard. Staging has ACTIVE v1 with USERNAME_SIGNUPS_ENABLED = false and the early 403 guard before the Auth Admin create-user path. No production migration, grant change, Edge Function deployment, account change, or data change was performed.
+
+The current PR migration handles current app tables conditionally, revokes direct grants from anon/authenticated/public, grants only intended operations, revokes the postgres-owned future-table defaults, and deliberately does not attempt to mutate Supabase's internal supabase_admin defaults. CI validates that distinction. Current staging app-table privileges remain least-privilege. The broad managed-role defaults remain visible in catalog metadata but no public objects are currently owned by that role.
+
+**Historical release decision (managed-role clause superseded by the 2026-12-21 ownership check):** production table-level TRUNCATE grants must be remediated by the responsible operator under an approved migration, then re-queried. No current `supabase_admin`-owned public objects were found, so no managed-role platform resolution is required for the current schema. Production username signup must also receive the reviewed function version before the pause can be considered enforced server-side. The PR remains draft and undeployed.
+
+
+## Staging signup pause end-to-end checkpoint — 2026-12-21
+
+The staging Edge Function `username-signup` was deployed as active version 3 from the reviewed PR branch. Read-back confirms project-derived CORS, local-preview origin only for the dedicated staging project, production Pages origin for the production project, and the disabled signup guard before privileged Auth Admin user creation. The staging live smoke [50905146657](https://github.com/aniable77/ai-squad/actions/runs/50905146657) completed a real HTTP POST to the staging function and received the expected 403 beta-pause message. No user was created.
+
+Production remains untouched and its deployed `username-signup` function is still v3 without the pause. Keep production rollout as an explicit release gate requiring responsible operator approval and post-deploy read-back.
+
+
+## Additional production sequence privilege finding — 2026-12-21
+
+The full public-schema sweep found one public sequence in production: `public.username_signup_attempts_id_seq`. The attempts table itself has RLS enabled with no client policies and effective INSERT permission only for `service_role`; however, the sequence ACL directly granted `SELECT`, `UPDATE`, and `USAGE` to both `anon` and `authenticated`. Sequence privileges are not governed by table RLS. Client access can expose sequence state and allow sequence manipulation/advancement, creating an avoidable integrity/availability risk in the server-side signup-rate-limit mechanism.
+
+The public-schema sequence default ACL grants `SELECT`, `UPDATE`, and `USAGE` to client roles for sequences created by `postgres`; the managed-role defaults are visible in catalog metadata but no public sequences are currently owned by `supabase_admin`.
+
+### Staging fix and verification
+
+PR #186 now includes `supabase/migrations/20261221214126_harden_public_sequence_privileges.sql`:
+- Revoke all privileges on existing public sequences from `anon`, `authenticated`, and `PUBLIC`.
+- Revoke future default sequence privileges from `anon`, `authenticated`, and `PUBLIC` for sequences created by `postgres`.
+- Keep service-role permissions intact.
+
+The migration was applied to the empty staging project. A temporary `public.combinze_sequence_privilege_probe` sequence was created and read back: anon USAGE/SELECT/UPDATE were all false; authenticated USAGE/SELECT/UPDATE were all false; service_role USAGE remained true. The probe sequence was then dropped. This proves the postgres-owned sequence default path and current-sequence revocation in staging.
+
+The internal `supabase_admin` sequence default ACL remains outside the project migration privileges; do not elevate roles or attempt to modify Supabase-managed role defaults. The later ownership check found no public sequences owned by `supabase_admin`, so this is not a current application-sequence exposure. For application-owned sequences, keep migrations under the `postgres` owner path and explicitly revoke default grants. Production remains unchanged: `username_signup_attempts_id_seq` and the `postgres` sequence default ACL still require the authorized production migration before beta approval.
+
+
+## Direct production-versus-staging privilege readback — 2026-12-21
+
+A further read-only SQL comparison used `has_table_privilege`, `has_sequence_privilege`, `pg_default_acl`, and table-owner metadata. No SQL mutation or migration was run.
+
+### Effective privileges on current application tables
+
+**Production (`xijmhboevhtjqlirdsoc`):**
+
+- `public.conversations` and `public.projects`: `authenticated` has `TRUNCATE` in addition to expected row CRUD; `anon` does not have `TRUNCATE`. Authenticated has INSERT/SELECT as expected, but TRUNCATE bypasses RLS and must be removed.
+- `public.squad_memories`: both `anon` and `authenticated` have SELECT, INSERT, UPDATE, DELETE, and TRUNCATE. This is the most severe current app-table grant finding.
+- `public.admin_members`: `authenticated` has SELECT only; `anon` has no direct table grant.
+- `public.app_control`: `anon` has SELECT; `authenticated` has SELECT/UPDATE. No client TRUNCATE, INSERT, DELETE, REFERENCES, or TRIGGER privileges were observed in this check.
+- `public.username_signup_attempts`: no direct table privilege was observed for `anon` or `authenticated`; its no-policy RLS state remains intentional for service-role access.
+
+**Staging (`dkpxnlfzmpbszodjfljl`):**
+
+- `conversations`, `projects`, and `squad_memories` are owned by `postgres`; `authenticated` has SELECT/INSERT/UPDATE/DELETE only; `anon` has no direct table grant; TRUNCATE/REFERENCES/TRIGGER are false for both client roles.
+- `admin_members` is authenticated SELECT only.
+- `app_control` permits anon SELECT and authenticated SELECT/UPDATE.
+- `username_signup_attempts` is absent from this staging snapshot, so staging does not currently provide an equivalent live table/sequence check for that rate-limit table.
+
+### Sequence ACL
+
+- Production has `public.username_signup_attempts_id_seq`; `anon` and `authenticated` both have USAGE, SELECT, and UPDATE.
+- The same sequence is absent in the current staging project, so do not claim its current-sequence revoke was directly verified by this latest comparison. A prior temporary staging probe was removed after testing the postgres-owned default path.
+
+### Default privileges for future objects
+
+- Production `postgres` default ACLs still grant broad table and sequence privileges to `anon` and `authenticated`; the project migration that revokes future postgres-owned defaults has not been applied in production.
+- Staging `postgres` default ACLs now show no anon/authenticated grants for tables or sequences; service-role defaults remain.
+- The `supabase_admin` default ACL still includes broad client table and sequence grants in catalog metadata in **both** production and staging. A later ownership query found no public objects owned by that role in either project, so this is not a current application-object exposure. Do not try to change its defaults through a project migration, `SET ROLE`, or privilege escalation; treat it as a future extension-placement guardrail.
+
+### Release consequence
+
+Production remains a hard security blocker. The prepared table/sequence migrations are present in PR #186 and have been applied only to staging. They have **not** been applied to production. Before beta authorization, the responsible adult/operator must coordinate the production `postgres`-owned grant/default-ACL remediation, then repeat these exact effective-privilege and default-ACL queries against production and verify the least-privilege grants without breaking normal owner-scoped sync or signup rate limiting. No `supabase_admin` platform resolution is currently required because no public objects are owned by that role.
+
+
+## Correction: managed supabase_admin defaults are not a current object exposure — 2026-12-21
+
+A follow-up ownership query was run after reviewing Supabase's current Knowledge Base article, updated 2026-11-04:
+
+https://supabase.com/kb/troubleshooting/cant-change-the-default-privileges-of-supabase_admin-in-the-public-schema-448af9
+
+The broad `supabase_admin` default ACL entries observed earlier are **not, by themselves, a current application-table exposure**. Supabase documents that these defaults apply only to objects that `supabase_admin` creates in `public`; objects created by the project `postgres` role receive `postgres` default privileges instead.
+
+The documented ownership query returned **zero `public` objects owned by `supabase_admin` in both production and staging**. No rows appeared for tables, sequences, views, or functions. Therefore:
+- Do not describe the managed-role ACL as a current production blocker or claim an existing application table is exposed through it.
+- Do not attempt `ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin`, grant role membership, `SET ROLE supabase_admin`, or revoke grants on objects owned by that role. Supabase explicitly documents these attempts as unsupported/ineffective.
+- Keep this as a future-installation guardrail: avoid placing extensions in `public` when they can use the `extensions` schema; if a future `supabase_admin`-owned public object appears, identify its owner/extension and follow the Supabase KB's move-extension or support workflow.
+- The **project `postgres` default ACL remains a separate live issue**. Production still has broad defaults for future postgres-owned tables and sequences, while staging's postgres defaults are already narrowed. This is controlled by the project's own migration and remains part of the production remediation gate.
+
+This correction supersedes earlier notes in this file that treated the `supabase_admin` default ACL itself as an outstanding managed-role support blocker. The direct production table and sequence findings described above remain unchanged; no production SQL or configuration was modified.
+
+
+## Exact production/staging privilege matrix and migration-version reconciliation — 2026-12-21
+
+This read-only checkpoint supersedes older table/sequence summaries above where more precise. No SQL was applied during this review.
+
+### Production effective grants
+
+All six application tables are owned by `postgres` and report RLS enabled. The fresh `has_table_privilege` matrix for `anon` and `authenticated` found:
+
+| Object | Role | Row-level privileges | Extra SQL-level privileges |
+|---|---|---|---|
+| `conversations` | `authenticated` | SELECT, INSERT, UPDATE, DELETE | TRUNCATE, REFERENCES, TRIGGER, MAINTAIN |
+| `projects` | `authenticated` | SELECT, INSERT, UPDATE, DELETE | TRUNCATE, REFERENCES, TRIGGER, MAINTAIN |
+| `squad_memories` | `anon` | SELECT, INSERT, UPDATE, DELETE | TRUNCATE, REFERENCES, TRIGGER, MAINTAIN |
+| `squad_memories` | `authenticated` | SELECT, INSERT, UPDATE, DELETE | TRUNCATE, REFERENCES, TRIGGER, MAINTAIN |
+| `app_control` | `anon` | SELECT | MAINTAIN |
+| `app_control` | `authenticated` | SELECT, UPDATE | MAINTAIN |
+| `admin_members` | `authenticated` | SELECT | none |
+| `username_signup_attempts` | `anon`, `authenticated` | none | none |
+
+The `anon` role has no direct table privileges on `conversations` or `projects`. The service-role grants are intentionally broad and are not client privileges.
+
+Production `public.username_signup_attempts_id_seq` also grants `USAGE`, `SELECT`, and `UPDATE` to both `anon` and `authenticated`. The table itself has no client grants.
+
+RLS policies remain enabled and preserve owner-scoped CRUD for conversations, projects, and Squad Memories, admin self-read on `admin_members`, and public emergency-status read/admin update on `app_control`. The signup-attempt table intentionally has no client policies and is service-role-only.
+
+**Interpretation:** `TRUNCATE`, `REFERENCES`, `TRIGGER`, and `MAINTAIN` are SQL-level grants; they are not ordinary PostgREST row CRUD operations. Supabase documents that these privileges require a SQL session, and the `anon`/`authenticated` API roles cannot directly connect as database users. This finding does not prove that an unauthenticated visitor can issue a TRUNCATE request through the normal Data API. It is nevertheless excessive privilege on client roles and must be removed as least-privilege defense-in-depth. RLS does not constrain SQL-level TRUNCATE.
+
+### Staging effective grants
+
+On the separate staging project:
+- `anon` and `authenticated` have no TRUNCATE, REFERENCES, TRIGGER, or MAINTAIN on any of the five current app tables.
+- `authenticated` has only SELECT/INSERT/UPDATE/DELETE on conversations, projects, and Squad Memories; `anon` has no direct privileges on those user-data tables.
+- `authenticated` has SELECT only on admin membership; `app_control` retains anon SELECT and authenticated SELECT/UPDATE.
+- Staging has no `username_signup_attempts` table or `username_signup_attempts_id_seq`, so it cannot directly verify the corresponding production object grants.
+- Staging's `postgres` default table and sequence ACLs no longer grant privileges to anon/authenticated.
+
+### Migration history now matches the repository
+
+The staging migration table records:
+- `20261221203113_harden_public_table_privileges`
+- `20261221214126_harden_public_sequence_privileges`
+
+The repository now contains matching files:
+- `supabase/migrations/20261221203113_harden_public_table_privileges.sql`
+- `supabase/migrations/20261221214126_harden_public_sequence_privileges.sql`
+
+The staging `schema_migrations.statements` record for sequence migration `20261221214126` was read directly and matches the SQL in the renamed repository file. The previous local filename `20261221214000_harden_public_sequence_privileges.sql` was removed, and `scripts/validate-supabase-sequences.mjs` now targets the exact applied migration version. This resolves the local/staging version mismatch; it does not apply either migration to production.
+
+Production migration history still contains neither hardening migration. Production `postgres` default table/sequence privileges remain broad for future objects. No production migration or grant change was made.
+
+### Managed-role ACL correction
+
+A catalog ownership query returned zero `public` objects owned by `supabase_admin` in both production and staging. Its managed default ACL is therefore not a current app-object exposure and is not an active release blocker on its own. Do not attempt to alter that managed role through project SQL, role membership, or `SET ROLE`. Keep it as a future extension-placement guardrail only.
+
+### Release consequence
+
+Production remains a hard release blocker until the responsible operator reviews and authorizes the postgres-owned table/sequence hardening migrations, applies them through the normal migration process, and repeats the effective-grant/RLS/default-ACL checks against production. Do not use production as a test environment. The staging results are evidence of the intended ACL outcome, not evidence that production is fixed.
+
+
+## Production username-signup function version gap — 2026-12-21
+
+A fresh read-only Supabase Edge Function inventory and source retrieval found:
+
+- **Production** project `xijmhboevhtjqlirdsoc`: active `username-signup` version **3**, `verify_jwt=false`. Its deployed source validates the username/password and proceeds to the service-role Auth Admin `createUser` call. It contains no `USERNAME_SIGNUPS_ENABLED = false` guard and no beta-pause response.
+- **Staging** project `dkpxnlfzmpbszodjfljl`: active `username-signup` version **6**, `verify_jwt=false`. Its source contains `USERNAME_SIGNUPS_ENABLED = false` and returns the expected HTTP 403 pause response before privileged user creation. It selects CORS origins from its own `SUPABASE_URL`, keeping staging hosts out of production.
+- **Current PR #186 source** `supabase/functions/username-signup/index.ts` contains the same paused-signup guard and project-specific origin selection. The static signup validator enforces the false flag, the pre-create guard, trusted Cloudflare client-IP hashing, database-backed rate limiting, and origin allowlist.
+
+This is a real production/deployment gap: the proposed server-side pause is present in staging and PR source, but is not active in production while version 3 remains deployed. The responsible adult/operator must review and explicitly deploy the reviewed PR function to the production Supabase project through the normal release process, preserving the production Pages-only CORS origin and existing username/password **sign-in** for current accounts. Do not change production provider settings or account data as part of this review.
+
+No test account, Auth user, rate-limit row, production Edge Function, secret, or project setting was modified during this inspection. Account recovery remains a separate future project, not part of this signup-pause task.
+
+## Future public-function EXECUTE defaults — staging-tested hardening — 2026-12-21
+
+A fresh read-only production catalog audit shows the current public functions are individually safe from client execution, but the defaults for future functions created by `postgres` are too permissive.
+
+### Existing production functions
+
+| Function | SECURITY DEFINER | anon EXECUTE | authenticated EXECUTE | service_role EXECUTE |
+|---|---:|---:|---:|---:|
+| `combinze_admin_overview()` | yes | no | no | yes |
+| `reserve_username_signup_attempt(text)` | yes | no | no | yes |
+| `rls_auto_enable()` | yes | no | no | yes |
+| `combinze_is_admin()` | no (SECURITY INVOKER) | no | yes | yes |
+
+No existing production SECURITY DEFINER function was found executable by `anon` or `authenticated` in this readback. Preserve the explicit service-role-only grants and the authenticated invoker grant for `combinze_is_admin()`.
+
+### Future-function defaults in production
+
+- PostgreSQL's implicit global default grants EXECUTE to PUBLIC for new functions unless revoked.
+- Production's `postgres`-owned `public` function default ACL also lists EXECUTE for `anon` and `authenticated` (as well as owner/service role).
+- This is a future-object privilege hazard, not evidence that a currently existing SECURITY DEFINER function is exposed.
+
+### Staging hardening applied and verified
+
+Two staging migrations were applied and are now represented by matching repository files:
+- `20261221225716_harden_public_function_privileges.sql`: revokes schema-specific default EXECUTE from anon, authenticated, and public for future postgres-owned functions in `public`.
+- `20261221225818_revoke_global_public_function_execute.sql`: revokes PostgreSQL's global default EXECUTE from PUBLIC for future postgres-owned functions. This is a separate statement because a schema-specific default revoke cannot cancel the global default. Explicit schema-specific Storage defaults for anon/authenticated remain in place.
+
+Staging default-ACL readback now shows:
+- Global function default: postgres only.
+- `public` schema function defaults: postgres and service_role only.
+- `storage` schema retains its explicit anon/authenticated grants and was not changed by the public-schema migration.
+
+A disposable staging SECURITY DEFINER probe function, owned by postgres, was created after both migrations. Effective checks returned:
+- anon EXECUTE: false
+- authenticated EXECUTE: false
+- service_role EXECUTE: true
+
+The probe function was immediately dropped. No application data was written.
+
+### Production release gate
+
+Production migration history currently contains none of the table, sequence, schema-function, or global-function hardening migrations. The complete staging-tested release migration set is:
+1. `20261221203113_harden_public_table_privileges.sql`
+2. `20261221214126_harden_public_sequence_privileges.sql`
+3. `20261221225716_harden_public_function_privileges.sql`
+4. `20261221225818_revoke_global_public_function_execute.sql`
+
+The responsible adult/operator must review and authorize application to production through the normal Supabase migration process, then verify the effective table/sequence/function grants and defaults. Do not apply these migrations to production from this review.
+
+
+## PostgreSQL function default-privilege hardening — 2026-12-21
+
+Two project-owner default-privilege migrations have now been applied and verified in the isolated staging project only:
+
+- `20261221225716_harden_public_function_privileges` revokes default EXECUTE on future `public` functions from `anon`, `authenticated`, and `PUBLIC`.
+- `20261221225818_revoke_global_public_function_execute` revokes PostgreSQL's global default EXECUTE grant to `PUBLIC` for future functions created by `postgres`.
+
+The repository files use the exact staging-applied migration versions. Direct reads of `supabase_migrations.schema_migrations` confirm that the stored SQL statements match both repository migrations.
+
+The staging `pg_default_acl` now reports:
+- Global function defaults: `{postgres=X/postgres}` — no implicit PUBLIC EXECUTE.
+- `public` schema function defaults: `{postgres=X/postgres,service_role=X/postgres}` — no default EXECUTE for `anon` or `authenticated`.
+- `storage` schema defaults still include `anon` and `authenticated` EXECUTE grants. Those schema-specific Storage API defaults are intentionally preserved; the global PUBLIC revoke does not remove those explicit per-schema grants.
+
+Production remains unchanged. Its current `public` and `storage` schema-specific function default ACLs still include `anon` and `authenticated`. A fresh production audit found **zero current public SECURITY DEFINER functions executable by either client role**, so this is a future-function hardening gap, not a finding that a current SECURITY DEFINER RPC is publicly executable.
+
+The function-default migration is an additional production hardening item to review alongside the table and sequence migrations. It must be reviewed and applied only by the responsible project operator through the normal migration process, followed by a readback of global, `public`, and `storage` defaults and a check of existing function grants. No production SQL, function ACL, migration history, or service configuration was changed during this review.

@@ -25,13 +25,136 @@
 <script>
 (function () {
   const token = "__COMBINZE_POSTHOG_TOKEN__";
-  if (!token || token.startsWith("__") || token.includes("PLACEHOLDER")) {
-    if (location.hostname === "localhost" || location.hostname === "127.0.0.1") console.warn("POSTHOG_PROJECT_TOKEN variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once POSTHOG_PROJECT_TOKEN is configured");
+  const apiHost = "__COMBINZE_POSTHOG_API_HOST__";
+  if (!token || token.startsWith("__") || token.includes("PLACEHOLDER") ||
+      !apiHost || apiHost.startsWith("__") || !/^https:\/\/[a-z0-9.-]+$/.test(apiHost)) {
+    window.COMBINZE_ANALYTICS_AVAILABLE = false;
+    if (location.hostname === "localhost" || location.hostname === "127.0.0.1") {
+      console.warn("PostHog is not configured in this build; analytics remains unavailable.");
+    }
     return;
   }
-  !function(t,e){var o,n,p,r;e.__SV||(window.posthog&&window.posthog.__loaded)||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}p||((p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",p.onerror=function(){p=null},(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r));var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],Object.defineProperty(u,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e}}),Object.defineProperty(u.people,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(){return u.toString(1)+".people (stub)"}}),o="init capture register register_once register_for_session unregister unregister_for_session getFeatureFlag getFeatureFlagResult isFeatureEnabled reloadFeatureFlags updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures on onFeatureFlags identify setPersonProperties reset resetGroups captureException opt_out_capturing opt_in_capturing",n=0;n<o.split(" ").length;n++)g(u,o.split(" ")[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
-  posthog.init(token, { api_host: "https://us.i.posthog.com", defaults: "2026-08-30", capture_pageview: true, capture_pageleave: true, capture_performance: { web_vitals: true }, autocapture: false });
-})();
+
+  window.COMBINZE_ANALYTICS_AVAILABLE = true;
+  window.__COMBINZE_POSTHOG_PAGEVIEW_SENT = false;
+  window.__COMBINZE_POSTHOG_INITIALIZING = false;
+
+  window.combinzeCaptureAnalyticsPageviewOnce = function (client) {
+    if (window.__COMBINZE_POSTHOG_PAGEVIEW_SENT) return;
+    window.__COMBINZE_POSTHOG_PAGEVIEW_SENT = true;
+    const target = client || window.posthog;
+    if (target && typeof target.capture === "function") target.capture("$pageview");
+  };
+
+  // Do not request the third-party SDK asset until an explicit or previously saved grant exists.
+  window.combinzeInitPostHog = function () {
+    if (!window.COMBINZE_ANALYTICS_AVAILABLE ||
+        !window.combinzeGetAnalyticsConsent ||
+        window.combinzeGetAnalyticsConsent() !== "granted" ||
+        window.__COMBINZE_POSTHOG_INITIALIZING ||
+        (window.posthog && window.posthog.__loaded)) return;
+    window.__COMBINZE_POSTHOG_INITIALIZING = true;
+    (function(t,e){
+      var o,n,p,r;
+      if (!e.__SV && !(window.posthog && window.posthog.__loaded)) {
+        window.posthog=e;
+        e._i=[];
+        e.init=function(i,s,a){
+          function g(target,path){
+            var parts=path.split(".");
+            if(parts.length===2){target=target[parts[0]];path=parts[1];}
+            target[path]=function(){target.push([path].concat(Array.prototype.slice.call(arguments,0)));};
+          }
+          if(!p){
+            p=t.createElement("script");
+            p.type="text/javascript";
+            p.crossOrigin="anonymous";
+            p.async=true;
+            p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js";
+            p.onerror=function(){
+              p=null;
+              window.__COMBINZE_POSTHOG_INITIALIZING=false;
+            };
+            r=t.getElementsByTagName("script")[0];
+            r.parentNode.insertBefore(p,r);
+          }
+          var instance=e;
+          if(typeof a!=="undefined") instance=e[a]=[];
+          else a="posthog";
+          instance.people=instance.people||[];
+          Object.defineProperty(instance,"toString",{
+            configurable:true,enumerable:true,writable:true,
+            value:function(verbose){
+              var name="posthog";
+              if("posthog"!==a)name+="."+a;
+              if(!verbose)name+=" (stub)";
+              return name;
+            }
+          });
+          Object.defineProperty(instance.people,"toString",{
+            configurable:true,enumerable:true,writable:true,
+            value:function(){return instance.toString(1)+".people (stub)";}
+          });
+          o="init capture register register_once register_for_session unregister unregister_for_session getFeatureFlag getFeatureFlagResult isFeatureEnabled reloadFeatureFlags updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures on onFeatureFlags identify setPersonProperties reset resetGroups captureException opt_out_capturing opt_in_capturing";
+          for(n=0;n<o.split(" ").length;n++)g(instance,o.split(" ")[n]);
+          e._i.push([i,s,a]);
+        };
+        e.__SV=1;
+      }
+    })(document,window.posthog||[]);
+
+    posthog.init(token, {
+      api_host: apiHost,
+      defaults: "2026-08-30",
+      capture_pageview: false,
+      capture_pageleave: true,
+      capture_performance: false,
+      enable_recording_console_log: false,
+      logs: { captureConsoleLogs: false },
+      autocapture: false,
+      advanced_disable_flags: true,
+      disable_capture_url_hashes: true,
+      opt_out_capturing_by_default: true,
+      opt_out_persistence_by_default: true,
+      before_send: function (event) {
+        // Defense in depth: suppress captures that reach this hook after consent is withdrawn.
+        if (!window.combinzeGetAnalyticsConsent ||
+            window.combinzeGetAnalyticsConsent() !== "granted") return null;
+        if (!event || !event.properties) return event;
+        const properties = { ...event.properties };
+        for (const name of ["$current_url", "$initial_current_url", "$session_entry_url", "$referrer", "$initial_referrer"]) {
+          const value = properties[name];
+          if (typeof value !== "string" || (!value.includes("?") && !value.includes("#"))) continue;
+          try {
+            const url = new URL(value, window.location.origin);
+            url.search = "";
+            url.hash = "";
+            properties[name] = url.toString();
+          } catch (error) {
+            delete properties[name];
+          }
+        }
+        return { ...event, properties };
+      },
+      loaded: function (client) {
+        window.__COMBINZE_POSTHOG_INITIALIZING = false;
+        if (!window.combinzeGetAnalyticsConsent ||
+            window.combinzeGetAnalyticsConsent() !== "granted") {
+          client.opt_out_capturing();
+          return;
+        }
+        client.opt_in_capturing({ captureEventName: false });
+        Promise.resolve(
+          window.combinzeIdentifyCurrentUser
+            ? window.combinzeIdentifyCurrentUser(client)
+            : null
+        ).catch(() => {}).finally(() => {
+          window.combinzeCaptureAnalyticsPageviewOnce(client);
+        });
+      }
+    });
+  };
+})();;
 </script>
 <style>
 :root{color-scheme:dark;--bg:#090b12;--sidebar:#0d1019;--panel:#121724;--panel2:#171e2d;--line:rgba(174,190,225,.12);--text:#f2f5ff;--muted:#8993a9;--purple:#9c83ff;--blue:#6aa9ff;--green:#6fe0b0;--danger:#ff7f91;--radius:17px}
@@ -143,7 +266,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .ad-slot{max-width:820px;width:100%;margin:0 auto 8px;padding:9px 12px;border:1px dashed rgba(174,190,225,.16);border-radius:10px;color:#8993a9;font-size:10px;text-align:center;letter-spacing:.08em}
 .composer-wrap{flex:none;padding:8px 0 calc(19px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(9,11,18,.98) 17%)}
 .agent-picker{max-width:820px;margin:0 auto 9px;display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:#8993a9;font-size:11px;position:relative}.specialist-trigger{display:inline-flex;align-items:center;gap:8px;border:1px solid #3b4260;border-radius:999px;background:#171d2d;color:#e2e8f7;padding:9px 14px;font-size:12px;font-weight:700;cursor:pointer}.specialist-trigger:after{content:"⌄";color:#a995ff;font-size:15px}.agent-options{display:none;align-items:center;flex-wrap:wrap;gap:6px}.agent-picker.open .agent-options{display:flex;background:#111725;border:1px solid #30394c;border-radius:14px;padding:9px;box-shadow:0 12px 30px #0009}.agent-picker.open .agent-hint{display:block;width:100%}.agent-options label,.agent-all{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:999px;background:#141b29;color:#dce4f6;padding:7px 10px;font-size:11px;white-space:nowrap}.agent-options label:has(input:checked){border-color:rgba(159,137,255,.7);background:rgba(130,112,230,.16)}.agent-options input{accent-color:#9c83ff;margin:0}.agent-all{cursor:pointer}.agent-hint{font-size:10px;color:#77839b}
-.tools-row{max-width:820px;margin:0 auto 8px;position:relative}.tools-trigger{border:1px solid #30394c;background:#171e2d;color:#cbd3e4;border-radius:999px;padding:8px 13px;font-size:12px;cursor:pointer}.tools-menu{position:absolute;z-index:20;bottom:42px;left:0;width:min(290px,90vw);padding:8px;border:1px solid #343d52;border-radius:16px;background:#111725;box-shadow:0 16px 45px #000b}.tools-menu button{display:flex;width:100%;justify-content:space-between;padding:12px;border:0;border-radius:10px;background:transparent;color:#eef1fa;text-align:left;cursor:pointer}.tools-menu button:hover{background:#202a3e}.tools-menu span,.tools-coming{color:#8f9ab0;font-size:11px}.tools-coming{padding:10px 12px}.image-modal{position:fixed;inset:0;z-index:50;background:#05070bdc;display:grid;place-items:center;padding:18px}.image-modal[hidden]{display:none}.image-modal-card{position:relative;width:min(480px,100%);padding:24px;border:1px solid #39435a;border-radius:20px;background:#111827;box-shadow:0 20px 70px #000b}.image-modal-card h2{margin:0 0 8px;color:#f4f5fb}.image-modal-card p{color:#9ca8bd;font-size:13px}.image-modal-card textarea{width:100%;min-height:120px;resize:vertical;border:1px solid #38445c;border-radius:12px;background:#0c1220;color:#fff;padding:12px;font:inherit}.image-modal-card .auth-action{margin-top:12px}.image-modal-close{position:absolute;right:12px;top:10px;border:0;background:transparent;color:#aeb8ca;font-size:26px;cursor:pointer}.image-status{margin-top:10px;color:#aeb8ca;font-size:12px}.generated-image{display:block;max-width:min(100%,640px);border-radius:16px;margin-top:12px;border:1px solid #30394c}.think-on{border-color:#947bff!important;background:#282044!important}
+.tools-row{max-width:820px;margin:0 auto 8px;position:relative}.tools-trigger{border:1px solid #30394c;background:#171e2d;color:#cbd3e4;border-radius:999px;padding:8px 13px;font-size:12px;cursor:pointer}.tools-menu{position:absolute;z-index:20;bottom:42px;left:0;width:min(290px,90vw);padding:8px;border:1px solid #343d52;border-radius:16px;background:#111725;box-shadow:0 16px 45px #000b}.tools-menu button{display:flex;width:100%;justify-content:space-between;padding:12px;border:0;border-radius:10px;background:transparent;color:#eef1fa;text-align:left;cursor:pointer}.tools-menu button:hover{background:#202a3e}.tools-menu span{color:#8f9ab0;font-size:11px}.image-modal{position:fixed;inset:0;z-index:50;background:#05070bdc;display:grid;place-items:center;padding:18px}.image-modal[hidden]{display:none}.image-modal-card{position:relative;width:min(480px,100%);padding:24px;border:1px solid #39435a;border-radius:20px;background:#111827;box-shadow:0 20px 70px #000b}.image-modal-card h2{margin:0 0 8px;color:#f4f5fb}.image-modal-card p{color:#9ca8bd;font-size:13px}.image-modal-card textarea{width:100%;min-height:120px;resize:vertical;border:1px solid #38445c;border-radius:12px;background:#0c1220;color:#fff;padding:12px;font:inherit}.image-modal-card .auth-action{margin-top:12px}.image-modal-close{position:absolute;right:12px;top:10px;border:0;background:transparent;color:#aeb8ca;font-size:26px;cursor:pointer}.image-status{margin-top:10px;color:#aeb8ca;font-size:12px}.generated-image{display:block;max-width:min(100%,640px);border-radius:16px;margin-top:12px;border:1px solid #30394c}.think-on{border-color:#947bff!important;background:#282044!important}
 .composer{max-width:820px;margin:0 auto;border:1px solid rgba(164,177,211,.2);background:#141b29;border-radius:18px;padding:10px 10px 10px 16px;box-shadow:0 12px 40px #0005;display:flex;align-items:flex-end;gap:10px;transition:border-color .2s}
 .composer:focus-within{border-color:rgba(159,137,255,.65);box-shadow:0 0 0 3px rgba(147,119,255,.08),0 12px 40px #0005}
 .composer textarea{flex:1;min-width:0;max-height:180px;min-height:28px;resize:none;border:0;outline:0;background:transparent;color:#f3f5fb;font-size:14px;line-height:1.6;padding:4px 0}
@@ -180,7 +303,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
 /* Combinze welcome + authentication */
-.auth-screen{position:fixed;inset:0;z-index:100;background:radial-gradient(ellipse at 50% -10%,rgba(103,91,210,.24),transparent 48%),#080a11;display:grid;place-items:center;padding:24px;overflow:auto}.auth-card{width:min(100%,430px);padding:34px 26px;border:1px solid rgba(174,190,225,.14);border-radius:26px;background:rgba(18,23,36,.94);box-shadow:0 24px 90px #0008}.auth-brand{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:32px}.auth-mark{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;font-size:25px;background:linear-gradient(145deg,#9d7bff,#4b9eff)}.auth-brand strong{font-size:19px;letter-spacing:.13em}.auth-card h1{text-align:center;font-size:30px;margin:0 0 10px}.auth-sub{text-align:center;color:var(--muted);line-height:1.55;margin:0 0 28px}.auth-action{width:100%;min-height:50px;border-radius:14px;border:1px solid var(--line);background:#20283a;color:var(--text);font-weight:700;cursor:pointer;margin-top:12px}.auth-action.primary{background:linear-gradient(110deg,#8065e9,#4c8fe8);border:0}.auth-action.guest{background:linear-gradient(110deg,rgba(128,101,233,.16),rgba(76,143,232,.12));border-color:rgba(164,145,255,.45)}.auth-action.guest:hover{border-color:#a894ff;background:rgba(128,101,233,.24)}.auth-field{width:100%;height:49px;margin-top:12px;padding:0 14px;border-radius:13px;border:1px solid var(--line);background:#0b0f19;color:var(--text)}.auth-divider{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:12px;margin:20px 0}.auth-divider:before,.auth-divider:after{content:"";height:1px;background:var(--line);flex:1}.auth-switch{display:flex;justify-content:center;gap:7px;color:var(--muted);font-size:13px;margin-top:20px}.auth-switch button{background:none;border:0;color:#b8a8ff;font-weight:700;cursor:pointer}.auth-note{text-align:center;color:var(--muted);font-size:11px;line-height:1.5;margin-top:22px}.auth-error{color:#ff9aa8;font-size:13px;min-height:18px;margin-top:12px;text-align:center}.auth-screen[hidden]{display:none!important}
+.auth-screen{position:fixed;inset:0;z-index:100;background:radial-gradient(ellipse at 50% -10%,rgba(103,91,210,.24),transparent 48%),#080a11;display:grid;place-items:center;padding:24px;overflow:auto}.auth-card{width:min(100%,430px);padding:34px 26px;border:1px solid rgba(174,190,225,.14);border-radius:26px;background:rgba(18,23,36,.94);box-shadow:0 24px 90px #0008}.auth-brand{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:32px}.auth-mark{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;font-size:25px;background:linear-gradient(145deg,#9d7bff,#4b9eff)}.auth-brand strong{font-size:19px;letter-spacing:.13em}.auth-card h1{text-align:center;font-size:30px;margin:0 0 10px}.auth-sub{text-align:center;color:var(--muted);line-height:1.55;margin:0 0 28px}.auth-action{width:100%;min-height:50px;border-radius:14px;border:1px solid var(--line);background:#20283a;color:var(--text);font-weight:700;cursor:pointer;margin-top:12px}.auth-action.primary{background:linear-gradient(110deg,#8065e9,#4c8fe8);border:0}.auth-action.guest{background:linear-gradient(110deg,rgba(128,101,233,.16),rgba(76,143,232,.12));border-color:rgba(164,145,255,.45)}.auth-action.guest:hover{border-color:#a894ff;background:rgba(128,101,233,.24)}.auth-field{width:100%;height:49px;margin-top:12px;padding:0 14px;border-radius:13px;border:1px solid var(--line);background:#0b0f19;color:var(--text)}.auth-divider{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:12px;margin:20px 0}.auth-divider:before,.auth-divider:after{content:"";height:1px;background:var(--line);flex:1}.auth-switch{display:flex;justify-content:center;gap:7px;color:var(--muted);font-size:13px;margin-top:20px}.auth-switch button{background:none;border:0;color:#b8a8ff;font-weight:700;cursor:pointer}.auth-beta-notice{margin:13px 0 0;padding:11px 12px;border:1px solid rgba(241,190,111,.28);border-radius:10px;background:rgba(164,111,40,.09);color:#e3c995;font-size:11px;line-height:1.55}.auth-note{text-align:center;color:var(--muted);font-size:11px;line-height:1.5;margin-top:22px}.auth-error{color:#ff9aa8;font-size:13px;min-height:18px;margin-top:12px;text-align:center}.auth-screen[hidden]{display:none!important}
 
 /* Workspace navigation and feature panels */
 .workspace-nav{display:grid;gap:5px;margin:18px 0 4px}
@@ -1287,6 +1410,14 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
  .mobile-chat-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
  .mobile-chat-actions button{min-height:36px;padding:7px 8px;border:1px solid #30394c;border-radius:9px;background:#1a2232;color:#dce3f2;font-size:11px;font-weight:650}
 }
+
+.analytics-consent{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:60;width:min(720px,calc(100% - 32px));margin:0 auto;padding:16px 18px;border:1px solid rgba(161,139,255,.45);border-radius:16px;background:rgba(16,21,34,.98);box-shadow:0 18px 60px rgba(0,0,0,.52);backdrop-filter:blur(18px);color:var(--text)}
+.analytics-consent[hidden]{display:none!important}
+.analytics-consent h2{margin:0 0 7px;font-size:15px;font-weight:800}
+.analytics-consent p{margin:0;color:#c2cce0;font-size:12px;line-height:1.55}
+.analytics-consent-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:13px}
+.analytics-consent-actions button{min-height:38px;padding:8px 13px;border:1px solid var(--line);border-radius:10px;background:#1a2335;color:var(--text);font-size:12px;font-weight:750;cursor:pointer}
+.analytics-consent-actions button.primary{background:linear-gradient(110deg,#8166d9,#467fc4);border-color:transparent}
 </style>
 <script type="application/ld+json">
 {
@@ -1310,7 +1441,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 <div class="intro-bottom"><div class="intro-actions"><button class="intro-button primary" id="introGetStarted" type="button">Get started <span aria-hidden="true">→</span></button><button class="intro-button" id="introSignIn" type="button">I already have an account</button></div><div class="intro-foot">Start free · No payment details required · <a href="./status.html" style="color:#a99aff;text-decoration:none">System status</a></div></div>
 </div></section>
 <section class="onboarding-overlay" id="onboardingOverlay" hidden><div class="onboarding-card" role="dialog" aria-modal="true" aria-labelledby="onboardingTitle" aria-describedby="onboardingDescription"><div class="onboarding-top"><span>YOUR FIRST STEPS</span><span id="onboardingCount">1 OF 4</span></div><div class="onboarding-progress" aria-hidden="true"><span id="onboardingProgress"></span></div><div class="onboarding-icon" id="onboardingIcon">🧠</div><h2 id="onboardingTitle">Meet your squad</h2><p id="onboardingDescription">Choose one specialist or combine several. Each brings a different strength to the same conversation.</p><div class="onboarding-tip" id="onboardingTip">Try Thinker for planning, Creator for original ideas, Researcher for fact-finding, or Builder for practical steps.</div><div class="onboarding-actions"><button type="button" class="onboarding-skip" id="onboardingSkip">Skip tour</button><button type="button" id="onboardingBack" disabled>Back</button><button type="button" class="onboarding-next" id="onboardingNext">Next →</button></div></div></section>
-<section class="auth-screen" id="authScreen" hidden><div class="auth-card"><div class="auth-brand"><div class="auth-mark">✦</div><strong>COMBINZE</strong></div><h1 id="authHeading">Where should we begin?</h1><p class="auth-sub" id="authSub">One workspace. Many minds. Try the squad first, or sign in to your account.</p><button class="auth-action guest" id="guestMode">Try Combinze without an account</button><button class="auth-action primary" id="googleAuth">Continue with Google</button><div class="auth-divider">OR</div><form id="authForm"><input class="auth-field" id="authEmail" type="text" autocomplete="username" aria-label="Username or email" placeholder="Username (or email)" required><div class="password-field-wrap"><input class="auth-field" id="authPassword" type="password" autocomplete="current-password" aria-label="Password" placeholder="Password (at least 8 characters)" minlength="8" required><button class="password-visibility" id="togglePasswordVisibility" type="button" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div><button class="auth-action primary" id="authSubmit" type="submit">Continue</button></form><div class="auth-error" id="authError" role="status"></div><div class="remembered-accounts" id="rememberedAccounts" hidden><div class="remembered-title">Choose an account used on this device</div><div class="remembered-list" id="rememberedAccountList"></div></div><div class="auth-switch"><span id="authSwitchText">New to Combinze?</span><button id="authSwitch" type="button">Create account</button></div><p class="auth-note">Sign in once and Combinze will remember your account on this device until you log out. Guest chats stay in this browser and are not attached to an account.</p></div></section>
+<section class="auth-screen" id="authScreen" hidden><div class="auth-card"><div class="auth-brand"><div class="auth-mark">✦</div><strong>COMBINZE</strong></div><h1 id="authHeading">Where should we begin?</h1><p class="auth-sub" id="authSub">One workspace. Many minds. Try the squad first, or sign in to your account.</p><button class="auth-action guest" id="guestMode">Try Combinze without an account</button><button class="auth-action primary" id="googleAuth">Continue with Google</button><div class="auth-divider">OR</div><form id="authForm"><input class="auth-field" id="authEmail" type="text" autocomplete="username" aria-label="Username or email" placeholder="Username (or email)" required><div class="password-field-wrap"><input class="auth-field" id="authPassword" type="password" autocomplete="current-password" aria-label="Password" placeholder="Password (at least 8 characters)" minlength="8" required><button class="password-visibility" id="togglePasswordVisibility" type="button" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div><button class="auth-action primary" id="authSubmit" type="submit">Continue</button></form><div class="auth-error" id="authError" role="status"></div><div class="remembered-accounts" id="rememberedAccounts" hidden><div class="remembered-title">Choose an account used on this device</div><div class="remembered-list" id="rememberedAccountList"></div></div><p class="auth-beta-notice" id="betaAccessNotice">New username/password account creation is paused during this beta. Existing username/password accounts can still log in. New users can continue with Google or try Combinze as a guest.</p><p class="auth-note">Sign in once and Combinze will remember your account on this device until you log out. Guest chats stay in this browser and are not attached to an account.</p></div></section>
 
 <div class="app" id="app" style="display:none">
  <div class="mobile-backdrop" id="backdrop"></div>
@@ -1323,23 +1454,16 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
    <div class="mobile-chat-actions">
     <button type="button" id="mobileRenameChat">Rename chat</button>
     <button type="button" id="mobileExportChat">Export chat</button>
-    <button type="button" id="mobileExportAllData">Export all data</button>
+    <button type="button" id="mobileExportAllData" title="Exports currently loaded browser chats and projects only; this is not a complete account export.">Export loaded chats &amp; projects</button>
     <button type="button" id="mobileClearChat">Clear messages</button>
    </div>
   </section>
   <nav class="workspace-nav" aria-label="Workspace">
    <div class="nav-caption">Workspace</div>
-   <button type="button" data-view="scheduled"><span class="nav-icon">◷</span> Scheduled</button>
    <button type="button" data-view="library"><span class="nav-icon">▤</span> Library</button>
    <button type="button" data-view="customize"><span class="nav-icon">☷</span> Customize</button>
    <button type="button" data-view="projects"><span class="nav-icon">▱</span> Projects</button>
-   <button type="button" data-view="billing"><span class="nav-icon">◇</span> Plans & billing</button>
    <a class="support-nav-link" href="./support.html"><span class="nav-icon">💜</span> Support Combinze</a>
-   <button type="button" data-view="plugins"><span class="nav-icon">⛭</span> Plugins</button>
-   <div class="nav-caption">More</div>
-   <button type="button" data-view="remote"><span class="nav-icon">▣</span> Remote</button>
-   <button type="button" data-view="health"><span class="nav-icon">♡</span> Health</button>
-   <button type="button" data-view="finances"><span class="nav-icon">$</span> Finances</button>
    <button type="button" data-view="images"><span class="nav-icon">◉</span> Images</button>
    <button type="button" data-view="account"><span class="nav-icon">◉</span> Account & usage</button>
    <button type="button" data-view="feedback"><span class="nav-icon">✉</span> Feedback</button>
@@ -1362,25 +1486,33 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
   <div class="squad-wallpaper" id="squadWallpaper" aria-hidden="true"><div class="wallpaper-core"><span class="core-symbol">✦</span><strong>THE MAKER</strong><small>THE CREATIVE CORE</small></div><span class="wallpaper-agent" data-agent="thinker">🧠</span><span class="wallpaper-agent" data-agent="creator">🎨</span><span class="wallpaper-agent" data-agent="researcher">🔎</span><span class="wallpaper-agent" data-agent="builder">🛠️</span></div>
   <header class="topbar">
    <div class="top-left"><div class="current-title" id="currentTitle">New chat</div></div>
-   <div class="top-right"><span class="sync-status" id="cloudSyncStatus" role="status" aria-live="polite">Local save</span><span class="top-tag">● SQUAD ONLINE</span><div class="top-actions"><button class="icon-btn" id="actionsBtn" aria-label="Chat options" title="Chat options">•••</button><div class="action-menu" id="actionMenu"><button id="renameChat">Rename conversation</button><button id="exportChat">Export conversation</button><button id="exportAllData">Export all chats &amp; projects</button><button id="clearChat">Clear messages</button></div></div><button class="icon-btn" id="newChatTop" aria-label="Start a new chat" title="New chat">＋</button></div>
+   <div class="top-right"><span class="sync-status" id="cloudSyncStatus" role="status" aria-live="polite">Local save</span><span class="top-tag">● SQUAD ONLINE</span><div class="top-actions"><button class="icon-btn" id="actionsBtn" aria-label="Chat options" title="Chat options">•••</button><div class="action-menu" id="actionMenu"><button id="renameChat">Rename conversation</button><button id="exportChat">Export conversation</button><button id="exportAllData" title="Exports currently loaded browser chats and projects only; this is not a complete account export.">Export loaded chats &amp; projects</button><button id="clearChat">Clear messages</button></div></div><button class="icon-btn" id="newChatTop" aria-label="Start a new chat" title="New chat">＋</button></div>
   </header>
   <section class="content">
    <div class="messages" id="messages" aria-live="polite"></div>
    <aside class="ad-slot" id="workspaceAdSlot" data-ad-slot="workspace-inline" aria-label="Advertisement" hidden></aside>
    <div class="composer-wrap">
     <div class="agent-picker" id="agentPicker"><button type="button" class="specialist-trigger" id="specialistTrigger" aria-expanded="false" aria-controls="agentOptions">Choose specialists · Thinker</button><div class="agent-options" id="agentOptions"><label><input type="checkbox" value="thinker" checked> 🧠 Thinker</label><label><input type="checkbox" value="creator"> 🎨 Creator</label><label><input type="checkbox" value="researcher"> 🔎 Researcher</label><label><input type="checkbox" value="builder"> 🛠️ Builder</label><button type="button" class="agent-all" id="selectAllAgents">All Four</button></div><span class="agent-hint" id="agentHint">One specialist selected</span></div>
-    <div class="tools-row"><button type="button" class="tools-trigger" id="attachFilesBtn">＋ Attach</button><button type="button" class="tools-trigger" id="toolsTrigger">＋ Tools</button><div class="tools-menu" id="toolsMenu" hidden><button type="button" id="createImageTool">🎨 Create an image</button><button type="button" id="thinkHarderTool" aria-pressed="false">🧠 Think harder <span id="thinkState">Off</span></button><div class="tools-coming">Camera, Photos, Files and Plugins are next</div></div></div>
+    <div class="tools-row"><button type="button" class="tools-trigger" id="attachFilesBtn">＋ Attach</button><button type="button" class="tools-trigger" id="toolsTrigger">＋ Tools</button><div class="tools-menu" id="toolsMenu" hidden><button type="button" id="createImageTool">🎨 Create an image</button><button type="button" id="thinkHarderTool" aria-pressed="false">🧠 Think harder <span id="thinkState">Off</span></button></div></div>
     <div class="image-modal" id="imageModal" hidden><div class="image-modal-card"><button type="button" class="image-modal-close" id="closeImageModal" aria-label="Close">×</button><h2>Create an image</h2><p>Describe the picture you want Combinze to make.</p><textarea id="imagePrompt" aria-label="Image description" maxlength="1800" placeholder="A cozy floating library above the clouds, soft golden light…"></textarea><button type="button" class="auth-action primary" id="generateImageBtn">Generate image</button><div class="image-status" id="imageStatus" role="status"></div></div></div>
     <form class="composer" id="chatForm"><input id="attachmentInput" type="file" aria-label="Attach files to your message" accept="image/*,.pdf,.txt,.md,.csv,.json,.js,.ts,.py,.html,.css,.xml,.yaml,.yml" multiple hidden>
      <textarea id="userInput" rows="1" maxlength="6000" placeholder="Message your squad..." aria-label="Message your squad"></textarea>
      <button class="send-btn" id="sendBtn" type="submit" aria-label="Send message">➤</button>
     </form>
-    <div id="attachmentPreview" class="attachment-preview" hidden></div><div class="composer-note">Attach photos or documents to give your squad more context.</div><div id="usageMeter" class="usage-meter" role="status" aria-live="polite">Checking daily messages…</div><div class="submission-boost"><button type="button" class="boost-open" id="submissionBoostOpen">Need more submissions? Explore a 7-day boost ↗</button></div>
+    <div id="attachmentPreview" class="attachment-preview" hidden></div><div class="composer-note">Attach photos or documents to give your squad more context.</div><div id="usageMeter" class="usage-meter" role="status" aria-live="polite">Checking daily messages…</div>
    </div>
   </section>
  </main>
 </div>
-<div class="boost-modal" id="submissionBoostModal" hidden><section class="boost-card" role="dialog" aria-modal="true" aria-labelledby="submissionBoostTitle"><button class="boost-close" id="submissionBoostClose" type="button" aria-label="Close">×</button><h2 id="submissionBoostTitle">7-day submission boost</h2><p>Need more room to work? We’re planning a temporary add-on that gives your account extra chat submissions for seven days.</p><div class="boost-status">Coming soon · Price and extra submission amount not set · Checkout is not connected. No payment will be taken.</div></section></div><div class="feature-modal" id="featureModal" hidden><section class="feature-card" role="dialog" aria-modal="true" aria-labelledby="featureTitle"><div class="feature-head"><h2 id="featureTitle">Workspace</h2><button class="feature-close" id="featureClose" type="button" aria-label="Close">×</button></div><div class="feature-content" id="featureContent"></div></section></div>
+<section class="analytics-consent" id="analyticsConsentBanner" role="dialog" aria-labelledby="analyticsConsentTitle" aria-describedby="analyticsConsentDescription" hidden>
+ <h2 id="analyticsConsentTitle">Optional analytics</h2>
+ <p id="analyticsConsentDescription">When you allow optional analytics, your browser loads the PostHog SDK from PostHog's asset host. It may then send page visits, page-exit activity, and a small set of feature-use counts. PostHog receives your IP address with these requests. The project is configured to discard the raw client IP before storing events, but the project's enabled GeoIP transformation may use it first to infer approximate location details such as city, administrative region, country, continent, postal code, coordinates with an accuracy radius, and timezone, which may be included in analytics. If you are signed in, opted-in events may be linked to your Combinze account ID. Performance measurements and session recordings are currently off. The reviewed custom events do not include chat text or attachment contents. Analytics stays off unless you choose to allow it, and you can change your choice later in Settings.</p>
+ <div class="analytics-consent-actions">
+  <button type="button" class="primary" id="analyticsAllowButton">Allow optional analytics</button>
+  <button type="button" id="analyticsDenyButton">No thanks</button>
+ </div>
+</section>
+<div class="feature-modal" id="featureModal" hidden><section class="feature-card" role="dialog" aria-modal="true" aria-labelledby="featureTitle"><div class="feature-head"><h2 id="featureTitle">Workspace</h2><button class="feature-close" id="featureClose" type="button" aria-label="Close">×</button></div><div class="feature-content" id="featureContent"></div></section></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (function(){
@@ -1389,19 +1521,138 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 const SUPABASE_URL="https://xijmhboevhtjqlirdsoc.supabase.co";
 const SUPABASE_KEY="sb_publishable_gIJWfjFpcTjwjDSmKiy3-Q_zqsMbJA-";
 const authClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage}});
-if (window.posthog) {
-  authClient.auth.onAuthStateChange((event, session) => {
-    if ((event === "INITIAL_SESSION" || event === "SIGNED_IN") && session?.user?.id) window.posthog.identify(session.user.id);
-    else if (event === "SIGNED_OUT") window.posthog.reset();
-  });
+const ANALYTICS_CONSENT_KEY = "combinze_analytics_consent_v1";
+let analyticsConsentRuntimeOverride = null;
+function getAnalyticsConsent() {
+  if (analyticsConsentRuntimeOverride === "granted" || analyticsConsentRuntimeOverride === "denied") {
+    return analyticsConsentRuntimeOverride;
+  }
+  try {
+    const stored = localStorage.getItem(ANALYTICS_CONSENT_KEY);
+    return stored === "granted" || stored === "denied" ? stored : "pending";
+  } catch (error) {
+    analyticsConsentRuntimeOverride = "denied";
+    return "denied";
+  }
 }
-const rememberedAccounts=document.getElementById("rememberedAccounts"),rememberedAccountList=document.getElementById("rememberedAccountList");const introScreen=document.getElementById("introScreen");function openAuth(mode="login"){introScreen.hidden=true;authScreen.hidden=false;setAuthMode(mode);document.getElementById("authEmail").focus();}document.getElementById("introGetStarted").addEventListener("click",()=>openAuth("signup"));document.getElementById("introSignIn").addEventListener("click",()=>openAuth("login"));const authPasswordField=document.getElementById("authPassword"),togglePasswordVisibility=document.getElementById("togglePasswordVisibility");togglePasswordVisibility.addEventListener("click",()=>{const showing=authPasswordField.type==="password";authPasswordField.type=showing?"text":"password";togglePasswordVisibility.innerHTML=showing?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 002.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0112 5c6.4 0 10 7 10 7a15.8 15.8 0 01-3.1 3.8"/><path d="M6.2 6.2C3.5 8.1 2 12 2 12s3.6 7 10 7a10.8 10.8 0 004-.8"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';togglePasswordVisibility.setAttribute("aria-label",showing?"Hide password":"Show password");togglePasswordVisibility.setAttribute("aria-pressed",String(showing));});const rememberedAccountsKey="combinze_recent_accounts_v2";function getRememberedAccounts(){try{const v=JSON.parse(localStorage.getItem(rememberedAccountsKey)||"[]");return Array.isArray(v)?v.filter(x=>typeof x==="string"&&/^[a-z0-9_]{3,20}$|^[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(x)).slice(0,5):[]}catch(e){return []}}function rememberAccount(identifier){if(!identifier)return;const list=[identifier,...getRememberedAccounts().filter(x=>x.toLowerCase()!==identifier.toLowerCase())].slice(0,5);localStorage.setItem(rememberedAccountsKey,JSON.stringify(list));renderRememberedAccounts()}function renderRememberedAccounts(){const list=getRememberedAccounts();rememberedAccounts.hidden=!list.length;rememberedAccountList.replaceChildren();list.forEach(email=>{const button=document.createElement("button");button.type="button";button.className="remembered-account";button.textContent=email;button.addEventListener("click",()=>{document.getElementById("authEmail").value=email;document.getElementById("authPassword").focus();authError.textContent=""});rememberedAccountList.appendChild(button)})}const authScreen=document.getElementById("authScreen"),authForm=document.getElementById("authForm"),authHeading=document.getElementById("authHeading"),authSub=document.getElementById("authSub"),authSubmit=document.getElementById("authSubmit"),authSwitch=document.getElementById("authSwitch"),authSwitchText=document.getElementById("authSwitchText"),authError=document.getElementById("authError");
+
+window.combinzeGetAnalyticsConsent = getAnalyticsConsent;
+window.combinzeIdentifyCurrentUser = async function (client) {
+  const { data } = await authClient.auth.getSession();
+  if (data.session?.user?.id) client.identify(data.session.user.id);
+};
+async function setAnalyticsConsent(choice) {
+  if (choice !== "granted" && choice !== "denied") return;
+  analyticsConsentRuntimeOverride = choice;
+  try {
+    localStorage.setItem(ANALYTICS_CONSENT_KEY, choice);
+  } catch (error) {
+    analyticsConsentRuntimeOverride = "denied";
+    choice = "denied";
+    // A previously stored grant must not survive a failed attempt to save a denial.
+    try { localStorage.removeItem(ANALYTICS_CONSENT_KEY); } catch (removeError) {}
+  }
+  const banner = document.getElementById("analyticsConsentBanner");
+  if (banner) banner.hidden = true;
+  if (!window.COMBINZE_ANALYTICS_AVAILABLE) return;
+  if (choice === "granted") {
+    if (!window.posthog || !window.posthog.__loaded) {
+      window.combinzeInitPostHog?.();
+      return;
+    }
+    window.posthog.opt_in_capturing({ captureEventName: false });
+    try { await window.combinzeIdentifyCurrentUser(window.posthog); } catch (error) {}
+    window.combinzeCaptureAnalyticsPageviewOnce(window.posthog);
+  } else if (window.posthog && window.posthog.__loaded) {
+    window.posthog.reset();
+    window.posthog.opt_out_capturing();
+  }
+}
+function showAnalyticsConsentIfNeeded() {
+  if (!window.COMBINZE_ANALYTICS_AVAILABLE || getAnalyticsConsent() !== "pending") return;
+  const app = document.getElementById("app");
+  const onboarding = document.getElementById("onboardingOverlay");
+  const banner = document.getElementById("analyticsConsentBanner");
+  if (!app || app.style.display === "none" || (onboarding && !onboarding.hidden) || !banner) return;
+  banner.hidden = false;
+}
+if (window.COMBINZE_ANALYTICS_AVAILABLE) {
+  document.getElementById("analyticsAllowButton")?.addEventListener("click", () => { void setAnalyticsConsent("granted"); });
+  document.getElementById("analyticsDenyButton")?.addEventListener("click", () => { void setAnalyticsConsent("denied"); });
+}
+authClient.auth.onAuthStateChange((event, session) => {
+  if (!window.posthog || !window.posthog.__loaded) return;
+  if ((event === "INITIAL_SESSION" || event === "SIGNED_IN") &&
+      session?.user?.id && getAnalyticsConsent() === "granted") {
+    window.posthog.identify(session.user.id);
+  } else if (event === "SIGNED_OUT") {
+    const savedConsent = getAnalyticsConsent();
+    window.posthog.reset();
+    if (savedConsent === "granted") {
+      window.posthog.opt_in_capturing({ captureEventName: false });
+    } else {
+      window.posthog.opt_out_capturing();
+    }
+  }
+});
+if (window.COMBINZE_ANALYTICS_AVAILABLE && getAnalyticsConsent() === "granted") {
+  window.combinzeInitPostHog?.();
+}
+const rememberedAccounts=document.getElementById("rememberedAccounts"),rememberedAccountList=document.getElementById("rememberedAccountList");const introScreen=document.getElementById("introScreen");function openAuth(mode="login"){introScreen.hidden=true;authScreen.hidden=false;setAuthMode(mode);document.getElementById("authEmail").focus();}document.getElementById("introGetStarted").addEventListener("click",()=>openAuth("login"));document.getElementById("introSignIn").addEventListener("click",()=>openAuth("login"));const authPasswordField=document.getElementById("authPassword"),togglePasswordVisibility=document.getElementById("togglePasswordVisibility");togglePasswordVisibility.addEventListener("click",()=>{const showing=authPasswordField.type==="password";authPasswordField.type=showing?"text":"password";togglePasswordVisibility.innerHTML=showing?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 002.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0112 5c6.4 0 10 7 10 7a15.8 15.8 0 01-3.1 3.8"/><path d="M6.2 6.2C3.5 8.1 2 12 2 12s3.6 7 10 7a10.8 10.8 0 004-.8"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';togglePasswordVisibility.setAttribute("aria-label",showing?"Hide password":"Show password");togglePasswordVisibility.setAttribute("aria-pressed",String(showing));});const rememberedAccountsKey="combinze_recent_accounts_v2";function getRememberedAccounts(){try{const v=JSON.parse(localStorage.getItem(rememberedAccountsKey)||"[]");return Array.isArray(v)?v.filter(x=>typeof x==="string"&&/^[a-z0-9_]{3,20}$|^[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(x)).slice(0,5):[]}catch(e){return []}}function rememberAccount(identifier){if(!identifier)return;const list=[identifier,...getRememberedAccounts().filter(x=>x.toLowerCase()!==identifier.toLowerCase())].slice(0,5);localStorage.setItem(rememberedAccountsKey,JSON.stringify(list));renderRememberedAccounts()}function renderRememberedAccounts(){const list=getRememberedAccounts();rememberedAccounts.hidden=!list.length;rememberedAccountList.replaceChildren();list.forEach(email=>{const button=document.createElement("button");button.type="button";button.className="remembered-account";button.textContent=email;button.addEventListener("click",()=>{document.getElementById("authEmail").value=email;document.getElementById("authPassword").focus();authError.textContent=""});rememberedAccountList.appendChild(button)})}const authScreen=document.getElementById("authScreen"),authForm=document.getElementById("authForm"),authHeading=document.getElementById("authHeading"),authSub=document.getElementById("authSub"),authSubmit=document.getElementById("authSubmit"),authError=document.getElementById("authError");
 let authMode="login";
-function setAuthMode(mode){authMode=mode;authHeading.textContent=mode==="signup"?"Choose your username":"Welcome back";authSub.textContent=mode==="signup"?"Create an account with a username and password. No email required.":"Log in with your username and password, or use your email for an existing account.";authSubmit.textContent=mode==="signup"?"Create account":"Log in";document.getElementById("authEmail").placeholder=mode==="signup"?"Choose a username":"Username (or email)";document.getElementById("authPassword").placeholder="Password (at least 8 characters)";document.getElementById("authPassword").minLength=8;authSwitchText.textContent=mode==="signup"?"Already have an account?":"New to Combinze?";authSwitch.textContent=mode==="signup"?"Log in":"Create account";authError.textContent="";document.getElementById("authPassword").autocomplete=mode==="signup"?"new-password":"current-password";}
-authSwitch.addEventListener("click",()=>setAuthMode(authMode==="login"?"signup":"login"));
-document.getElementById("googleAuth").addEventListener("click",async()=>{authError.textContent="";localStorage.setItem("combinze_last_auth_method","google");const {error}=await authClient.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:"select_account"}}});if(error)authError.textContent=error.message;});
-async function usernameAlias(value){const bytes=new TextEncoder().encode(value.trim().toLowerCase());const digest=await crypto.subtle.digest("SHA-256",bytes);const hex=[...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");return "u-"+hex+"@users.combinze.invalid"}
-authForm.addEventListener("submit",async e=>{e.preventDefault();authError.textContent="";authSubmit.disabled=true;authSubmit.textContent="Please wait…";const identifier=document.getElementById("authEmail").value.trim(),password=document.getElementById("authPassword").value;try{let result;if(authMode==="signup"){const response=await fetch("https://xijmhboevhtjqlirdsoc.supabase.co/functions/v1/username-signup",{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY},body:JSON.stringify({username:identifier,password})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Could not create your account.");result=await authClient.auth.signInWithPassword({email:await usernameAlias(identifier),password});}else{const loginEmail=identifier.includes("@")?identifier:await usernameAlias(identifier);result=await authClient.auth.signInWithPassword({email:loginEmail,password});}if(result.error)throw result.error;rememberAccount(result.data.user?.user_metadata?.username||identifier);localStorage.setItem("combinze_last_auth_method","username");if(window.posthog)window.posthog.capture(authMode==="signup"?"combinze_signup_completed":"combinze_login_completed",{method:"username"});showCombinze();}catch(error){authError.textContent=error.message||"Unable to sign in right now.";}finally{authSubmit.disabled=false;authSubmit.textContent=authMode==="signup"?"Create account":"Log in";}});
+function setAuthMode(_mode){
+ authMode="login";
+ authHeading.textContent="Welcome back";
+ authSub.textContent="Log in to your existing username/password account, continue with Google, or try Combinze as a guest.";
+ authSubmit.textContent="Log in";
+ document.getElementById("authEmail").placeholder="Username (or email)";
+ document.getElementById("authPassword").placeholder="Password";
+ document.getElementById("authPassword").minLength=8;
+ document.getElementById("authPassword").autocomplete="current-password";
+ authError.textContent="";
+}
+document.getElementById("googleAuth").addEventListener("click",async()=>{
+ authError.textContent="";
+ localStorage.setItem("combinze_last_auth_method","google");
+ const {error}=await authClient.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:"select_account"}}});
+ if(error)authError.textContent=error.message;
+});
+async function usernameAlias(value){
+ const bytes=new TextEncoder().encode(value.trim().toLowerCase());
+ const digest=await crypto.subtle.digest("SHA-256",bytes);
+ const hex=[...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");
+ return "u-"+hex+"@users.combinze.invalid";
+}
+authForm.addEventListener("submit",async e=>{
+ e.preventDefault();
+ authError.textContent="";
+ authSubmit.disabled=true;
+ authSubmit.textContent="Please wait…";
+ const identifier=document.getElementById("authEmail").value.trim();
+ const password=document.getElementById("authPassword").value;
+ try{
+  const loginEmail=identifier.includes("@")?identifier:await usernameAlias(identifier);
+  const result=await authClient.auth.signInWithPassword({email:loginEmail,password});
+  if(result.error)throw result.error;
+  // Establish the authenticated account's private storage scope and start
+  // cloud sync before the workspace is rendered. The auth-state listener below
+  // remains a fallback for provider-based sign-in and token refresh events.
+  if(result.data.user?.id){
+   activateAccountScope(result.data.user.id);
+   syncCloudLibrary();
+   syncCloudProjects();
+  }
+  rememberAccount(result.data.user?.user_metadata?.username||identifier);
+  localStorage.setItem("combinze_last_auth_method","username");
+  if (window.posthog && getAnalyticsConsent() === "granted") window.posthog.capture("combinze_login_completed",{method:"username"});
+  showCombinze();
+ }catch(error){
+  authError.textContent=error.message||"Unable to sign in right now.";
+ }finally{
+  authSubmit.disabled=false;
+  authSubmit.textContent="Log in";
+ }
+});
 renderRememberedAccounts();
  async function refreshAdminAccess(){
  const button=document.getElementById("adminNav");button.hidden=true;
@@ -1417,8 +1668,8 @@ renderRememberedAccounts();
   button.hidden=isAdmin!==true;
  }catch(e){console.warn("Admin check unavailable")}
 }
-const onboardingKey="combinze_onboarding_v1";const onboardingSteps=[{icon:"🧠",title:"Meet your squad",description:"Choose one specialist or combine several. Each brings a different strength to the same conversation.",tip:"Thinker helps plan. Creator develops original ideas. Researcher investigates questions. Builder turns ideas into practical steps."},{icon:"✍️",title:"Start with a message",description:"Type what you want help with in the message box, then tap the send arrow. You can ask a question, explain a goal, or paste in a draft.",tip:"Be as clear or as casual as you like. You can follow up in the same chat to refine the result."},{icon:"📎",title:"Add context and tools",description:"Use Attach to add supported photos or documents. Tools includes image creation and Think harder for more involved questions.",tip:"Only attach files you have permission to share. Check important answers before relying on them."},{icon:"💬",title:"Your conversations stay organized",description:"Start a new chat whenever you switch topics. Your conversation list is in the sidebar, where you can reopen or search previous chats.",tip:"Signed-in chats can sync with your account. Guest chats stay in this browser."}];let onboardingIndex=0;const onboardingOverlay=document.getElementById("onboardingOverlay");function renderOnboarding(){const step=onboardingSteps[onboardingIndex];document.getElementById("onboardingIcon").textContent=step.icon;document.getElementById("onboardingTitle").textContent=step.title;document.getElementById("onboardingDescription").textContent=step.description;document.getElementById("onboardingTip").textContent=step.tip;document.getElementById("onboardingCount").textContent=(onboardingIndex+1)+" OF "+onboardingSteps.length;document.getElementById("onboardingProgress").style.width=((onboardingIndex+1)/onboardingSteps.length*100)+"%";document.getElementById("onboardingBack").disabled=onboardingIndex===0;document.getElementById("onboardingNext").textContent=onboardingIndex===onboardingSteps.length-1?"Start exploring ✓":"Next →";}function finishOnboarding(){localStorage.setItem(onboardingKey,"complete");onboardingOverlay.hidden=true;}function startOnboarding(){if(localStorage.getItem(onboardingKey)==="complete"||onboardingOverlay.dataset.open==="1")return;onboardingIndex=0;renderOnboarding();onboardingOverlay.hidden=false;onboardingOverlay.dataset.open="1";document.getElementById("onboardingNext").focus();}document.getElementById("onboardingNext").addEventListener("click",()=>{if(onboardingIndex<onboardingSteps.length-1){onboardingIndex++;renderOnboarding();}else finishOnboarding();});document.getElementById("onboardingBack").addEventListener("click",()=>{if(onboardingIndex>0){onboardingIndex--;renderOnboarding();}});document.getElementById("onboardingSkip").addEventListener("click",finishOnboarding);
-function showCombinze(){introScreen.hidden=true;authScreen.hidden=true;document.getElementById("app").style.display="grid";if(localStorage.getItem(onboardingKey)!=="complete")startOnboarding();const tag=document.querySelector(".top-tag");if(tag)tag.textContent=localStorage.getItem("combinze_guest_mode")==="1"?"● GUEST PREVIEW":"● SQUAD ONLINE";refreshDailyUsage();if(!dailyUsageClock)dailyUsageClock=setInterval(renderDailyUsage,1000);}
+const onboardingKey="combinze_onboarding_v1";const onboardingSteps=[{icon:"🧠",title:"Meet your squad",description:"Choose one specialist or combine several. Each brings a different strength to the same conversation.",tip:"Thinker helps plan. Creator develops original ideas. Researcher investigates questions. Builder turns ideas into practical steps."},{icon:"✍️",title:"Start with a message",description:"Type what you want help with in the message box, then tap the send arrow. You can ask a question, explain a goal, or paste in a draft.",tip:"Be as clear or as casual as you like. You can follow up in the same chat to refine the result."},{icon:"📎",title:"Add context and tools",description:"Use Attach to add supported photos or documents. Tools includes image creation and Think harder for more involved questions.",tip:"Only attach files you have permission to share. Check important answers before relying on them."},{icon:"💬",title:"Your conversations stay organized",description:"Start a new chat whenever you switch topics. Your conversation list is in the sidebar, where you can reopen or search previous chats.",tip:"Signed-in chats can sync with your account. Guest chats stay in this browser."}];let onboardingIndex=0;const onboardingOverlay=document.getElementById("onboardingOverlay");function renderOnboarding(){const step=onboardingSteps[onboardingIndex];document.getElementById("onboardingIcon").textContent=step.icon;document.getElementById("onboardingTitle").textContent=step.title;document.getElementById("onboardingDescription").textContent=step.description;document.getElementById("onboardingTip").textContent=step.tip;document.getElementById("onboardingCount").textContent=(onboardingIndex+1)+" OF "+onboardingSteps.length;document.getElementById("onboardingProgress").style.width=((onboardingIndex+1)/onboardingSteps.length*100)+"%";document.getElementById("onboardingBack").disabled=onboardingIndex===0;document.getElementById("onboardingNext").textContent=onboardingIndex===onboardingSteps.length-1?"Start exploring ✓":"Next →";}function finishOnboarding(){localStorage.setItem(onboardingKey,"complete");onboardingOverlay.hidden=true;showAnalyticsConsentIfNeeded();}function startOnboarding(){if(localStorage.getItem(onboardingKey)==="complete"||onboardingOverlay.dataset.open==="1")return;onboardingIndex=0;renderOnboarding();onboardingOverlay.hidden=false;onboardingOverlay.dataset.open="1";document.getElementById("onboardingNext").focus();}document.getElementById("onboardingNext").addEventListener("click",()=>{if(onboardingIndex<onboardingSteps.length-1){onboardingIndex++;renderOnboarding();}else finishOnboarding();});document.getElementById("onboardingBack").addEventListener("click",()=>{if(onboardingIndex>0){onboardingIndex--;renderOnboarding();}});document.getElementById("onboardingSkip").addEventListener("click",finishOnboarding);
+function showCombinze(){introScreen.hidden=true;authScreen.hidden=true;document.getElementById("app").style.display="grid";if(localStorage.getItem(onboardingKey)!=="complete")startOnboarding();else showAnalyticsConsentIfNeeded();const tag=document.querySelector(".top-tag");if(tag)tag.textContent=localStorage.getItem("combinze_guest_mode")==="1"?"● GUEST PREVIEW":"● SQUAD ONLINE";refreshDailyUsage();if(!dailyUsageClock)dailyUsageClock=setInterval(renderDailyUsage,1000);}
 document.getElementById("guestMode").addEventListener("click",()=>{localStorage.setItem("combinze_last_auth_method","guest");localStorage.setItem("combinze_guest_mode","1");showCombinze();});
 (async()=>{const {data,error}=await authClient.auth.getSession();if(error){authError.textContent=error.message;return;}if(data.session){localStorage.removeItem("combinze_guest_mode");showCombinze();refreshAdminAccess();syncCloudLibrary();syncCloudProjects();}else if(localStorage.getItem("combinze_guest_mode")==="1")showCombinze();})();
 authClient.auth.onAuthStateChange((event,session)=>{if(session){if(session.user?.user_metadata?.username||session.user?.email)rememberAccount(session.user.user_metadata?.username||session.user.email);localStorage.removeItem("combinze_guest_mode");showCombinze();refreshAdminAccess();if(event==="INITIAL_SESSION"||event==="SIGNED_IN"||event==="TOKEN_REFRESHED"){activateAccountScope(session.user?.id||"guest");syncCloudLibrary();syncCloudProjects();}}else if(event==="SIGNED_OUT"){activateAccountScope("guest");localStorage.removeItem("combinze_guest_mode");setCloudSyncLabel("Browser only");document.getElementById("adminNav").hidden=true;document.getElementById("app").style.display="none";authScreen.hidden=false;}});
@@ -1431,11 +1682,6 @@ async function authHeaders(){const {data,error}=await authClient.auth.getSession
 let dailyUsageState=null;
 let dailyUsageClock=null;
 let dailyUsageRefreshing=false;
-const submissionBoostModal=document.getElementById("submissionBoostModal");
-document.getElementById("submissionBoostOpen").addEventListener("click",()=>{submissionBoostModal.hidden=false;document.getElementById("submissionBoostClose").focus();});
-document.getElementById("submissionBoostClose").addEventListener("click",()=>{submissionBoostModal.hidden=true;});
-submissionBoostModal.addEventListener("click",e=>{if(e.target===submissionBoostModal)submissionBoostModal.hidden=true;});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!submissionBoostModal.hidden)submissionBoostModal.hidden=true;});
 function renderDailyUsage(){const el=document.getElementById("usageMeter");if(!el)return;if(!dailyUsageState){el.textContent="Daily message allowance: 20 messages";return;}const left=Math.max(0,Date.parse(dailyUsageState.resetAt)-Date.now());if(left<=0){refreshDailyUsage();return;}const h=Math.floor(left/3600000),m=Math.floor(left%3600000/60000),s=Math.floor(left%60000/1000);const timer=[h,m,s].map(x=>String(x).padStart(2,"0")).join(":");const reached=dailyUsageState.used>=dailyUsageState.limit;el.classList.toggle("at-limit",reached);el.textContent=reached?"Daily limit reached · You can message again in "+timer:"Daily messages: "+dailyUsageState.used+" / "+dailyUsageState.limit+" · Resets in "+timer;const locked=reached;sendBtn.disabled=busy||locked;input.disabled=busy||locked;if(locked)input.placeholder="Daily limit reached — come back after the reset";else if(input.disabled)input.placeholder="Message your squad…";}
 async function refreshDailyUsage(){if(dailyUsageRefreshing)return;dailyUsageRefreshing=true;try{const headers=await authHeaders();const response=await fetch(AGENT_API_URL.replace(/\/chat$/,"/usage"),{headers});if(!response.ok)throw new Error("Usage status unavailable");dailyUsageState=await response.json();renderDailyUsage();}catch(e){console.warn("Daily usage status unavailable",e);const el=document.getElementById("usageMeter");if(el)el.textContent="Daily allowance: 20 messages · Status temporarily unavailable";}finally{dailyUsageRefreshing=false;}}
 
@@ -1454,7 +1700,7 @@ let makerMode=false;
 function statusAgentHint(){document.getElementById("agentHint").textContent="Choose at least one agent"}
 function selectedAgents(){return [...agentOptions.querySelectorAll("input:checked")].map(x=>x.value)}
 function setSelectedAgents(keys){agentOptions.querySelectorAll("input").forEach(x=>x.checked=keys.includes(x.value));updateAgentHint();updateSquadWallpaper()}
-function updateAgentHint(){const keys=selectedAgents(),n=keys.length;document.getElementById("agentHint").textContent=makerMode?"Maker Pro · coordinated team + peer review":n===4?"All Four · four separate replies":n===1?(AGENTS[keys[0]]?.name||"One specialist")+" selected":n>1?n+" specialists selected · separate replies":"Choose at least one specialist";agentOptions.querySelectorAll("input").forEach(x=>x.disabled=makerMode);const note=document.querySelector(".composer-note");if(note)note.textContent=makerMode?"Maker Pro plans the team, reviews specialist contributions, and combines the improved work.":n===4?"All Four gives you four separate replies.":n>1?"Your selected specialists will each give a separate reply.":"Choose one or more specialists or All Four."}
+function updateAgentHint(){const keys=selectedAgents(),n=keys.length;document.getElementById("agentHint").textContent=makerMode?"Maker mode · coordinated team + peer review":n===4?"All Four · four separate replies":n===1?(AGENTS[keys[0]]?.name||"One specialist")+" selected":n>1?n+" specialists selected · separate replies":"Choose at least one specialist";agentOptions.querySelectorAll("input").forEach(x=>x.disabled=makerMode);const note=document.querySelector(".composer-note");if(note)note.textContent=makerMode?"Maker mode plans the team, reviews specialist contributions, and combines the improved work.":n===4?"All Four gives you four separate replies.":n>1?"Your selected specialists will each give a separate reply.":"Choose one or more specialists or All Four."}
 function updateSquadWallpaper(){const el=document.getElementById("squadWallpaper");if(!el)return;const keys=selectedAgents();const colors={thinker:"rgba(157,119,255,.34)",creator:"rgba(255,119,190,.27)",researcher:"rgba(70,220,190,.24)",builder:"rgba(78,153,255,.3)"};const active=makerMode?["thinker","creator","researcher","builder"]:keys;const chosen=active.map(k=>colors[k]).filter(Boolean);const a=chosen[0]||"rgba(143,112,255,.12)",b=chosen[1]||"rgba(89,174,255,.1)",c=chosen[2]||chosen[0]||"rgba(75,220,190,.08)";el.style.setProperty("--mix-a",a);el.style.setProperty("--mix-b",b);el.style.setProperty("--mix-c",c);el.querySelectorAll(".wallpaper-agent").forEach(node=>node.classList.toggle("active",active.includes(node.dataset.agent)));el.classList.toggle("maker-active",makerMode)}
 let selectedAttachments=[];
 const attachmentInput=document.getElementById("attachmentInput"),attachmentPreview=document.getElementById("attachmentPreview");
@@ -1468,12 +1714,12 @@ const AGENTS={maker:{name:"The Maker",emoji:"✦",prompt:"You are The Maker, coo
 function id(){return "c_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8)}
 function activateAccountScope(userId){const next=String(userId||"guest");if(next===accountStorageId)return;accountStorageId=next;chats=loadChats();projects=loadProjects();activeId=null;makerMode=false;setSelectedAgents(["thinker"]);renderAll();setCloudSyncLabel(next==="guest"?"Browser only":"Loading private account data…");if(next!=="guest")syncSquadMemory();}
 function loadChats(){try{const x=JSON.parse(localStorage.getItem(chatStorageKey())||"[]");if(Array.isArray(x))return x.filter(c=>c&&typeof c.id==="string"&&Array.isArray(c.messages)).slice(0,100)}catch(e){}return []}
-let cloudSyncTimer=null,cloudSyncBusy=false,cloudSyncAgain=false,cloudSyncLabel="Browser only";
-let projectSyncBusy=false,projectSyncAgain=false,projectSyncLabel="Browser only",projects=loadProjects();
+let cloudSyncTimer=null,cloudSyncBusy=false,cloudSyncAgain=false,cloudDeleteBusy=false,cloudSyncLabel="Browser only";
+let projectSyncBusy=false,projectSyncAgain=false,projectDeleteBusy=false,projectSyncLabel="Browser only",projects=loadProjects();
 function loadProjects(){try{const x=JSON.parse(localStorage.getItem(projectsStorageKey())||"[]");return Array.isArray(x)?x.filter(p=>p&&typeof p.name==="string").slice(0,50):[]}catch(e){return []}}
 function persistProjects(){try{localStorage.setItem(projectsStorageKey(),JSON.stringify(projects.slice(0,50)))}catch(e){showStorageNotice()}updateChatActions()}
 async function syncCloudProjects(){
- if(projectSyncBusy){projectSyncAgain=true;return}
+ if(projectDeleteBusy||projectSyncBusy){projectSyncAgain=true;return}
  if(localStorage.getItem("combinze_guest_mode")==="1")return;
  projectSyncBusy=true;projectSyncLabel="Syncing…";
  const syncScope=accountStorageId;
@@ -1492,7 +1738,34 @@ async function syncCloudProjects(){
   for(const p of projects){if(accountStorageId!==syncScope)return;if(!p.id)continue;const body={id:p.id,user_id:user.id,name:p.name,description:p.description||"",created_at:new Date(p.createdAt||Date.now()).toISOString(),updated_at:new Date(p.updatedAt||Date.now()).toISOString()};const up=await fetch(SUPABASE_URL+"/rest/v1/projects?on_conflict=id",{method:"POST",headers:{...cloudHeaders(token),Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(body)});if(accountStorageId!==syncScope)return;if(!up.ok)throw new Error("Project save failed ("+up.status+")")}
   if(accountStorageId===syncScope)projectSyncLabel="Cloud synced";
  }catch(e){if(accountStorageId===syncScope)projectSyncLabel="Sync paused · "+(e.message||"try again")}
- finally{projectSyncBusy=false;if(projectSyncAgain){projectSyncAgain=false;syncCloudProjects()}}
+ finally{projectSyncBusy=false;if(projectSyncAgain&&!projectDeleteBusy){projectSyncAgain=false;syncCloudProjects()}}
+}
+async function deleteProjectFromWorkspace(projectId){
+ const scope=accountStorageId;
+ const storageKey=projectsStorageKey();
+ const isGuest=localStorage.getItem("combinze_guest_mode")==="1";
+ projectDeleteBusy=true;
+ try{
+  while(projectSyncBusy)await new Promise(resolve=>setTimeout(resolve,10));
+  if(accountStorageId!==scope)throw new Error("Your account changed before deletion. The project was kept.");
+  if(!isGuest){
+   const {data,error}=await authClient.auth.getSession();
+   if(error)throw error;
+   const token=data.session?.access_token;
+   if(!token)throw new Error("Your sign-in session is unavailable. Sign in again; the project was kept.");
+   const user=await signedInUser();
+   if(!user||user.id!==scope||accountStorageId!==scope)throw new Error("The account could not be verified. The project was kept.");
+   const response=await fetch(SUPABASE_URL+"/rest/v1/projects?id=eq."+encodeURIComponent(projectId),{method:"DELETE",headers:cloudHeaders(token)});
+   if(!response.ok)throw new Error("Cloud project deletion failed ("+response.status+"). The project was kept; please retry.");
+  }
+  let stored=[];
+  try{const parsed=JSON.parse(localStorage.getItem(storageKey)||"[]");if(Array.isArray(parsed))stored=parsed}catch{}
+  localStorage.setItem(storageKey,JSON.stringify(stored.filter(project=>project&&project.id!==projectId)));
+  if(accountStorageId===scope){projects=projects.filter(project=>project.id!==projectId);updateChatActions();projectSyncLabel=isGuest?"Browser only":"Cloud synced";}
+ }finally{
+  projectDeleteBusy=false;
+  if(projectSyncAgain){projectSyncAgain=false;syncCloudProjects()}
+ }
 }
 async function saveProject(name){
  const now=Date.now();const p={id:id(),name,description:"",createdAt:now,updatedAt:now};projects.unshift(p);projects=projects.slice(0,50);persistProjects();
@@ -1505,7 +1778,7 @@ function cloudSafeChat(c){const copy={...c,messages:(c.messages||[]).map(m=>{con
 function persist(){try{localStorage.setItem(chatStorageKey(),JSON.stringify(chats.slice(0,100)))}catch(e){showStorageNotice()}queueCloudSync()}
 function queueCloudSync(){if(localStorage.getItem("combinze_guest_mode")==="1")return;if(cloudSyncTimer)clearTimeout(cloudSyncTimer);cloudSyncTimer=setTimeout(()=>syncCloudLibrary(),1400)}
 async function syncCloudLibrary(){
- if(cloudSyncBusy){cloudSyncAgain=true;return}
+ if(cloudDeleteBusy||cloudSyncBusy){cloudSyncAgain=true;return}
  cloudSyncBusy=true;const syncScope=accountStorageId;
  try{
   const {data}=await authClient.auth.getSession();const token=data.session?.access_token;if(!token){if(accountStorageId===syncScope)setCloudSyncLabel("Browser only");return}
@@ -1527,20 +1800,27 @@ async function syncCloudLibrary(){
   if(accountStorageId===syncScope)setCloudSyncLabel(oversized?"Cloud synced · "+oversized+" large chat(s) stay on this device":"Cloud synced");
   if(accountStorageId===syncScope){if(activeId&&!chats.some(c=>c.id===activeId))activeId=null;renderAll();}
  }catch(e){if(accountStorageId===syncScope)setCloudSyncLabel("Sync paused · "+(e.message||"try again"))}
- finally{cloudSyncBusy=false;if(cloudSyncAgain){cloudSyncAgain=false;queueCloudSync()}}
+ finally{cloudSyncBusy=false;if(cloudSyncAgain&&!cloudDeleteBusy){cloudSyncAgain=false;queueCloudSync()}}
 }
 async function deleteCloudChat(chatId,syncScope){
  if(localStorage.getItem("combinze_guest_mode")==="1")return accountStorageId===syncScope;
+ cloudDeleteBusy=true;
  try{
+  while(cloudSyncBusy)await new Promise(resolve=>setTimeout(resolve,10));
+  if(accountStorageId!==syncScope)throw new Error("Your account changed before deletion.");
   const {data,error}=await authClient.auth.getSession();if(error)throw error;
   const token=data.session?.access_token;if(!token)throw new Error("Your sign-in session is unavailable.");
   const {data:userData,error:userError}=await authClient.auth.getUser();if(userError)throw userError;
-  if(accountStorageId!==syncScope||userData.user?.id!==syncScope)return false;
+  if(accountStorageId!==syncScope||userData.user?.id!==syncScope)throw new Error("The active account could not be verified.");
   const r=await fetch(SUPABASE_URL+"/rest/v1/conversations?id=eq."+encodeURIComponent(chatId),{method:"DELETE",headers:cloudHeaders(token)});
   if(accountStorageId!==syncScope)return false;
   if(!r.ok)throw new Error("Cloud delete failed ("+r.status+")");
   return true;
  }catch(e){if(accountStorageId===syncScope)setCloudSyncLabel("Cloud delete failed");return false}
+ finally{
+  cloudDeleteBusy=false;
+  if(cloudSyncAgain){cloudSyncAgain=false;queueCloudSync()}
+ }
 }
 function showStorageNotice(){const n=document.getElementById("storageNotice");if(n)return;const el=document.createElement("div");el.id="storageNotice";el.className="composer-note";el.textContent="Browser storage is full. Older chats may not save.";document.querySelector(".composer-wrap").appendChild(el)}
 function activeChat(){return chats.find(c=>c.id===activeId)||null}
@@ -1649,7 +1929,7 @@ function renderAll(){const c=activeChat();currentTitle.textContent=c?c.title:"Ne
 function updateChatActions(){const has=!!activeChat();["renameChat","exportChat","clearChat"].forEach(id=>{const b=document.getElementById(id);if(b)b.disabled=!has});const exportAll=document.getElementById("exportAllData");if(exportAll)exportAll.disabled=!(chats.length||projects.length)}
 function closeActionMenu(){document.getElementById("actionMenu").classList.remove("open")}
 function exportChat(){const c=activeChat();if(!c)return;const payload={app:"Combinze AI Squad",title:c.title,exportedAt:new Date().toISOString(),messages:c.messages};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=(c.title||"combinze-chat").replace(/[^a-z0-9-_]+/gi,"-").slice(0,48)+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);closeActionMenu()}
-function exportAllData(){const payload={app:"Combinze",schemaVersion:1,exportedAt:new Date().toISOString(),conversations:chats.map(cloudSafeChat),projects:projects.map(p=>({...p})),note:"Conversation text and project details are included. Image and file attachment data are excluded from this export."};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="combinze-data-export-"+new Date().toISOString().slice(0,10)+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);closeActionMenu()} function renameChat(){const c=activeChat();if(!c)return;const next=prompt("Name this conversation:",c.title);if(next===null)return;const title=next.trim().slice(0,60);if(!title)return;c.title=title;c.updatedAt=Date.now();persist();renderAll();closeActionMenu()}
+function exportAllData(){const payload={app:"Combinze",schemaVersion:1,exportScope:"loaded-browser-workspace",exportedAt:new Date().toISOString(),conversations:chats.map(cloudSafeChat),projects:projects.map(p=>({...p})),note:"Exports the conversations and project records currently loaded in this browser workspace. Attachment names, types, and sizes may be included as metadata, but image and file attachment contents are excluded. This is not a comprehensive export of account, saved-memory, feedback, provider, or backup records."};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="combinze-data-export-"+new Date().toISOString().slice(0,10)+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);closeActionMenu()} function renameChat(){const c=activeChat();if(!c)return;const next=prompt("Name this conversation:",c.title);if(next===null)return;const title=next.trim().slice(0,60);if(!title)return;c.title=title;c.updatedAt=Date.now();persist();renderAll();closeActionMenu()}
 function clearChat(){const c=activeChat();if(!c||!confirm("Clear all messages in this conversation?"))return;c.messages=[];c.title="New chat";c.updatedAt=Date.now();persist();renderAll();closeActionMenu()}
 function scrollBottom(){messagesEl.scrollTop=messagesEl.scrollHeight}
 async function deleteChat(chatId){const c=chats.find(x=>x.id===chatId);if(!c)return;if(!confirm("Delete this conversation? This cannot be undone."))return;const syncScope=accountStorageId;const removed=await deleteCloudChat(chatId,syncScope);if(accountStorageId!==syncScope)return;if(!removed){alert("Combinze could not confirm the cloud deletion. Your conversation was kept. Check your connection and try again.");return;}chats=chats.filter(x=>x.id!==chatId);if(activeId===chatId)activeId=chats[0]?.id||null;persist();renderAll()}
@@ -1662,12 +1942,140 @@ function squadMemoryKey(){return "combinze_squad_memory_"+(accountStorageId||"gu
 function squadMemoryEnabled(){return localStorage.getItem("combinze_squad_memory_enabled_"+(accountStorageId||"guest"))!=="0"}
 function setSquadMemoryEnabled(v){localStorage.setItem("combinze_squad_memory_enabled_"+(accountStorageId||"guest"),v?"1":"0")}
 function loadSquadMemory(){try{const v=JSON.parse(localStorage.getItem(squadMemoryKey())||"[]");return Array.isArray(v)?v.filter(x=>x&&typeof x.text==="string").slice(-50):[]}catch(e){return []}}
-function writeSquadMemory(v){try{localStorage.setItem(squadMemoryKey(),JSON.stringify(v.slice(-50)));return true}catch(e){showStorageNotice();return false}}
-function saveSquadMemory(text,agent){const clean=String(text||"").trim().slice(0,500);if(!clean)return false;const items=loadSquadMemory();if(items.some(x=>x.text.toLowerCase()===clean.toLowerCase()))return true;items.push({id:crypto.randomUUID(),text:clean,agent:agent||"squad",at:Date.now()});if(!writeSquadMemory(items))return false;syncSquadMemoryToCloud();return true}
-async function syncSquadMemoryToCloud(){if(accountStorageId==="guest"||localStorage.getItem("combinze_guest_mode")==="1")return;try{const {data}=await authClient.auth.getSession(),user=data.session?.user,token=data.session?.access_token;if(!user||user.id!==accountStorageId||!token)return;for(const item of loadSquadMemory()){if(!item.id||!/^[0-9a-f-]{36}$/i.test(item.id)){item.id=crypto.randomUUID();writeSquadMemory(loadSquadMemory().map(x=>x.text===item.text?item:x))}const rec={id:item.id,user_id:user.id,content:item.text,source:"user-approved",updated_at:new Date(item.at||Date.now()).toISOString()};const r=await fetch(SUPABASE_URL+"/rest/v1/squad_memories?on_conflict=id",{method:"POST",headers:{...cloudHeaders(token),Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(rec)});if(!r.ok)throw new Error("Memory sync failed ("+r.status+")")}}catch(e){console.warn("Squad memory sync paused",e)}}
-async function syncSquadMemory(){const scope=accountStorageId;if(scope==="guest"||localStorage.getItem("combinze_guest_mode")==="1")return;try{const {data}=await authClient.auth.getSession(),user=data.session?.user,token=data.session?.access_token;if(!user||user.id!==scope||!token)return;const r=await fetch(SUPABASE_URL+"/rest/v1/squad_memories?select=id,content,created_at,updated_at&order=updated_at.desc",{headers:cloudHeaders(token)});if(!r.ok)throw new Error("Memory load failed ("+r.status+")");if(accountStorageId!==scope)return;const remote=await r.json(),legacy=loadSquadMemory(),key="combinze_squad_memory_migrated_"+scope;if(!remote.length&&legacy.length&&localStorage.getItem(key)!=="1"){await syncSquadMemoryToCloud();localStorage.setItem(key,"1");return}writeSquadMemory(remote.map(x=>({id:x.id,text:x.content,agent:"squad",at:Date.parse(x.updated_at||x.created_at)||Date.now()})))}catch(e){console.warn("Squad memory load paused",e)}}
-async function updateCloudSquadMemory(id,content){if(accountStorageId==="guest")return;const {data}=await authClient.auth.getSession(),user=data.session?.user,token=data.session?.access_token;if(!user||user.id!==accountStorageId||!token)return;const r=await fetch(SUPABASE_URL+"/rest/v1/squad_memories?id=eq."+encodeURIComponent(id),{method:"PATCH",headers:{...cloudHeaders(token),Prefer:"return=minimal"},body:JSON.stringify({content,source:"edited",updated_at:new Date().toISOString()})});if(!r.ok)throw new Error("Memory update failed ("+r.status+")")}
-async function deleteCloudSquadMemory(id){if(accountStorageId==="guest")return;const {data}=await authClient.auth.getSession(),user=data.session?.user,token=data.session?.access_token;if(!user||user.id!==accountStorageId||!token)return;const r=await fetch(SUPABASE_URL+"/rest/v1/squad_memories?id=eq."+encodeURIComponent(id),{method:"DELETE",headers:cloudHeaders(token)});if(!r.ok)throw new Error("Memory delete failed ("+r.status+")")}
+function writeSquadMemory(v){if(squadMemoryClearLock)return false;try{localStorage.setItem(squadMemoryKey(),JSON.stringify(v.slice(-50)));return true}catch(e){showStorageNotice();return false}}
+function saveSquadMemory(text,agent){if(squadMemoryClearLock)return false;const clean=String(text||"").trim().slice(0,500);if(!clean)return false;const items=loadSquadMemory();if(items.some(x=>x.text.toLowerCase()===clean.toLowerCase()))return true;items.push({id:crypto.randomUUID(),text:clean,agent:agent||"squad",at:Date.now()});if(!writeSquadMemory(items))return false;syncSquadMemoryToCloud();return true}
+let squadMemorySyncTask=null;
+let squadMemoryLoadTask=null;
+let squadMemoryClearLock=false;
+let squadMemoryMutationLock=false;
+let squadMemorySyncAgain=false;
+let squadMemoryRevision=0;
+let squadMemoryMutationTasks=new Set();
+function trackSquadMemoryMutation(promise){const task=Promise.resolve(promise);squadMemoryMutationTasks.add(task);task.then(()=>squadMemoryMutationTasks.delete(task),()=>squadMemoryMutationTasks.delete(task));return task;}
+function releaseSquadMemoryMutation(){
+ squadMemoryMutationLock=false;
+ if(squadMemorySyncAgain&&!squadMemoryClearLock){
+  squadMemorySyncAgain=false;
+  setTimeout(()=>{void syncSquadMemoryToCloud();},0);
+ }
+}
+async function beginSquadMemoryMutation(scope,revision){
+ while(squadMemoryMutationLock){
+  if(squadMemoryClearLock||accountStorageId!==scope||squadMemoryRevision!==revision)throw new Error("Your account or memory list changed. Reopen Squad memory and retry.");
+  await new Promise(resolve=>setTimeout(resolve,10));
+ }
+ if(squadMemoryClearLock||accountStorageId!==scope||squadMemoryRevision!==revision)throw new Error("Saved memories are being cleared or your account changed. Please retry.");
+ squadMemoryMutationLock=true;
+ try{
+  if(squadMemoryLoadTask)await squadMemoryLoadTask;
+  if(squadMemorySyncTask)await squadMemorySyncTask;
+  if(squadMemoryClearLock||accountStorageId!==scope||squadMemoryRevision!==revision)throw new Error("Your account or memory list changed. Reopen Squad memory and retry.");
+ }catch(error){
+  releaseSquadMemoryMutation();
+  throw error;
+ }
+}
+async function syncSquadMemoryToCloud(){
+ const scope=accountStorageId;
+ if(scope==="guest"||localStorage.getItem("combinze_guest_mode")==="1"||squadMemoryClearLock)return;
+ if(squadMemoryMutationLock){squadMemorySyncAgain=true;return;}
+ if(squadMemorySyncTask){squadMemorySyncAgain=true;await squadMemorySyncTask;return;}
+ const task=(async()=>{
+  try{
+   const {data}=await authClient.auth.getSession(),user=data.session?.user,token=data.session?.access_token;
+   if(!user||user.id!==scope||accountStorageId!==scope||squadMemoryClearLock||squadMemoryMutationLock||!token)return;
+   for(const item of loadSquadMemory()){
+    if(accountStorageId!==scope||squadMemoryClearLock||squadMemoryMutationLock)return;
+    if(!item.id||!/^[0-9a-f-]{36}$/i.test(item.id)){
+     item.id=crypto.randomUUID();
+     writeSquadMemory(loadSquadMemory().map(x=>x.text===item.text?item:x));
+    }
+    const rec={id:item.id,user_id:user.id,content:item.text,source:"user-approved",updated_at:new Date(item.at||Date.now()).toISOString()};
+    const r=await fetch(SUPABASE_URL+"/rest/v1/squad_memories?on_conflict=id",{method:"POST",headers:{...cloudHeaders(token),Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(rec)});
+    if(!r.ok)throw new Error("Memory sync failed ("+r.status+")");
+    if(accountStorageId!==scope||squadMemoryClearLock||squadMemoryMutationLock)return;
+   }
+  }catch(e){console.warn("Squad memory sync paused",e);}
+ })();
+ squadMemorySyncTask=task;
+ try{await task;}finally{
+  if(squadMemorySyncTask===task)squadMemorySyncTask=null;
+  if(squadMemorySyncAgain&&!squadMemoryMutationLock&&!squadMemoryClearLock){
+   squadMemorySyncAgain=false;
+   setTimeout(()=>{void syncSquadMemoryToCloud();},0);
+  }
+ }
+}
+async function syncSquadMemory(){
+ const scope=accountStorageId;
+ const revision=squadMemoryRevision;
+ if(scope==="guest"||localStorage.getItem("combinze_guest_mode")==="1"||squadMemoryClearLock||squadMemoryMutationLock)return;
+ if(squadMemoryLoadTask){await squadMemoryLoadTask;return;}
+ const task=(async()=>{
+  try{
+   const {data}=await authClient.auth.getSession(),user=data.session?.user,token=data.session?.access_token;
+   if(!user||user.id!==scope||!token||accountStorageId!==scope||squadMemoryClearLock||revision!==squadMemoryRevision)return;
+   const r=await fetch(SUPABASE_URL+"/rest/v1/squad_memories?select=id,content,created_at,updated_at&order=updated_at.desc",{headers:cloudHeaders(token)});
+   if(!r.ok)throw new Error("Memory load failed ("+r.status+")");
+   if(accountStorageId!==scope||squadMemoryClearLock||squadMemoryMutationLock||revision!==squadMemoryRevision)return;
+   const remote=await r.json(),legacy=loadSquadMemory(),key="combinze_squad_memory_migrated_"+scope;
+   if(!remote.length&&legacy.length&&localStorage.getItem(key)!=="1"){
+    await syncSquadMemoryToCloud();
+    if(accountStorageId===scope&&!squadMemoryClearLock&&!squadMemoryMutationLock&&revision===squadMemoryRevision)localStorage.setItem(key,"1");
+    return;
+   }
+   if(accountStorageId!==scope||squadMemoryClearLock||squadMemoryMutationLock||revision!==squadMemoryRevision)return;
+   writeSquadMemory(remote.map(x=>({id:x.id,text:x.content,agent:"squad",at:Date.parse(x.updated_at||x.created_at)||Date.now()})));
+  }catch(e){console.warn("Squad memory load paused",e);}
+ })();
+ squadMemoryLoadTask=task;
+ try{await task;}finally{if(squadMemoryLoadTask===task)squadMemoryLoadTask=null;}
+}
+async function clearAllSquadMemory(){
+ const scope=accountStorageId;
+ if(squadMemoryClearLock)throw new Error("Squad memory cleanup is already in progress.");
+ squadMemoryRevision+=1;
+ squadMemoryClearLock=true;
+ squadMemorySyncAgain=false;
+ try{
+  if(squadMemoryLoadTask)await squadMemoryLoadTask;
+  if(squadMemorySyncTask)await squadMemorySyncTask;
+  const pendingMutations=Array.from(squadMemoryMutationTasks);
+  if(pendingMutations.length)await Promise.all(pendingMutations);
+  if(accountStorageId!==scope)throw new Error("Your active account changed. Reopen Squad memory and try again.");
+  if(scope!=="guest"&&localStorage.getItem("combinze_guest_mode")!=="1"){
+   const {data,error}=await authClient.auth.getSession();
+   const session=data?.session;
+   if(accountStorageId!==scope||error||!session?.access_token||session.user?.id!==scope)throw new Error("Your sign-in session changed. Refresh your session and try again.");
+   const response=await fetch(SUPABASE_URL+"/rest/v1/squad_memories?user_id=eq."+encodeURIComponent(scope),{method:"DELETE",headers:cloudHeaders(session.access_token)});
+   if(!response.ok)throw new Error("Cloud memory could not be cleared ("+response.status+"). Your saved notes were kept; please retry.");
+  }
+  localStorage.removeItem("combinze_squad_memory_"+scope);
+  localStorage.removeItem("combinze_squad_memory_migrated_"+scope);
+ }finally{squadMemorySyncAgain=false;squadMemoryClearLock=false;}
+}
+async function updateCloudSquadMemory(id,content,scope=accountStorageId){
+ if(scope==="guest")return;
+ const revision=squadMemoryRevision;
+ await beginSquadMemoryMutation(scope,revision);
+ try{
+  const {data,error}=await authClient.auth.getSession(),session=data?.session;
+  if(error||!session?.access_token||session.user?.id!==scope||accountStorageId!==scope||squadMemoryClearLock||revision!==squadMemoryRevision)throw new Error("Your sign-in session changed or memory cleanup started. Refresh your session and retry.");
+  const r=await trackSquadMemoryMutation(fetch(SUPABASE_URL+"/rest/v1/squad_memories?id=eq."+encodeURIComponent(id)+"&user_id=eq."+encodeURIComponent(scope),{method:"PATCH",headers:{...cloudHeaders(session.access_token),Prefer:"return=minimal"},body:JSON.stringify({content,source:"edited",updated_at:new Date().toISOString()})}));
+  if(!r.ok)throw new Error("Memory update failed ("+r.status+")");
+ }finally{releaseSquadMemoryMutation();}
+}
+async function deleteCloudSquadMemory(id,scope=accountStorageId){
+ if(scope==="guest")return;
+ const revision=squadMemoryRevision;
+ await beginSquadMemoryMutation(scope,revision);
+ try{
+  const {data,error}=await authClient.auth.getSession(),session=data?.session;
+  if(error||!session?.access_token||session.user?.id!==scope||accountStorageId!==scope||squadMemoryClearLock||revision!==squadMemoryRevision)throw new Error("Your sign-in session changed or memory cleanup started. Refresh your session and retry.");
+  const r=await trackSquadMemoryMutation(fetch(SUPABASE_URL+"/rest/v1/squad_memories?id=eq."+encodeURIComponent(id)+"&user_id=eq."+encodeURIComponent(scope),{method:"DELETE",headers:cloudHeaders(session.access_token)}));
+  if(!r.ok)throw new Error("Memory delete failed ("+r.status+")");
+ }finally{releaseSquadMemoryMutation();}
+}
 function suggestSquadMemory(text){if(!squadMemoryEnabled())return null;const v=String(text||"").trim();if(v.length<12||v.length>500||/password|passcode|credit card|bank account|social security|medical|diagnos|medication|my address|phone number|email is|i live at|my location/i.test(v))return null;return /\b(?:i prefer|i like|i love|i usually|i always|i want you to|please always|my favorite is|my favourite is|i'm interested in)\b/i.test(v)?v:null}
 function renderMemorySuggestion(text){const v=suggestSquadMemory(text);if(!v)return;const card=document.createElement("div");card.className="feature-note";card.style.cssText="margin:10px;padding:12px;border:1px solid #6656a4;border-radius:12px";const label=document.createElement("strong");label.textContent="🧠 Save this preference to Squad memory?";const preview=document.createElement("p");preview.textContent=v;const save=document.createElement("button");save.type="button";save.textContent="Save memory";save.addEventListener("click",()=>{saveSquadMemory(v,"user-approved");card.textContent="Saved. Manage it anytime in Settings → Squad memory."});const no=document.createElement("button");no.type="button";no.textContent="Not now";no.addEventListener("click",()=>card.remove());card.append(label,preview,save,no);messagesEl.appendChild(card);scrollBottom()}
 function addAssistantActions(body,m){
@@ -1715,7 +2123,7 @@ async function sendMessage(raw,files=selectedAttachments){
  if(!activeChat())makeChat();
  const c=activeChat();if(!c)return;
  const chosen=selectedAgents();if(!chosen.length&&!makerMode){statusAgentHint();return;}
- try{if(window.posthog)window.posthog.capture("combinze_chat_submission_started",{specialist_count:chosen.length,has_attachments:files.length>0,maker_mode:Boolean(makerMode)});}catch(error){console.warn("Analytics capture unavailable");}
+ try{if (window.posthog && getAnalyticsConsent() === "granted") window.posthog.capture("combinze_chat_submission_started",{specialist_count:chosen.length,has_attachments:files.length>0,maker_mode:Boolean(makerMode)});}catch(error){console.warn("Analytics capture unavailable");}
  c.agents=chosen;c.makerMode=makerMode;c.agent=makerMode?"maker":chosen.length===1?chosen[0]:"squad";const agent=makerMode?AGENTS.maker:chosen.length===1?AGENTS[chosen[0]]:AGENTS.squad;
  c.messages.push({role:"user",content:value||"Please review the attached files.",attachments:files.map(x=>({name:x.name,type:x.type,size:x.size})),at:Date.now()});
  if(c.messages.length===1&&c.title==="New chat")c.title=titleFrom(value);
@@ -1725,7 +2133,7 @@ async function sendMessage(raw,files=selectedAttachments){
  const avatar=document.createElement("div");avatar.className="turn-avatar";avatar.textContent="✦";
  const body=document.createElement("div");body.className="turn-body";
  const name=document.createElement("div");name.className="turn-name";name.textContent=(agent.emoji+" "+agent.name).toUpperCase();
- const status=document.createElement("div");status.className="typing-label pending-glow";const orb=document.createElement("span");orb.className="typing-orb";const statusText=document.createElement("span");statusText.textContent=makerMode?"Maker Pro is planning the best team…":chosen.length===1?agent.name+" is responding":chosen.length+" agents are collaborating";status.append(orb,statusText);
+ const status=document.createElement("div");status.className="typing-label pending-glow";const orb=document.createElement("span");orb.className="typing-orb";const statusText=document.createElement("span");statusText.textContent=makerMode?"Maker mode is planning the best team…":chosen.length===1?agent.name+" is responding":chosen.length+" agents are collaborating";status.append(orb,statusText);
  const workPanel=document.createElement("div");workPanel.className="work-panel";const workTop=document.createElement("div");workTop.className="work-top";const spinner=document.createElement("span");spinner.className="work-spinner";const workCopy=document.createElement("div");const workLabel=document.createElement("div");workLabel.className="work-label";workLabel.textContent=makerMode?"Coordinating your specialists":"Preparing your response";const workSub=document.createElement("div");workSub.className="work-sub";workSub.textContent="This can take a little while. Keep this chat open.";workCopy.append(workLabel,workSub);workTop.append(spinner,workCopy);const track=document.createElement("div");track.className="work-track";track.appendChild(document.createElement("span"));const steps=document.createElement("div");steps.className="work-steps";["Plan","Work","Review","Answer"].forEach((label,i)=>{const step=document.createElement("span");step.className="work-step"+(i===0?" active":"");step.textContent=label;steps.appendChild(step)});workPanel.append(workTop,track,steps);
  const dots=document.createElement("div");dots.className="thinking-dots";for(let i=0;i<3;i++)dots.appendChild(document.createElement("i"));
  const setWorkStage=(label,sub,active)=>{workLabel.textContent=label;workSub.textContent=sub;[...steps.children].forEach((el,i)=>el.classList.toggle("active",i===active));};
@@ -1740,7 +2148,7 @@ async function sendMessage(raw,files=selectedAttachments){
   const setAgentStatus=(key,state)=>{const node=agentStatusNodes.get(key);if(!node)return;node.dataset.state=state;const label=node.querySelector(".live-agent-state");if(label)label.textContent=state==="typing"?"Typing…":state==="reviewing"?"Reviewing…":state==="done"?"Replied":state==="error"?"Couldn't respond":"Waiting…";};
   squad.forEach(key=>{const item=document.createElement("div");item.className="live-agent-chip";const dot=document.createElement("span");dot.className="live-agent-dot";const title=document.createElement("span");title.textContent=(AGENTS[key]||{emoji:"✦",name:key}).emoji+" "+(AGENTS[key]||{name:key}).name;const state=document.createElement("span");state.className="live-agent-state";state.textContent="Waiting…";item.append(dot,title,state);agentRoster.appendChild(item);agentStatusNodes.set(key,item);});
   workPanel.appendChild(agentRoster);
-  if(makerMode){statusText.textContent="Maker Pro selected "+squad.length+" specialist"+(squad.length===1?"":"s")+"…";setWorkStage("Planning the team","Choosing specialists for this request",0);}else setWorkStage("Generating responses","Watch each specialist's live status below",1);
+  if(makerMode){statusText.textContent="Maker mode selected "+squad.length+" specialist"+(squad.length===1?"":"s")+"…";setWorkStage("Planning the team","Choosing specialists for this request",0);}else setWorkStage("Generating responses","Watch each specialist's live status below",1);
   const results=await Promise.allSettled(squad.map(async key=>{
    setAgentStatus(key,"typing");
    try{
@@ -1775,7 +2183,7 @@ async function sendMessage(raw,files=selectedAttachments){
    if(failedReviews)console.warn(failedReviews+" specialist peer review(s) failed; keeping those first drafts.");
   }
   if(makerMode){
-   statusText.textContent="Maker Pro is combining the specialists' work…";setWorkStage("Preparing the final answer","Combining the reviewed contributions",3);
+   statusText.textContent="Maker mode is combining the specialists' work…";setWorkStage("Preparing the final answer","Combining the reviewed contributions",3);
    const synthesisPrompt="Synthesize the selected specialists' contributions into one polished, unified answer. Do not introduce yourself or list the specialists unless useful. Remove repetition, resolve overlaps, preserve concrete details, and clearly state uncertainty or missing information. Answer the original request directly.\n\nOriginal user request: "+value+"\n\n"+contributions.map(x=>x.agent.toUpperCase()+" contribution:\n"+x.reply).join("\n\n");
    const finalResponse=await fetchWithRetry(AGENT_API_URL,{method:"POST",headers:{"Content-Type":"application/json",...(await authHeaders())},body:JSON.stringify({agent:"thinker",message:synthesisPrompt,context:"You are the Thinker specialist preparing a unified synthesis of other specialist contributions for Combinze Maker mode. Maintain your Thinker identity; do not claim to be another agent. Do not invent facts or claim actions were completed.",thinking:thinkHarder,dailyMessageId})});
    const finalData=await finalResponse.json();
@@ -1809,7 +2217,7 @@ document.getElementById("newChatTop").addEventListener("click",makeChat);
 const featureModal=document.getElementById("featureModal"),featureTitle=document.getElementById("featureTitle"),featureContent=document.getElementById("featureContent");
 function openFeature(view){
  if(view==="admin"){window.location.href="./admin.html";return;}
- const names={scheduled:"Scheduled",library:"Library",customize:"Customize Combinze",projects:"Projects",billing:"Plans & billing",plugins:"Plugins",remote:"Remote control",health:"Health",finances:"Finances",images:"Images",account:"Account & usage",feedback:"Feedback",settings:"Settings",admin:"Admin Dashboard"};
+ const names={scheduled:"Scheduled",library:"Library",customize:"Customize Combinze",projects:"Projects",plugins:"Plugins",remote:"Remote control",health:"Health",finances:"Finances",images:"Images",account:"Account & usage",feedback:"Feedback",settings:"Settings",admin:"Admin Dashboard"};
  featureTitle.textContent=names[view]||"Workspace";featureContent.replaceChildren();
  const p=(t)=>{const el=document.createElement("p");el.textContent=t;featureContent.appendChild(el);return el};
  const note=(t)=>{const el=document.createElement("div");el.className="feature-note";el.textContent=t;featureContent.appendChild(el)};
@@ -1819,29 +2227,16 @@ function openFeature(view){
   const list=document.createElement("div");list.className="feature-list";
   if(!chats.length)p("No conversations yet.");
   chats.forEach(c=>{const el=document.createElement("div");el.className="feature-row library-chat-row";const label=document.createElement("span");label.textContent=c.title||"New chat";const actions=document.createElement("div");actions.className="library-chat-actions";const btn=document.createElement("button");btn.textContent="Open";btn.addEventListener("click",()=>{activeId=c.id;renderAll();featureModal.hidden=true;});const del=document.createElement("button");del.textContent="Delete";del.className="library-delete";del.addEventListener("click",async()=>{await deleteChat(c.id);if(!featureModal.hidden)openFeature("library")});actions.append(btn,del);el.append(label,actions);list.appendChild(el)});featureContent.appendChild(list);
-  const cloud=document.createElement("div");cloud.className="feature-note";cloud.id="libraryCloudSyncStatus";cloud.textContent=cloudSyncLabel;featureContent.appendChild(cloud);row("Cloud Library","Signed-in chats sync across devices","Sync now");featureContent.lastChild.querySelector("button").addEventListener("click",()=>syncCloudLibrary());note("Signed-in text chats sync securely. Guest chats stay on this device. Generated image files are kept locally and are not uploaded to the cloud Library.");
+  const cloud=document.createElement("div");cloud.className="feature-note";cloud.id="libraryCloudSyncStatus";cloud.textContent=cloudSyncLabel;featureContent.appendChild(cloud);row("Cloud Library","Signed-in chats sync across devices",{label:"Sync now",run:()=>syncCloudLibrary()});note("Signed-in text chats sync securely. Guest chats stay on this device. Generated image files are kept locally and are not uploaded to the cloud Library.");
  }else if(view==="projects"){
   p("Create and organize projects. Signed-in projects sync to your Combinze account across devices.");
   const input=document.createElement("input");input.className="feature-input";input.placeholder="Project name";input.maxLength=60;input.id="projectNameInput";featureContent.appendChild(input);
   const create=document.createElement("button");create.className="feature-primary";create.textContent="＋ Create project";create.addEventListener("click",async()=>{const name=input.value.trim();if(!name)return;if(projects.some(x=>x.name.toLowerCase()===name.toLowerCase())){note("A project with that name already exists.");return;}create.disabled=true;await saveProject(name);openFeature("projects")});featureContent.appendChild(create);
   const status=document.createElement("div");status.className="feature-note";status.textContent=projectSyncLabel;featureContent.appendChild(status);
   row("Cloud Projects","Sync your account's project list",{label:"Sync now",run:async()=>{await syncCloudProjects();openFeature("projects")}});
-  const list=document.createElement("div");list.className="feature-list";projects.forEach(x=>{const el=document.createElement("div");el.className="feature-row";const label=document.createElement("span");label.textContent="📁 "+x.name;const rename=document.createElement("button");rename.type="button";rename.textContent="Rename";rename.addEventListener("click",async()=>{const next=prompt("Rename project",x.name);if(!next||!next.trim())return;x.name=next.trim().slice(0,60);x.updatedAt=Date.now();persistProjects();if(localStorage.getItem("combinze_guest_mode")!=="1")await syncCloudProjects();openFeature("projects")});const remove=document.createElement("button");remove.type="button";remove.textContent="Delete";remove.addEventListener("click",async()=>{if(!confirm('Delete "'+x.name+'"?'))return;projects=projects.filter(p=>p.id!==x.id);persistProjects();if(localStorage.getItem("combinze_guest_mode")!=="1"){const {data}=await authClient.auth.getSession();const token=data.session?.access_token;if(token){const r=await fetch(SUPABASE_URL+"/rest/v1/projects?id=eq."+encodeURIComponent(x.id),{method:"DELETE",headers:cloudHeaders(token)});if(!r.ok)projectSyncLabel="Cloud delete needs retry"}}openFeature("projects")});el.append(label,rename,remove);list.appendChild(el)});featureContent.appendChild(list);
+  const list=document.createElement("div");list.className="feature-list";projects.forEach(x=>{const el=document.createElement("div");el.className="feature-row";const label=document.createElement("span");label.textContent="📁 "+x.name;const rename=document.createElement("button");rename.type="button";rename.textContent="Rename";rename.addEventListener("click",async()=>{const next=prompt("Rename project",x.name);if(!next||!next.trim())return;x.name=next.trim().slice(0,60);x.updatedAt=Date.now();persistProjects();if(localStorage.getItem("combinze_guest_mode")!=="1")await syncCloudProjects();openFeature("projects")});const remove=document.createElement("button");remove.type="button";remove.textContent="Delete";remove.addEventListener("click",async()=>{if(!confirm('Delete "'+x.name+'"?'))return;const scope=accountStorageId;remove.disabled=true;try{await deleteProjectFromWorkspace(x.id);if(accountStorageId===scope)openFeature("projects")}catch(e){if(accountStorageId===scope){projectSyncLabel="Delete failed · "+(e.message||"please retry");openFeature("projects")}}finally{remove.disabled=false}});el.append(label,rename,remove);list.appendChild(el)});featureContent.appendChild(list);
   if(!projects.length)note("Your projects will appear here.");
   note("Guest projects stay on this device. Sign in to sync projects privately through your account.");
-  }else if(view==="billing"){
-   p("Choose how you want to use Combinze. Billing is not enabled yet, so this page is informational only. No payment details are collected.");
-   const planCard=(name,price,tag,features,featured)=>{
-    const card=document.createElement("section");card.style.cssText="border:1px solid "+(featured?"rgba(164,139,255,.55)":"var(--line)")+";border-radius:15px;padding:15px;margin:12px 0;background:"+(featured?"linear-gradient(135deg,rgba(119,91,205,.15),rgba(57,119,184,.09))":"#ffffff05");
-    const top=document.createElement("div");top.style.cssText="display:flex;justify-content:space-between;align-items:center;gap:8px";
-    const title=document.createElement("strong");title.textContent=name;const badge=document.createElement("span");badge.textContent=tag;badge.style.cssText="font-size:10px;color:"+(featured?"#cbbaff":"#9ba8bd")+";border:1px solid var(--line);padding:4px 7px;border-radius:20px";top.append(title,badge);card.appendChild(top);
-    const cost=document.createElement("div");cost.style.cssText="font-size:25px;font-weight:800;margin:12px 0 8px";cost.textContent=price;card.appendChild(cost);
-    features.forEach(t=>{const line=document.createElement("div");line.textContent="✓  "+t;line.style.cssText="font-size:12px;color:#b9c5d8;padding:4px 0";card.appendChild(line)});featureContent.appendChild(card);
-   };
-   planCard("Combinze Free","$0","Available",["Chat with individual specialists","Use All Four","Standard squad experience","Protected AI usage"],false);
-   planCard("Combinze Plus (Maker Pro)","Price not set","Coming soon",["Automatic team planning","Specialist collaboration and peer review","Synthesized final answers","Expanded project context"],true);
-   const status=document.createElement("div");status.className="feature-note";status.textContent="Combinze Plus is the paid tier powered by Maker Pro. Payments and subscriptions are not connected: there is no checkout, no card collection, and no active purchase. Pricing and included limits will be decided before launch.";featureContent.appendChild(status);
-   note("Never enter card details here. This section is a transparent plan preview, not a payment processor.");
   }else if(view==="account"){
    p("A live overview of your account and daily Combinze chat allowance.");
    const identity=document.createElement("div");identity.className="feature-note";identity.textContent="Checking your account…";featureContent.appendChild(identity);
@@ -1851,7 +2246,6 @@ function openFeature(view){
    const usageRemaining=document.createElement("div");usageRemaining.style.cssText="font-size:12px;color:#aab5ca";usageCard.appendChild(usageRemaining);
    const track=document.createElement("div");track.style.cssText="height:8px;border-radius:99px;background:#ffffff12;overflow:hidden;margin:14px 0 10px";const fill=document.createElement("div");fill.style.cssText="height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#9c83ff,#6aa9ff);transition:width .25s";track.appendChild(fill);usageCard.appendChild(track);
    const reset=document.createElement("div");reset.style.cssText="font-size:11px;color:#8996ad";usageCard.appendChild(reset);
-   const boost=document.createElement("div");boost.className="feature-note";boost.textContent="7-day submission boost: Not active · Planned feature · Checkout is not connected.";featureContent.appendChild(boost);
    const refresh=document.createElement("button");refresh.type="button";refresh.className="feature-primary";refresh.textContent="↻ Refresh usage";refresh.style.marginTop="10px";featureContent.appendChild(refresh);
    const renderAccountUsage=()=>{if(!dailyUsageState){usageCount.textContent="— / 20";usageRemaining.textContent="Usage information is temporarily unavailable.";fill.style.width="0%";reset.textContent="Try refreshing in a moment.";return;}const used=Math.max(0,Number(dailyUsageState.used)||0),limit=Math.max(1,Number(dailyUsageState.limit)||20),remaining=Math.max(0,limit-used);usageCount.textContent=used+" / "+limit;usageRemaining.textContent=remaining+" submission"+(remaining===1?"":"s")+" remaining today";fill.style.width=Math.min(100,used/limit*100)+"%";const when=new Date(dailyUsageState.resetAt);reset.textContent="Daily allowance resets "+(Number.isNaN(when.getTime())?"at the next UTC day":when.toLocaleString([], {weekday:"short",hour:"numeric",minute:"2-digit",timeZoneName:"short"}));};
    (async()=>{try{if(localStorage.getItem("combinze_guest_mode")==="1"){identity.textContent="Guest preview · Usage is tracked separately for this browser’s network.";}else{const {data,error}=await authClient.auth.getUser();if(error)throw error;const username=typeof data.user?.user_metadata?.username==="string"?data.user.user_metadata.username:"";const email=typeof data.user?.email==="string"&&!data.user.email.endsWith("@users.combinze.invalid")?data.user.email:"";identity.textContent=username?"Signed in as @"+username:email?"Signed in as "+email:"Account details unavailable.";}}catch(e){identity.textContent="Account details are temporarily unavailable.";}await refreshDailyUsage();renderAccountUsage();if(!dailyUsageState)note("Usage could not be loaded. Your chat allowance is still protected by the server.");})();
@@ -1885,13 +2279,19 @@ function openFeature(view){
     row("Squad memory","Review preferences the Squad can use to adapt to you",{label:"Manage",run:()=>openFeature("memory")});
    row("Replay quick tour","Take the four-step introduction again",{label:"Start",run:()=>{localStorage.removeItem(onboardingKey);onboardingIndex=0;renderOnboarding();featureModal.hidden=true;onboardingOverlay.hidden=false;onboardingOverlay.dataset.open="1";document.getElementById("onboardingNext").focus();}});
    row("Usage and limits","AI requests are protected by short-term limits",{label:"Details",run:()=>note("Chat: 60 requests per minute per IP and signed-in account. Images: 12 per minute per IP and signed-in account. These are not daily or monthly spending budgets.")});
-   row("Notifications","Not connected yet",{label:"Info",run:()=>note("Push and email notification preferences are planned, but not active yet.")});
-   row("Voice","Not connected yet",{label:"Info",run:()=>note("Voice is planned. This screen does not request microphone access.")});
    row("Safety & wellbeing","Use Combinze thoughtfully",{label:"Info",run:()=>note("Combinze is an AI tool. Check important information and take breaks when you need them.")});
    row("Security and login","Managed by Supabase Auth",{label:"Info",run:()=>note("Supabase handles sign-in. Signed-in session tokens are checked by the Combinze AI router.")});
+   if (window.COMBINZE_ANALYTICS_AVAILABLE) {
+    const consent = getAnalyticsConsent();
+    const enabled = consent === "granted";
+    row("Optional analytics", enabled ? "Enabled on this browser. You can turn it off any time." : "Off by default on this browser. You can enable it any time.", {
+     label: enabled ? "Turn off" : "Turn on",
+     run: () => { void setAnalyticsConsent(enabled ? "denied" : "granted"); openFeature("settings"); }
+    });
+   }
    row("Storage","Local browser storage",{label:"Check",run:async()=>{let detail="Chats are saved in this browser on this device.";try{if(navigator.storage?.estimate){const x=await navigator.storage.estimate(),used=Number(x.usage||0);detail+=" Approximate site storage used: "+(used<1048576?Math.round(used/1024)+" KB":(used/1048576).toFixed(1)+" MB")+". This includes all site data.";}}catch(e){}note(detail)}});
    row("Data controls","Export or clear this browser's chats",{label:"Open",run:()=>openFeature("dataControls")});
-   note("Signed-in conversation text syncs through the private Cloud Library. Guest chats stay local. Push notifications and voice are still planned.");
+   note("Signed-in conversation text syncs through the private Cloud Library. Guest chats stay local.");
   }else if(view==="memory"){
    p("The Squad can use memories you approve to adapt its tone, explanations, and recommendations. Signed-in memories sync across devices; guest memories stay in this browser.");
    const status=document.createElement("div");status.className="feature-note";status.setAttribute("role","status");
@@ -1899,8 +2299,8 @@ function openFeature(view){
    const check=document.createElement("input");check.type="checkbox";check.checked=squadMemoryEnabled();check.addEventListener("change",()=>{setSquadMemoryEnabled(check.checked);status.textContent=check.checked?"Memory is on.":"Memory is off; saved notes are kept but not used in replies."});toggle.append(check,document.createTextNode("Use Squad memory"));featureContent.append(toggle,status);
    const form=document.createElement("form");form.style.cssText="display:grid;gap:8px;margin:12px 0";const field=document.createElement("textarea");field.maxLength=500;field.rows=3;field.placeholder="Add a preference for the Squad to remember…";field.className="feature-input";field.required=true;const add=document.createElement("button");add.type="submit";add.className="feature-primary";add.textContent="Add memory";form.append(field,add);featureContent.appendChild(form);
    const list=document.createElement("div");list.style.cssText="display:grid;gap:9px";featureContent.appendChild(list);
-   const draw=()=>{list.replaceChildren();const items=loadSquadMemory();if(!items.length){const empty=document.createElement("div");empty.className="feature-note";empty.textContent="No memories saved yet. Approve a suggestion in chat or add one above.";list.appendChild(empty);return}items.forEach(item=>{const card=document.createElement("div");card.className="feature-row";card.style.cssText="display:grid;gap:8px";const edit=document.createElement("textarea");edit.maxLength=500;edit.rows=2;edit.value=item.text;edit.className="feature-input";const actions=document.createElement("div");actions.style.cssText="display:flex;gap:8px";const save=document.createElement("button");save.type="button";save.textContent="Save edit";save.addEventListener("click",async()=>{const v=edit.value.trim();if(!v)return;writeSquadMemory(loadSquadMemory().map(x=>x.id===item.id?{...x,text:v,at:Date.now()}:x));try{await updateCloudSquadMemory(item.id,v);status.textContent="Memory updated and synced."}catch(e){status.textContent=e.message}draw()});const del=document.createElement("button");del.type="button";del.textContent="Delete";del.addEventListener("click",async()=>{if(!confirm("Delete this memory?"))return;writeSquadMemory(loadSquadMemory().filter(x=>x.id!==item.id));try{await deleteCloudSquadMemory(item.id);status.textContent="Memory deleted."}catch(e){status.textContent=e.message}draw()});actions.append(save,del);card.append(edit,actions);list.appendChild(card)})};
-   form.addEventListener("submit",e=>{e.preventDefault();if(saveSquadMemory(field.value,"user-approved")){field.value="";draw();status.textContent="Memory saved."}});const clear=document.createElement("button");clear.type="button";clear.textContent="Clear all memories";clear.addEventListener("click",async()=>{if(!confirm("Delete every saved memory?"))return;const ids=loadSquadMemory().map(x=>x.id);writeSquadMemory([]);for(const id of ids)try{await deleteCloudSquadMemory(id)}catch(e){}draw();status.textContent="All memories cleared."});featureContent.appendChild(clear);draw();status.textContent=accountStorageId==="guest"?"Guest mode · memories stay on this device.":"Loading private account memories…";if(accountStorageId!=="guest")syncSquadMemory().then(()=>{draw();status.textContent="Private memories synced."});
+   const draw=()=>{list.replaceChildren();const items=loadSquadMemory();if(!items.length){const empty=document.createElement("div");empty.className="feature-note";empty.textContent="No memories saved yet. Approve a suggestion in chat or add one above.";list.appendChild(empty);return}items.forEach(item=>{const card=document.createElement("div");card.className="feature-row";card.dataset.memoryId=item.id;card.style.cssText="display:grid;gap:8px";const edit=document.createElement("textarea");edit.maxLength=500;edit.rows=2;edit.value=item.text;edit.className="feature-input";const actions=document.createElement("div");actions.style.cssText="display:flex;gap:8px";const save=document.createElement("button");save.type="button";save.textContent="Save edit";save.addEventListener("click",async()=>{const v=edit.value.trim();if(!v)return;if(squadMemoryClearLock){status.textContent="Saved memories are being cleared. Please wait.";return;}const scope=accountStorageId,revision=squadMemoryRevision;save.disabled=true;try{await updateCloudSquadMemory(item.id,v,scope);if(accountStorageId!==scope||revision!==squadMemoryRevision){status.textContent="The memory list changed. Reopen memory settings to refresh.";return;}writeSquadMemory(loadSquadMemory().map(x=>x.id===item.id?{...x,text:v,at:Date.now()}:x));status.textContent=scope==="guest"?"Memory updated on this device.":"Memory updated and synced."}catch(e){status.textContent=e.message||"Memory update failed."}finally{save.disabled=false;draw()}});const del=document.createElement("button");del.type="button";del.className="squad-memory-delete";del.textContent="Delete";del.addEventListener("click",async()=>{if(!confirm("Delete this memory?"))return;if(squadMemoryClearLock){status.textContent="Saved memories are being cleared. Please wait.";return;}const scope=accountStorageId,revision=squadMemoryRevision;del.disabled=true;try{await deleteCloudSquadMemory(item.id,scope);if(accountStorageId!==scope||revision!==squadMemoryRevision){status.textContent="The memory list changed. Reopen memory settings to refresh.";return;}writeSquadMemory(loadSquadMemory().filter(x=>x.id!==item.id));status.textContent="Memory deleted."}catch(e){status.textContent=e.message||"Memory deletion failed."}finally{draw()}});actions.append(save,del);card.append(edit,actions);list.appendChild(card)})};
+   form.addEventListener("submit",e=>{e.preventDefault();if(squadMemoryClearLock){status.textContent="Saved memories are being cleared. Please wait.";return;}if(saveSquadMemory(field.value,"user-approved")){field.value="";draw();status.textContent="Memory saved."}});const clear=document.createElement("button");clear.type="button";clear.textContent="Clear all memories";clear.addEventListener("click",async()=>{if(!confirm("Delete every saved memory from this account or device?"))return;clear.disabled=true;status.textContent="Clearing saved memories…";try{await clearAllSquadMemory();draw();status.textContent="All saved memories were cleared."}catch(e){status.textContent=e.message||"Saved memories could not be cleared. Please retry."}finally{clear.disabled=false}});featureContent.appendChild(clear);draw();status.textContent=accountStorageId==="guest"?"Guest mode · memories stay on this device.":"Loading private account memories…";if(accountStorageId!=="guest")syncSquadMemory().then(()=>{draw();status.textContent="Private memories synced."});
   }else if(view==="prompts"){
    p("Save instructions you reuse often. Selecting a prompt places it in the composer; nothing is sent automatically.");
    const promptKey=()=>"combinze_saved_prompts_"+(accountStorageId==="guest"?"guest":accountStorageId);
@@ -1916,7 +2316,7 @@ function openFeature(view){
    form.addEventListener("submit",event=>{event.preventDefault();const name=promptName.value.trim(),text=promptText.value.trim();if(!name||!text)return;if(savedPrompts.length>=30){promptStatus.textContent="You can save up to 30 prompts.";return;}savedPrompts.push({id:id(),name:name.slice(0,48),text:text.slice(0,2000)});try{localStorage.setItem(promptKey(),JSON.stringify(savedPrompts));promptName.value="";promptText.value="";drawPrompts();promptStatus.textContent="Prompt saved on this account or device."}catch(e){savedPrompts.pop();promptStatus.textContent="Could not save this prompt. Check browser storage."}});
    form.append(promptName,promptText,savePrompt);featureContent.append(form,promptStatus,promptList);drawPrompts();
   }else if(view==="dataControls"){
-   p("Export the conversations currently available in this workspace before clearing local browser data.");
+   p("Export the conversations currently available in this workspace before clearing local browser data. This browser backup is not a complete account or provider-data export.");
    const exportBtn=document.createElement("button");exportBtn.className="feature-primary";exportBtn.textContent="Export conversations";exportBtn.addEventListener("click",()=>{const payload={product:"Combinze",exportedAt:new Date().toISOString(),chats};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="combinze-chats-backup.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});featureContent.appendChild(exportBtn);
    const importLabel=document.createElement("label");importLabel.textContent="Restore a backup";importLabel.style.cssText="display:block;margin-top:18px;font-weight:700;color:#dce4f5";
    const importHelp=document.createElement("p");importHelp.textContent="Add conversations and projects from a Combinze JSON backup. Existing data stays in place.";importHelp.style.cssText="font-size:12px;color:#8794aa;line-height:1.5";
@@ -1925,14 +2325,14 @@ function openFeature(view){
    importInput.addEventListener("change",async()=>{const file=importInput.files&&importInput.files[0];if(!file)return;importStatus.textContent="Checking backup…";try{if(file.size>5*1024*1024)throw new Error("Backup files must be 5 MB or smaller.");let data;try{data=JSON.parse(await file.text())}catch{throw new Error("This backup file is not valid JSON.")}let sourceChats=[],sourceProjects=[];if(data&&data.app==="Combinze"&&data.schemaVersion===1){sourceChats=Array.isArray(data.conversations)?data.conversations:[];sourceProjects=Array.isArray(data.projects)?data.projects:[]}else if(data&&data.product==="Combinze"&&Array.isArray(data.chats)){sourceChats=data.chats}else if(data&&data.app==="Combinze AI Squad"&&Array.isArray(data.messages)){sourceChats=[data]}else throw new Error("This file is not a supported Combinze backup.");const importedChats=sourceChats.filter(c=>c&&Array.isArray(c.messages)).slice(0,100).map(c=>({id:id(),title:String(c.title||"Imported conversation").slice(0,60),agent:["thinker","creator","researcher","builder","maker","squad","custom"].includes(c.agent)?c.agent:"squad",agents:Array.isArray(c.agents)?c.agents.filter(x=>["thinker","creator","researcher","builder"].includes(x)).slice(0,4):["thinker"],makerMode:!!c.makerMode,createdAt:Number(c.createdAt)||Date.now(),updatedAt:Number(c.updatedAt)||Date.now(),messages:c.messages.slice(0,1000).filter(m=>m&&typeof m==="object").map(m=>({role:m.role==="assistant"?"assistant":"user",content:String(m.content||"").slice(0,50000),at:Number(m.at)||Date.now(),agent:["thinker","creator","researcher","builder","maker"].includes(m.agent)?m.agent:"thinker",...(Array.isArray(m.attachments)?{attachments:m.attachments.slice(0,20).map(a=>({name:String(a.name||"attachment").slice(0,160),type:String(a.type||"").slice(0,120),size:Math.max(0,Number(a.size)||0)}))}:{})}))}));const importedProjects=sourceProjects.filter(p=>p&&typeof p.name==="string"&&p.name.trim()).slice(0,50).map(p=>({id:id(),name:p.name.trim().slice(0,60),description:String(p.description||"").slice(0,2000),createdAt:Number(p.createdAt)||Date.now(),updatedAt:Number(p.updatedAt)||Date.now()}));if(!importedChats.length&&!importedProjects.length)throw new Error("No valid conversations or projects were found in this backup.");if(!confirm("Import "+importedChats.length+" conversation(s) and "+importedProjects.length+" project(s)? Existing data will be kept.")){importStatus.textContent="Import cancelled.";return;}chats=[...importedChats,...chats].slice(0,100);projects=[...importedProjects,...projects].slice(0,50);persist();persistProjects();renderAll();if(localStorage.getItem("combinze_guest_mode")!=="1")syncCloudProjects();importStatus.textContent="Imported "+importedChats.length+" conversation(s) and "+importedProjects.length+" project(s)."}catch(error){importStatus.textContent=error.message||"Could not import this backup.";}finally{importInput.value="";}});
    featureContent.append(importLabel,importHelp,importInput,importStatus);
    const memories=loadSquadMemory();const memoryInfo=document.createElement("div");memoryInfo.className="memory-note";memoryInfo.textContent="Squad memory: "+memories.length+" saved note"+(memories.length===1?"":"s")+". Notes you explicitly save from assistant replies are included in future squad context on this account or device.";featureContent.appendChild(memoryInfo);
-   const clearMemory=document.createElement("button");clearMemory.type="button";clearMemory.textContent="Clear saved squad memory";clearMemory.style.cssText="display:block;margin-top:10px;border:1px solid #4a456b;background:#211d39;color:#d9d0ff;border-radius:10px;padding:9px 12px";clearMemory.addEventListener("click",()=>{if(!confirm("Clear all saved squad memory notes for this account or device?"))return;localStorage.removeItem(squadMemoryKey());memoryInfo.textContent="Squad memory cleared.";});featureContent.appendChild(clearMemory);
+   const clearMemory=document.createElement("button");clearMemory.type="button";clearMemory.textContent="Clear saved squad memory";clearMemory.style.cssText="display:block;margin-top:10px;border:1px solid #4a456b;background:#211d39;color:#d9d0ff;border-radius:10px;padding:9px 12px";clearMemory.addEventListener("click",async()=>{if(!confirm("Clear all saved squad memory notes for this account or device?"))return;clearMemory.disabled=true;clearMemory.textContent="Clearing…";try{await clearAllSquadMemory();memoryInfo.textContent="Squad memory cleared from this account or device."}catch(e){memoryInfo.textContent=e.message||"Squad memory could not be cleared. Please retry."}finally{clearMemory.disabled=false;clearMemory.textContent="Clear saved squad memory"}});featureContent.appendChild(clearMemory);
    const clearBtn=document.createElement("button");clearBtn.type="button";clearBtn.textContent="Clear all local conversations";clearBtn.style.cssText="display:block;margin-top:12px;border:1px solid #9b5360;background:#3a2029;color:#fff;border-radius:10px;padding:10px 14px";clearBtn.addEventListener("click",()=>{if(!confirm("Delete all conversations saved in this browser? Export a backup first if you want to keep them."))return;chats=[];activeId=null;localStorage.removeItem(chatStorageKey());renderAll();featureModal.hidden=true;});featureContent.appendChild(clearBtn);
    note("Clearing removes this device’s local conversation copy only. Signed-in cloud copies remain in your Cloud Library.");
  }else if(view==="customize"){
   p("Choose which specialists you want to talk to. Your selection also controls the squad experience.");
   const names=[["thinker","🧠 Thinker"],["creator","🎨 Creator"],["researcher","🔎 Researcher"],["builder","🛠️ Builder"]];
   names.forEach(([key,label])=>{const el=document.createElement("label");el.className="feature-row";const cb=document.createElement("input");cb.type="checkbox";cb.checked=selectedAgents().includes(key);cb.addEventListener("change",()=>{const keys=selectedAgents();const next=cb.checked?[...keys,key]:keys.filter(x=>x!==key);setSelectedAgents(next);const c=activeChat();if(c){c.agents=next;c.agent=next.length===4?"maker":next.length===1?next[0]:"custom";persist()}});el.append(cb,document.createTextNode(label));featureContent.appendChild(el)});
-  note("Maker Pro automatically selects the specialists needed, runs a peer-review round when multiple specialists are chosen, and combines their improved contributions.");
+  note("Maker mode automatically selects the specialists needed, runs a peer-review round when multiple specialists are chosen, and combines their improved contributions.");
  }else{
   const descriptions={scheduled:"Plan and schedule future tasks. Automated scheduling is not connected yet.",plugins:"Connect external tools and services. Plugin integrations are not connected yet.",remote:"Remote computer control is not available in this build.",health:"Health tools are not connected. This section is a placeholder, not a medical service.",finances:"Finance tools are not connected. No bank or payment accounts are linked.",images:"Create images from the Tools button in the chat composer. Your generated images appear in conversations."};
   p(descriptions[view]||"This workspace feature is being prepared.");
@@ -1941,9 +2341,9 @@ function openFeature(view){
  }
  featureModal.hidden=false;
 }
-document.querySelectorAll(".workspace-nav [data-view]").forEach(b=>b.addEventListener("click",()=>openFeature(b.dataset.view)));
+document.querySelectorAll(".workspace-nav [data-view]").forEach(b=>b.addEventListener("click",()=>{openFeature(b.dataset.view);closeMenu()}));
 document.getElementById("generateImageBtn").addEventListener("click", () => {
-  if (document.getElementById("imagePrompt").value.trim() && window.posthog) window.posthog.capture("combinze_image_generation_requested");
+  if (document.getElementById("imagePrompt").value.trim() && window.posthog && getAnalyticsConsent() === "granted") window.posthog.capture("combinze_image_generation_requested");
 });
 document.getElementById("featureClose").addEventListener("click",()=>featureModal.hidden=true);
 featureModal.addEventListener("click",e=>{if(e.target===featureModal)featureModal.hidden=true});

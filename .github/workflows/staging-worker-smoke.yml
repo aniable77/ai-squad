@@ -1,0 +1,34 @@
+name: Staging AI provider smoke
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - polish/first-public-beta-ui
+    paths:
+      - "worker.js"
+      - "scripts/staging-worker-smoke.mjs"
+      - "supabase/functions/username-signup/index.ts"
+      - ".github/workflows/staging-worker-smoke.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  staging-ai-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out staging test
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify staging router with a real AI request
+        run: node scripts/staging-worker-smoke.mjs
+        env:
+          STAGING_WORKER_URL: https://combinze-chat-staging.reedyjhaddon.workers.dev
+          STAGING_SMOKE_ORIGIN: http://127.0.0.1:4173
+          STAGING_SUPABASE_URL: https://dkpxnlfzmpbszodjfljl.supabase.co
+          STAGING_SUPABASE_PUBLISHABLE_KEY: sb_publishable_FmMhv0H6a_qlLj2EuQwaCQ_t7_5U56l

@@ -14,9 +14,19 @@ const signupFunction = readFileSync("supabase/functions/username-signup/index.ts
 const signupRateLimitMigration = readFileSync("migrations/0004_atomic_username_signup_rate_limit.sql", "utf8");
 const staging = readFileSync("scripts/stage-pages.mjs", "utf8");
 
+const posthogGuardStart = html.indexOf("if (!token");
+const posthogGuardReturn = html.indexOf("return;", posthogGuardStart);
+const posthogGuard = posthogGuardStart >= 0 && posthogGuardReturn >= 0
+  ? html.slice(posthogGuardStart, posthogGuardReturn + "return;".length)
+  : "";
 if (!html.includes('const token = "__COMBINZE_POSTHOG_TOKEN__";') ||
-    !html.includes('if (!token || token.startsWith("__") || token.includes("PLACEHOLDER"))')) {
-  throw new Error("PostHog must remain disabled when its project token is missing or a placeholder");
+    !html.includes('const apiHost = "__COMBINZE_POSTHOG_API_HOST__";') ||
+    !posthogGuard.includes('token.startsWith("__")') ||
+    !posthogGuard.includes('token.includes("PLACEHOLDER")') ||
+    !posthogGuard.includes("!apiHost") ||
+    !posthogGuard.includes('apiHost.startsWith("__")') ||
+    !posthogGuard.includes("test(apiHost)")) {
+  throw new Error("PostHog must remain disabled when its token or regional ingestion host is missing or invalid");
 }
 
 const phoneIntroRules = [
@@ -83,6 +93,16 @@ const adminDeclaredIds = new Set([...adminHtml.matchAll(/\bid=["']([^"']+)["']/g
 const adminReferencedIds = [...adminHtml.matchAll(/getElementById\(["']([^"']+)["']\)/g)].map(match => match[1]);
 const missingAdminIds = [...new Set(adminReferencedIds.filter(id => !adminDeclaredIds.has(id)))];
 if (missingAdminIds.length) throw new Error(`Admin dashboard references missing DOM id(s): ${missingAdminIds.join(", ")}`);
+if (!adminHtml.includes('id="feedbackInbox"') ||
+    !adminHtml.includes('id="feedbackRows"') ||
+    !adminHtml.includes('id="refreshFeedback"') ||
+    !adminHtml.includes('fetch(ROUTER+"/admin/feedback"') ||
+    !adminHtml.includes('Authorization:"Bearer "+currentSession.access_token') ||
+    !adminHtml.includes('message.textContent=String(item.message||"")') ||
+    !adminHtml.includes('refreshFeedback").addEventListener("click",loadFeedback)') ||
+    !adminHtml.includes('loadProductAnalytics(),loadFeedback()')) {
+  throw new Error("Admin feedback inbox must use the protected endpoint and render submitted messages as text");
+}
 
 for (const [label, source] of [["status page", statusHtml], ["support page", supportHtml]]) {
   const declared = new Set([...source.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]));
@@ -98,10 +118,13 @@ if (!/id="workspaceAdSlot"[^>]*data-ad-slot="workspace-inline"[^>]*hidden/.test(
 if (!/const AD_CONFIG=Object\.freeze\(\{enabled:false,provider:"",publisherId:"",slots:Object\.freeze\(\{workspace:""\}\)\}\)/.test(html)) throw new Error("Ads must remain disabled until a provider and adult-managed publisher account are configured");
 if (/googlesyndication|pagead2\.googlesyndication|adsbygoogle/i.test(html)) throw new Error("Unapproved ad network code must not be shipped");
 
-function validateInlineScripts(source, label) {
+function validateInlineScripts(source, label, allowEmpty = false) {
   const scripts = [...source.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
     .filter(([, attrs, body]) => !/\bsrc\s*=/.test(attrs) && !/\btype=["']application\/ld\+json["']/i.test(attrs) && body.trim());
-  if (!scripts.length) throw new Error(`No inline scripts found in ${label}`);
+  if (!scripts.length) {
+    if (allowEmpty) return 0;
+    throw new Error(`No inline scripts found in ${label}`);
+  }
 
   scripts.forEach(([, attrs, body], index) => {
     const isModule = /\btype=["']module["']/i.test(attrs);
@@ -120,7 +143,7 @@ if (!html.includes('textContent="Run preview"') || !html.includes('frame.setAttr
 const appScriptCount = validateInlineScripts(html, "workspace");
 const adminScriptCount = validateInlineScripts(adminHtml, "admin dashboard");
 const statusScriptCount = validateInlineScripts(statusHtml, "status page");
-const supportScriptCount = validateInlineScripts(supportHtml, "support page");
+const supportScriptCount = validateInlineScripts(supportHtml, "support page", true);
 
 const cacheAssets = sw.match(/const CORE=\[([\s\S]*?)\]/)?.[1] || "";
 const assets = [...cacheAssets.matchAll(/["'](\.\/[^"']+)["']/g)].map(match => match[1]);
@@ -186,6 +209,16 @@ if (!worker.includes("Do not expose private chain-of-thought") ||
   throw new Error("Specialist instructions must enforce transparent, safe response boundaries");
 }
 
+if (!worker.includes("Only explain Combinze or describe the specialist team when the user directly asks") ||
+    !worker.includes("Do not volunteer product introductions, team biographies, capability lists") ||
+    !worker.includes("The latest user message is the only request to answer") ||
+    !worker.includes("do not list the four specialists or repeat a previous introduction") ||
+    !worker.includes("If the latest user message is only a simple greeting") ||
+    !worker.includes("one short greeting sentence of 3–10 words, and never exceed 10 words") ||
+    !worker.includes("Do not add a capability list, product description, follow-up sales pitch")) {
+  throw new Error("Specialist prompts must answer the latest request without repeating unsolicited team introductions");
+}
+
 
 if (worker.includes("@cf/qwen/qwq-32b") ||
     !worker.includes("@cf/qwen/qwen3.8-27b") ||
@@ -204,6 +237,20 @@ if (workerCheck.status !== 0) {
 
 const originGuard = worker.indexOf('if(origin&&!ALLOWED.has(origin))');
 const bodyReader = worker.indexOf('request.body?.getReader()');
+
+if (!worker.includes('env.RUNTIME_ENV==="staging"') ||
+    !worker.includes('env.SUPABASE_URL') ||
+    !worker.includes('env.SUPABASE_PUBLISHABLE_KEY') ||
+    !worker.includes('env.ALLOWED_ORIGINS') ||
+    !worker.includes('Staging Supabase and origin configuration is required.') ||
+    !worker.includes('supabaseUrl+"/auth/v1/user"') ||
+    !worker.includes('supabaseUrl+"/rest/v1/app_control')) {
+  throw new Error("Staging Worker must require explicit isolated Supabase and origin bindings and route auth/control calls through them");
+}
+if ((worker.split("https://xijmhboevhtjqlirdsoc.supabase.co").length - 1) !== 1 ||
+    (worker.split("sb_publishable_gIJWfjFpcTjwjDSmKiy3-Q_zqsMbJA-").length - 1) !== 1) {
+  throw new Error("Production Supabase configuration may appear only once as the explicit production fallback");
+}
 if (originGuard < 0 || bodyReader < 0 || originGuard > bodyReader) {
   throw new Error("Worker must reject disallowed origins before reading POST bodies");
 }
@@ -250,7 +297,7 @@ if (!html.includes("--combinze-visual-height") ||
     !html.includes("padding-bottom:calc(var(--combinze-composer-height, 360px) + 16px)!important") || !html.includes("new ResizeObserver")) {
   throw new Error("Mobile chat must follow the visual viewport and keep its composer docked at the bottom");
 }
-if (!sw.includes('const CACHE="combinze-shell-v29"')) {
+if (!sw.includes('const CACHE="combinze-shell-v31"')) {
   throw new Error("Service worker shell cache must be refreshed for the responsive layout release");
 }
 
@@ -312,6 +359,30 @@ if (!/async function deleteCloudChat\(chatId,syncScope\)/.test(html) ||
   throw new Error("Chat deletion must verify the authenticated account and ignore stale results after account switches");
 }
 
+if (!/async function clearAllSquadMemory\(\)/.test(html) ||
+    !html.includes('"/rest/v1/squad_memories?user_id=eq."+encodeURIComponent(scope)') ||
+    !/method:"DELETE",headers:cloudHeaders\(session\.access_token\)/.test(html) ||
+    !html.includes("if(!response.ok)throw new Error(\"Cloud memory could not be cleared") ||
+    !html.includes("if(accountStorageId!==scope||squadMemoryClearLock||squadMemoryMutationLock||revision!==squadMemoryRevision)return")) {
+  throw new Error("Signed-in Squad memory clearing must delete the user's cloud rows and ignore stale sync responses");
+}
+if (!html.includes("await clearAllSquadMemory()") ||
+    !html.includes("finally{clearMemory.disabled=false;clearMemory.textContent=\"Clear saved squad memory\"}")) {
+  throw new Error("Memory deletion UI must await cleanup and provide an honest success/failure state");
+}
+
+if (!/async function updateCloudSquadMemory\(id,content,scope=accountStorageId\)/.test(html) ||
+    !/async function deleteCloudSquadMemory\(id,scope=accountStorageId\)/.test(html) ||
+    !html.includes('if(error||!session?.access_token||session.user?.id!==scope||accountStorageId!==scope||squadMemoryClearLock||revision!==squadMemoryRevision)throw new Error("Your sign-in session changed or memory cleanup started.') ||
+    !html.includes('method:"PATCH"') ||
+    !html.includes('method:"DELETE"') ||
+    !html.includes('user_id=eq."+encodeURIComponent(scope)') ||
+    !html.includes('status.textContent="Memory deleted."')) {
+  throw new Error("Individual synced memory updates and deletions must verify the active owner and fail closed");
+}
+
+
+
 
 const literalIds = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]);
 const duplicateLiteralIds = [...new Set(literalIds.filter((id, index) => literalIds.indexOf(id) !== index))];
@@ -323,7 +394,7 @@ if (!html.includes('cloud.id="libraryCloudSyncStatus"') ||
   throw new Error("Header and Library cloud-sync indicators must have unique IDs and update together");
 }
 
-if (!/const CACHE="combinze-shell-v29"/.test(sw) ||
+if (!/const CACHE="combinze-shell-v31"/.test(sw) ||
     !/const isCacheableAsset=request=>/.test(sw) ||
     !/request\.destination==="script"/.test(sw) ||
     !/request\.destination==="style"/.test(sw) ||
@@ -345,4 +416,122 @@ if (cacheControlGuard.test("private") === false ||
     cacheControlGuard.test("no-store") === false ||
     cacheControlGuard.test("public, max-age=3600") === true) {
   throw new Error("Cache-Control guard must reject private/no-store directives and allow public cache directives");
+}
+
+for (const unavailableView of [
+  'data-view="scheduled"',
+  'data-view="plugins"',
+  'data-view="remote"',
+  'data-view="health"',
+  'data-view="finances"',
+  'data-view="billing"'
+]) {
+  if (html.includes(unavailableView)) throw new Error("Unavailable beta feature must stay out of navigation: " + unavailableView);
+}
+
+if (html.includes('view==="billing"') || html.includes('Plans & billing') || html.includes("planCard(")) {
+  throw new Error("Dormant billing and paid-plan preview code must stay out of the free beta UI");
+}
+if (html.includes('id="submissionBoostOpen"') ||
+    html.includes('id="submissionBoostModal"') ||
+    html.includes('row("Notifications"') ||
+    html.includes('row("Voice"')) {
+  throw new Error("Unconnected paid/notification/voice previews must not appear in the public beta UI");
+}
+
+if (html.includes("Camera, Photos, Files and Plugins are next") ||
+    html.includes("class=\"tools-coming\"")) {
+  throw new Error("The Tools menu must not advertise unconnected coming-soon integrations");
+}
+
+if (html.includes("Maker Pro")) {
+  throw new Error("The free beta must not display paid-plan Maker Pro branding");
+}
+
+
+
+if (/id="supportForm"|id="customAmount"|data-amount=|Preview contribution/i.test(supportHtml) ||
+    !/Optional support contributions are planned/.test(supportHtml) ||
+    !/payment processing is not connected yet/.test(supportHtml) ||
+    !/Report a bug or suggest an idea/.test(supportHtml)) {
+  throw new Error("Support page must describe planned contributions honestly and keep nonfunctional payment controls out of the beta");
+}
+
+if (!/id="betaAccessNotice"/.test(html) ||
+    html.includes("password recovery is being built") ||
+    /id="accountRecoveryNotice"/.test(html) ||
+    !html.includes("New username/password account creation is paused during this beta") ||
+    !html.includes("Existing username/password accounts can still log in") ||
+    !html.includes("continue with Google") ||
+    !html.includes("try Combinze as a guest")) {
+  throw new Error("Sign-in must disclose the beta enrollment policy and preserve existing login options");
+}
+
+const signupGuardIndex = signupFunction.indexOf("if (!USERNAME_SIGNUPS_ENABLED)");
+const signupBodyReadIndex = signupFunction.indexOf("await req.text()");
+const signupAdminClientIndex = signupFunction.indexOf("createClient(url, serviceKey");
+if (!signupFunction.includes("const USERNAME_SIGNUPS_ENABLED = false;") ||
+    signupGuardIndex < 0 ||
+    signupBodyReadIndex < 0 ||
+    signupAdminClientIndex < 0 ||
+    signupGuardIndex > signupBodyReadIndex ||
+    signupGuardIndex > signupAdminClientIndex ||
+    html.includes("/functions/v1/username-signup") ||
+    /Choose a username|Create account/.test(html)) {
+  throw new Error("Username/password signup must fail closed in both the UI and Edge Function during the beta");
+}
+if (!html.includes("Existing username/password accounts can still log in") ||
+    !html.includes("continue with Google") ||
+    !html.includes("try Combinze as a guest") ||
+    !html.includes("signInWithPassword")) {
+  throw new Error("Existing username login, Google, and guest mode must remain available during the beta");
+}
+if (!html.includes("Existing username/password accounts can still log in") ||
+    !html.includes("continue with Google") ||
+    !html.includes("try Combinze as a guest")) {
+  throw new Error("The beta login screen must explain the available account-entry paths");
+}
+
+const googleAuthStart = html.indexOf('document.getElementById("googleAuth").addEventListener("click"');
+const googleAuthEnd = html.indexOf("async function usernameAlias", googleAuthStart);
+const googleAuthHandler = googleAuthStart >= 0 && googleAuthEnd > googleAuthStart
+  ? html.slice(googleAuthStart, googleAuthEnd)
+  : "";
+if (!googleAuthHandler.includes('signInWithOAuth({provider:"google"') ||
+    !googleAuthHandler.includes("redirectTo:location.origin+location.pathname") ||
+    !googleAuthHandler.includes('queryParams:{prompt:"select_account"}')) {
+  throw new Error("Google OAuth must return to the current app URL and request account selection");
+}
+
+const memoryLoadStart = html.indexOf("async function syncSquadMemory(){");
+const memoryClearStart = html.indexOf("async function clearAllSquadMemory(){");
+const memoryUpdateStart = html.indexOf("async function updateCloudSquadMemory", memoryClearStart);
+const memoryLoadBody = html.slice(memoryLoadStart, memoryClearStart);
+const memoryClearBody = html.slice(memoryClearStart, memoryUpdateStart);
+if (memoryLoadStart < 0 || memoryClearStart < 0 || memoryUpdateStart < 0 ||
+    !html.includes("let squadMemoryLoadTask=null;") ||
+    !html.includes("let squadMemoryRevision=0;") ||
+    !memoryLoadBody.includes("squadMemoryLoadTask=task;") ||
+    !memoryLoadBody.includes("revision!==squadMemoryRevision") ||
+    !memoryClearBody.includes("squadMemoryRevision+=1;") ||
+    !memoryClearBody.includes("if(squadMemoryLoadTask)await squadMemoryLoadTask;") ||
+    !memoryClearBody.includes("if(squadMemorySyncTask)await squadMemorySyncTask;") ||
+    !memoryClearBody.includes("await Promise.all(pendingMutations);") ||
+    !html.includes("let squadMemoryMutationTasks=new Set();") ||
+    !html.includes("function trackSquadMemoryMutation(promise)") ||
+    !html.includes("trackSquadMemoryMutation(fetch(") ||
+    !html.includes("revision!==squadMemoryRevision") ||
+    !memoryClearBody.includes("if(accountStorageId!==scope)throw new Error(") ||
+    !html.includes("function writeSquadMemory(v){if(squadMemoryClearLock)return false;") ||
+    !html.includes("revision!==squadMemoryRevision") ||
+    !html.includes("Saved memories are being cleared. Please wait.")) {
+  throw new Error("Bulk Squad memory clearing must invalidate stale loads/edits and wait for in-flight sync work");
+}
+
+if (!html.includes("let squadMemoryMutationLock=false;") ||
+    !html.includes("if(squadMemoryMutationLock){squadMemorySyncAgain=true;return;}") ||
+    !html.includes("await beginSquadMemoryMutation(scope,revision)") ||
+    !html.includes("function releaseSquadMemoryMutation()") ||
+    !html.includes("squadMemorySyncAgain=false;squadMemoryClearLock=false;")) {
+  throw new Error("Single-item Squad memory changes must serialize against background uploads and preserve bulk-clear cancellation");
 }
