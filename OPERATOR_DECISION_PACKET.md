@@ -61,6 +61,8 @@ The four prepared migrations are:
 3. `20261221225716_harden_public_function_privileges.sql`
 4. `20261221225818_revoke_global_public_function_execute.sql`
 
+Exact source commit and blob hashes for the four files are pinned in [PRODUCTION_DB_CHANGE_MANIFEST_2026-12-22.md](https://github.com/aniable77/ai-squad/blob/docs/launch-readiness-dec22-current-gates/PRODUCTION_DB_CHANGE_MANIFEST_2026-12-22.md). Recheck the PR #186 head and file hashes immediately before any production operation.
+
 | First-beta app and consent-first analytics | [PR #186](https://github.com/aniable77/ai-squad/pull/186) | Draft; exact head `3f15a095f00392a96b5b76cdece7133a8f7a6106`; frontend run `51192719604` (#1519), isolated Pages artifact build `51192719524` (#247), and Chromium browser smoke `51192719492` (#871) all passed. The validator locks the authenticated CRUD allowlist and server-only signup attempts; signup CORS fails closed on unknown project URLs. | Not merged or deployed. Mocked analytics tests do not prove live PostHog delivery or legal sufficiency. |
 
 The latest production Supabase security issue readback returned one warning: leaked-password protection is disabled. This is separate from the table-privilege migrations and was not changed by them. The current plan has a limitation; do not upgrade or enable a paid feature without the account holder's explicit decision.
