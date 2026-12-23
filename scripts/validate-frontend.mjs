@@ -457,7 +457,9 @@ if (/id="supportForm"|id="customAmount"|data-amount=|Preview contribution/i.test
   throw new Error("Support page must describe planned contributions honestly and keep nonfunctional payment controls out of the beta");
 }
 
-if (!/id="accountRecoveryNotice"/.test(html) ||
+if (!/id="betaAccessNotice"/.test(html) ||
+    html.includes("password recovery is being built") ||
+    /id="accountRecoveryNotice"/.test(html) ||
     !html.includes("New username/password account creation is paused during this beta") ||
     !html.includes("Existing username/password accounts can still log in") ||
     !html.includes("continue with Google") ||
