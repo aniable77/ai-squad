@@ -242,7 +242,7 @@ try {
     pagesOrigin: new URL(baseUrl).origin,
     viewport,
     guestMode: "entered successfully; device-local mode enabled",
-    googleOAuth: googleOAuthRedirectVerified ? "staging provider redirect and callback verified; no account login attempted" : "not verified",
+    googleOAuth: googleOAuthRedirectVerified ? "staging provider redirect target verified; callback execution and account login not tested" : "not verified",
     analytics: "disabled; no consent choice, SDK load, or PostHog network requests",
     stagingWorkerUsage: { status: directUsage.status, used: directUsage.body.used, limit: directUsage.body.limit },
     productionRequests: productionRequests.length,
