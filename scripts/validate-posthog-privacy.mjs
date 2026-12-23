@@ -145,7 +145,7 @@ const beforeSendConsentGuard = beforeSendStart >= 0 && beforeSendEnd > beforeSen
   : "";
 if (!beforeSendConsentGuard.includes('window.combinzeGetAnalyticsConsent() !== "granted"') ||
     !beforeSendConsentGuard.includes("return null;")) {
-  fail("events still queued when analytics consent is withdrawn must be dropped before transmission");
+  fail("new analytics captures after consent withdrawal must be dropped before entering the event queue");
 }
 
 if (!html.includes("opt_out_capturing_by_default: true") ||
