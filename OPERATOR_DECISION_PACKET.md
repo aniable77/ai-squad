@@ -2,22 +2,28 @@
 
 **INTERNAL HANDOFF — NOT A RELEASE AUTHORIZATION OR LEGAL OPINION**
 
+**Repository visibility:** The GitHub repository is currently public. These handoff files are excluded from the deployed GitHub Pages artifact, but they remain viewable in the public repository and its branches. Do not place credentials, secrets, private personal information, or confidential provider material here. The responsible adult repository owner should decide whether the repository should remain public before adding more detailed operational material.
+
 Prepared 2026-12-22 from the current GitHub PR heads and documented read-only environment checks. This packet is designed to let the responsible adult/operator make the remaining operational decisions in one review. A single blanket “yes” must not be treated as a substitute for the individual decisions, factual confirmations, qualified privacy/legal review, or post-change verification listed below.
 
 ## 1. What engineering has prepared
 
 | Workstream | Current artifact | Verified state | What is not claimed |
 |---|---|---|---|
-| First-beta app and consent-first analytics | [PR #186](https://github.com/aniable77/ai-squad/pull/186) | Draft; exact head `32bba53689980b0508ec494e6baf2e9fd8c71a59`; frontend run `51191967351` (#1516), isolated Pages artifact build `51191967229` (#245), and Chromium browser smoke `51191967230` (#869) all passed. The validator locks the authenticated CRUD allowlist and server-only signup attempts; signup CORS now fails closed on unknown project URLs. | Not merged or deployed. Mocked analytics tests do not prove live PostHog delivery or legal sufficiency. |
+| First-beta app and consent-first analytics | [PR #186](https://github.com/aniable77/ai-squad/pull/186) | Draft; exact head `3f15a095f00392a96b5b76cdece7133a8f7a6106`; frontend run `51192719604` (#1519), isolated Pages artifact build `51192719524` (#247), and Chromium browser smoke `51192719492` (#871) all passed. The validator locks the authenticated CRUD allowlist and server-only signup attempts; signup CORS fails closed on unknown project URLs. | Not merged or deployed. Mocked analytics tests do not prove live PostHog delivery or legal sufficiency. |
 | Guarded account deletion integration | [PR #192](https://github.com/aniable77/ai-squad/pull/192) | Draft; exact head `47845de2fa6829cf8414dd7bffd3560a85349017`; frontend run `50959994894` and browser smoke run `50959994870` passed. | Not production-ready or deployed. Staging-only and synthetic tests do not prove the complete live user lifecycle. |
 | Privacy & Terms review package | [PR #195](https://github.com/aniable77/ai-squad/pull/195) | Draft; exact head `80cb963d6f38d85aa09d56443122fec38eacec35`; frontend/legal-artifact validation run `51187362103` passed, including handoff formatting and GeoIP v2 wording checks. | Internal drafts only. Required operator facts and qualified privacy/legal review remain incomplete. |
 | Billing scaffold | [PR #193](https://github.com/aniable77/ai-squad/pull/193) | Draft; exact head `a071d605cd1605a0d8050bbcfd27e6af52f12f32`; billing tests run `51180930792` and frontend run `51180930810` passed; targeted disposable-PostgreSQL tests passed. | No live Stripe sandbox acceptance, production migration, payment object, or entitlement lifecycle. Billing is not required for the free-first beta and should remain off. |
 | Gate 3 supporting technical review | [PR #187](https://github.com/aniable77/ai-squad/pull/187) | Draft; exact head `3939c0e7c2e24bc78c608b20106689ae4021e194`; frontend validation run `51189224103` passed. | Supporting/internal review material only; not final policy approval or release authorization. |
-| Launch-gate record and operator packet | [PR #196](https://github.com/aniable77/ai-squad/pull/196) | Open and draft; documentation-only. Use the live PR Checks timeline to confirm validation is attached to the current head; avoid relying on a run from an earlier documentation commit. | Documentation-only; no production action was performed. |
+| Launch-gate record and operator packet | [PR #196](https://github.com/aniable77/ai-squad/pull/196) | Open and draft; current head `34ed2dd4549c074a571f902a5a578149145df5e9`; frontend validation run `51209576119` (#1520) was still queued/in progress at the latest read and must pass on this exact head. | Documentation-only; no production action was performed. |
 
-All six current PRs were re-read on 2026-12-22 and remain open drafts. Where a fixed head SHA and run ID are listed, they are tied to that exact head. For PR #196 itself, use its live Checks timeline because each documentation update creates a new head. Passing CI means only that the checked source and isolated tests passed; it is not approval to merge, deploy, publish policies, change production data, or accept payments.
+The six PRs listed in this table were re-read on 2026-12-22 and remain open drafts. Where a fixed head SHA and run ID are listed, they are tied to that exact head. PR #196's frontend validation run 51209576119 is attached to its current head `34ed2dd4549c074a571f902a5a578149145df5e9` but was not complete at the latest read. Passing CI means only that the checked source and isolated tests passed; it is not approval to merge, deploy, publish policies, change production data, or accept payments.
 
 ## 2. Decisions the responsible operator must make
+
+### Operator response received — conversation-reported only
+
+The project owner shared an affirmative response attributed to the responsible adult/operator on 2026-12-22. The report is tracked in [OPERATOR_RESPONSE_RECORD_2026-12-22.md](https://github.com/aniable77/ai-squad/blob/docs/launch-readiness-dec22-current-gates/OPERATOR_RESPONSE_RECORD_2026-12-22.md). It records reported yes/GO intent, but does not independently authenticate the sender or close the exact operational-evidence, backup/restore, staging-acceptance, or qualified privacy/legal-review requirements. Keep the formal sign-off table below as pending until the relevant evidence and reviews are recorded. No production change has been performed by the reported response.
 
 Record each item explicitly. “Yes” to one item does not imply “yes” to another.
 
@@ -55,7 +61,7 @@ The four prepared migrations are:
 3. `20261221225716_harden_public_function_privileges.sql`
 4. `20261221225818_revoke_global_public_function_execute.sql`
 
-They are on draft [PR #186](https://github.com/aniable77/ai-squad/pull/186) and have passed staging privilege checks. They remove broad client grants and restore only application-required grants. Their staging success does **not** authorize applying them to production. Before any production execution, the operator/database owner must approve the exact project and migration sequence, confirm a recoverable backup and rollback plan, use a controlled change window, then verify effective privileges and app behavior.
+| First-beta app and consent-first analytics | [PR #186](https://github.com/aniable77/ai-squad/pull/186) | Draft; exact head `3f15a095f00392a96b5b76cdece7133a8f7a6106`; frontend run `51192719604` (#1519), isolated Pages artifact build `51192719524` (#247), and Chromium browser smoke `51192719492` (#871) all passed. The validator locks the authenticated CRUD allowlist and server-only signup attempts; signup CORS fails closed on unknown project URLs. | Not merged or deployed. Mocked analytics tests do not prove live PostHog delivery or legal sufficiency. |
 
 The latest production Supabase security issue readback returned one warning: leaked-password protection is disabled. This is separate from the table-privilege migrations and was not changed by them. The current plan has a limitation; do not upgrade or enable a paid feature without the account holder's explicit decision.
 
@@ -85,7 +91,7 @@ The operator's production decision is separate from the app code review: approve
 
 ### D. Privacy & Terms facts and review
 
-The current source-of-truth review package is [PR #195](https://github.com/aniable77/ai-squad/pull/195); its exact current head passed the internal-draft/public-artifact validation. The older internal working policy drafts on [PR #187](https://github.com/aniable77/ai-squad/pull/187) are supporting/historical review material, not a replacement for the refreshed PR #195 drafts.
+| Gate 3 supporting technical review | [PR #187](https://github.com/aniable77/ai-squad/pull/187) | Draft; exact head `3939c0e7c2e24bc78c608b20106689ae4021e194`; frontend validation run `51189224103` passed. | Supporting/internal review material only; not final policy approval or release authorization. |
 
 The operator must supply or confirm the following before final policy text can be approved:
 
@@ -114,7 +120,7 @@ Once the operator provides the staging OAuth setup and the decisions above, engi
 
 ## 3A. Supporting operator-review material
 
-The following internal review documents provide the detailed evidence behind the checklist. They are all non-public and do not themselves authorize changes:
+The following internal review documents provide the detailed evidence behind the checklist. They do not themselves authorize changes. Although they are excluded from the Pages site, the GitHub repository is public and the source files are publicly viewable:
 
 - [Gate 3 operator review brief](https://github.com/aniable77/ai-squad/blob/docs/privacy-terms-requirements/OPERATOR_GATE3_REVIEW_BRIEF.md)
 - [Detailed privacy/terms decision register](https://github.com/aniable77/ai-squad/blob/docs/privacy-terms-requirements/PRIVACY_TERMS_REQUIREMENTS_INTERNAL.md)
