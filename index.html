@@ -117,6 +117,9 @@
       opt_out_capturing_by_default: true,
       opt_out_persistence_by_default: true,
       before_send: function (event) {
+        // Consent may be withdrawn after capture but before an event leaves the queue.
+        if (!window.combinzeGetAnalyticsConsent ||
+            window.combinzeGetAnalyticsConsent() !== "granted") return null;
         if (!event || !event.properties) return event;
         const properties = { ...event.properties };
         for (const name of ["$current_url", "$initial_current_url", "$session_entry_url", "$referrer", "$initial_referrer"]) {
