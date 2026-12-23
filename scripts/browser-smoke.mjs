@@ -242,8 +242,10 @@ try {
 
   // Exercise the login/signup UI without creating an account or sending credentials.
   await page.locator("#authHeading").waitFor({ state: "visible" });
-  assert.equal(await page.locator("#accountRecoveryNotice").isVisible(), true, "The beta must disclose that new username/password signup is paused");
-  assert.match(await page.locator("#accountRecoveryNotice").innerText(), /New username\/password account creation is paused during this beta/i);
+  assert.equal(await page.locator("#betaAccessNotice").isVisible(), true, "The beta must disclose that new username/password signup is paused");
+  const betaAccessText = await page.locator("#betaAccessNotice").innerText();
+  assert.ok(betaAccessText.includes("New username/password account creation is paused during this beta"), "The login notice must explain the beta signup pause");
+  assert.doesNotMatch(betaAccessText, /password recovery/i, "The beta access notice must not imply account recovery is in scope");
   assert.equal((await page.locator("#authHeading").textContent()).trim(), "Welcome back");
   assert.equal(await page.locator("#authEmail").getAttribute("placeholder"), "Username (or email)");
   assert.equal(await page.locator("#authSubmit").textContent(), "Log in");
