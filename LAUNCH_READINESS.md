@@ -597,3 +597,10 @@ The old [PR #185](https://github.com/aniable77/ai-squad/pull/185) is still Draft
 The Hosted staging browser acceptance workflow [51226804897](https://github.com/aniable77/ai-squad/actions/runs/51226804897) reached the dedicated staging Supabase Auth `/auth/v1/authorize` endpoint and received HTTP 400: `Unsupported provider: provider is not enabled`. It expected a 302 redirect to Google and correctly failed. No credentials were entered, no account was created, and the probe did not complete the remaining hosted guest assertions.
 
 The tested commit `f608b0c14038643739ced42f0ff4dbec5c1c7dcd` is two commits behind current beta `27e98dcacb05b44fbfa20082ff3e2e7545e733fe`; those later commits changed only the frontend/PostHog static validators, not the hosted page or OAuth smoke script. Treat staging Google OAuth as **not enabled** until an operator-owned staging OAuth client and exact redirect allowlists are configured and this hosted check passes. Keep production OAuth settings untouched.
+
+
+## Latest beta exact-head results (2026-12-23 UTC)
+
+PR #186 current head `52c5ecb3f56aef7733e00843ca5f5ab3e259d5a0` passed Frontend validation [51420325843](https://github.com/aniable77/ai-squad/actions/runs/51420325843), staging Pages artifact build [51420325792](https://github.com/aniable77/ai-squad/actions/runs/51420325792), and Chromium browser smoke [51420325816](https://github.com/aniable77/ai-squad/actions/runs/51420325816). The hosted staging browser acceptance [51420315862](https://github.com/aniable77/ai-squad/actions/runs/51420315862) **failed**: the real staging Auth endpoint returned HTTP 400, `Unsupported provider: provider is not enabled`, instead of a Google OAuth redirect.
+
+The beta smoke test now labels this accurately: a redirect target pointing to Supabase's callback URL is not proof that the callback executed or login completed. Hosted Google sign-in and two-account isolation remain unverified until an operator configures the dedicated staging provider/client and redirect allowlists. No production settings or data were touched. The staging Pages output remains a CI artifact, not a production deployment.
