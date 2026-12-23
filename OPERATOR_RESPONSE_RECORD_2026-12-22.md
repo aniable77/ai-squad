@@ -34,3 +34,18 @@ Do not treat this summary as a substitute for the operator recording approvals i
 2. Arrange operator-owned staging OAuth configuration and two disposable identities.
 3. Collect the outstanding Privacy & Terms facts and arrange a suitably qualified reviewer.
 4. After each supervised change, capture post-change verification evidence and update the canonical decision packet before considering release.
+
+
+## Follow-up clarification — project owner reiterates GO (2026-12-22)
+
+The project owner has now explicitly clarified in this conversation: **“Launch is a yes go.”** Record this as a reaffirmation that the operator's launch decision is GO, as reported by the project owner. This updates the decision-intent record and supersedes any ambiguity that the earlier reported GO was merely tentative.
+
+This decision-intent clarification does not itself supply missing technical evidence or execute the separately scoped changes. The current evidence still shows:
+- Production Supabase privilege-hardening migrations are unapplied.
+- Production username-signup pause is not deployed.
+- Worker exception-log redaction candidates are not deployed; staging deletion logging remains unresolved.
+- Independent backup destination/export and a successful restore drill are not evidenced.
+- Real hosted staging OAuth/account-isolation acceptance remains outstanding.
+- Required Privacy & Terms facts and qualified privacy/legal review remain outstanding.
+
+Accordingly, the **operator decision is recorded as GO**, while the **technical release execution state remains blocked pending the specific prerequisites and supervised change/verification steps above**. Do not silently reinterpret the reported GO as proof that those actions occurred, and do not mark the technical gates complete without evidence. No production change, deployment, database migration, policy publication, billing activation, or user-data operation was performed by this clarification.
