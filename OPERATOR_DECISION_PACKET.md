@@ -376,3 +376,38 @@ A fresh read-only pg_policies/catalog comparison was run against production proj
 This is policy-catalog evidence only, not a real two-user acceptance test. It does not prove Auth session separation, actual cross-user reads/writes, cloud sync, or device switching. Production also retains the separately documented excessive object grants (including TRUNCATE/MAINTAIN) despite RLS; RLS does not constrain those privileges.
 
 The controlled staging acceptance still requires two operator-controlled disposable identities after the staging Google provider is enabled and the stable staging frontend origin/redirects are configured. Test that A's conversations/projects/memories are invisible and unmodifiable as B, and vice versa, on the same browser and across a separate clean browser/device. Do not use production identities or expose user content in test output.
+
+## Account deletion source review and current-beta drift — 2026-12-22
+
+PR #192 ([account-deletion integration proposal](https://github.com/aniable77/ai-squad/pull/192)) was rechecked against current beta source and its exact branch history.
+
+### Branch and CI status
+
+- PR #192 head: `47845de2fa6829cf8414dd7bffd3560a85349017`; original base snapshot: `4001eafda0eed3d3a2577ac76f03702ef40cf8fd`.
+- Current beta head: `27e98dcacb05b44fbfa20082ff3e2e7545e733fe`.
+- Fresh compare reports **15 commits ahead / 85 commits behind**. PR metadata still reports mergeable, but the branch is out of date and has not been reconciled with today's beta branch.
+- Exact PR-head Frontend validation #1358 (`50959994894`) and Chromium browser smoke #816 (`50959994870`) both passed on the old PR head. They do not validate a rebased/current-base integration.
+- The current beta frontend validator now asserts the Google OAuth current-app redirect and `prompt=select_account`; PR #192's validator predates that assertion. The current beta browser suite also has newer checks for consented page-exit analytics disclosure, mobile export wording, and signed-in project/chat/memory delete plus sync-concurrency handling. The PR #192 browser suite contains the synthetic account-deletion scenario but not those newer assertions. Preserve them during integration.
+- The PR #192 browser source still contains the newer high-level beta behaviors (signup paused, consent-first PostHog with capture-time consent guard, Google account-selection prompt); branch drift is therefore principally an integration/history/test-suite problem, not evidence those features are absent from the HTML.
+
+### Code review — safeguards present
+
+A source-only review of `worker.js`, `index.html`, the production D1 migration, staging Worker, validators and test suites confirmed:
+- Supabase verifies the bearer session at `/auth/v1/user`; the Worker binds the verified subject to a signed, session-scoped JWT AMR event and requires an allowed interactive method no older than five minutes.
+- Exact production Supabase project URL, explicit publishable key, service-role secret, Combinze origin, JSON content type/body cap, per-account limiter, and exact typed destructive confirmation are required.
+- Admin-membership lookup fails closed, and all administrator accounts are blocked pending an explicit admin-transfer policy decision.
+- One hashed-user-key operation lock serializes concurrent requests. D1 account-linked usage/feedback cleanup is validated before the Auth admin deletion call. Uncertain Auth/D1 outcomes retain a support reference and a locked reconciliation state rather than silently permitting retry.
+- Browser code verifies a successful Auth deletion response before clearing account-scoped chats/projects/memory/saved prompts, removing remembered identifiers, invalidating in-flight account sync, and locally signing out.
+- Regression suite includes invalid/missing origin, bad session, stale/future/wrong AMR, admin protection, rate-limit failures, missing migration, oversized/malformed requests, concurrent duplicate requests, Auth timeout/202/failure cases, D1 cleanup failures, and completion-record reconciliation cases. These are synthetic/unit/browser mocks, not hosted customer-account tests.
+
+### Remaining unresolved account-deletion decisions
+
+- **Reconciliation identity:** the ledger keeps only a purpose-prefixed SHA-256 user key. An operation reference cannot directly resolve the Auth subject. The separate reconciliation design remains a proposal; choose a least-privilege private correlation mechanism, approve key/access/audit controls, and define its retention before implementation.
+- **Operation-ledger retention:** completed/failed pseudonymous references have no approved retention/destruction period. Define status-specific retention, unresolved-operation holds, and auditable deletion.
+- **Admin policy:** current code blocks every administrator, not only the last administrator. An explicit owner/operator policy is needed for admin transfer and any exceptional case.
+- **D1 and platform cleanup scope:** the flow deletes Auth-owned relational rows via cascade plus the targeted D1 usage/feedback rows and browser-local account keys. Guest records, provider backups, Worker logs, analytics and other provider-side remnants follow separate policies; no complete account-wide erasure guarantee is established.
+- **Hosted acceptance:** staging Google provider/configuration and stable app origin are not available. No real OAuth deletion run with disposable accounts has passed.
+- **Staging deployment:** deployed account-deletion Worker remains at version 12 with 12 raw error/reconciliation console arguments and query-string redaction disabled. PR #192 staging source is not deployed; CI only performs health and negative-route checks, not a valid deletion.
+- **Production deployment:** the proposed production D1 operation migration is unapplied, and no production Worker configuration/deployment, independent backup/restore, rollback runbook, or supervised execution has been completed.
+
+Account deletion remains a draft capability and is not reintroduced as a first-beta blocker by this review. Do not merge or deploy PR #192 until it is reconciled with the current beta, the newer frontend/browser checks are preserved, and the unresolved operator/privacy/hosted-acceptance items are decided. No production/staging schema, D1, Auth account, Worker, binding, secret, route, provider setting, visitor record or user data was changed by this review.
