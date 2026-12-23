@@ -528,3 +528,17 @@ The separate **Hosted staging browser acceptance** workflow ran against the host
 Do not convert this failed run into a green/skipped result. The strict failure is useful because it prevents a false claim that Google sign-in is configured. It is not a source-code defect that engineering can safely fix without the account owner/operator's provider configuration.
 
 **Current conclusion:** staging Google OAuth is **not enabled**. Hosted real sign-in and two-identity account-isolation acceptance remain blocked. No provider setting, OAuth credential, user account, production/staging database, secret, Worker, deployment or customer data was changed by this check.
+
+
+## Latest exact-head beta validation and hosted OAuth result (2026-12-23 UTC)
+
+Current beta PR [#186](https://github.com/aniable77/ai-squad/pull/186) head: `52c5ecb3f56aef7733e00843ca5f5ab3e259d5a0`.
+
+- Frontend validation [51420325843](https://github.com/aniable77/ai-squad/actions/runs/51420325843) — passed.
+- Isolated staging Pages artifact build [51420325792](https://github.com/aniable77/ai-squad/actions/runs/51420325792) — passed; this is an artifact, not a deployment.
+- Chromium browser smoke [51420325816](https://github.com/aniable77/ai-squad/actions/runs/51420325816) — passed.
+- Hosted staging browser acceptance [51420315862](https://github.com/aniable77/ai-squad/actions/runs/51420315862) — failed at the real staging Google OAuth provider probe. Supabase Auth returned HTTP 400, `Unsupported provider: provider is not enabled`, where the test expects HTTP 302 to Google's authorization endpoint.
+
+The latest beta commit also corrects the probe's success label: a valid redirect target only verifies that Auth produced a redirect pointing at the Supabase callback URL; it does **not** verify callback execution or a completed login. The browser test now reports that limitation explicitly.
+
+**Conclusion unchanged:** staging Google sign-in is not configured; no sign-in, callback, user creation, or two-identity isolation was verified. An operator must configure the dedicated staging Google provider/client and redirect allowlists, then rerun hosted acceptance. The three passing checks above do not override the hosted OAuth failure. No production provider settings or customer data were changed.
