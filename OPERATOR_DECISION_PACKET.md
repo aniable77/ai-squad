@@ -149,7 +149,7 @@ The following internal review documents provide the detailed evidence behind the
 | Analytics and provider settings | Responsible adult/operator | [PENDING] | [PENDING] |
 | Privacy facts and operational contacts | Responsible adult/operator | [PENDING] | [PENDING] |
 | Privacy Notice and Terms | Qualified privacy/legal reviewer | [PENDING] | [PENDING] |
-| Final release authorization | Authorized operator | [PENDING] | [PENDING] |
+| Final release decision / execution clearance | Authorized operator | GO decision reported by project owner; technical execution remains NOT YET CLEARED pending the listed gates and supervised verification. | 2026-12-22 (decision report) |
 
 **Operator decision reported by project owner: GO. Technical release execution: BLOCKED / NOT YET CLEARED.** The reported GO is recorded in `OPERATOR_RESPONSE_RECORD_2026-12-22.md`; it does not prove that the production privilege fix, backup/restore, Worker redaction, hosted staging acceptance, or qualified privacy/legal review has been completed. Do not represent the service as launched or execute a production change until the exact remaining prerequisites and supervised verification are evidenced.
 
