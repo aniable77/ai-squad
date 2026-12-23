@@ -15,9 +15,9 @@ Prepared 2026-12-22 from the current GitHub PR heads and documented read-only en
 | Privacy & Terms review package | [PR #195](https://github.com/aniable77/ai-squad/pull/195) | Draft; exact head `80cb963d6f38d85aa09d56443122fec38eacec35`; frontend/legal-artifact validation run `51187362103` passed, including handoff formatting and GeoIP v2 wording checks. | Internal drafts only. Required operator facts and qualified privacy/legal review remain incomplete. |
 | Billing scaffold | [PR #193](https://github.com/aniable77/ai-squad/pull/193) | Draft; exact head `a071d605cd1605a0d8050bbcfd27e6af52f12f32`; billing tests run `51180930792` and frontend run `51180930810` passed; targeted disposable-PostgreSQL tests passed. | No live Stripe sandbox acceptance, production migration, payment object, or entitlement lifecycle. Billing is not required for the free-first beta and should remain off. |
 | Gate 3 supporting technical review | [PR #187](https://github.com/aniable77/ai-squad/pull/187) | Draft; exact head `3939c0e7c2e24bc78c608b20106689ae4021e194`; frontend validation run `51189224103` passed. | Supporting/internal review material only; not final policy approval or release authorization. |
-| Launch-gate record and operator packet | [PR #196](https://github.com/aniable77/ai-squad/pull/196) | Open and draft; current head `34ed2dd4549c074a571f902a5a578149145df5e9`; frontend validation run `51209576119` (#1520) was still queued/in progress at the latest read and must pass on this exact head. | Documentation-only; no production action was performed. |
+| Launch-gate record and operator packet | [PR #196](https://github.com/aniable77/ai-squad/pull/196) | Open and draft; documentation-only. A validation run from an earlier documentation head is stale after subsequent doc commits. Verify the live PR Checks timeline against the current head before treating validation as passed. | Documentation-only; no production action was performed. |
 
-The six PRs listed in this table were re-read on 2026-12-22 and remain open drafts. Where a fixed head SHA and run ID are listed, they are tied to that exact head. PR #196's frontend validation run 51209576119 is attached to its current head `34ed2dd4549c074a571f902a5a578149145df5e9` but was not complete at the latest read. Passing CI means only that the checked source and isolated tests passed; it is not approval to merge, deploy, publish policies, change production data, or accept payments.
+The PR heads and workflow runs listed for implementation workstreams were re-read on 2026-12-22. Fixed SHAs and run IDs apply only to the exact heads shown. PR #196 is a documentation branch that has received subsequent updates; treat any check from a superseded documentation head as stale and verify the live Checks timeline against its current head. Passing CI means only that the checked source and isolated tests passed; it is not approval to merge, deploy, publish policies, change production data, or accept payments.
 
 ## 2. Decisions the responsible operator must make
 
@@ -120,7 +120,7 @@ Once the operator provides the staging OAuth setup and the decisions above, engi
 
 ## 3A. Supporting operator-review material
 
-The following internal review documents provide the detailed evidence behind the checklist. They do not themselves authorize changes. Although they are excluded from the Pages site, the GitHub repository is public and the source files are publicly viewable:
+The following internal review documents provide the detailed evidence behind the checklist. They do not themselves authorize changes. They are excluded from the Pages artifact, but the GitHub repository is public and the source files are publicly viewable:
 
 - [Gate 3 operator review brief](https://github.com/aniable77/ai-squad/blob/docs/privacy-terms-requirements/OPERATOR_GATE3_REVIEW_BRIEF.md)
 - [Detailed privacy/terms decision register](https://github.com/aniable77/ai-squad/blob/docs/privacy-terms-requirements/PRIVACY_TERMS_REQUIREMENTS_INTERNAL.md)
