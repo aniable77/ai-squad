@@ -216,3 +216,29 @@ The enabled GeoIP transformation was updated directly in the connected PostHog p
 - Record the operator decision and qualified review outcome before publication.
 
 The function update was a real live PostHog configuration change to remove diagnostic logging. It did not publish the Privacy Notice, close Gate 1, change event retention, or authorize deployment/release.
+
+
+## Exact Cloudflare Worker settings — operator decision update (2026-12-22)
+
+This section supersedes the earlier “staging router/chat observability fields were not returned and remain unknown” wording in the Logs/backups row. A direct Worker Script Settings readback now covers all 11 deployed Workers.
+
+| Worker group | Exact readback | Operator action |
+|---|---|---|
+| Production `combinze-agent-router` | `observability.enabled=true`; logs enabled, 100% sampled, persistent invocation logs; query-string redaction true; Logpush false. Source still has 31 caught-error-object arguments. | Decide and approve the exact source redaction rollout; review log access/retention separately. PR #188 is a source candidate only, not deployed. |
+| `combinze-account-deletion-staging` | `observability.enabled=true`; logs enabled, 100% sampled, persistent invocation logs; query-string redaction false; Logpush false. Source has 12 caught-error/reconciliation-object arguments across 15 calls. | Before any further hosted deletion acceptance using personal data, approve a static-message-only source update and a separate query-string-redaction change; verify the exact deployed version afterward. |
+| Staging router, staging chat, Stick Clash Arena | API returns `observability:null`; no explicit Observability object; Logpush false. | Determine intended log collection and redaction state. Do not assume the missing object conclusively means collection is disabled. |
+| Builder, Creator, Maker, Researcher, Thinker | Top-level `observability.enabled=false`, nested `logs.enabled=true`, query-string redaction false, Logpush false. | Resolve the conflicting top-level/nested settings per Worker; do not assume the nested value proves collection is active. |
+| `ai-squad-backend` | `observability.enabled=true`; logs enabled, 100% sampled, persistent invocation logs; query-string redaction false; Logpush false; no `console.error` calls found in the reviewed source. | Confirm if query-string redaction is appropriate for its routes and whether any runtime logs contain personal data. |
+
+All 11 Workers currently return `logpush=false`. Logpush is separate from Workers Logs; do not use it as evidence that Workers Logs are off. Cloudflare documents top-level `observability.enabled` as a shorthand for `logs.enabled`. The five conflicting configurations and three absent objects need deliberate per-Worker resolution.
+
+A content-free aggregate usage query for 2026-12-15 00:00:00–2026-12-22 23:59:59 UTC returned 200 `cloudflare-workers` events, all attributed to `combinze-account-deletion-staging` (100 in each Dec 21 and Dec 22 UTC bucket). No other service appeared in the breakdown. Only aggregate counts and event sizes were returned; no raw log entries, prompts, attachments, or user data were opened. This is bounded evidence, not proof that other Workers are permanently not logging.
+
+**Decisions to record**
+- Which Workers require invocation logs and custom application logs for the beta, and for what specific purpose?
+- Should query-string redaction be enabled for every Worker that may process personal or authentication data?
+- Which operator roles may view stored Worker logs, and what is the actual account retention/deletion schedule?
+- Are any external Logpush/OpenTelemetry destinations intended? Currently `logpush=false` for all 11.
+- Who owns the exact source and settings changes for production router and staging account-deletion Worker, and who verifies the post-change deployed version?
+
+Do not open or copy individual visitor log entries into GitHub, CI output, or this handoff. Use synthetic requests and aggregate/content-free evidence for acceptance wherever possible. No Worker settings or code were changed by this readback.
