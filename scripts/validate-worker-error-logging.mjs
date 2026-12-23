@@ -3,18 +3,32 @@ import { readFileSync } from "node:fs";
 const workerSource = readFileSync(new URL("../worker.js", import.meta.url), "utf8");
 const allowedMetadataArguments = [["ph", ".", "status"]];
 
-function tokenizeSource(source) {
-  const tokens = [];
-  let index = 0;
+function skipQuotedString(source, start, quote) {
+  let index = start + 1;
+  let escaped = false;
 
   while (index < source.length) {
-    const ch = source[index];
-
-    if (/\s/.test(ch)) {
-      index += 1;
-      continue;
+    const current = source[index];
+    if (escaped) {
+      escaped = false;
+    } else if (current === "\\") {
+      escaped = true;
+    } else if (current === quote) {
+      return index + 1;
+    } else if (current === "\n" || current === "\r") {
+      throw new Error("Unterminated string literal in Worker source.");
     }
+    index += 1;
+  }
 
+  throw new Error("Unterminated string literal in Worker source.");
+}
+
+function findMatchingTemplateBrace(source, start) {
+  let depth = 1;
+  let index = start;
+
+  while (index < source.length) {
     if (source.startsWith("//", index)) {
       const newline = source.indexOf("\n", index + 2);
       index = newline === -1 ? source.length : newline + 1;
@@ -23,64 +37,29 @@ function tokenizeSource(source) {
 
     if (source.startsWith("/*", index)) {
       const end = source.indexOf("*/", index + 2);
-      if (end === -1) throw new Error("Unclosed block comment in Worker source.");
+      if (end === -1) throw new Error("Unclosed block comment in Worker template expression.");
       index = end + 2;
       continue;
     }
 
+    const ch = source[index];
     if (ch === "'" || ch === '"') {
-      const start = index;
-      const quote = ch;
-      index += 1;
-      let escaped = false;
-      let closed = false;
-
-      while (index < source.length) {
-        const current = source[index];
-        if (escaped) {
-          escaped = false;
-        } else if (current === "\\") {
-          escaped = true;
-        } else if (current === quote) {
-          index += 1;
-          closed = true;
-          break;
-        } else if (current === "\n" || current === "\r") {
-          throw new Error("Unterminated string literal in Worker source.");
-        }
-        index += 1;
-      }
-
-      if (!closed) throw new Error("Unterminated string literal in Worker source.");
-      tokens.push({ type: "string", value: source.slice(start, index) });
+      index = skipQuotedString(source, index, ch);
       continue;
     }
 
     if (ch.charCodeAt(0) === 96) {
-      const start = index;
-      index += 1;
-      let escaped = false;
-      let closed = false;
-
-      while (index < source.length) {
-        const current = source[index];
-        if (escaped) {
-          escaped = false;
-        } else if (current === "\\") {
-          escaped = true;
-        } else if (current.charCodeAt(0) === 96) {
-          index += 1;
-          closed = true;
-          break;
-        }
-        index += 1;
+      const template = readTemplateLiteral(source, index);
+      tokens.push({ type: "template-boundary", value: "template-start" });
+      for (const expression of template.expressions) {
+        tokens.push({ type: "template-boundary", value: "template-expression-start" });
+        tokens.push(...tokenizeSource(expression));
+        tokens.push({ type: "template-boundary", value: "template-expression-end" });
       }
-
-      if (!closed) throw new Error("Unterminated template literal in Worker source.");
-      tokens.push({ type: "template", value: source.slice(start, index) });
+      tokens.push({ type: "template-boundary", value: "template-end" });
+      index = template.end;
       continue;
     }
-
     if (/[A-Za-z_$]/.test(ch)) {
       const start = index;
       index += 1;
@@ -226,6 +205,12 @@ const fixtures = [
     source: "const text = " + templateDelimiter + "console.error(errorObject)" + templateDelimiter + ";",
     calls: 0,
     invalid: 0
+  },
+  {
+    name: "detects calls inside template interpolations",
+    source: "const text = " + templateDelimiter + "${({ item: 1 }, console.error(errorObject))}" + templateDelimiter + ";",
+    calls: 1,
+    invalid: 1
   },
   {
     name: "recognizes comments between call tokens",
