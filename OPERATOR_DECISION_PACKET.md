@@ -218,3 +218,16 @@ A direct `pg_default_acl` / `aclexplode` comparison for objects created by `post
 - The catalog query was read-only. It did not change defaults, extensions, schemas, or grants.
 
 The cross-schema global function change therefore has a clear remaining review requirement: before any production use, the database owner must inventory extensions and helper/RPC functions that may be created by `postgres` in any schema, and explicitly grant only the callers they require. Do not widen Storage permissions to make a test pass.
+
+## Production username-signup pause — live/source comparison
+
+A read-only comparison checked the current `main` frontend/function files, the draft PR #186 source, and the deployed production/staging Edge Function metadata and source.
+
+- **Current `main` frontend:** still shows the `Create account` control and signup mode, and calls the production `username-signup` endpoint. Current `main/index.html` blob: `27caa0141ea98a87eaa1f49301fb175424625556`.
+- **Deployed production function:** `username-signup` is ACTIVE version 3, `verify_jwt=false`, and contains no `USERNAME_SIGNUPS_ENABLED` pause guard. Its source continues through the signup rate-limit RPC to `admin.auth.admin.createUser(...)`. It is not paused.
+- **Deployed staging function:** ACTIVE version 6, `verify_jwt=false`, with `USERNAME_SIGNUPS_ENABLED = false`; the guard returns HTTP 403 before reading the request body or creating the service-role client. Its current origin allowlist uses a production-origin fallback for any non-staging project URL.
+- **Draft PR #186:** the UI presents the pause notice, removes the new-account switch and direct signup endpoint call, and retains the existing `signInWithPassword` login path. Its Edge Function source hard-codes the pause guard false (signup disabled), explicitly recognizes the known staging and production project URLs, and sets the allowed-origin list empty for an unknown project URL. Function file blob: `0f21924ef5d2d19ef8c5dd385b086a36fb6c1477`.
+- The frontend validator checks that the pause guard is before request-body reading and service-role client creation, that the UI no longer exposes signup, and that existing username login, Google, and guest mode remain. The browser suite uses synthetic/intercepted Auth and Worker requests; it verifies existing-account login does not call either signup endpoint, but it is not a live production or hosted staging acceptance test.
+- Production and staging function metadata both report `verify_jwt=false`; the endpoint is therefore intentionally unauthenticated at the JWT layer. The pause is enforced in the server-side function source when deployed, not by UI hiding or CORS alone.
+
+**Current production status:** both the production UI and production Edge Function still permit the existing username/password signup flow. PR #186 is open/draft and has not been merged/deployed. The proposed pause remains a critical release action requiring the responsible operator to recheck the exact source and target project, approve a change window and rollback path, supervise the production Edge Function deployment and frontend release, then verify new signup returns 403 while existing-account login and Google/guest access still work. No production signup test, deployment, user creation, or Auth setting change was performed by this comparison.
