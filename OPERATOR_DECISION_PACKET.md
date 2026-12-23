@@ -306,3 +306,26 @@ A fresh read-only Cloudflare content/version read was compared with GitHub sourc
 ### Release boundary
 
 These checks establish source correctness and test evidence only. Production Agent Router still runs the unredacted version 27 source until a separate exact-scope, operator-reviewed Worker deployment is carried out and verified. PR #188/#189 are not deployment authorization. No raw visitor logs were opened. No Worker, log, binding, setting, secret, route, deployment, user data, or production/staging environment was mutated during this verification.
+
+## D8 — current backup entitlement and destination recheck (2026-12-22)
+
+A fresh Supabase organization readback confirms Combinze remains `free` / `tier_free`. Current Supabase guidance (updated Oct 30 / Nov 12, 2026) confirms:
+- Free projects have **no automatic daily database backups**.
+- Pro daily backups retain 7 days; Team 14 days; Enterprise up to 30 days.
+- Free projects should use regular CLI exports and maintain off-site copies.
+- Database backups exclude Storage object bytes.
+
+References: [Supabase Free-plan backup FAQ](https://supabase.com/kb/faqs/platform/free-plan-backups), [Supabase Database Backups guide](https://supabase.com/docs/guides/platform/backups).
+
+The current D1 inventory still returns three databases on the production storage version. The Time Travel bookmark endpoint returns a current bookmark for all three:
+- `combinze-usage-ledger` — `e628e6ff-36fb-4279-b81e-5fcead4e7e7b`
+- `combinze-account-deletion-staging` — `c1814892-8d9e-494c-8bed-81c4cc19098d`
+- `combinze-chat-staging` — `902c446d-5765-4b76-a58c-6487badebb1b`
+
+The current [Cloudflare D1 Time Travel guide](https://developers.cloudflare.com/d1/reference/time-travel/) (updated Dec 8, 2026) specifies 7 days on Workers Free or 30 days on Workers Paid. The actual Workers plan remains **unverified**: the Cloudflare subscription/billing endpoint returns 403 because the connected session lacks `Billing Read`. Do not infer a plan or retention window from current bookmarks. No restore was tested.
+
+R2 bucket listing still returns HTTP 403 / code 10042 (“Please enable R2 through the Cloudflare Dashboard”). Current [R2 getting-started guidance](https://developers.cloudflare.com/r2/get-started/) says enabling R2 involves a Dashboard subscription/checkout step, even though included free monthly usage exists. Account eligibility, terms and usage require an account-owner decision; no subscription, checkout, bucket, Workflow or Worker schedule was created. The connector also lacks Billing Read scope, so account subscription details cannot be independently confirmed.
+
+**D8 remains Pending.** There is no exported, encrypted, off-site Supabase dump; no D1 export or independent copy; no verified restore drill; no approved destination, retention, key custody, cadence, RPO/RTO or named restore owner. D1 Time Travel is same-account recovery, not a portable off-site backup. D1 exports can interrupt queries while running and must be scheduled only in an approved low-traffic window with active polling.
+
+Supporting runbook update: [PR #187 — BACKUP_AND_RESTORE_REVIEW_DESIGN.md](https://github.com/aniable77/ai-squad/blob/docs/privacy-terms-requirements/BACKUP_AND_RESTORE_REVIEW_DESIGN.md), latest documentation head `0e38c3138a40e14a6659dfe1d06c113f9f50434b`. This new supporting-doc head has no exact-head Actions run or combined status returned yet; earlier #1545 applies only to its previous head. No database, D1, R2, subscription, billing, backup, restore, or production/staging configuration was changed by the recheck.
