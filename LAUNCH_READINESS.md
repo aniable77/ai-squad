@@ -583,3 +583,10 @@ This recheck supersedes earlier PR-head and Actions references above where they 
 The old [PR #185](https://github.com/aniable77/ai-squad/pull/185) is still Draft and non-mergeable; leave it untouched as historical work. Current `main` remains at `2a26e4f0e3b2f80a3589a30d12a65d621609b134`, so the beta source in PR #186 is not on the production website.
 
 **Release disposition remains:** operator decision = **GO (reported by project owner)**; technical release execution = **BLOCKED / NOT YET CLEARED**. Production database privilege remediation, controlled production signup-pause deployment, backup/restore evidence, hosted staging OAuth and two-account acceptance, provider/analytics decisions, and qualified privacy/legal review remain separate prerequisites requiring responsible adult/operator supervision. No production migration, deployment, provider setting change, policy publication, billing activation, or user-data operation was performed by this checkpoint.
+
+
+### Follow-up — exact packet-head CI and public Pages allowlist (2026-12-23 UTC)
+
+- PR #196's preceding head `3c02773ec443f4becf3d19cc98c8c8a2a1490a70` passed exact-head Frontend validation run [51388034964](https://github.com/aniable77/ai-squad/actions/runs/51388034964).
+- A read-only inspection of `scripts/stage-pages.mjs` confirmed that the explicit public Pages allowlist includes only the app HTML pages, service worker, web manifest, icon, robots and sitemap. It excludes `LAUNCH_READINESS.md`, `OPERATOR_DECISION_PACKET.md`, `OPERATOR_RESPONSE_RECORD_2026-12-22.md` and `PRODUCTION_DB_CHANGE_MANIFEST_2026-12-22.md`. The repository is still public, so this is not a privacy boundary for GitHub source files.
+- No production deployment, migration, provider configuration, policy publication, billing activation, secret change or user-data operation was performed by this documentation check.
