@@ -52,6 +52,10 @@ page.on("response", response => {
 });
 
 let googleOAuthRedirectVerified = false;
+let googleOAuthFailure = null;
+function googleOAuthVerifiedMessage(failures, outcome) {
+  return failures.length ? failures.join(" ") : null;
+}
 try {
   const response = await page.goto(baseUrl + "/", { waitUntil: "domcontentloaded", timeout: 45000 });
   assert.ok(response && response.ok(), "Hosted staging page should return HTTP 200.");
@@ -165,28 +169,31 @@ try {
       oauthPage.waitForTimeout(10000).then(() => null)
     ]);
     const oauthOutcome = oauthEndpointResult || { requestError: "No staging Auth response was captured." };
-    assert.ok(oauthEndpointResult,
-      "Google OAuth did not reach the staging Auth endpoint: " + JSON.stringify(oauthOutcome));
-    assert.equal(
-      oauthEndpointResult.status,
-      302,
-      "Staging Auth did not issue an OAuth redirect. Response: " + JSON.stringify(oauthOutcome)
-    );
-    assert.equal(
-      oauthEndpointResult.redirectHost,
-      "accounts.google.com",
-      "Staging Auth did not redirect to Google. Response: " + JSON.stringify(oauthOutcome)
-    );
-    assert.equal(oauthEndpointResult.clientIdPresent, true,
-      "Google OAuth redirect must include the configured staging client ID.");
-    assert.equal(
-      oauthEndpointResult.redirectUri,
-      "https://dkpxnlfzmpbszodjfljl.supabase.co/auth/v1/callback",
-      "Google OAuth must return to the dedicated staging Supabase callback."
-    );
-    assert.deepEqual(oauthProductionRequests, [],
-      "The staging OAuth flow must not contact production Supabase, Worker, or Pages hosts.");
-    googleOAuthRedirectVerified = true;
+    const oauthFailures = [];
+    if (!oauthEndpointResult) {
+      oauthFailures.push("No staging Auth response was captured: " + JSON.stringify(oauthOutcome));
+    } else {
+      if (oauthEndpointResult.status !== 302) {
+        oauthFailures.push("Expected HTTP 302 from staging Auth; received " + oauthEndpointResult.status +
+          ": " + (oauthEndpointResult.authErrorMessage || JSON.stringify(oauthOutcome)));
+      }
+      if (oauthEndpointResult.redirectHost !== "accounts.google.com") {
+        oauthFailures.push("Expected redirect host accounts.google.com; received " +
+          String(oauthEndpointResult.redirectHost));
+      }
+      if (oauthEndpointResult.clientIdPresent !== true) {
+        oauthFailures.push("Google OAuth redirect did not include a client ID.");
+      }
+      if (oauthEndpointResult.redirectUri !== "https://dkpxnlfzmpbszodjfljl.supabase.co/auth/v1/callback") {
+        oauthFailures.push("Google OAuth redirect did not use the dedicated staging Supabase callback.");
+      }
+    }
+    if (oauthProductionRequests.length) {
+      oauthFailures.push("The staging OAuth flow contacted a production host: " +
+        oauthProductionRequests.join(", "));
+    }
+    googleOAuthRedirectVerified = oauthFailures.length === 0;
+    googleOAuthFailure = googleOAuthVerifiedMessage(oauthFailures, oauthOutcome);
   } finally {
     await oauthPage.close();
   }
@@ -242,7 +249,9 @@ try {
     pagesOrigin: new URL(baseUrl).origin,
     viewport,
     guestMode: "entered successfully; device-local mode enabled",
-    googleOAuth: googleOAuthRedirectVerified ? "staging provider redirect target verified; callback execution and account login not tested" : "not verified",
+    googleOAuth: googleOAuthRedirectVerified
+      ? "staging provider redirect target verified; callback execution and account login not tested"
+      : "blocked: " + (googleOAuthFailure || "not verified"),
     analytics: "disabled; no consent choice, SDK load, or PostHog network requests",
     stagingWorkerUsage: { status: directUsage.status, used: directUsage.body.used, limit: directUsage.body.limit },
     productionRequests: productionRequests.length,
@@ -250,6 +259,10 @@ try {
     stagingAuth,
     pageErrors: pageErrors.length
   }, null, 2));
+  if (!googleOAuthRedirectVerified) {
+    throw new Error("Google OAuth provider probe failed after hosted guest acceptance: " +
+      (googleOAuthFailure || "provider is not enabled"));
+  }
 } finally {
   await browser.close();
 }
