@@ -18,7 +18,7 @@ Do not treat this summary as a substitute for the operator recording approvals i
 | Staging Google OAuth and hosted identity tests | Help setting this up was offered. | Configure an operator-owned staging OAuth client and correct redirect/origin settings; use two controlled disposable identities; complete real hosted sign-in, cross-device persistence, cloud-sync isolation and two-user RLS acceptance. Do not use production credentials or real customer accounts. |
 | Privacy & Terms factual inputs | Information was promised “as soon as possible.” | Still pending: legal operator/entity and contact, jurisdictions and intended audience/age approach, actual providers/subprocessors and processing regions, retention/deletion behavior, rights-request workflow, and content/consumer terms facts. Do not invent or publish missing facts. |
 | Privacy/legal reviewer | The message identified the responsible adult/operator as the intended reviewer. | Reviewer qualifications, professional role, scope, date and written outcome are not established. Operator review does not automatically satisfy the separate qualified privacy/legal review gate. Obtain qualified review of the final facts and wording before publication. |
-| Final release decision | GO was reported. | Record the final decision only after critical production security, backup/restore, identity acceptance, provider/analytics decisions, privacy facts and qualified review, and post-change verification are complete. The reported GO does not override these open gates. |
+| Final release decision | The project owner explicitly clarified that the operator decision is GO. | Record GO as the conversation-reported decision. Separately, technical execution remains blocked until the production security, backup/restore, identity acceptance, provider/analytics, privacy-fact, qualified-review, and supervised verification gates are evidenced. |
 
 ## Current status
 
@@ -26,7 +26,7 @@ Do not treat this summary as a substitute for the operator recording approvals i
 - The four production privilege-remediation migrations remain unapplied until the database owner/operator directly reviews and supervises the exact production change.
 - Production username-signup pause remains undeployed until the exact reviewed bundle and deployment/rollback details are confirmed and the supervised change is completed.
 - Staging OAuth acceptance, privacy facts, and qualified privacy/legal review remain open.
-- The public-beta release disposition remains **NO-GO / NOT CLEARED** until all technical and review gates above are evidenced and the authorized operator records the final release decision.
+- The project-owner-reported operator decision is **GO**. The technical release execution disposition remains **BLOCKED / NOT YET CLEARED** until the technical and review gates above are evidenced and the required supervised verification is complete.
 
 ## Immediate next actions
 
