@@ -151,7 +151,7 @@ The following internal review documents provide the detailed evidence behind the
 | Privacy Notice and Terms | Qualified privacy/legal reviewer | [PENDING] | [PENDING] |
 | Final release authorization | Authorized operator | [PENDING] | [PENDING] |
 
-**Current release decision: NO-GO / NOT AUTHORIZED.** The packet is complete as a decision handoff, not as proof that the release gates are closed. No one should treat a general “yes” as permission to perform an unreviewed production change or publish unfinished legal terms.
+**Operator decision reported by project owner: GO. Technical release execution: BLOCKED / NOT YET CLEARED.** The reported GO is recorded in `OPERATOR_RESPONSE_RECORD_2026-12-22.md`; it does not prove that the production privilege fix, backup/restore, Worker redaction, hosted staging acceptance, or qualified privacy/legal review has been completed. Do not represent the service as launched or execute a production change until the exact remaining prerequisites and supervised verification are evidenced.
 
 
 ## Late Dec 22 — exact Worker settings and aggregate-ingestion update
@@ -171,3 +171,10 @@ A content-free aggregate usage query for 2026-12-15 00:00:00 through 2026-12-22 
 Privacy package PR #195 is now at exact head `41a31b9b9e3eda26a620a4920b422d18db03ad56`; exact-head Frontend/legal-artifact validation `51223659557` (#1552) completed successfully. PR #195 remains open, Draft and mergeable; the policies remain internal drafts only.
 
 No Cloudflare settings or Worker code, routes, bindings, secrets, schedules, deployments, log contents, databases, PostHog settings, public policy, or user data were changed by this readback or documentation refresh.
+
+
+## Owner clarification — GO decision recorded (2026-12-22)
+
+The project owner has explicitly clarified: **“Launch is a yes go.”** The operator decision is therefore recorded as **GO (reported by project owner)** in the operator response record. This supersedes the earlier ambiguity around whether the reported GO was tentative.
+
+The technical release state is separate. Current evidence still shows the production Supabase privilege migrations are unapplied, production signup pause is undeployed, Worker redaction/settings work is not deployed, independent backup and tested restore evidence are absent, hosted staging OAuth/account-isolation acceptance is outstanding, and required Privacy & Terms facts plus qualified review are incomplete. Thus this packet records the GO decision while keeping technical execution blocked until those prerequisites are closed and verified. No production operation is performed by the decision record.
