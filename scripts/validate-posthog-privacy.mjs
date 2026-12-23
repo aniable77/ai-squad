@@ -138,6 +138,16 @@ if (!html.includes("let analyticsConsentRuntimeOverride = null;") ||
     !html.includes("localStorage.removeItem(ANALYTICS_CONSENT_KEY)")) {
   fail("consent must fail closed if storage cannot persist a denial or reads an invalid value");
 }
+const beforeSendStart = html.indexOf("before_send: function (event)");
+const beforeSendEnd = html.indexOf("loaded: function", beforeSendStart);
+const beforeSendConsentGuard = beforeSendStart >= 0 && beforeSendEnd > beforeSendStart
+  ? html.slice(beforeSendStart, beforeSendEnd)
+  : "";
+if (!beforeSendConsentGuard.includes('window.combinzeGetAnalyticsConsent() !== "granted"') ||
+    !beforeSendConsentGuard.includes("return null;")) {
+  fail("events still queued when analytics consent is withdrawn must be dropped before transmission");
+}
+
 if (!html.includes("opt_out_capturing_by_default: true") ||
     !html.includes("opt_out_persistence_by_default: true") ||
     !html.includes("advanced_disable_flags: true") ||
