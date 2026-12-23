@@ -276,3 +276,33 @@ Exact-head CI:
 - Chromium browser smoke #877 (`51226826047`) — in progress at the time of this update, during Playwright installation. Its result must be checked before claiming the browser suite passed on this exact head.
 
 PR #186 remains open and Draft. The code is not deployed to production.
+
+## Cloudflare Worker exception-log redaction — live source and draft verification
+
+A fresh read-only Cloudflare content/version read was compared with GitHub source. No Worker source, deployment, binding, secret, route, setting, or log record was changed.
+
+### Production Agent Router
+
+- The active `combinze-agent-router` deployment is version **27**, version ID `a42d6a6b-b2ae-4104-b15d-50d93b6a2150`, at 100% allocation; the active deployment record was created 2026-12-16 06:48:37 UTC.
+- Its deployed `worker.js` module was hashed in the Cloudflare execution environment with SHA-256. The result exactly matches a SHA-256 calculated from the current `main/worker.js` contents: `2cdd8323c432c4dc8d185747688483b89f5154bec2c3d9a40439839d61019caf`. Both byte lengths are 33,628. This establishes that the deployed module matches the current `main/worker.js` at this check; it does not mean the redaction patch is deployed.
+- The live Worker settings readback still shows Observability enabled, persistent invocation logs enabled at 100% sampling, query-string redaction enabled, traces disabled, and Logpush false. Query-string redaction does not suppress exception objects in `console.error`.
+- The current live/main source has 32 `console.error` calls: 31 include a caught error/exception argument and one carries the allowlisted `ph.status` metadata.
+
+### PR #188 production-router candidate
+
+- PR #188 remains open, Draft and mergeable at head `d4ebb65f35720800af2a2186366b454ef77f10ad`.
+- The source patch changes only logging arguments in `worker.js`: all 32 calls now meet the validator contract of a static message, with one allowlisted `ph.status` value; no raw exception object or dynamic exception argument remains. The related validator and workflow are the other changed files.
+- Frontend/source validation run `50942297029` (#1254) passed on this PR head.
+- GitHub compare confirms the branch is four commits ahead of `main`, with only three changed files: `worker.js`, `scripts/validate-worker-error-logging.mjs`, and the workflow. The source patch does not change routes, request handling, budgets, or AI behavior. It is a source-only candidate; no deployed Worker changed.
+
+### PR #189 other-Worker review snapshots
+
+- PR #189 remains open, Draft and mergeable at head `8bec3f805a82e80b553547b7c16cae101dd3124c`.
+- A fresh parser pass across all eight snapshot source files counted **85 `console.error` calls** and found **zero invalid argument lists**. Exactly two calls preserve the explicitly allowlisted `ph.status`; the rest are static-message-only.
+- Counts by snapshot: account-deletion staging 15; staging router 32; staging chat 32; Builder 1; Creator 1; Maker 2; Researcher 1; Thinker 1.
+- Worker snapshot validation run `50947877793` (#1) and Frontend validation `50947877723` (#1273) passed on that exact head.
+- The snapshots were retrieved on 2026-12-21 and are explicitly marked **review-only / do not deploy**. They do not include live bindings/configuration, and the staging deletion Worker must remain pinned to staging and only be exercised with disposable test identities. Do not substitute staging router/chat snapshots for the production router.
+
+### Release boundary
+
+These checks establish source correctness and test evidence only. Production Agent Router still runs the unredacted version 27 source until a separate exact-scope, operator-reviewed Worker deployment is carried out and verified. PR #188/#189 are not deployment authorization. No raw visitor logs were opened. No Worker, log, binding, setting, secret, route, deployment, user data, or production/staging environment was mutated during this verification.
