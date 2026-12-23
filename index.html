@@ -117,7 +117,7 @@
       opt_out_capturing_by_default: true,
       opt_out_persistence_by_default: true,
       before_send: function (event) {
-        // Consent may be withdrawn after capture but before an event leaves the queue.
+        // Defense in depth: suppress captures that reach this hook after consent is withdrawn.
         if (!window.combinzeGetAnalyticsConsent ||
             window.combinzeGetAnalyticsConsent() !== "granted") return null;
         if (!event || !event.properties) return event;
