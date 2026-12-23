@@ -1,6 +1,12 @@
-# Combinze public-launch readiness — 2026-12-16
+# Combinze public-launch readiness — historical log with superseding 2026-12-22 checkpoint
 
-This is an internal engineering handoff, not a legal certification or a claim that the service is ready for unrestricted public launch.
+This file preserves older engineering checkpoints as a historical log. The **2026-12-22 current checkpoint at the end of this file supersedes all earlier status statements**. It is an internal engineering handoff, not a legal certification or a claim that the service is ready for unrestricted public launch.
+
+**Repository visibility:** The GitHub repository is currently public. This file is excluded from the deployed GitHub Pages artifact, but it remains viewable in the public repository and its branches. Do not store credentials, secrets, private personal information, or confidential provider material here. The responsible adult repository owner should decide whether the repository should remain public before adding more detailed operational material.
+
+Current operator source of truth: [PR #196 — consolidated readiness and operator decision packet](https://github.com/aniable77/ai-squad/pull/196). The conversation-reported operator response is tracked in [OPERATOR_RESPONSE_RECORD_2026-12-22.md](https://github.com/aniable77/ai-squad/blob/docs/launch-readiness-dec22-current-gates/OPERATOR_RESPONSE_RECORD_2026-12-22.md); it does not independently clear the open gates. The current refreshed Privacy & Terms drafts are in [PR #195](https://github.com/aniable77/ai-squad/pull/195); supporting Gate 3 technical evidence is in [PR #187](https://github.com/aniable77/ai-squad/pull/187).
+
+Do not rely on any earlier section's PR numbers, workflow IDs, release-gate state, or account-recovery/deletion description without checking the final 2026-12-22 checkpoint.
 
 ## Verified work
 
@@ -415,3 +421,186 @@ This checkpoint supersedes prior main/deployment references above and records th
 The earlier account-recovery, account-deletion, privacy/terms, and Stripe release gates remain unchanged. PR #143 is still a draft requiring approved non-production hosted acceptance and operator review; PR #145 remains a runbook, not deletion implementation; PR #144 remains internal legal drafts; older recovery PRs #116/#125 must not merge independently; and PR #1 remains an incomplete billing scaffold. Do not deploy these flows or activate paid services without the required adult/operator approval, review, and non-production verification.
 
 This documentation change is internal-only. `LAUNCH_READINESS.md` remains outside the explicit GitHub Pages public-file allowlist. No production settings, secrets, accounts, data, or billing state were changed.
+
+## Superseding public-beta readiness checkpoint — 2026-12-22
+
+### Conversation-reported operator response
+
+The project owner shared an affirmative response attributed to the responsible adult/operator, including a reported GO intention. The response is summarized in [OPERATOR_RESPONSE_RECORD_2026-12-22.md](https://github.com/aniable77/ai-squad/blob/docs/launch-readiness-dec22-current-gates/OPERATOR_RESPONSE_RECORD_2026-12-22.md). It is reported intent only; identity/authority, exact production change details, backup/restore evidence, hosted staging acceptance, factual policy inputs, and qualified privacy/legal review remain open. The operator decision is **GO (reported by project owner)**; technical release execution remains **BLOCKED / NOT YET CLEARED** until those gates are evidenced.
+
+**This section is the current status source of truth.** It supersedes older launch-gate notes above wherever they differ. The current operator decision is **GO (reported by project owner)**. Technical release execution remains **BLOCKED / NOT YET CLEARED**; this record does not claim production launch or authorize unscoped production operations.
+
+### Current reviewed pull requests and exact-head CI
+
+| PR | Workstream | Current exact-head checks | State / boundary |
+|---|---|---|---|
+| [#186](https://github.com/aniable77/ai-squad/pull/186) | Free-first beta app, consent-first analytics, staging gates, privilege-remediation SQL and username-signup pause proposal | Application-code head `3f15a095f00392a96b5b76cdece7133a8f7a6106`: Frontend 51192719604, Pages artifact 51192719524, Chromium 51192719492 — all passed. Current PR head `f9d71098ce3e6baa52241f8c33a584c6ab6b557a` adds review-document clarifications only; Frontend 51211210097, Pages artifact 51211210120 and Chromium 51211210000 — all passed on that exact head. Pages outputs were not deployed; application code is unchanged. | Open/draft/mergeable; not merged or deployed. |
+| [#192](https://github.com/aniable77/ai-squad/pull/192) | Guarded account-deletion integration stacked on #186 | Head `47845de2fa6829cf8414dd7bffd3560a85349017`: Frontend run 50959994894 and Chromium run 50959994870 — both passed. | Open/draft/mergeable. Tests use synthetic accounts and intercepted Supabase/Worker requests. Not hosted real OAuth acceptance or production deployment. |
+| [#193](https://github.com/aniable77/ai-squad/pull/193) | Optional, default-off Stripe billing scaffold | Head `a071d605cd1605a0d8050bbcfd27e6af52f12f32`: billing tests 51180930792 and Frontend run 51180930810 — passed; targeted disposable-PostgreSQL tests passed. | Open/draft/mergeable. No live Stripe sandbox acceptance, payment object, production migration, secret or entitlement lifecycle. Billing is not required for the free-first beta. |
+| [#195](https://github.com/aniable77/ai-squad/pull/195) | Canonical refreshed internal Privacy & Terms package | Current head `41a31b9b9e3eda26a620a4920b422d18db03ad56`: Frontend/legal-artifact validation 51223659557 (#1552) — passed. The updated package includes exact Worker settings, aggregate-only ingestion evidence, and per-Worker operator decisions. | Open/draft/mergeable. Internal drafts only; no public policy or acceptance flow. |
+| [#196](https://github.com/aniable77/ai-squad/pull/196) | Launch-readiness record and operator decision packet | Prior packet head `0f59d50beb92fd3ee160a06737ec3c85881433b2` passed Frontend validation `51213642243` (#1543). This new packet refresh updates current PR #187/#195 evidence and the live backup/Worker inventory; verify this new head's own Checks before treating it as validated. | Open/draft/mergeable. Documentation only; no production action. |
+| [#187](https://github.com/aniable77/ai-squad/pull/187) | Supporting Gate 3 technical review documents | Current head `c44cbb21faccf573c321d45309fd2ee207c53b78`: Frontend validation 51214534696 (#1545) — passed; includes the 11-Worker audit and fresh D8 recovery evidence. | Open/draft/mergeable. Supporting internal evidence; #195 is the canonical refreshed policy-draft package. |
+| [#188](https://github.com/aniable77/ai-squad/pull/188) | Production Agent Router exception-log source patch | Head `d4ebb65f35720800af2a2186366b454ef77f10ad`: Frontend/source validation 50942297029 — passed. | Open/draft. Source-only proposal; deployed Worker unchanged. |
+| [#189](https://github.com/aniable77/ai-squad/pull/189) | Eight other Worker redaction review snapshots | Head `8bec3f805a82e80b553547b7c16cae101dd3124c`: Worker snapshot validation 50947877793 and Frontend run 50947877723 — passed. | Open/draft. Review snapshots only; not deployment artifacts. |
+
+PR #194 is closed unmerged as a duplicate/superseded Privacy & Terms branch. PRs #190 and #191 are closed unmerged as superseded account-deletion integration attempts. PR #185 remains open/draft/non-mergeable as a historical source proposal; do not merge, retarget, rebase or force-push it. Active review PRs remain drafts; passing CI does not approve merging, deployment or production changes.
+
+### Current production security and operational findings
+
+#### 1. Supabase production privileges — critical separate change gate
+
+A direct read-only comparison on 2026-12-22 found:
+
+| Object | Production client-role grants | Staging comparison |
+|---|---|---|
+| `conversations`, `projects` | `authenticated` has row CRUD plus TRUNCATE, REFERENCES, TRIGGER and PostgreSQL 17 MAINTAIN. `anon` has no direct grants. | `authenticated` has CRUD only; `anon` none; no client TRUNCATE/REFERENCES/TRIGGER/MAINTAIN. |
+| `squad_memories` | Both `anon` and `authenticated` have CRUD plus TRUNCATE, REFERENCES, TRIGGER and MAINTAIN. | `authenticated` has CRUD only; `anon` none; no client extra privileges. |
+| `admin_members` | `authenticated` SELECT only; `anon` none. | Same. |
+| `app_control` | Intended anon SELECT and authenticated SELECT/UPDATE are present, but both client roles also have MAINTAIN. | Intended SELECT/UPDATE only; no client MAINTAIN. |
+| `username_signup_attempts` | No direct anon/authenticated table grants, but both roles have USAGE/SELECT/UPDATE on `username_signup_attempts_id_seq`. | Table/sequence absent in staging. |
+
+All six production app tables have RLS enabled; RLS does not constrain TRUNCATE or MAINTAIN and does not erase direct object privileges. Production migration history does not contain the four proposed hardening migrations; staging migration history and effective privilege checks show the hardened grants there.
+
+The four staged migration files on draft PR #186 are:
+- `20261221203113_harden_public_table_privileges.sql`
+- `20261221214126_harden_public_sequence_privileges.sql`
+- `20261221225716_harden_public_function_privileges.sql`
+- `20261221225818_revoke_global_public_function_execute.sql`
+
+They remove broad client grants and restore only the application-required grants, and they are verified in staging. **They have not been applied to production.** Production also retains broad future-object defaults for `postgres`-owned public tables/sequences/functions. Staging's `postgres` defaults are hardened. The managed `supabase_admin` defaults remain broad and cannot be altered by project migrations; no current application public relation was found owned by that role in the documented inventory. Do not impersonate or attempt to alter the managed role.
+
+Before any production migration, the responsible operator/database owner must review the exact SQL, confirm a recoverable backup and tested rollback plan, authorize the exact project and change window, and verify effective privileges plus app regressions afterward. This is separate from Gate 3 and requires its own specific authorization.
+
+The production Supabase security issue readback also returned a warning that leaked-password protection is disabled due to the connected plan limitation. This is separate; do not upgrade or enable a paid feature without the account holder's decision.
+
+#### 2. Production username-signup pause
+
+- Production `username-signup` is ACTIVE at version 3 and does **not** contain the proposed beta pause guard.
+- Staging `username-signup` is ACTIVE at version 6 with `USERNAME_SIGNUPS_ENABLED = false`, returning HTTP 403 before account creation.
+- The pause guard is proposed in PR #186; existing-account login is a separate flow.
+- No production signup attempt, new user creation or Edge Function deployment occurred during this inspection.
+
+The operator must decide whether to deploy the pause, authorize the exact function update and rollback plan, then verify that new username/password signup is paused while existing-account login still works.
+
+#### 3. PostHog and analytics consent
+
+Latest live project readback:
+- US ingestion host `https://us.i.posthog.com`.
+- Raw-IP anonymization/discard enabled for ingested events; console capture, performance capture and Session Replay disabled; DOM autocapture opted out.
+- Authorized app URL list is empty; exact app-origin ownership must be confirmed before adding it.
+- Dynamic Internal / Test cohort 766034 currently matches zero people; Revenue Analytics and Marketing Analytics test-account filters are disabled.
+- Event retention is 12 months for events; profiles, recordings, logs, exports and backups have separate controls.
+- GeoIP remains enabled and may attach approximate city/region/country/continent/postal/coordinate/accuracy/timezone fields derived from event IP. Active GeoIP function version 2 has zero source-level diagnostic `print(...)` calls, but platform-generated pipeline log/metric retention, access, export and deletion remain unverified.
+
+Current PR #186 source defers creating/requesting the PostHog SDK asset until an explicit or previously saved `granted` consent choice. Pending, denied or unreadable consent causes no SDK asset, event or feature-flag request. After grant, the approved SDK flow loads and captures only reviewed events. **Production `main` still uses the legacy no-consent-gate analytics initializer.** Do not claim production consent gating until a separately approved merge/deploy and post-deployment verification.
+
+#### 4. Staging OAuth and account isolation
+
+Staging Google OAuth remains disabled. Two-account ownership isolation, Google OAuth, cross-device persistence and two-user RLS acceptance require an operator-owned staging Google OAuth client and two controlled disposable identities. No production credentials/accounts should be used. Mocked browser tests do not prove these real hosted flows.
+
+#### 5. Account deletion
+
+PR #192 is the current beta-based integration review; PR #185 is historical/non-mergeable. The current PR #192 Frontend/Chromium checks passed, but the browser test uses a synthetic account and intercepts all Supabase/Worker requests. The deployed staging deletion Worker has not been updated to the newest AMR-only/logging source and real hosted Google OAuth deletion acceptance remains outstanding.
+
+Remaining decisions include:
+- Whether account deletion is required for the first beta.
+- The route currently blocks **all** admin accounts from self-deletion, not only the last administrator.
+- Capacity and interaction of the shared `CHAT_LIMITER` binding.
+- Operation-ledger reconciliation identity, retention and two-person approval.
+- Production-only service-role secret/binding and the proposed D1 operation-ledger migration.
+- Independent backups, rollback, partial-failure handling and provider/log/backup residual copies.
+
+Do not advertise account-wide deletion as available or perform destructive production account operations before these gates pass.
+
+#### 6. Worker logging and legacy endpoint disposition
+
+The deployed Worker source audit found 117 `console.error` calls and 111 caught-exception arguments across nine Workers. Draft PR #188 removes 31 from the main-based production router; PR #189 has eight review-only redacted snapshots removing 80. PR #192 includes static-only logging in its beta/account-deletion source. Their source checks passed on their checked heads, but **no deployed Worker was changed** by these PRs. Review each live Worker/version and authorize exact staged deployments separately.
+
+The legacy Maker and four specialist Workers remain an operator decision: keep and secure, retire only after dependency verification, or temporarily restrict under an approved plan. A current frontend absence or a short metrics window does not prove there are no external/older consumers. Do not disable routes or rotate shared tokens based on missing recent metrics alone.
+
+#### 7. Independent backup and restore
+
+The connected Supabase organization is Free; no independent off-site export was verified. Cloudflare R2 is not enabled and no Workflow is configured. D1 export can temporarily interrupt query service. No scheduled independent copy or isolated restore drill was evidenced. Provider Time Travel is not an independent off-account backup. Approve destination, encryption/access, cadence, retention, RPO/RTO, export window and isolated restore acceptance before production database or account-deletion changes.
+
+### Privacy & Terms and operator review record
+
+- PR #195 is the current canonical Privacy & Terms draft package; its exact-head legal-artifact validation passed. The drafts are internal only, not linked from the public app and not effective terms.
+- PR #187 contains supporting technical evidence and the detailed D1–D9 register.
+- The project owner reports that the responsible operator reviewed and approved materials sent to them. This is user-reported and not independently verified in the repository. Reviewer identity/role, actual review date, conditions and individual D1–D9 outcomes remain to be formally recorded; qualified privacy/legal review is separate.
+- Required factual inputs still include legal operator/entity, monitored contact, jurisdictions/audience/age, actual provider/model and subprocessor roles, retention/deletion behavior, data-rights workflow, content-license and consumer-terms positions.
+- Approval of the draft documents or a general handoff does not authorize production database changes, provider setting changes, deployments, public policy publication or user-data operations.
+
+### Release decision and unchanged boundaries
+
+**Operator decision: GO (reported by project owner). Technical release execution: BLOCKED / NOT YET CLEARED.** The first beta can remain free-first; billing is optional and should stay off. The GO decision does not establish that the remaining gates are complete. Technical launch execution still requires resolution of the critical production database privilege gate, operator-owned staging OAuth/account-isolation acceptance, operator decisions, qualified privacy/legal review, backup/restore evidence, and supervised verification before production changes or a launch representation.
+
+No production database migration, Edge Function or Worker deployment, PostHog setting mutation, public policy publication, Stripe activation, Pages deployment, secret change or user-data operation was performed by this documentation refresh.
+
+Account recovery remains a separate future project and is not reintroduced as a first-beta blocker.
+
+
+## Late Dec 22 Worker settings verification — superseding addendum
+
+The dedicated Cloudflare Worker Script Settings endpoint was re-read for all 11 deployed Workers. This supersedes the earlier statement that staging router/chat Observability fields were simply unavailable:
+- `combinze-agent-router`: explicit Observability enabled; persistent invocation logs, 100% sampling, query-string redaction enabled.
+- `combinze-account-deletion-staging`: explicit Observability enabled; persistent invocation logs, 100% sampling, query-string redaction disabled.
+- `combinze-agent-router-staging`, `combinze-chat-staging`, and `stick-clash-arena`: API returns `observability: null`; no explicit Observability object is present in the returned settings.
+- `combinze-builder`, `combinze-creator`, `combinze-maker`, `combinze-researcher`, and `combinze-thinker`: top-level `observability.enabled=false` conflicts with nested `logs.enabled=true`; effective state is not inferred from those conflicting values.
+- `ai-squad-backend`: explicit Observability enabled; persistent invocation logs, 100% sampling, query-string redaction disabled.
+- All 11 Workers return `logpush=false`; Logpush is not interchangeable with Workers Logs.
+
+The 2026-12-15 through 2026-12-22 UTC aggregate Workers Observability usage query returned 200 events, all for `combinze-account-deletion-staging`; no other service appeared in that bounded response. Only counts and event sizes were returned; no individual log content was retrieved.
+
+PR #195's current exact head is `41a31b9b9e3eda26a620a4920b422d18db03ad56`; exact-head Frontend/legal-artifact validation `51223659557` (#1552) completed successfully. The operator decision is **GO (reported by project owner)**; technical release execution remains **BLOCKED / NOT YET CLEARED**.
+
+No Worker setting, source, route, binding, secret, schedule, deployment, log record, database data, PostHog setting, public policy, billing configuration, or user data was changed by this verification.
+
+
+## Owner clarification — launch decision is GO (2026-12-22)
+
+The project owner has explicitly clarified in this conversation: **“Launch is a yes go.”** The decision record now reflects **GO (reported by project owner)** rather than treating the earlier affirmative response as tentative.
+
+This does not change the independently verified technical state: production privilege remediation and signup pause remain undeployed; Worker redaction/configuration changes remain unperformed; independent off-site backup and restore testing are not evidenced; hosted staging OAuth/account-isolation acceptance remains open; and required Privacy & Terms facts and qualified review remain outstanding. Accordingly, the **decision is GO, but technical launch execution remains blocked pending those prerequisites and supervised verification**. Do not state that production is launched or that these changes have happened.
+
+No production database, Worker, Edge Function, PostHog, billing, policy, deployment, secret, or user-data operation was performed by this clarification.
+
+
+## Exact current PR-head and CI checkpoint — 2026-12-23 UTC
+
+This recheck supersedes earlier PR-head and Actions references above where they differ. Check results apply only to the exact SHA shown.
+
+| PR | Exact head | Checks / current status |
+|---|---|---|
+| [#186 — first public beta](https://github.com/aniable77/ai-squad/pull/186) | `27e98dcacb05b44fbfa20082ff3e2e7545e733fe` | Frontend `51228203962`, Pages artifact `51228203819`, and Chromium `51228203965` all passed. Open/Draft; artifact not deployed. |
+| [#192 — account deletion integration](https://github.com/aniable77/ai-squad/pull/192) | `47845de2fa6829cf8414dd7bffd3560a85349017` | Frontend `50959994894` and Chromium `50959994870` passed on the old head. Fresh comparison to beta `27e98dcacb05b44fbfa20082ff3e2e7545e733fe` shows divergence: 15 commits ahead, 85 behind. Reconcile and rerun checks before integration; account deletion remains outside the first-beta blocker list. |
+| [#193 — optional billing scaffold](https://github.com/aniable77/ai-squad/pull/193) | `a071d605cd1605a0d8050bbcfd27e6af52f12f32` | Billing tests `51180930792` and Frontend `51180930810` passed. No live Stripe acceptance; keep billing default-off and out of first-beta scope. |
+| [#195 — Privacy & Terms package](https://github.com/aniable77/ai-squad/pull/195) | `41a31b9b9e3eda26a620a4920b422d18db03ad56` | Frontend/legal-artifact validation `51223659557` passed. Internal drafts only; factual inputs and qualified review remain outstanding. |
+| [#196 — operator packet](https://github.com/aniable77/ai-squad/pull/196) | `8a35cb385c924816bc76c608a4262445bee0d396` before this refresh | Frontend validation `51235338773` passed on the preceding packet head. The exact new packet commit requires its own validation. |
+| [#187 — supporting Gate 3 evidence](https://github.com/aniable77/ai-squad/pull/187) | `47f09123ca2dd7fc65141c703587a5c7cff486d0` | Frontend validation `51228556389` passed. Internal supporting material only. |
+| [#188 — production-router log redaction](https://github.com/aniable77/ai-squad/pull/188) | `29f6eaeaa85a0e7664629ba8388716eb5c2085e8` | Frontend/source validation `51235008180` passed. Source candidate only; not deployed. |
+| [#189 — other Worker redaction snapshots](https://github.com/aniable77/ai-squad/pull/189) | `66193061203fa89e148ddb6a7841435ada995099` | Frontend `51235203552` and Worker snapshot validation `51235203547` passed. Review-only snapshots; not deployment artifacts. |
+
+The old [PR #185](https://github.com/aniable77/ai-squad/pull/185) is still Draft and non-mergeable; leave it untouched as historical work. Current `main` remains at `2a26e4f0e3b2f80a3589a30d12a65d621609b134`, so the beta source in PR #186 is not on the production website.
+
+**Release disposition remains:** operator decision = **GO (reported by project owner)**; technical release execution = **BLOCKED / NOT YET CLEARED**. Production database privilege remediation, controlled production signup-pause deployment, backup/restore evidence, hosted staging OAuth and two-account acceptance, provider/analytics decisions, and qualified privacy/legal review remain separate prerequisites requiring responsible adult/operator supervision. No production migration, deployment, provider setting change, policy publication, billing activation, or user-data operation was performed by this checkpoint.
+
+
+### Follow-up — exact packet-head CI and public Pages allowlist (2026-12-23 UTC)
+
+- PR #196's preceding head `3c02773ec443f4becf3d19cc98c8c8a2a1490a70` passed exact-head Frontend validation run [51388034964](https://github.com/aniable77/ai-squad/actions/runs/51388034964).
+- A read-only inspection of `scripts/stage-pages.mjs` confirmed that the explicit public Pages allowlist includes only the app HTML pages, service worker, web manifest, icon, robots and sitemap. It excludes `LAUNCH_READINESS.md`, `OPERATOR_DECISION_PACKET.md`, `OPERATOR_RESPONSE_RECORD_2026-12-22.md` and `PRODUCTION_DB_CHANGE_MANIFEST_2026-12-22.md`. The repository is still public, so this is not a privacy boundary for GitHub source files.
+- No production deployment, migration, provider configuration, policy publication, billing activation, secret change or user-data operation was performed by this documentation check.
+
+
+## Hosted staging OAuth probe — latest direct result (2026-12-23 UTC)
+
+The Hosted staging browser acceptance workflow [51226804897](https://github.com/aniable77/ai-squad/actions/runs/51226804897) reached the dedicated staging Supabase Auth `/auth/v1/authorize` endpoint and received HTTP 400: `Unsupported provider: provider is not enabled`. It expected a 302 redirect to Google and correctly failed. No credentials were entered, no account was created, and the probe did not complete the remaining hosted guest assertions.
+
+The tested commit `f608b0c14038643739ced42f0ff4dbec5c1c7dcd` is two commits behind current beta `27e98dcacb05b44fbfa20082ff3e2e7545e733fe`; those later commits changed only the frontend/PostHog static validators, not the hosted page or OAuth smoke script. Treat staging Google OAuth as **not enabled** until an operator-owned staging OAuth client and exact redirect allowlists are configured and this hosted check passes. Keep production OAuth settings untouched.
+
+
+## Latest beta exact-head results (2026-12-23 UTC)
+
+PR #186 current head `52c5ecb3f56aef7733e00843ca5f5ab3e259d5a0` passed Frontend validation [51420325843](https://github.com/aniable77/ai-squad/actions/runs/51420325843), staging Pages artifact build [51420325792](https://github.com/aniable77/ai-squad/actions/runs/51420325792), and Chromium browser smoke [51420325816](https://github.com/aniable77/ai-squad/actions/runs/51420325816). The hosted staging browser acceptance [51420315862](https://github.com/aniable77/ai-squad/actions/runs/51420315862) **failed**: the real staging Auth endpoint returned HTTP 400, `Unsupported provider: provider is not enabled`, instead of a Google OAuth redirect.
+
+The beta smoke test now labels this accurately: a redirect target pointing to Supabase's callback URL is not proof that the callback executed or login completed. Hosted Google sign-in and two-account isolation remain unverified until an operator configures the dedicated staging provider/client and redirect allowlists. No production settings or data were touched. The staging Pages output remains a CI artifact, not a production deployment.
