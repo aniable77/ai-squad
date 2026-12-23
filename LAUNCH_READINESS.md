@@ -563,3 +563,23 @@ The project owner has explicitly clarified in this conversation: **“Launch is 
 This does not change the independently verified technical state: production privilege remediation and signup pause remain undeployed; Worker redaction/configuration changes remain unperformed; independent off-site backup and restore testing are not evidenced; hosted staging OAuth/account-isolation acceptance remains open; and required Privacy & Terms facts and qualified review remain outstanding. Accordingly, the **decision is GO, but technical launch execution remains blocked pending those prerequisites and supervised verification**. Do not state that production is launched or that these changes have happened.
 
 No production database, Worker, Edge Function, PostHog, billing, policy, deployment, secret, or user-data operation was performed by this clarification.
+
+
+## Exact current PR-head and CI checkpoint — 2026-12-23 UTC
+
+This recheck supersedes earlier PR-head and Actions references above where they differ. Check results apply only to the exact SHA shown.
+
+| PR | Exact head | Checks / current status |
+|---|---|---|
+| [#186 — first public beta](https://github.com/aniable77/ai-squad/pull/186) | `27e98dcacb05b44fbfa20082ff3e2e7545e733fe` | Frontend `51228203962`, Pages artifact `51228203819`, and Chromium `51228203965` all passed. Open/Draft; artifact not deployed. |
+| [#192 — account deletion integration](https://github.com/aniable77/ai-squad/pull/192) | `47845de2fa6829cf8414dd7bffd3560a85349017` | Frontend `50959994894` and Chromium `50959994870` passed on the old head. Fresh comparison to beta `27e98dcacb05b44fbfa20082ff3e2e7545e733fe` shows divergence: 15 commits ahead, 85 behind. Reconcile and rerun checks before integration; account deletion remains outside the first-beta blocker list. |
+| [#193 — optional billing scaffold](https://github.com/aniable77/ai-squad/pull/193) | `a071d605cd1605a0d8050bbcfd27e6af52f12f32` | Billing tests `51180930792` and Frontend `51180930810` passed. No live Stripe acceptance; keep billing default-off and out of first-beta scope. |
+| [#195 — Privacy & Terms package](https://github.com/aniable77/ai-squad/pull/195) | `41a31b9b9e3eda26a620a4920b422d18db03ad56` | Frontend/legal-artifact validation `51223659557` passed. Internal drafts only; factual inputs and qualified review remain outstanding. |
+| [#196 — operator packet](https://github.com/aniable77/ai-squad/pull/196) | `8a35cb385c924816bc76c608a4262445bee0d396` before this refresh | Frontend validation `51235338773` passed on the preceding packet head. The exact new packet commit requires its own validation. |
+| [#187 — supporting Gate 3 evidence](https://github.com/aniable77/ai-squad/pull/187) | `47f09123ca2dd7fc65141c703587a5c7cff486d0` | Frontend validation `51228556389` passed. Internal supporting material only. |
+| [#188 — production-router log redaction](https://github.com/aniable77/ai-squad/pull/188) | `29f6eaeaa85a0e7664629ba8388716eb5c2085e8` | Frontend/source validation `51235008180` passed. Source candidate only; not deployed. |
+| [#189 — other Worker redaction snapshots](https://github.com/aniable77/ai-squad/pull/189) | `66193061203fa89e148ddb6a7841435ada995099` | Frontend `51235203552` and Worker snapshot validation `51235203547` passed. Review-only snapshots; not deployment artifacts. |
+
+The old [PR #185](https://github.com/aniable77/ai-squad/pull/185) is still Draft and non-mergeable; leave it untouched as historical work. Current `main` remains at `2a26e4f0e3b2f80a3589a30d12a65d621609b134`, so the beta source in PR #186 is not on the production website.
+
+**Release disposition remains:** operator decision = **GO (reported by project owner)**; technical release execution = **BLOCKED / NOT YET CLEARED**. Production database privilege remediation, controlled production signup-pause deployment, backup/restore evidence, hosted staging OAuth and two-account acceptance, provider/analytics decisions, and qualified privacy/legal review remain separate prerequisites requiring responsible adult/operator supervision. No production migration, deployment, provider setting change, policy publication, billing activation, or user-data operation was performed by this checkpoint.
