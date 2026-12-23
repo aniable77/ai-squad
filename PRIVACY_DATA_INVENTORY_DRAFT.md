@@ -565,7 +565,7 @@ The Cloudflare model catalog identifies the chat models as Google Gemma 4 and Al
 A separate read-only Cloudflare API inspection of the deployed `combinze-account-deletion-staging` Worker found:
 
 - Observability enabled with 100% head sampling; persisted invocation logs enabled; query-string redaction **disabled**; tracing disabled.
-- The deployed script contains 15 `console.error` calls; eight pass the caught exception object as an additional argument. The eight occurrences cover account-deletion Auth verification, D1 rate limiting, administrator check, operation lock, D1 cleanup, uncertain Auth request outcome, completion-record failure, and request-body reading.
+- The deployed script contains 15 `console.error` calls; 12 pass a caught error/reconciliation exception object as an additional argument (including `e`, `reconcileError`, and `releaseError`). The other three calls use static messages only.
 - The Worker has staging-specific Supabase URL/publishable-key bindings, a protected `SUPABASE_SERVICE_ROLE_KEY` secret binding, and a staging D1 database binding. This inspection did not retrieve or expose any secret value.
 - The Worker is a staging-only acceptance component. Its configuration and credentials must never be repointed to production or reused there.
 
