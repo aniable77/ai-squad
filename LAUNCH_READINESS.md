@@ -554,3 +554,12 @@ The 2026-12-15 through 2026-12-22 UTC aggregate Workers Observability usage quer
 PR #195's current exact head is `41a31b9b9e3eda26a620a4920b422d18db03ad56`; exact-head Frontend/legal-artifact validation `51223659557` (#1552) completed successfully. The overall release posture remains **NO-GO / NOT CLEARED**.
 
 No Worker setting, source, route, binding, secret, schedule, deployment, log record, database data, PostHog setting, public policy, billing configuration, or user data was changed by this verification.
+
+
+## Owner clarification — launch decision is GO (2026-12-22)
+
+The project owner has explicitly clarified in this conversation: **“Launch is a yes go.”** The decision record now reflects **GO (reported by project owner)** rather than treating the earlier affirmative response as tentative.
+
+This does not change the independently verified technical state: production privilege remediation and signup pause remain undeployed; Worker redaction/configuration changes remain unperformed; independent off-site backup and restore testing are not evidenced; hosted staging OAuth/account-isolation acceptance remains open; and required Privacy & Terms facts and qualified review remain outstanding. Accordingly, the **decision is GO, but technical launch execution remains blocked pending those prerequisites and supervised verification**. Do not state that production is launched or that these changes have happened.
+
+No production database, Worker, Edge Function, PostHog, billing, policy, deployment, secret, or user-data operation was performed by this clarification.
