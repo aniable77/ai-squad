@@ -268,3 +268,47 @@ Thus the earlier result is unchanged: there is no verified, maintained off-site 
 **D8 remains Pending.** The connected Supabase Free plan means there is no automatic daily Supabase backup entitlement for these projects; the D1 Time Travel service has current bookmarks but its plan-specific retention limit and restore process remain unverified; R2 is not enabled; there are no Workflows or Worker schedules; and no independent export or restore rehearsal has been completed.
 
 Before the next production migration, privilege change, account-deletion release or destructive production operation, the responsible operator/database owner still needs a recoverable, independently stored and checksum-verified backup plus an approved rollback and restore plan. No production or staging database records, schemas, Worker settings, R2 resources, Workflow resources, or provider settings were changed during this read-only verification.
+
+## 10. Additional current entitlement and destination recheck — 2026-12-22
+
+This addendum records another read-only recheck and current provider documentation. It does not activate any product, create an account subscription, export data, or perform a restore.
+
+### Supabase entitlement
+
+A fresh organization readback confirms `Combinze` remains on `free` / `tier_free`. Current Supabase documentation, updated Oct 30 and Nov 12, 2026, confirms:
+- Free projects do **not** receive automatic daily database backups.
+- Pro projects have 7 days of daily backups; Team 14 days; Enterprise up to 30 days.
+- Supabase recommends CLI exports plus off-site copies for Free projects.
+- Database backups do not include Storage object bytes.
+
+References: [Supabase Free-plan backup FAQ](https://supabase.com/kb/faqs/platform/free-plan-backups), [Supabase Database Backups guide](https://supabase.com/docs/guides/platform/backups).
+
+No plan upgrade was requested or performed. No manual export was started. A public-schema CLI dump is not a full platform backup and does not itself back up Auth/Storage-managed state, object bytes, OAuth/SMTP configuration, Edge Function configuration or secret values.
+
+### Cloudflare D1 Time Travel entitlement
+
+A fresh D1 inventory still returns the same three databases, each with storage version `production`. The Time Travel bookmark endpoint returned a current bookmark for each:
+- `combinze-usage-ledger` — `e628e6ff-36fb-4279-b81e-5fcead4e7e7b`
+- `combinze-account-deletion-staging` — `c1814892-8d9e-494c-8bed-81c4cc19098d`
+- `combinze-chat-staging` — `902c446d-5765-4b76-a58c-6487badebb1b`
+
+Current [Cloudflare D1 Time Travel documentation](https://developers.cloudflare.com/d1/reference/time-travel/) (updated Dec 8, 2026) specifies up to **7 days on Workers Free** or **30 days on Workers Paid**. Time Travel is always on for supported D1 storage and does not require manual backup scheduling. However, the connected Cloudflare API session cannot read account subscriptions: the billing/subscription endpoint returns 403 because the session lacks the `Billing Read` scope. Therefore the actual Workers plan and maximum retained window remain **unverified**. Do not infer the plan from a bookmark existing or from a historical bookmark lookup. The current bookmark proves only that the endpoint returned a bookmark now; it is not a portable backup or a restore test.
+
+### R2 activation and billing visibility
+
+A fresh R2 bucket-list request still returns HTTP 403 / Cloudflare code 10042: `Please enable R2 through the Cloudflare Dashboard.` No bucket is present or available as an export destination through the current account.
+
+Current [Cloudflare R2 getting-started documentation](https://developers.cloudflare.com/r2/get-started/) says the account owner must enable R2 through the Dashboard's Storage & databases > R2 > Overview flow and complete the subscription/checkout step. R2 has included free monthly usage, but actual account eligibility, billing terms and usage remain an account-owner decision. The current connection also lacks the Cloudflare `Billing Read` permission, so existing subscription details and Worker plan cannot be independently confirmed here. No subscription was created, no checkout opened, no bucket created, and no billing scope was requested.
+
+### Current disposition
+
+D8 remains **Pending**:
+- Supabase Free has no automatic daily database backup entitlement.
+- There is no manually exported, encrypted, off-site Supabase dump.
+- All three D1 databases return current Time Travel bookmarks, but the Workers plan/retention window is unknown and no restore has been tested.
+- R2 remains disabled; no external destination, Workflow or Worker schedule was created.
+- Retention, encryption/key custody, separate operator access, cadence, RPO/RTO and restore acceptance are still unapproved.
+
+Do not run a D1 export during normal traffic without an approved service window: current Cloudflare export guidance warns that an export can interrupt queries while it is running and requires active polling to completion. Do not use the production database or active staging databases as restore targets. The next actionable step is a responsible account owner's explicit choice of an already-approved independent destination (or an approved R2 activation after reviewing its subscription and usage terms), followed by a separately reviewed export and disposable-target restore procedure.
+
+No production or staging database, D1 records, schema, R2 resource, Workflow, Worker schedule, provider plan, subscription or billing setting was changed by this recheck.
