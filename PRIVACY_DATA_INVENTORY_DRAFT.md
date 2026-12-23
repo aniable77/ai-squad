@@ -514,3 +514,21 @@ Read-only verification immediately afterward returned:
 No real visitor event or individual production log entry was opened. These synthetic invocations are not a guarantee that every platform log or other dataset has no IP/location data. Pipeline execution logs/metrics still exist, and their retention/access/export/deletion controls remain unverified.
 
 **Current privacy state:** the transformation remains enabled and still uses incoming event IP to add approximate location properties. The source-level IP/location debug logging has been removed. Raw-IP discard remains enabled for stored events. Consent wording should continue to describe the enabled GeoIP enrichment; do not describe the analytics as location-free or anonymous. No PostHog event-retention setting, app URL allowlist, cohort, or Session Replay setting was changed by this function edit.
+
+## Workers AI model inventory — live router readback (2026-12-22)
+
+A read-only Cloudflare API inspection of the deployed `combinze-agent-router` Worker confirmed the active deployment routes 100% of traffic to Worker version 27 (deployment created `2026-12-16T06:48:37.815226Z`). The deployed script settings expose an AI binding named `AI` (type `ai`). Inspection of the deployed script content confirmed these model IDs and paths:
+
+| Request path | Model ID | Usage in the deployed router |
+|---|---|---|
+| Normal `/chat` requests | `@cf/google/gemma-4-26b-a4b-it` | Default chat model when the request does not enable the thinking mode. |
+| `/chat` with `thinking: true` | `@cf/qwen/qwen3.8-27b` | Alternate reasoning model when thinking mode is requested. |
+| `/image` requests | `@cf/black-forest-labs/flux-1-schnell` | Image-generation model; the router supplies the submitted prompt. |
+
+All three calls are made through the Worker binding (`env.AI.run`), rather than a direct model-provider SDK call in this router. The `@cf/` model identifiers are Cloudflare Workers AI model IDs. This readback identifies the model routes in this Worker only; it does not prove that no other product component or Worker makes additional provider calls.
+
+The same live Worker settings readback reports Workers Observability enabled, logs enabled with 100% head sampling, persistent invocation logs enabled, query-string redaction enabled, traces disabled, and Logpush disabled. These settings do not establish the retention, access, export, or deletion behavior for every Cloudflare platform dataset.
+
+**Privacy boundary:** the router request contains the submitted user message, conversation context, and attachment content when provided. Identifying the model IDs and the Workers AI binding does not establish the inference processing region, provider-side retention, training/service-improvement use, support access, subprocessors, or deletion behavior. The responsible operator must verify those points against the current Cloudflare/Workers AI terms and account configuration before the public notice is approved. Recheck the active deployment and model IDs immediately before publication because Worker code and provider models can change.
+
+No Worker code, binding, model configuration, log setting, or production data was changed during this read-only inspection.
