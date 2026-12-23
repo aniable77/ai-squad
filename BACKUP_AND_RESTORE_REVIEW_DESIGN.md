@@ -224,3 +224,47 @@ All items remain open:
 ## 8. Current disposition
 
 **D8 remains Pending.** The connected read-only checks confirm the Free Supabase plan, three production-storage D1 databases, no R2 bucket, and no Cloudflare Workflow. No full or partial backup export, off-site upload, schedule, restore or restore test was performed. This document is a plan for responsible review, not proof that the data is currently backed up independently.
+
+## 9. Fresh live backup/recovery verification — 2026-12-22
+
+This read-only recheck supplements the inventory above. It does **not** configure a backup, start an export, create a destination, or perform a restore.
+
+### Supabase plan and backup entitlement
+
+A current connected organization readback confirms organization `Combinze` is on `free` / `tier_free`. Both projects are currently `ACTIVE_HEALTHY`: production `xijmhboevhtjqlirdsoc` (PostgreSQL 17.12, `us-east-2`) and staging `dkpxnlfzmpbszodjfljl` (PostgreSQL 17.12, `us-east-1`).
+
+The current [Supabase Database Backups guide](https://supabase.com/docs/guides/platform/backups) says automatic daily backups are provided for Pro, Team and Enterprise projects; it explicitly recommends that Free-tier projects regularly export using the Supabase CLI and maintain off-site backups. Given the actual Free plan readback, do **not** treat Combinze's Supabase production project as having Supabase-managed daily database backups. No manual CLI dump or Management API export was created or verified in this review. The export remains an operator-owned task requiring a secure destination and retention/key-custody procedure.
+
+The documented daily-backup service, where eligible, does not include Storage object bytes. A database dump is also not a complete platform recovery image: managed Auth/Storage schemas, OAuth/SMTP configuration, Edge Function configuration/secrets and external provider state require separate supported recovery records.
+
+### Cloudflare D1 schemas and Time Travel
+
+A current Cloudflare D1 inventory returned the same three databases; all have storage version `production`, which supports D1 Time Travel. A read-only query against each database's `sqlite_master` corrected an inaccurate `num_tables: 0` metadata field in the database-list response and confirmed these application table sets:
+
+| D1 database | Verified application tables |
+|---|---|
+| `combinze-usage-ledger` (production) | `account_daily_messages`, `analytics_errors`, `budget_settings`, `feedback_submissions`, `usage_daily` |
+| `combinze-account-deletion-staging` | `account_daily_messages`, `account_deletion_operations`, `account_deletion_rate_limits`, `analytics_errors`, `feedback_submissions` |
+| `combinze-chat-staging` | `account_daily_messages`, `analytics_errors`, `budget_settings`, `feedback_submissions`, `usage_daily` |
+
+The D1 Time Travel bookmark endpoint returned a current bookmark for all three databases. A production-ledger lookup also returned bookmarks for timestamps `2026-12-16T00:00:00Z` and `2026-12-14T00:00:00Z`. A lookup for `2026-11-23T00:00:00Z` returned a Cloudflare internal error (code 7500), so that request does not establish the oldest available recovery point. No restore operation was attempted.
+
+Current [Cloudflare D1 Time Travel documentation](https://developers.cloudflare.com/d1/reference/time-travel/) describes up to 7 days on Workers Free or 30 days on Workers Paid. The actual Cloudflare Workers plan/retention entitlement for this account was not established by these API reads. The successful historical bookmark lookups are evidence that the endpoint resolved those points; they are **not** a proof of the account's plan, the maximum retention window, or a tested restore. Keep the entitlement check open.
+
+D1 Time Travel is same-account/provider recovery, not an independent export. A restore overwrites the selected database in place and can cancel in-flight queries. No D1 export, off-account copy, restore, or restore drill was performed.
+
+### Off-site destination, automation and schedules
+
+The fresh account readback confirms:
+- R2 bucket listing still returns HTTP 403 with Cloudflare error code 10042: **“Please enable R2 through the Cloudflare Dashboard.”** No R2 bucket is available as a current backup destination.
+- The Cloudflare Workflows list returns zero workflows.
+- The Worker Script Schedules endpoint returned an empty schedule list for all 11 deployed Workers.
+- No scheduled D1 export or off-site backup workflow was found.
+
+Thus the earlier result is unchanged: there is no verified, maintained off-site backup destination or automated export. A D1 bookmark is not an off-site backup, and an unexecuted export command is not a backup.
+
+### Current disposition after recheck
+
+**D8 remains Pending.** The connected Supabase Free plan means there is no automatic daily Supabase backup entitlement for these projects; the D1 Time Travel service has current bookmarks but its plan-specific retention limit and restore process remain unverified; R2 is not enabled; there are no Workflows or Worker schedules; and no independent export or restore rehearsal has been completed.
+
+Before the next production migration, privilege change, account-deletion release or destructive production operation, the responsible operator/database owner still needs a recoverable, independently stored and checksum-verified backup plus an approved rollback and restore plan. No production or staging database records, schemas, Worker settings, R2 resources, Workflow resources, or provider settings were changed during this read-only verification.
