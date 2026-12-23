@@ -572,3 +572,36 @@ A separate read-only Cloudflare API inspection of the deployed `combinze-account
 This confirms a separate staging log-redaction issue beyond production-router PR #188. The production-router fix does not cover this Worker. PR #187 documents the account-deletion staging parity and review design; PR #189 contains review-only snapshots for other Worker sources. Neither is a deployed remediation for this staging Worker. Before any further hosted deletion acceptance with real personal data, remove raw exception-object logging and enable query-string redaction through a separately reviewed exact-version change, then verify the deployed source and settings. Do not inspect or copy raw visitor logs.
 
 No Worker code, setting, binding, secret value, D1 row, or Supabase data was changed during this read-only inspection.
+
+## Complete deployed Worker log/observability inventory — 2026-12-22
+
+A read-only Cloudflare account-list and deployed-source inspection covered all 11 deployed Workers. The scan parsed each `console.error(...)` call's arguments. No individual runtime log entries, prompts, attachments, tokens or user payloads were opened.
+
+| Deployed Worker | `console.error` calls | Non-static caught-error/reconciliation arguments | Observability readback |
+|---|---:|---:|---|
+| `combinze-agent-router` (production) | 32 | 31 | Master Observability enabled; 100% sampling; persistent invocation logs; query-string redaction on. |
+| `combinze-account-deletion-staging` | 15 | 12 | Master Observability enabled; 100% sampling; persistent invocation logs; query-string redaction off. Active version 12. |
+| `combinze-agent-router-staging` | 32 | 31 | Observability fields omitted from API response; effective state unknown. |
+| `combinze-chat-staging` | 32 | 31 | Observability fields omitted from API response; effective state unknown. |
+| `combinze-maker` | 2 | 2 | Master `observability.enabled=false`; nested log flags are present, but do not establish active log ingestion. |
+| `combinze-builder` | 1 | 1 | Master `observability.enabled=false`; nested log flags are present, but do not establish active log ingestion. |
+| `combinze-creator` | 1 | 1 | Master `observability.enabled=false`; nested log flags are present, but do not establish active log ingestion. |
+| `combinze-researcher` | 1 | 1 | Master `observability.enabled=false`; nested log flags are present, but do not establish active log ingestion. |
+| `combinze-thinker` | 1 | 1 | Master `observability.enabled=false`; nested log flags are present, but do not establish active log ingestion. |
+| `ai-squad-backend` | 0 | 0 | Master Observability enabled; persistent invocation logs; query-string redaction off; no console logging calls in source. |
+| `stick-clash-arena` | 0 | 0 | Observability fields not returned; effective state unknown. |
+
+Totals: **117** `console.error` calls; **111** caught-error/reconciliation-object arguments; three separate allowlisted numeric `ph.status` arguments; and three static-message-only calls. This matches the 31 source-level exception arguments in the live production router plus 80 in the eight review-only Worker snapshots. Source-level error arguments are not proof that a particular event was ingested; the master Observability setting determines whether Workers Logs is enabled. See Cloudflare's [Workers Logs enablement documentation](https://developers.cloudflare.com/workers/observability/logs/workers-logs/#enable-workers-logs).
+
+All 11 Workers returned an empty Cron Schedules list. The account Workflows list returned zero. These facts do not substitute for log retention/access review or a backup schedule.
+
+### Remediation boundary
+
+- [PR #188](https://github.com/aniable77/ai-squad/pull/188) is a tested draft that replaces the live production router's 31 caught-error arguments with static operation-specific messages; it is not deployed.
+- [PR #189](https://github.com/aniable77/ai-squad/pull/189) contains eight redacted source snapshots and a validator; snapshots do not change the deployed Workers or their observability settings.
+- [PR #192](https://github.com/aniable77/ai-squad/pull/192) has static-only logging in its beta/account-deletion integration source, but that staging Worker source is not deployed and the live query-string redaction setting is still off.
+- The live `combinze-account-deletion-staging` Worker remains version 12, with 12 non-static error arguments and query-string redaction disabled. The current production router remains on the unredacted source despite query-string redaction being enabled.
+- The five legacy Maker/specialist Workers have the master Observability switch disabled according to the current API response. Treat their 6 remaining source-level error arguments as a latent code/logging hygiene issue unless/until Observability is enabled; do not infer current ingestion from nested `logs.enabled`/persist values alone.
+- The observability fields for `combinze-agent-router-staging`, `combinze-chat-staging`, and `stick-clash-arena` were not returned. Their effective status remains unknown.
+
+No Worker source, setting, route, binding, secret, schedule or deployment was modified during this audit.
