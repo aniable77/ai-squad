@@ -49,6 +49,92 @@ function findMatchingTemplateBrace(source, start) {
     }
 
     if (ch.charCodeAt(0) === 96) {
+      index = readTemplateLiteral(source, index).end;
+      continue;
+    }
+
+    if (ch === "{") depth += 1;
+    else if (ch === "}") {
+      depth -= 1;
+      if (depth === 0) return index;
+    }
+    index += 1;
+  }
+
+  throw new Error("Unclosed template expression in Worker source.");
+}
+
+function readTemplateLiteral(source, start) {
+  const expressions = [];
+  let index = start + 1;
+  let escaped = false;
+
+  while (index < source.length) {
+    const current = source[index];
+
+    if (escaped) {
+      escaped = false;
+      index += 1;
+      continue;
+    }
+
+    if (current === "\\") {
+      escaped = true;
+      index += 1;
+      continue;
+    }
+
+    if (current.charCodeAt(0) === 96) {
+      return { end: index + 1, expressions };
+    }
+
+    if (current === "$" && source[index + 1] === "{") {
+      const expressionStart = index + 2;
+      const expressionEnd = findMatchingTemplateBrace(source, expressionStart);
+      expressions.push(source.slice(expressionStart, expressionEnd));
+      index = expressionEnd + 1;
+      continue;
+    }
+
+    index += 1;
+  }
+
+  throw new Error("Unterminated template literal in Worker source.");
+}
+
+function tokenizeSource(source) {
+  const tokens = [];
+  let index = 0;
+
+  while (index < source.length) {
+    const ch = source[index];
+
+    if (/\s/.test(ch)) {
+      index += 1;
+      continue;
+    }
+
+    if (source.startsWith("//", index)) {
+      const newline = source.indexOf("\n", index + 2);
+      index = newline === -1 ? source.length : newline + 1;
+      continue;
+    }
+
+    if (source.startsWith("/*", index)) {
+      const end = source.indexOf("*/", index + 2);
+      if (end === -1) throw new Error("Unclosed block comment in Worker source.");
+      index = end + 2;
+      continue;
+    }
+
+    if (ch === "'" || ch === '"') {
+      const end = skipQuotedString(source, index, ch);
+      tokens.push({ type: "string", value: source.slice(index, end) });
+      index = end;
+      continue;
+    }
+
+    if (ch.charCodeAt(0) === 96) {
       const template = readTemplateLiteral(source, index);
       tokens.push({ type: "template-boundary", value: "template-start" });
       for (const expression of template.expressions) {
@@ -60,6 +146,7 @@ function findMatchingTemplateBrace(source, start) {
       index = template.end;
       continue;
     }
+
     if (/[A-Za-z_$]/.test(ch)) {
       const start = index;
       index += 1;
