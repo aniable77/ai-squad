@@ -581,8 +581,8 @@ A read-only Cloudflare account-list and deployed-source inspection covered all 1
 |---|---:|---:|---|
 | `combinze-agent-router` (production) | 32 | 31 | Master Observability enabled; 100% sampling; persistent invocation logs; query-string redaction on. |
 | `combinze-account-deletion-staging` | 15 | 12 | Master Observability enabled; 100% sampling; persistent invocation logs; query-string redaction off. Active version 12. |
-| `combinze-agent-router-staging` | 32 | 31 | Observability fields omitted from API response; effective state unknown. |
-| `combinze-chat-staging` | 32 | 31 | Observability fields omitted from API response; effective state unknown. |
+| `combinze-agent-router-staging` | 32 | 31 | API `observability` is `null`; no explicit Workers Observability configuration returned. Actual ingestion is not established by settings alone. |
+| `combinze-chat-staging` | 32 | 31 | API `observability` is `null`; no explicit Workers Observability configuration returned. Actual ingestion is not established by settings alone. |
 | `combinze-maker` | 2 | 2 | Master `observability.enabled=false`; nested log flags are present, but do not establish active log ingestion. |
 | `combinze-builder` | 1 | 1 | Master `observability.enabled=false`; nested log flags are present, but do not establish active log ingestion. |
 | `combinze-creator` | 1 | 1 | Master `observability.enabled=false`; nested log flags are present, but do not establish active log ingestion. |
@@ -605,3 +605,23 @@ All 11 Workers returned an empty Cron Schedules list. The account Workflows list
 - The observability fields for `combinze-agent-router-staging`, `combinze-chat-staging`, and `stick-clash-arena` were not returned. Their effective status remains unknown.
 
 No Worker source, setting, route, binding, secret, schedule or deployment was modified during this audit.
+
+
+## Cloudflare Worker settings and aggregate log-ingestion recheck — 2026-12-22
+
+A further read-only settings pass used both the Worker Script Settings and Script-and-Version Settings endpoints for the two staging Workers whose earlier account-list readback omitted their Observability fields. The same pass rechecked the production router and account-deletion staging Worker.
+
+| Worker | Observability settings returned | Query-string redaction | Logpush |
+|---|---|---|---|
+| `combinze-agent-router` (production) | Explicitly enabled; logs enabled, 100% sampling, persistent invocation logs; traces disabled. | Enabled | Disabled |
+| `combinze-agent-router-staging` | `observability: null`; no explicit Observability object returned. | Not configured in returned object | Disabled |
+| `combinze-chat-staging` | `observability: null`; no explicit Observability object returned. | Not configured in returned object | Disabled |
+| `combinze-account-deletion-staging` | Explicitly enabled; logs enabled, 100% sampling, persistent invocation logs; traces disabled. | **Disabled** | Disabled |
+
+Cloudflare documents Workers Logs as enabled by the Worker Observability setting (or `observability.logs.enabled`), and documents query-string redaction as a separate property that defaults to false when not configured. `logpush: false` is a separate setting and does not itself prove that Workers Logs are disabled. See [Workers Logs configuration](https://developers.cloudflare.com/workers/observability/logs/workers-logs/) and [Wrangler Observability settings](https://developers.cloudflare.com/workers/wrangler/configuration/#observability).
+
+A read-only Workers Observability **aggregate usage** query covered 2026-12-15 00:00:00 UTC through 2026-12-22 23:59:59 UTC. It returned 200 aggregate events in the `cloudflare-workers` dataset, all attributed to `combinze-account-deletion-staging`: 100 events in the Dec 21 UTC bucket and 100 in the Dec 22 UTC bucket. No other Worker service appeared in that query's breakdown. This query returned counts and byte totals only; no individual log entries or user content were retrieved.
+
+**Interpretation limits:** the settings API confirms the two staging Workers have no explicit Observability object, but that alone is not enough to state whether Cloudflare's current default behavior is active for these older Workers. The seven-day aggregate query found no Workers log events attributed to them in the queried interval; this is a bounded observation, not proof that logging is permanently disabled. The production router's explicit enabled setting likewise does not establish that it emitted an event during this exact interval. Keep actual ingestion/retention status as an operational verification item until confirmed using safe, non-content evidence.
+
+No Worker setting, source, route, binding, secret, schedule, deployment, or log record was changed or opened during this check.
