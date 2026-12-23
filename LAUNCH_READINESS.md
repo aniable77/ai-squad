@@ -590,3 +590,10 @@ The old [PR #185](https://github.com/aniable77/ai-squad/pull/185) is still Draft
 - PR #196's preceding head `3c02773ec443f4becf3d19cc98c8c8a2a1490a70` passed exact-head Frontend validation run [51388034964](https://github.com/aniable77/ai-squad/actions/runs/51388034964).
 - A read-only inspection of `scripts/stage-pages.mjs` confirmed that the explicit public Pages allowlist includes only the app HTML pages, service worker, web manifest, icon, robots and sitemap. It excludes `LAUNCH_READINESS.md`, `OPERATOR_DECISION_PACKET.md`, `OPERATOR_RESPONSE_RECORD_2026-12-22.md` and `PRODUCTION_DB_CHANGE_MANIFEST_2026-12-22.md`. The repository is still public, so this is not a privacy boundary for GitHub source files.
 - No production deployment, migration, provider configuration, policy publication, billing activation, secret change or user-data operation was performed by this documentation check.
+
+
+## Hosted staging OAuth probe — latest direct result (2026-12-23 UTC)
+
+The Hosted staging browser acceptance workflow [51226804897](https://github.com/aniable77/ai-squad/actions/runs/51226804897) reached the dedicated staging Supabase Auth `/auth/v1/authorize` endpoint and received HTTP 400: `Unsupported provider: provider is not enabled`. It expected a 302 redirect to Google and correctly failed. No credentials were entered, no account was created, and the probe did not complete the remaining hosted guest assertions.
+
+The tested commit `f608b0c14038643739ced42f0ff4dbec5c1c7dcd` is two commits behind current beta `27e98dcacb05b44fbfa20082ff3e2e7545e733fe`; those later commits changed only the frontend/PostHog static validators, not the hosted page or OAuth smoke script. Treat staging Google OAuth as **not enabled** until an operator-owned staging OAuth client and exact redirect allowlists are configured and this hosted check passes. Keep production OAuth settings untouched.
