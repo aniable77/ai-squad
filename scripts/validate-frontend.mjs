@@ -490,6 +490,17 @@ if (!html.includes("Existing username/password accounts can still log in") ||
   throw new Error("The beta login screen must explain the available account-entry paths");
 }
 
+const googleAuthStart = html.indexOf('document.getElementById("googleAuth").addEventListener("click"');
+const googleAuthEnd = html.indexOf("async function usernameAlias", googleAuthStart);
+const googleAuthHandler = googleAuthStart >= 0 && googleAuthEnd > googleAuthStart
+  ? html.slice(googleAuthStart, googleAuthEnd)
+  : "";
+if (!googleAuthHandler.includes('signInWithOAuth({provider:"google"') ||
+    !googleAuthHandler.includes("redirectTo:location.origin+location.pathname") ||
+    !googleAuthHandler.includes('queryParams:{prompt:"select_account"}')) {
+  throw new Error("Google OAuth must return to the current app URL and request account selection");
+}
+
 const memoryLoadStart = html.indexOf("async function syncSquadMemory(){");
 const memoryClearStart = html.indexOf("async function clearAllSquadMemory(){");
 const memoryUpdateStart = html.indexOf("async function updateCloudSquadMemory", memoryClearStart);
