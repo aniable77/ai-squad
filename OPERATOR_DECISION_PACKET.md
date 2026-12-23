@@ -484,3 +484,25 @@ No production or staging function, extension, schema, grant, default ACL, user r
 ### Release boundary
 
 Both PRs remain review candidates. No Worker source, deployment, route, binding, secret, observability setting, log, database, visitor data, or user configuration was changed during this work. Production-router and staging-worker live logging remediation remain outstanding until a responsible operator reviews the exact candidates and separately authorizes the relevant deployments/settings changes.
+
+
+## Exact-head recheck — 2026-12-23 UTC
+
+This read-only checkpoint supersedes older PR-head/run references above wherever they differ. Every workflow result below is tied to the exact SHA shown; CI success is not deployment or production approval.
+
+| PR | Exact current head and base | Exact-head checks | Current boundary |
+|---|---|---|---|
+| [#186](https://github.com/aniable77/ai-squad/pull/186) | `27e98dcacb05b44fbfa20082ff3e2e7545e733fe` on `polish/first-public-beta-ui`, based on `main` `2a26e4f0e3b2f80a3589a30d12a65d621609b134` | Frontend `51228203962`, isolated Pages artifact `51228203819`, Chromium browser smoke `51228203965` — all completed successfully. | Open, Draft, mergeable; not merged or deployed. The Pages result is an artifact only. Hosted Google OAuth, two-identity cloud-sync/RLS acceptance, production privilege remediation, signup-pause deployment, and qualified privacy/legal review remain separate gates. |
+| [#192](https://github.com/aniable77/ai-squad/pull/192) | `47845de2fa6829cf8414dd7bffd3560a85349017`, originally based on `4001eafda0eed3d3a2577ac76f03702ef40cf8fd` | Frontend `50959994894` and Chromium `50959994870` passed on this old head. | Open, Draft. A fresh comparison with current beta `27e98dcacb05b44fbfa20082ff3e2e7545e733fe` is diverged: this proposal is 15 commits ahead and 85 behind, with the old snapshot as merge base. Its prior tests do not validate a current-base integration. Do not merge until reconciled and retested. |
+| [#193](https://github.com/aniable77/ai-squad/pull/193) | `a071d605cd1605a0d8050bbcfd27e6af52f12f32` on `feature/monthly-billing-current-main`, based on current `main` | Stripe billing scaffold tests `51180930792` and Frontend validation `51180930810` — both completed successfully. | Open, Draft, mergeable. No live Stripe sandbox acceptance or production lifecycle is evidenced. Billing remains optional and off for the free-first beta. |
+| [#195](https://github.com/aniable77/ai-squad/pull/195) | `41a31b9b9e3eda26a620a4920b422d18db03ad56` on `docs/privacy-terms-drafts-dec22-refresh` | Frontend/legal-artifact validation `51223659557` — completed successfully. | Open, Draft, mergeable. Internal review package only; not public policy or legal approval. |
+| [#196](https://github.com/aniable77/ai-squad/pull/196) | `8a35cb385c924816bc76c608a4262445bee0d396` on `docs/launch-readiness-dec22-current-gates` | Frontend validation `51235338773` — completed successfully on this pre-update packet head. | Open, Draft, mergeable. This checkpoint itself changes the packet, so its new commit must receive its own exact-head validation before being described as validated. |
+| [#187](https://github.com/aniable77/ai-squad/pull/187) | `47f09123ca2dd7fc65141c703587a5c7cff486d0` | Frontend validation `51228556389` — completed successfully. | Open, Draft, mergeable. Supporting internal technical evidence only. |
+| [#188](https://github.com/aniable77/ai-squad/pull/188) | `29f6eaeaa85a0e7664629ba8388716eb5c2085e8` | Frontend/source validation `51235008180` — completed successfully. | Open, Draft, mergeable. Production-router source candidate only; deployed Worker unchanged. |
+| [#189](https://github.com/aniable77/ai-squad/pull/189) | `66193061203fa89e148ddb6a7841435ada995099` | Frontend validation `51235203552` and Worker snapshot log validation `51235203547` — both completed successfully. | Open, Draft, mergeable. Review-only snapshots; not deployment artifacts. |
+
+The old [PR #185](https://github.com/aniable77/ai-squad/pull/185) remains open/Draft and GitHub reports it non-mergeable. It is a historical source proposal and must not be merged, retargeted, rebased, or force-pushed. PR #192 is the newer beta-based account-deletion review, but it is still behind the current beta and remains optional for first-beta scope.
+
+At this recheck, `main` remains at `2a26e4f0e3b2f80a3589a30d12a65d621609b134`; PR #186 is still separate and Draft. The passing beta-source checks do not mean the beta is on the public production site.
+
+**Disposition unchanged:** operator decision = **GO (reported by project owner)**; technical release execution = **BLOCKED / NOT YET CLEARED**. No production migration, Edge Function or Worker deployment, OAuth configuration, PostHog setting change, billing activation, Pages deployment, public policy publication, secret change, or user-data operation was performed by this read-only recheck or packet update.
