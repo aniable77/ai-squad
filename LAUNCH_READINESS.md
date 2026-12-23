@@ -537,3 +537,20 @@ The connected Supabase organization is Free; no independent off-site export was 
 No production database migration, Edge Function or Worker deployment, PostHog setting mutation, public policy publication, Stripe activation, Pages deployment, secret change or user-data operation was performed by this documentation refresh.
 
 Account recovery remains a separate future project and is not reintroduced as a first-beta blocker.
+
+
+## Late Dec 22 Worker settings verification — superseding addendum
+
+The dedicated Cloudflare Worker Script Settings endpoint was re-read for all 11 deployed Workers. This supersedes the earlier statement that staging router/chat Observability fields were simply unavailable:
+- `combinze-agent-router`: explicit Observability enabled; persistent invocation logs, 100% sampling, query-string redaction enabled.
+- `combinze-account-deletion-staging`: explicit Observability enabled; persistent invocation logs, 100% sampling, query-string redaction disabled.
+- `combinze-agent-router-staging`, `combinze-chat-staging`, and `stick-clash-arena`: API returns `observability: null`; no explicit Observability object is present in the returned settings.
+- `combinze-builder`, `combinze-creator`, `combinze-maker`, `combinze-researcher`, and `combinze-thinker`: top-level `observability.enabled=false` conflicts with nested `logs.enabled=true`; effective state is not inferred from those conflicting values.
+- `ai-squad-backend`: explicit Observability enabled; persistent invocation logs, 100% sampling, query-string redaction disabled.
+- All 11 Workers return `logpush=false`; Logpush is not interchangeable with Workers Logs.
+
+The 2026-12-15 through 2026-12-22 UTC aggregate Workers Observability usage query returned 200 events, all for `combinze-account-deletion-staging`; no other service appeared in that bounded response. Only counts and event sizes were returned; no individual log content was retrieved.
+
+PR #195's current exact head is `e1bbc946d4d92aebd2edebea0768cb15c159910f`. The previously reported pass `51214594899` belongs to its superseded head `5580cbeb793ded46c2d9a23850bf68bc7ef757b8`. No workflow run or combined status was returned for the new exact head, so current-head CI is pending/unverified, not passed. The overall release posture remains **NO-GO / NOT CLEARED**.
+
+No Worker setting, source, route, binding, secret, schedule, deployment, log record, database data, PostHog setting, public policy, billing configuration, or user data was changed by this verification.
