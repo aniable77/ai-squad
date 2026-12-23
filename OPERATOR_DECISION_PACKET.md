@@ -178,3 +178,32 @@ No Cloudflare settings or Worker code, routes, bindings, secrets, schedules, dep
 The project owner has explicitly clarified: **“Launch is a yes go.”** The operator decision is therefore recorded as **GO (reported by project owner)** in the operator response record. This supersedes the earlier ambiguity around whether the reported GO was tentative.
 
 The technical release state is separate. Current evidence still shows the production Supabase privilege migrations are unapplied, production signup pause is undeployed, Worker redaction/settings work is not deployed, independent backup and tested restore evidence are absent, hosted staging OAuth/account-isolation acceptance is outstanding, and required Privacy & Terms facts plus qualified review are incomplete. Thus this packet records the GO decision while keeping technical execution blocked until those prerequisites are closed and verified. No production operation is performed by the decision record.
+
+## Latest Supabase production/staging privilege recheck — 2026-12-22
+
+A fresh read-only comparison was performed against production project `xijmhboevhtjqlirdsoc` and staging project `dkpxnlfzmpbszodjfljl`. The checks read migration history, effective privileges, public sequence inventory, and Supabase security issue summaries. No DDL, data write, migration, or project setting was changed.
+
+### Migration history
+
+- Production migration history still does **not** contain any of the four proposed privilege-hardening versions (`20261221203113`, `20261221214126`, `20261221225716`, `20261221225818`).
+- Staging migration history contains all four versions. This is evidence that the migrations were recorded in staging, not production.
+
+### Current effective grants
+
+- Production `conversations` and `projects`: `authenticated` retains CRUD plus TRUNCATE, REFERENCES, TRIGGER, and MAINTAIN.
+- Production `squad_memories`: both `anon` and `authenticated` retain CRUD plus TRUNCATE, REFERENCES, TRIGGER, and MAINTAIN.
+- Production `app_control`: `anon` has SELECT plus MAINTAIN; `authenticated` has SELECT/UPDATE plus MAINTAIN.
+- Production `admin_members`: `authenticated` has SELECT only. `username_signup_attempts` has no direct table privileges for `anon` or `authenticated`.
+- Production has exactly one sequence in `public`: `username_signup_attempts_id_seq`, owned by `postgres`. Both `anon` and `authenticated` currently have USAGE, SELECT, and UPDATE; `service_role` retains USAGE.
+- Staging confirms the intended reduced app-table grants: authenticated CRUD on conversations/projects/Squad Memory, SELECT on admin_members, anon SELECT and authenticated SELECT/UPDATE on app_control, and no client TRUNCATE/REFERENCES/TRIGGER/MAINTAIN. Staging has no `username_signup_attempts` table or public sequence, so it cannot directly verify removal from that production-only sequence. The existing rollback-only disposable-sequence probe remains the staging test evidence for the sequence revoke.
+
+### Supabase security issue readback
+
+- Production security checks completed. The only warning returned was **Leaked Password Protection Disabled**, which remains a separate plan-limited Auth setting. The one informational RLS-without-policy finding is `public.username_signup_attempts`; that is intentional for a server-only table because `anon` and `authenticated` have no direct table grants.
+- Staging security checks completed with no reported security issues.
+
+### Interpretation and remaining gate
+
+This readback reconfirms that production retains the exact privilege exposure the four migrations are designed to address, while staging reflects the expected reduced table grants. It does not authorize or perform production execution. Before any production change, the database owner must still review the exact files and target, confirm an independently recoverable backup and rollback plan, approve a change window, supervise the migration, then verify effective table/sequence/function privileges and application smoke tests. Migration 4's cross-schema effect on future `postgres`-created functions remains subject to extension/helper-function dependency review; the Storage-schema runtime probe was not completed in staging and must not be described as passed.
+
+No production or staging schema, grant, user record, application data, secret, Auth setting, Worker, Edge Function, PostHog setting, or deployment was changed by this recheck.
