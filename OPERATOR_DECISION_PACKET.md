@@ -231,3 +231,31 @@ A read-only comparison checked the current `main` frontend/function files, the d
 - Production and staging function metadata both report `verify_jwt=false`; the endpoint is therefore intentionally unauthenticated at the JWT layer. The pause is enforced in the server-side function source when deployed, not by UI hiding or CORS alone.
 
 **Current production status:** both the production UI and production Edge Function still permit the existing username/password signup flow. PR #186 is open/draft and has not been merged/deployed. The proposed pause remains a critical release action requiring the responsible operator to recheck the exact source and target project, approve a change window and rollback path, supervise the production Edge Function deployment and frontend release, then verify new signup returns 403 while existing-account login and Google/guest access still work. No production signup test, deployment, user creation, or Auth setting change was performed by this comparison.
+
+## PostHog consent and capture review — 2026-12-22
+
+A read-only comparison reviewed current `main`, the PR #186 beta source, its privacy validator, and current PostHog documentation for the Web SDK.
+
+### Production `main` versus draft
+
+- Current `main/index.html` initializes PostHog from the document head without checking an analytics-consent choice. It configures automatic pageviews, page-leave capture, and Web Vitals, and the Auth listener identifies a signed-in UUID or resets on sign-out. This is the deployed-source posture until an approved release changes it.
+- Draft PR #186 injects the project token and regional API host at build time, fails closed if either is missing/invalid, and defers creating/requesting the PostHog SDK asset until `combinze_analytics_consent_v1` is explicitly or previously stored as `granted`. Pending/denied consent does not initialize the SDK or send a PostHog asset, event, or flag request. An explicit choice is handled by the Combinze UI and persisted in local storage; the user can later change it in Settings.
+- The draft initializes with `opt_out_capturing_by_default: true` and `opt_out_persistence_by_default: true`, then opts in only after confirming the saved choice is still granted. It sets `advanced_disable_flags: true` so initialization does not make the `/flags` request; that also disables remote configuration, so Web Vitals, autocapture, recording, and other desired features must remain explicitly configured. The draft explicitly keeps DOM autocapture, performance/Web Vitals, console logging, and session recording off; pageviews are manually sent once after consent; page-leave capture remains enabled; and custom events are metadata-only. Identity uses the stable Supabase user UUID only after consent.
+- The consent notice discloses the PostHog asset-host request, event types, IP receipt, raw-IP discard, GeoIP enrichment categories, account-ID linkage, disabled performance/recording, and the ability to change consent.
+- PR #186 now includes a `before_send` consent check: if the current stored/runtime choice is no longer `granted`, it returns `null` so an event already queued before withdrawal is dropped before transmission. The privacy validator now asserts that guard. This complements (rather than replaces) `reset()` and `opt_out_capturing()` on withdrawal.
+
+### Documented tradeoff and review boundary
+
+Current PostHog guidance recommends loading the SDK opted out rather than gating the script itself. It warns that gating prevents counting visitors who ignore or dismiss the banner and prevents the SDK from handling a later choice during that session. Combinze's draft deliberately chooses the stricter no-PostHog-request-before-choice posture instead; the tradeoff is that pending/denied visits are absent from PostHog visitor metrics. The app's own local consent UI can still record a later allow choice and load the SDK at that time. This is a product/privacy decision, not a claim that one approach is a universal legal requirement; retain it pending the responsible operator's and qualified privacy review.
+
+The draft's `advanced_disable_flags: true` also means PostHog feature flags, surveys and remote project configuration are not available through that SDK instance unless a separately reviewed change re-enables/supplies the needed configuration. The current reviewed frontend does not rely on PostHog feature flags for core access or safety behavior. Do not remove this setting without reviewing whether new remote-config-dependent features have been introduced.
+
+### Validation
+
+- PR #186 current source head after the queued-event consent guard: `b9e8f81f4211cfefe911892bd9d163ac2a093d85`.
+- Exact-head Frontend validation run `51226581987` (#1563) completed successfully. Its validation job included the PostHog privacy validator and passed.
+- Exact-head Browser smoke run `51226582002` (#875) was still in progress at this packet update; staging Pages artifact run `51226581997` (#252) was still queued. Record their final outcomes only after rechecking.
+- PR #186 remains open and Draft; no change is in production. The consent-first code, privacy guard, and regression assertion are proposed source changes only.
+- PostHog settings were not changed. No event data was queried or altered, no visitor recordings were opened, and no production or staging deployment was performed.
+
+Relevant current PostHog references: [data collection and consent](https://posthog.com/docs/privacy/data-collection), [JavaScript Web SDK reference](https://posthog.com/docs/libraries/js/1.x.x), and [JavaScript SDK configuration](https://posthog.com/docs/libraries/js/config).
