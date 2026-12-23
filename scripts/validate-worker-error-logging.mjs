@@ -166,7 +166,7 @@ function findConsoleErrorCalls(source) {
       memberIndex += 1;
     } else if (tokens[memberIndex]?.value === "[") {
       const property = tokens[memberIndex + 1];
-      if (property?.type !== "string" || !/^(['"])error\\1$/.test(property.value)) continue;
+      if (property?.type !== "string" || !/^(['"])error\1$/.test(property.value)) continue;
       if (tokens[memberIndex + 2]?.value !== "]") continue;
       memberIndex += 3;
     } else {
