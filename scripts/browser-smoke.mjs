@@ -74,6 +74,7 @@ if (isLocalPreview) {
 }
 
 const MOCK_CHAT_REPLY = "Mocked Thinker reply: the guest conversation flow completed.";
+const SCROLL_TEST_PROMPT = "Show a long test transcript.";
 const MOCK_IMAGE_PROMPT = "A blue test flower";
 const MOCK_IMAGE_DATA = "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
 const MOCK_IMAGE_FAILURE_PROMPT = "A test image that triggers a temporary service error";
@@ -166,11 +167,15 @@ await page.route("https://combinze-agent-router.reedyjhaddon.workers.dev/**", as
   }
 
   if (url.pathname === "/chat" && request.method() === "POST") {
-    mockedChatRequests.push(request.postDataJSON());
+    const payload = request.postDataJSON();
+    mockedChatRequests.push(payload);
+    const reply = payload.message === SCROLL_TEST_PROMPT
+      ? Array.from({ length: 120 }, (_, index) => "Mobile scroll test line " + (index + 1)).join("\n")
+      : MOCK_CHAT_REPLY;
     await route.fulfill({
       status: 200,
       headers: { ...corsHeaders, "content-type": "application/json" },
-      body: JSON.stringify({ reply: MOCK_CHAT_REPLY })
+      body: JSON.stringify({ reply })
     });
     return;
   }
@@ -1737,6 +1742,30 @@ try {
     "Reloading imported guest data must not make an unexpected Worker request");
   assert.equal(await page.locator("#featureModal").isVisible(), false,
     "The data-controls modal should remain closed after a page reload");
+
+  if (isLocalPreview) {
+    // Follow the reply until the reader scrolls back, then preserve that position.
+    await page.locator("#menuBtn").click();
+    await page.locator("#newChat").click();
+    await page.locator("#userInput").fill(SCROLL_TEST_PROMPT);
+    await page.locator("#sendBtn").click();
+    const transcript = page.locator("#messages");
+    await page.waitForFunction(() => {
+      const el = document.querySelector("#messages");
+      return el.scrollTop > 300 && el.textContent.includes("▍");
+    });
+    await transcript.hover();
+    await page.mouse.wheel(0, -10000);
+    await page.waitForFunction(() => document.querySelector("#messages").scrollTop < 2);
+    await page.waitForFunction(() => !document.querySelector("#userInput").disabled);
+    assert.ok(await transcript.evaluate(el => el.scrollTop < 2),
+      "Finishing a long reply must preserve the reader's scroll position");
+    await page.mouse.wheel(0, 10000);
+    await page.waitForFunction(() => {
+      const el = document.querySelector("#messages");
+      return el.scrollHeight - el.clientHeight - el.scrollTop < 2;
+    });
+  }
 
   // Sweep real phone widths, including narrow devices and the wider modern phones.
   for (const width of [320, 360, 375, 390, 430]) {

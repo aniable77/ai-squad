@@ -1931,10 +1931,18 @@ async function typeAssistantMessage(m){
  const text=document.createElement("div");text.className="turn-text";if(m.image){const pic=document.createElement("img");pic.className="generated-image";pic.src=m.image;pic.alt="AI-generated image";body.appendChild(pic);}const cursor=document.createElement("span");cursor.textContent="▍";cursor.style.cssText="color:#a78bfa;animation:pulse 1s infinite";text.appendChild(cursor);
  body.append(name,text);row.append(av,body);messagesEl.appendChild(row);
  const value=String(m.content||"");let shown=0;
- while(shown<value.length){shown=Math.min(value.length,shown+Math.max(3,Math.ceil(value.length/700)));text.textContent=value.slice(0,shown);text.appendChild(cursor);scrollBottom();await new Promise(resolve=>setTimeout(resolve,12));}
+ while(shown<value.length){
+  const followReply=nearTranscriptBottom();
+  shown=Math.min(value.length,shown+Math.max(3,Math.ceil(value.length/700)));
+  text.textContent=value.slice(0,shown);text.appendChild(cursor);
+  if(followReply)scrollBottom("instant");
+  await new Promise(resolve=>setTimeout(resolve,12));
+ }
+ const followFinalReply=nearTranscriptBottom();
  text.replaceChildren();renderRichText(text,value);
  if(m.contributions&&m.contributions.length){const details=document.createElement("details");details.className="turn-tools";const summary=document.createElement("summary");summary.className="tiny-btn";summary.textContent="See specialist contributions";details.appendChild(summary);m.contributions.forEach(c=>{const part=document.createElement("div");part.style.cssText="font-size:12px;line-height:1.6;color:#9da9bd;margin-top:10px;white-space:pre-wrap";part.textContent=(c.name||c.agent||"Specialist")+": "+(c.reply||c.error||"No response");details.appendChild(part)});body.appendChild(details);}
  addAssistantActions(body,m);
+ if(followFinalReply)scrollBottom("instant");
 }
 function renderAll(){const c=activeChat();currentTitle.textContent=c?c.title:"New chat";makerMode=!!(c&&c.makerMode);if(c)setSelectedAgents(Array.isArray(c.agents)?c.agents:(["maker","squad","custom"].includes(c.agent)?["thinker","creator","researcher","builder"]:[c.agent]));updateAgentHint();updateSquadWallpaper();refreshSpecialistTrigger();agentPicker.classList.remove("open");renderList();renderMessages();updateChatActions()}
 function updateChatActions(){const has=!!activeChat();["renameChat","exportChat","clearChat"].forEach(id=>{const b=document.getElementById(id);if(b)b.disabled=!has});const exportAll=document.getElementById("exportAllData");if(exportAll)exportAll.disabled=!(chats.length||projects.length)}
@@ -1942,7 +1950,8 @@ function closeActionMenu(){document.getElementById("actionMenu").classList.remov
 function exportChat(){const c=activeChat();if(!c)return;const payload={app:"Combinze AI Squad",title:c.title,exportedAt:new Date().toISOString(),messages:c.messages};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=(c.title||"combinze-chat").replace(/[^a-z0-9-_]+/gi,"-").slice(0,48)+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);closeActionMenu()}
 function exportAllData(){const payload={app:"Combinze",schemaVersion:1,exportScope:"loaded-browser-workspace",exportedAt:new Date().toISOString(),conversations:chats.map(cloudSafeChat),projects:projects.map(p=>({...p})),note:"Exports the conversations and project records currently loaded in this browser workspace. Attachment names, types, and sizes may be included as metadata, but image and file attachment contents are excluded. This is not a comprehensive export of account, saved-memory, feedback, provider, or backup records."};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="combinze-data-export-"+new Date().toISOString().slice(0,10)+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);closeActionMenu()} function renameChat(){const c=activeChat();if(!c)return;const next=prompt("Name this conversation:",c.title);if(next===null)return;const title=next.trim().slice(0,60);if(!title)return;c.title=title;c.updatedAt=Date.now();persist();renderAll();closeActionMenu()}
 function clearChat(){const c=activeChat();if(!c||!confirm("Clear all messages in this conversation?"))return;c.messages=[];c.title="New chat";c.updatedAt=Date.now();persist();renderAll();closeActionMenu()}
-function scrollBottom(){messagesEl.scrollTop=messagesEl.scrollHeight}
+function nearTranscriptBottom(){return messagesEl.scrollHeight-messagesEl.clientHeight-messagesEl.scrollTop<=48}
+function scrollBottom(behavior="auto"){messagesEl.scrollTo({top:messagesEl.scrollHeight,behavior})}
 async function deleteChat(chatId){const c=chats.find(x=>x.id===chatId);if(!c)return;if(!confirm("Delete this conversation? This cannot be undone."))return;const syncScope=accountStorageId;const removed=await deleteCloudChat(chatId,syncScope);if(accountStorageId!==syncScope)return;if(!removed){alert("Combinze could not confirm the cloud deletion. Your conversation was kept. Check your connection and try again.");return;}chats=chats.filter(x=>x.id!==chatId);if(activeId===chatId)activeId=chats[0]?.id||null;persist();renderAll()}
 function closeMenu(){app.classList.remove("menu-open")}
 function openMenu(){app.classList.add("menu-open")}
@@ -2218,7 +2227,7 @@ async function sendMessage(raw,files=selectedAttachments){
   status.classList.add("error");status.textContent=friendlyApiError(err&&err.message?err.message:"Unknown error");
   dots.remove();input.value=value;resizeInput();
   const retry=document.createElement("button");retry.className="tiny-btn";retry.textContent="Try again";retry.addEventListener("click",()=>{pending.remove();const last=c.messages[c.messages.length-1];if(last&&last.role==="user"&&last.content===value)c.messages.pop();persist();sendMessage(value,files)});body.appendChild(retry);
- }finally{await refreshDailyUsage();setBusy(false);input.focus();scrollBottom()}
+ }finally{await refreshDailyUsage();setBusy(false);input.focus({preventScroll:true});if(nearTranscriptBottom())scrollBottom()}
 }
 form.addEventListener("submit",e=>{e.preventDefault();sendMessage(input.value)});
 input.addEventListener("input",resizeInput);
