@@ -1522,12 +1522,21 @@ const SUPABASE_URL="https://xijmhboevhtjqlirdsoc.supabase.co";
 const SUPABASE_KEY="sb_publishable_gIJWfjFpcTjwjDSmKiy3-Q_zqsMbJA-";
 const authClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage}});
 const ANALYTICS_CONSENT_KEY = "combinze_analytics_consent_v1";
+const PENDING_ANALYTICS_DENIAL = "combinze_pending_analytics_denial_v1";
 let analyticsConsentRuntimeOverride = null;
 function getAnalyticsConsent() {
   if (analyticsConsentRuntimeOverride === "granted" || analyticsConsentRuntimeOverride === "denied") {
     return analyticsConsentRuntimeOverride;
   }
   try {
+    // A failed withdrawal can leave an older grant on disk. Repair it before
+    // the SDK gets its first consent check after a same-tab reload.
+    if (sessionStorage.getItem(PENDING_ANALYTICS_DENIAL) === "1") {
+      analyticsConsentRuntimeOverride = "denied";
+      localStorage.setItem(ANALYTICS_CONSENT_KEY, "denied");
+      sessionStorage.removeItem(PENDING_ANALYTICS_DENIAL);
+      return "denied";
+    }
     const stored = localStorage.getItem(ANALYTICS_CONSENT_KEY);
     return stored === "granted" || stored === "denied" ? stored : "pending";
   } catch (error) {
@@ -1546,9 +1555,11 @@ async function setAnalyticsConsent(choice) {
   analyticsConsentRuntimeOverride = choice;
   try {
     localStorage.setItem(ANALYTICS_CONSENT_KEY, choice);
+    sessionStorage.removeItem(PENDING_ANALYTICS_DENIAL);
   } catch (error) {
     analyticsConsentRuntimeOverride = "denied";
     choice = "denied";
+    try { sessionStorage.setItem(PENDING_ANALYTICS_DENIAL, "1"); } catch {}
     // A previously stored grant must not survive a failed attempt to save a denial.
     try { localStorage.removeItem(ANALYTICS_CONSENT_KEY); } catch (removeError) {}
   }

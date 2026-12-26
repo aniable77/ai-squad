@@ -468,7 +468,7 @@ try {
       "The test must retain the stale grant when both storage write and removal fail.");
     assert.equal(storageFailure.optedIn, false,
       "An in-memory denial must keep the SDK opted out despite a stale stored grant.");
-    await page.evaluate(() => localStorage.removeItem("combinze_analytics_consent_v1"));
+    // Leave the stale grant in place to exercise reload after the storage failure.
     assert.equal(await analyticsRow.getByRole("button", { name: "Turn on" }).count(), 1,
       "Settings must continue to respect the in-memory denial after storage recovery.");
   }
@@ -606,6 +606,15 @@ try {
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.locator("#app").waitFor({ state: "visible", timeout: 15000 });
   await page.waitForFunction(() => document.getElementById("chatCount")?.textContent === "1");
+  if (isLocalPreview) {
+    const consentAfterReload = await page.evaluate(() => ({
+      choice: window.combinzeGetAnalyticsConsent(),
+      sdkInitializations: window.__posthogMockState.initCalls,
+      saved: localStorage.getItem("combinze_analytics_consent_v1")
+    }));
+    assert.deepEqual(consentAfterReload, { choice: "denied", sdkInitializations: 0, saved: "denied" },
+      "Reload after storage recovery must repair the stale grant before loading analytics");
+  }
   assert.equal(await page.locator("#chatList .chat-item").count(), 1, "Guest chat should reappear after reload");
   await page.locator("#messages .turn.assistant-turn .turn-text")
     .filter({ hasText: MOCK_CHAT_REPLY })
