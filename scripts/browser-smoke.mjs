@@ -220,6 +220,23 @@ await page.route("https://xijmhboevhtjqlirdsoc.supabase.co/rest/v1/projects**", 
 });
 
 try {
+  if (isLocalPreview) {
+    for (const [code, expected] of [
+      ["access_denied", "Google sign-in was cancelled."],
+      ["server_error", "Google sign-in did not finish."]
+    ]) {
+      await page.goto(baseURL + "/?from=beta&case=" + code + "#error=" + code +
+        "&error_code=test&error_description=Synthetic+provider+detail");
+      await page.locator("#authError").filter({ hasText: expected }).waitFor({ state: "visible" });
+      assert.equal(new URL(page.url()).hash, "", "Provider error details should be cleared");
+      assert.equal(new URL(page.url()).search, "?from=beta&case=" + code, "Preserve unrelated query parameters");
+      assert.equal(await page.locator("#googleAuth").isVisible(), true, "Google retry should be reachable");
+      assert.equal(await page.locator("#guestMode").isVisible(), true, "Guest entry should be reachable");
+    }
+    await page.locator("#guestMode").click();
+    await page.locator("#app").waitFor({ state: "visible" });
+    await page.evaluate(() => localStorage.clear());
+  }
   const response = await page.goto(baseURL + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
   assert.ok(response && response.ok(), `Workspace returned HTTP ${response?.status()}`);
   await assert.doesNotReject(() => page.locator("#introGetStarted").waitFor({ state: "visible", timeout: 20000 }));
