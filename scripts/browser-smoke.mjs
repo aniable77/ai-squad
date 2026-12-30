@@ -1843,6 +1843,8 @@ try {
     workspaceHref: document.querySelector('a[href="./index.html"]')?.getAttribute("href")
   }));
   assert.match(supportPhone.title, /Support Combinze/);
+  assert.doesNotMatch(await page.locator("body").innerText(), /\\u[0-9a-f]{4}/i,
+    "Support copy should render punctuation without literal Unicode escapes");
   assert.equal(supportPhone.columns, 1, "Support cards should stack on phone screens");
   assert.ok(supportPhone.width <= supportPhone.viewport + 1, `Support page has phone overflow: ${JSON.stringify(supportPhone)}`);
   assert.match(supportPhone.disclaimer, /Optional support contributions are planned/);
@@ -1984,6 +1986,7 @@ try {
     email: secondLoginEmail,
     user_metadata: { username: "secondbetauser", auth_method: "username" }
   };
+  const logoutScopes = [];
   let activeMockUser = mockLoginUser;
   loginPage.on("pageerror", error => loginFailures.push(error.message));
   await loginPage.route("https://xijmhboevhtjqlirdsoc.supabase.co/**", async route => {
@@ -2032,6 +2035,7 @@ try {
       return;
     }
     if (url.pathname === "/auth/v1/logout") {
+      logoutScopes.push(url.searchParams.get("scope"));
       await route.fulfill({ status: 204, headers: corsHeaders, body: "" });
       return;
     }
@@ -2231,6 +2235,9 @@ try {
     const switchRow = loginPage.locator("#featureContent .feature-row").filter({ hasText: "Switch account" });
     await switchRow.getByRole("button", { name: "Switch" }).click();
     await loginPage.locator("#authForm").waitFor({ state: "visible", timeout: 10000 });
+
+    assert.deepEqual(logoutScopes, ["local"],
+      "Switching accounts should sign out only the current session");
 
     activeMockUser = secondMockUser;
     await loginPage.locator("#authEmail").fill("secondbetauser");
@@ -2557,8 +2564,13 @@ try {
     assert.equal(mockedCloudMemories.some(row => row.id === signedInMemoryId && row.user_id === secondMockUser.id), false,
       "Queued memory sync must not recreate a successfully deleted memory");
 
-
-
+    await loginPage.locator("#featureClose").click();
+    await loginPage.locator("#menuBtn").click();
+    await loginPage.locator('[data-view="settings"]').click();
+    await loginPage.getByRole("button", { name: "Log out", exact: true }).click();
+    await loginPage.locator("#authForm").waitFor({ state: "visible" });
+    assert.deepEqual(logoutScopes, ["local", "local"],
+      "Logging out should also sign out only the current session");
   } finally {
     await loginPage.close();
   }
