@@ -1742,10 +1742,38 @@ function renderAttachmentPreview(){attachmentPreview.replaceChildren();attachmen
 function readFile(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error("Could not read "+file.name));reader.readAsDataURL(file)})}
 async function prepareAttachment(file){const isImage=["image/jpeg","image/png","image/webp","image/gif"].includes(file.type);const isPdf=file.type==="application/pdf";const isText=/\.(txt|md|csv|json|js|ts|py|html|css|xml|ya?ml)$/i.test(file.name)||["text/plain","text/markdown","text/csv","application/json","text/javascript","application/javascript","text/html","text/css","application/xml","text/xml"].includes(file.type);if(!isImage&&!isPdf&&!isText)throw new Error(file.name+": use an image, PDF, or text/code document.");if(file.size>2*1024*1024)throw new Error(file.name+": files must be 2 MB or smaller.");if(isText){const content=await file.text();if(content.length>100000)throw new Error(file.name+": text files must be 100 KB or smaller.");return {name:file.name,type:file.type||"text/plain",size:file.size,data:content,kind:"text"}}const data=await readFile(file);if(isPdf)return {name:file.name,type:file.type,size:file.size,data,kind:"file"};let finalData=data;if(file.type!=="image/gif"){const img=new Image();img.src=data;await new Promise((ok,no)=>{img.onload=ok;img.onerror=no});const scale=Math.min(1,1400/Math.max(img.width,img.height));const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);finalData=canvas.toDataURL("image/jpeg",.76)}return {name:file.name,type:finalData.slice(5,finalData.indexOf(";")),size:file.size,data:finalData,kind:"image"}}
 document.getElementById("attachFilesBtn").addEventListener("click",()=>attachmentInput.click());
-attachmentInput.addEventListener("change",async()=>{const incoming=[...attachmentInput.files];if(selectedAttachments.length+incoming.length>4){alert("Attach up to 4 files per message.");attachmentInput.value="";return}try{for(const file of incoming)selectedAttachments.push(await prepareAttachment(file));if(selectedAttachments.reduce((n,x)=>n+(x.kind==="text"?0:x.data.length),0)>5*1024*1024)throw new Error("Combined attachment size is too large. Try fewer or smaller files.");renderAttachmentPreview()}catch(e){alert(e.message);selectedAttachments=[];renderAttachmentPreview()}attachmentInput.value=""});
+attachmentInput.addEventListener("change",async()=>{
+ const incoming=[...attachmentInput.files], selection=selectedAttachments;
+ if(selection.length+incoming.length>4){alert("Attach up to 4 files per message.");attachmentInput.value="";return}
+ try{
+  for(const file of incoming){
+   const attachment=await prepareAttachment(file);
+   if(selection!==selectedAttachments)return;
+   selection.push(attachment);
+  }
+  if(selection.reduce((n,x)=>n+(x.kind==="text"?0:x.data.length),0)>5*1024*1024)
+   throw new Error("Combined attachment size is too large. Try fewer or smaller files.");
+  renderAttachmentPreview();
+ }catch(e){
+  if(selection!==selectedAttachments)return;
+  alert(e.message);clearSelectedAttachments();
+ }
+ attachmentInput.value="";
+});
 const AGENTS={maker:{name:"The Maker",emoji:"✦",prompt:"You are The Maker, coordinating the full AI Squad."},squad:{name:"The Squad",emoji:"✦",prompt:"The four specialists are collaborating."},thinker:{name:"Thinker",emoji:"🧠",prompt:"Take the lead as Thinker. Focus on careful reasoning, logic, and clear explanations. Give the user a direct answer in Thinker’s voice."},creator:{name:"Creator",emoji:"🎨",prompt:"Take the lead as Creator. Focus on imagination, writing, concepts, and original creative ideas. Give the user a direct answer in Creator’s voice."},researcher:{name:"Researcher",emoji:"🔎",prompt:"Take the lead as Researcher. Focus on evidence, accuracy, structured investigation, and clearly noting uncertainty. Give the user a direct answer in Researcher’s voice."},builder:{name:"Builder",emoji:"🛠️",prompt:"Take the lead as Builder. Focus on practical implementation, coding, debugging, and step-by-step project work. Give the user a direct answer in Builder’s voice."}};
 function id(){return "c_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8)}
-function activateAccountScope(userId){const next=String(userId||"guest");if(next===accountStorageId)return;accountStorageId=next;chats=loadChats();projects=loadProjects();activeId=null;makerMode=false;setSelectedAgents(["thinker"]);renderAll();setCloudSyncLabel(next==="guest"?"Browser only":"Loading private account data…");if(next!=="guest")syncSquadMemory();}
+function activateAccountScope(userId){
+ const next=String(userId||"guest");
+ if(next===accountStorageId)return;
+ accountStorageId=next;
+ input.value="";
+ resizeInput();
+ clearSelectedAttachments();
+ chats=loadChats();projects=loadProjects();activeId=null;makerMode=false;
+ setSelectedAgents(["thinker"]);renderAll();
+ setCloudSyncLabel(next==="guest"?"Browser only":"Loading private account data…");
+ if(next!=="guest")syncSquadMemory();
+}
 function loadChats(){try{const x=JSON.parse(localStorage.getItem(chatStorageKey())||"[]");if(Array.isArray(x))return x.filter(c=>c&&typeof c.id==="string"&&Array.isArray(c.messages)).slice(0,100)}catch(e){}return []}
 let cloudSyncTimer=null,cloudSyncBusy=false,cloudSyncAgain=false,cloudDeleteBusy=false,cloudSyncLabel="Browser only";
 let projectSyncBusy=false,projectSyncAgain=false,projectDeleteBusy=false,projectSyncLabel="Browser only",projects=loadProjects();

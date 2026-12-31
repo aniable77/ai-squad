@@ -2228,6 +2228,27 @@ try {
         { id: "33333333-3333-4333-8333-333333333333", text: "Private note for account A", source: "user-approved" }
       ]));
     }, { userId: mockLoginUser.id, chat: accountAChat, project: accountAProject });
+    await loginPage.locator("#userInput").fill("Test draft in the first workspace");
+    await loginPage.locator("#attachmentInput").setInputFiles({
+      name: "first-workspace.txt", mimeType: "text/plain", buffer: Buffer.from("Fixture text")
+    });
+    await loginPage.locator("#attachmentPreview").getByText("first-workspace.txt").waitFor();
+    // Hold one read open across the switch, as can happen with a slow file.
+    await loginPage.evaluate(() => {
+      const read = File.prototype.text;
+      File.prototype.text = async function () {
+        if (this.name === "delayed.txt") {
+          await new Promise(resolve => { window.finishFixtureRead = resolve; });
+        }
+        return read.call(this);
+      };
+    });
+    await loginPage.locator("#attachmentInput").setInputFiles({
+      name: "delayed.txt", mimeType: "text/plain", buffer: Buffer.from("Delayed fixture")
+    });
+    await loginPage.waitForFunction(() => typeof window.finishFixtureRead === "function");
+
+
 
     await loginPage.locator("#menuBtn").click();
     await loginPage.locator('[data-view="settings"]').click();
@@ -2247,6 +2268,12 @@ try {
     await loginPage.evaluate(() => document.getElementById("onboardingSkip")?.click());
     await loginPage.locator("#onboardingOverlay").waitFor({ state: "hidden" });
 
+    await loginPage.evaluate(() => window.finishFixtureRead());
+    await loginPage.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.equal(await loginPage.locator("#userInput").inputValue(), "",
+      "Changing accounts must open an empty composer");
+    assert.equal(await loginPage.locator("#attachmentPreview .attachment-chip").count(), 0,
+      "Changing accounts must clear unsent attachments");
     const accountBState = await loginPage.evaluate(({ userA, userB }) => ({
       activeTitle: document.getElementById("currentTitle")?.textContent?.trim() || "",
       accountAChats: JSON.parse(localStorage.getItem("combinze_ai_squad_chats_v2_" + userA) || "[]"),
