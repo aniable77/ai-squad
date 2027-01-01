@@ -1,28 +1,20 @@
 # Combinze staging account and cloud-sync acceptance runbook
 
-Status: prepared for operator execution. This document is internal and is not part of the GitHub Pages public-file allowlist.
+## Current handoff — 2027-01-01
 
-## Purpose
+Sign in with two operator-controlled disposable Google identities and carry out procedures A–D below on the [hosted staging app](https://combinze-staging.pages.dev/). Use two independent browser contexts or devices. If the OAuth client uses Google's testing mode, both identities need to be on its test-user list. Keep credentials, tokens, and identifying screenshots out of the test record.
 
-Verify real Supabase Auth and cloud-data isolation on the dedicated staging project before a public beta. This is deliberately separate from the Playwright account-switch test, which uses mocked sign-in responses and only proves browser-local cache separation.
+The January 1 run of `scripts/staging-pages-browser-smoke.mjs` confirmed that the staging Auth service reported Google enabled and returned HTTP 302 to `accounts.google.com`, with the callback set to `https://dkpxnlfzmpbszodjfljl.supabase.co/auth/v1/callback`. The probe stopped at that redirect. Callback completion, session creation, cross-device sync, and isolation still require the two-identity test.
 
-## Staging resources already verified
+The hosted guest check passed at 390 × 844, with zero production or PostHog requests. The separate `scripts/staging-pages-smoke.mjs` check verified the staging Worker and the server-side username-signup pause. Use the dedicated staging frontend, Supabase project `dkpxnlfzmpbszodjfljl`, and Worker `combinze-chat-staging` throughout.
+
+## Staging resource inventory — December 2026
 
 - Supabase staging project: `combinze-staging`, project ref `dkpxnlfzmpbszodjfljl`, region `us-east-1`.
 - Cloudflare chat Worker: `combinze-chat-staging`.
 - Its D1 usage database: `combinze-chat-staging`, database id `902c446d-5765-4b76-a58c-6487badebb1b`.
 - The staging app tables `conversations`, `projects`, and `squad_memories` have RLS enabled with owner-scoped policies. A least-privilege grant migration was applied and verified on staging.
-- At the latest read-only inspection, staging had zero Auth users and zero rows in conversations, projects, squad_memories, and admin_members; app_control has its single emergency-status row. No real staging OAuth sign-in has been recorded.
-- **The staging auth path is not wired yet.** The current index.html hard-codes the production Supabase URL and publishable key. The current worker.js also hard-codes the production Supabase URL/key for session verification, admin checks, and the emergency-shutdown lookup. The public Pages site is production, not a staging frontend. Do not use it for this runbook.
-- Before this runbook can be executed, create an isolated staging frontend build/preview that points to the staging Supabase project and a staging Worker configured with the staging Supabase URL and publishable key. Confirm the staging Worker emergency-status table and policies are present. Keep the production endpoints as the production defaults; the staging build must explicitly inject the staging values rather than relying on a fallback.
-
-## Required operator preparation
-
-1. First establish the isolated staging frontend origin described above. Then use the Supabase dashboard for the **staging project only** and add that exact staging preview origin to the Auth redirect allowlist. Do not use `https://aniable77.github.io/ai-squad/`; it is the production app.
-2. Confirm Google is enabled as an Auth provider in the staging project. Use a dedicated OAuth client owned by the responsible operator and configure its authorised redirect URI using the callback URL displayed by the staging Supabase Auth dashboard. Do not copy the production OAuth client secret into staging.
-3. Add only operator-controlled disposable test identities to the Google OAuth test-user allowlist, if the provider is in testing mode. Keep passwords, client secrets, refresh tokens, and access tokens out of GitHub, screenshots, chat messages, and test logs.
-4. Verify the staging publishable key and Auth URL are the values used by the staging frontend and staging Worker. Add a fail-closed assertion to the staging test that rejects the production Supabase URL. Do not point the staging test page or browser at production Supabase.
-5. Open two separate browser contexts (or devices) with independent storage. Use test accounts A and B. Do not use a real personal account or a production customer account.
+- At the December read-only inspection, staging had zero Auth users and zero rows in conversations, projects, squad_memories, and admin_members; app_control has its single emergency-status row. The January 1 checks did not query user or row counts.
 
 ## Acceptance procedure
 
@@ -70,7 +62,9 @@ All of the following must pass:
 
 Any cross-account visibility, ambiguous active identity, failed sign-out, stale cloud-sync response, or failure to isolate the project is an automatic fail and release blocker. Stop the test and preserve the redacted evidence; do not retry using production accounts.
 
-## Current status
+## Historical setup and test records — December 2026
+
+The entries below describe the environment at the time of each check. Use the January 1 handoff above for the current operator step.
 
 **Not ready to execute with real accounts.** The repository's Playwright test covers synthetic account-switch/cache isolation only. Staging currently has no test accounts, and the frontend/Worker still hard-code production Supabase configuration. First build and verify the isolated staging frontend plus Worker environment configuration; then the responsible project operator must configure staging OAuth and provide two controlled test identities.
 

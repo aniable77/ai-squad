@@ -197,7 +197,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .top-actions{position:relative}.action-menu{position:absolute;right:0;top:44px;width:190px;padding:6px;border:1px solid var(--line);border-radius:12px;background:#171e2d;box-shadow:0 14px 35px #0008;z-index:10;display:none}.action-menu.open{display:block}.action-menu button{display:block;width:100%;text-align:left;padding:10px;border:0;border-radius:8px;background:transparent;color:#dce3f2;font-size:12px;cursor:pointer}.action-menu button:hover{background:#242d40}.action-menu button:disabled{opacity:.35;cursor:not-allowed}.chat-empty-search{padding:12px 9px;color:#778198;font-size:12px}
 .icon-btn:hover{background:#1b2434;color:white}
 .content{flex:1;min-height:0;display:flex;flex-direction:column;max-width:1000px;width:100%;margin:0 auto;padding:0 30px}
-.messages{flex:1;min-height:0;overflow-y:auto;padding:36px 4px 24px;scroll-behavior:smooth;overscroll-behavior:contain}
+.messages{flex:1;min-height:0;overflow-y:auto;overflow-anchor:none;padding:36px 4px 24px;scroll-behavior:smooth;overscroll-behavior:contain}
 .messages::-webkit-scrollbar,.chat-list::-webkit-scrollbar{width:6px}
 .messages::-webkit-scrollbar-thumb,.chat-list::-webkit-scrollbar-thumb{background:#293247;border-radius:20px}
 .welcome{min-height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:25px 10px 50px}
@@ -1985,7 +1985,7 @@ async function typeAssistantMessage(m){
   const followReply=nearTranscriptBottom();
   shown=Math.min(value.length,shown+Math.max(3,Math.ceil(value.length/700)));
   text.textContent=value.slice(0,shown);text.appendChild(cursor);
-  if(followReply)scrollBottom("instant");
+  if(followReply && !nearTranscriptBottom())scrollBottom("instant");
   await new Promise(resolve=>setTimeout(resolve,12));
  }
  const followFinalReply=nearTranscriptBottom();
@@ -2000,7 +2000,10 @@ function closeActionMenu(){document.getElementById("actionMenu").classList.remov
 function exportChat(){const c=activeChat();if(!c)return;const payload={app:"Combinze AI Squad",title:c.title,exportedAt:new Date().toISOString(),messages:c.messages};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=(c.title||"combinze-chat").replace(/[^a-z0-9-_]+/gi,"-").slice(0,48)+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);closeActionMenu()}
 function exportAllData(){const payload={app:"Combinze",schemaVersion:1,exportScope:"loaded-browser-workspace",exportedAt:new Date().toISOString(),conversations:chats.map(cloudSafeChat),projects:projects.map(p=>({...p})),note:"Exports the conversations and project records currently loaded in this browser workspace. Attachment names, types, and sizes may be included as metadata, but image and file attachment contents are excluded. This is not a comprehensive export of account, saved-memory, feedback, provider, or backup records."};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="combinze-data-export-"+new Date().toISOString().slice(0,10)+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);closeActionMenu()} function renameChat(){const c=activeChat();if(!c)return;const next=prompt("Name this conversation:",c.title);if(next===null)return;const title=next.trim().slice(0,60);if(!title)return;c.title=title;c.updatedAt=Date.now();persist();renderAll();closeActionMenu()}
 function clearChat(){const c=activeChat();if(!c||!confirm("Clear all messages in this conversation?"))return;c.messages=[];c.title="New chat";c.updatedAt=Date.now();persist();renderAll();closeActionMenu()}
-function nearTranscriptBottom(){return messagesEl.scrollHeight-messagesEl.clientHeight-messagesEl.scrollTop<=48}
+function nearTranscriptBottom(){
+ // scrollTop can be fractional even when the viewport is at the bottom.
+ return messagesEl.scrollHeight-messagesEl.clientHeight-messagesEl.scrollTop<=1;
+}
 function scrollBottom(behavior="auto"){messagesEl.scrollTo({top:messagesEl.scrollHeight,behavior})}
 async function deleteChat(chatId){const c=chats.find(x=>x.id===chatId);if(!c)return;if(!confirm("Delete this conversation? This cannot be undone."))return;const syncScope=accountStorageId;const removed=await deleteCloudChat(chatId,syncScope);if(accountStorageId!==syncScope)return;if(!removed){alert("Combinze could not confirm the cloud deletion. Your conversation was kept. Check your connection and try again.");return;}chats=chats.filter(x=>x.id!==chatId);if(activeId===chatId)activeId=chats[0]?.id||null;persist();renderAll()}
 function closeMenu(){app.classList.remove("menu-open")}

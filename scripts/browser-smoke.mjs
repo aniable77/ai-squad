@@ -1771,7 +1771,27 @@ try {
       const el = document.querySelector("#messages");
       return el.scrollTop > 300 && el.textContent.includes("▍");
     });
+    // A short upward scroll should pause following just as a large one does.
+    const paused = await transcript.evaluate(el => {
+      el.scrollTo({ top: el.scrollHeight - el.clientHeight - 24, behavior: "instant" });
+      return { top: el.scrollTop, height: el.scrollHeight };
+    });
+    await page.waitForFunction(height => document.querySelector("#messages").scrollHeight > height + 60, paused.height);
+    assert.ok(await transcript.evaluate((el, top) => Math.abs(el.scrollTop - top) <= 1, paused.top),
+      "An arriving reply must preserve a small upward scroll");
+    await transcript.evaluate(el => el.scrollTo({ top: el.scrollHeight, behavior: "instant" }));
+    const resumedHeight = await transcript.evaluate(el => el.scrollHeight);
+    await page.waitForFunction(height => {
+      const el = document.querySelector("#messages");
+      return el.scrollHeight > height + 60 && el.scrollHeight - el.clientHeight - el.scrollTop <= 1;
+    }, resumedHeight);
     await transcript.hover();
+    const beforeWheel = await transcript.evaluate(el => el.scrollTop);
+    await page.mouse.wheel(0, -160);
+    await page.waitForFunction(top => {
+      const el = document.querySelector("#messages");
+      return el.scrollTop < top - 80 && el.textContent.includes("▍");
+    }, beforeWheel);
     await page.mouse.wheel(0, -10000);
     await page.waitForFunction(() => document.querySelector("#messages").scrollTop < 2);
     await page.waitForFunction(() => !document.querySelector("#userInput").disabled);
