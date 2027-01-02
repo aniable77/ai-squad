@@ -278,8 +278,15 @@ try {
   await page.locator("#togglePasswordVisibility").click();
   assert.equal(await page.locator("#authPassword").getAttribute("type"), "password");
 
+  if (isLocalPreview) {
+    await page.locator("#authPassword").fill("guest-form-fixture");
+    await page.getByRole("button", { name: "Show password" }).click();
+  }
   await page.locator("#guestMode").click();
   await page.locator("#app").waitFor({ state: "visible", timeout: 15000 });
+  assert.equal(await page.locator("#authPassword").evaluate(field => field.value.length), 0,
+    "Entering guest mode should clear an abandoned password");
+  assert.equal(await page.locator("#authPassword").getAttribute("type"), "password");
   // A fresh browser context starts the first-visit tour; dismiss it before testing navigation.
   const onboardingSkip = page.locator("#onboardingSkip");
   if (await onboardingSkip.isVisible()) await onboardingSkip.click();
@@ -2196,6 +2203,7 @@ try {
     await loginPage.locator("#introGetStarted").click();
     await loginPage.locator("#authForm").waitFor({ state: "visible" });
     await loginPage.locator("#authEmail").fill("existingbetauser");
+    await loginPage.getByRole("button", { name: "Show password" }).click();
     await loginPage.locator("#authPassword").fill("mock-only-password");
     await loginPage.locator("#authSubmit").click();
     await loginPage.locator("#app").waitFor({ state: "visible", timeout: 15000 });
@@ -2277,8 +2285,21 @@ try {
     await switchRow.getByRole("button", { name: "Switch" }).click();
     await loginPage.locator("#authForm").waitFor({ state: "visible", timeout: 10000 });
 
+    assert.equal(await loginPage.locator("#authPassword").evaluate(field => field.value.length), 0,
+      "The account switcher must start with an empty password field");
+    assert.equal(await loginPage.locator("#authPassword").getAttribute("type"), "password");
+    assert.equal(await loginPage.getByRole("button", { name: "Show password" }).getAttribute("aria-pressed"), "false");
+
     assert.deepEqual(logoutScopes, ["local"],
       "Switching accounts should sign out only the current session");
+
+    await loginPage.locator("#authEmail").fill("differentaccount");
+    await loginPage.locator("#authPassword").fill("remembered-form-fixture");
+    await loginPage.getByRole("button", { name: "Show password" }).click();
+    await loginPage.locator("#rememberedAccountList button").first().click();
+    assert.equal(await loginPage.locator("#authPassword").evaluate(field => field.value.length), 0,
+      "Choosing a different remembered account should clear the password");
+    assert.equal(await loginPage.locator("#authPassword").getAttribute("type"), "password");
 
     activeMockUser = secondMockUser;
     await loginPage.locator("#authEmail").fill("secondbetauser");
